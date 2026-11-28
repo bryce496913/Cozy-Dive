@@ -1,3 +1,4 @@
+import { rockMaterial } from '../shared/RockSurface';
 import * as THREE from 'three';
 import { HabitatSurface } from '../shared/HabitatSurface';
 import { WATER_PROFILES } from '../../config/waterProfiles';
@@ -447,7 +448,8 @@ export class KelpEnvironment {
     }
     const merged = mergeGeometries(rocks, false);
     rocks.forEach((g) => g.dispose());
-    if (merged) this.add(merged, this.rock, 'Kelp boulders');
+    // Pass 024: the boulders are faceted Blender rock in clean colour blocks.
+    if (merged) this.add(merged, this.own(rockMaterial()), 'Kelp boulders');
     this.add(this.tankWalls(), this.rock, 'Kelp tank walls');
     colliders.push(...this.tankWallColliders());
     const sky = new THREE.PlaneGeometry(260, 260);
