@@ -38,6 +38,7 @@ import {
   coralMaterial,
   coralMotion,
 } from './shared/CoralLibrary';
+import { fittedPlant, plantKindForNode } from './shared/VegetationLibrary';
 import {
   fieldColonies,
   libraryField,
@@ -230,6 +231,19 @@ export class AuthoredReef {
     if (value instanceof THREE.Material) this.materials.add(value);
     else this.geometries.add(value);
     return value;
+  }
+  /**
+   * Pass 023: a library plant redrawing a reef-library or composed-section plant template, fitted
+   * exactly to the template's bounds (owned here; the plant conversion copies it).
+   */
+  private libraryPlant(
+    node: string,
+    template: THREE.BufferGeometry,
+    seed: number,
+  ): THREE.BufferGeometry {
+    const kind = plantKindForNode(node);
+    if (!kind) throw Error(`No library plant for ${node}`);
+    return this.own(fittedPlant(kind, seed, template));
   }
   private hardCoral?: THREE.MeshStandardMaterial;
   private softCoral?: THREE.MeshStandardMaterial;
@@ -491,21 +505,6 @@ export class AuthoredReef {
       }
     }
   }
-  private plantMaterial(
-    source: THREE.MeshStandardMaterial,
-  ): THREE.MeshStandardMaterial {
-    const plants = this.q.plants.material,
-      m = this.own(plants.clone());
-    m.map = source.map;
-    m.normalMap = source.normalMap;
-    m.normalScale.set(0.6, 0.6);
-    m.roughnessMap = source.roughnessMap;
-    m.roughness = 0.9;
-    m.onBeforeCompile = plants.onBeforeCompile;
-    // Algae and soft tissue differ only in maps/uniforms, so they share one program.
-    m.customProgramCacheKey = () => 'cozy-plants-authored-v2';
-    return m;
-  }
   /**
    * Pass 022: the swaying soft-coral and sea-fan surface: the plants' water-motion program with the
    * coral library's flat colour blocks instead of a photographic map.
@@ -525,8 +524,9 @@ export class AuthoredReef {
     return m;
   }
   private buildVegetation(): void {
-    const algae = this.plantMaterial(this.standard('Caulerpa_0')),
-      tissue = this.coralTissue();
+    // Pass 023: algae and seagrass share the mapless sway surface with the coral tissue.
+    const algae = this.coralTissue(),
+      tissue = algae;
     const templates = new Map<string, THREE.BufferGeometry>();
     for (const batch of this.q.plants.batches) {
       if (batch.species.id === 'turtle-grass-meadow') continue;
@@ -553,9 +553,13 @@ export class AuthoredReef {
             ),
           );
         } else {
-          const source = organic
-            ? this.habitatNode(node).geometry
-            : this.part(node).geometry;
+          const source = this.libraryPlant(
+            node,
+            organic
+              ? this.habitatNode(node).geometry
+              : this.part(node).geometry,
+            3300 + batch.template * 61,
+          );
           geometry = this.own(
             authoredPlantGeometry(
               source,
@@ -580,7 +584,11 @@ export class AuthoredReef {
     const blades = this.q.grass.batches.map((mesh, template) => {
       const g = this.own(
         authoredPlantGeometry(
-          this.part(`Meadow_Blade_${template}`).geometry,
+          this.libraryPlant(
+            `Meadow_Blade_${template}`,
+            this.part(`Meadow_Blade_${template}`).geometry,
+            3400 + template * 29,
+          ),
           meadowSpecies,
         ),
       );
@@ -919,7 +927,7 @@ export class AuthoredReef {
       massive,
       soft,
       sponge,
-      algae: this.plantMaterial(this.standard('Caulerpa_0')),
+      algae: this.coralTissue(),
     };
     return this.sectionMaterials;
   }
@@ -971,7 +979,12 @@ export class AuthoredReef {
     model: THREE.Object3D,
     prefix: string,
   ): void {
-    const geometry = this.own(authoredPlantGeometry(template, motion));
+    const geometry = this.own(
+      authoredPlantGeometry(
+        this.libraryPlant(prefix, template, 3500 + name.length * 17),
+        motion,
+      ),
+    );
     const spots: THREE.Object3D[] = [];
     model.traverse((o) => {
       if (o.name.startsWith(prefix)) spots.push(o);

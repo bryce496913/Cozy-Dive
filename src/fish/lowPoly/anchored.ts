@@ -10,6 +10,10 @@ import { lowPolyMaterial } from '../../rendering/lowPoly/resources';
 import type { LoadedAsset } from '../../assets/AssetValidation';
 import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
 import {
+  anemoneGeometry,
+  boundsOf,
+} from '../../environment/shared/VegetationLibrary';
+import {
   BLENDER_ANCHORED_MESHES,
   BLENDER_MORAY_MESHES,
 } from './blender/fishMeshes';
@@ -272,7 +276,12 @@ export const MORAY_ASSET_PARTS = [
   'MorayJaw',
 ] as const;
 type MorayAssetPart = (typeof MORAY_ASSET_PARTS)[number];
-const REPLACED_PARTS = [...ANCHORED_FISH_PARTS, ...MORAY_ASSET_PARTS] as const;
+/** Pass 023: the host anemone's tissue is the library anemone too. */
+const REPLACED_PARTS = [
+  ...ANCHORED_FISH_PARTS,
+  ...MORAY_ASSET_PARTS,
+  'AnemoneTissue',
+] as const;
 const isMorayPart = (name: string): name is MorayAssetPart =>
   (MORAY_ASSET_PARTS as readonly string[]).includes(name);
 /** Zero UVs, except the body and fin carry their position along the body (`morayT`) in v. */
@@ -282,6 +291,15 @@ function withMorayUv(g: THREE.BufferGeometry, along: boolean) {
   if (along) for (let i = 0; i < p.count; i++) uv[i * 2 + 1] = p.getZ(i);
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return g;
+}
+/** The node's first mesh geometry (its meshes sit at the node's origin). */
+function nodeGeometry(node: THREE.Object3D): THREE.BufferGeometry {
+  let found: THREE.BufferGeometry | undefined;
+  node.traverse((o) => {
+    if (!found && o instanceof THREE.Mesh) found = o.geometry;
+  });
+  if (!found) throw Error(`${node.name} has no geometry`);
+  return found;
 }
 /** The node's own geometry bounds (its meshes sit at the node's origin). */
 function nodeBounds(node: THREE.Object3D): THREE.Box3 {
@@ -318,7 +336,7 @@ function morayAssetGeometry(
   g.computeVertexNormals();
   return withMorayUv(g, false);
 }
-/** The mixed library still owns the anemone. Replace the seahorse, frogfish and moray parts before
+/** Replace the seahorse, frogfish, moray and host-anemone parts of the mixed library before
  * it enters the existing cache; dispose superseded resources only when no remaining part uses them. */
 export function rebuildAnchoredFish(asset: LoadedAsset): LoadedAsset {
   const oldGeometry = new Set<THREE.BufferGeometry>(),
@@ -333,9 +351,11 @@ export function rebuildAnchoredFish(asset: LoadedAsset): LoadedAsset {
   try {
     REPLACED_PARTS.forEach((name, i) =>
       replacements.push(
-        isMorayPart(name)
-          ? morayAssetGeometry(name, nodes[i])
-          : anchoredFishGeometry(name),
+        name === 'AnemoneTissue'
+          ? anemoneGeometry('hostAnemone', boundsOf(nodeGeometry(nodes[i])))
+          : isMorayPart(name)
+            ? morayAssetGeometry(name, nodes[i])
+            : anchoredFishGeometry(name),
       ),
     );
   } catch (error) {
@@ -366,7 +386,8 @@ export function rebuildAnchoredFish(asset: LoadedAsset): LoadedAsset {
     replacement.scale.copy(node.scale);
     node.parent!.add(replacement);
     node.removeFromParent();
-    const pivot = isMorayPart(name) ? undefined : pivots[name];
+    const pivot =
+      isMorayPart(name) || name === 'AnemoneTissue' ? undefined : pivots[name];
     if (pivot) replacement.position.set(...pivot);
     if (name === 'HorseRightFin') replacement.scale.x = -1;
   }

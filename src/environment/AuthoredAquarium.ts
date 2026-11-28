@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { hostAnemoneMotion } from '../creatures/Anemone';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { AssetLoader, type AssetLease } from '../assets/AssetLoader';
 import type { AssetId } from '../assets/AssetRegistry';
@@ -243,19 +244,15 @@ export class AuthoredAquarium {
         );
       }
       const tissue = this.attach(animals, 'AnemoneTissue', a.root);
+      // Pass 023: the library host anemone, with the shared tentacle motion.
       this.deform(
         tissue,
         a.material,
         'anemoneMotion',
         (o) => {
-          const p = o.geometry.attributes.position,
-            uv = o.geometry.attributes.uv,
-            values: number[] = [];
-          for (let i = 0; i < p.count; i++)
-            values.push(
-              Math.min(1, Math.max(0, (p.getY(i) - 0.27) / 0.7)) ** 2,
-              uv.getX(i) * Math.PI * 2,
-            );
+          const probe = hostAnemoneMotion(o.geometry.clone()),
+            values = Array.from(probe.getAttribute('anemoneMotion').array);
+          probe.dispose();
           return values;
         },
         2,

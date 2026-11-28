@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { anemoneGeometry } from '../environment/shared/VegetationLibrary';
 import { PlantClock } from '../environment/PlantAnimation';
 import { reefSurfaceHeight } from '../environment/MarineHabitat';
 import {
@@ -20,6 +20,32 @@ export const ANEMONE = {
   maxBend: 0.14,
   homeRadius: 3,
 };
+/** The host anemone's size (the authored tissue's bounds: min x, y, z, max x, y, z). */
+export const HOST_ANEMONE_BOUNDS = [
+  -0.64, 0, -0.665, 0.64, 0.973, 0.657,
+] as const;
+/**
+ * Pass 023: the host anemone's shared water motion. Flex is zero at and below the oral disc and grows
+ * towards the tentacle tips; the phase follows each tentacle's bearing and reach, so neighbouring
+ * tentacles move together with a slight offset. Writes `anemoneMotion` (flex, phase).
+ */
+export function hostAnemoneMotion(
+  geometry: THREE.BufferGeometry,
+): THREE.BufferGeometry {
+  const p = geometry.getAttribute('position'),
+    motion = new Float32Array(p.count * 2),
+    disc = 0.44 * HOST_ANEMONE_BOUNDS[4],
+    reach = HOST_ANEMONE_BOUNDS[4] - disc;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      z = p.getZ(i),
+      t = Math.max(0, Math.min(1, (p.getY(i) - disc) / reach));
+    motion[i * 2] = t * t;
+    motion[i * 2 + 1] = Math.atan2(z, x) + Math.hypot(x, z) * 3;
+  }
+  geometry.setAttribute('anemoneMotion', new THREE.BufferAttribute(motion, 2));
+  return geometry;
+}
 /** One merged static mesh; neighboring tentacles bend on the GPU, never via a traversal loop. */
 export class Anemone {
   readonly root = new THREE.Group();
@@ -39,65 +65,18 @@ export class Anemone {
     plants: readonly PlantPlacement[],
   ) {
     this.root.name = 'Living host sea anemone';
-    const parts: THREE.BufferGeometry[] = [];
-    const add = (
-      g: THREE.BufferGeometry,
-      flexible = false,
-      phase = 0,
-    ): void => {
-      const p = g.attributes.position,
-        colors = new Float32Array(p.count * 3),
-        motion = new Float32Array(p.count * 2),
-        c = new THREE.Color();
-      for (let i = 0; i < p.count; i++) {
-        const tip = Math.max(0, Math.min(1, (p.getY(i) - 0.27) / 0.7));
-        c.setRGB(0.63 + tip * 0.17, 0.43 + tip * 0.2, 0.39 + tip * 0.17);
-        c.toArray(colors, i * 3);
-        motion[i * 2] = flexible ? tip * tip : 0;
-        motion[i * 2 + 1] = phase;
-      }
-      g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      g.setAttribute('anemoneMotion', new THREE.BufferAttribute(motion, 2));
-      g.deleteAttribute('uv');
-      parts.push(g.index ? g.toNonIndexed() : g);
-      if (g.index) g.dispose();
-    };
-    const foot = new THREE.SphereGeometry(0.29, 20, 10);
-    foot.scale(1, 0.45, 1);
-    foot.translate(0, 0.1305, 0);
-    add(foot);
-    const crown = new THREE.SphereGeometry(0.54, 24, 10);
-    crown.scale(1, 0.16, 1);
-    crown.translate(0, 0.26, 0);
-    add(crown);
-    for (let i = 0; i < ANEMONE.tentacles; i++) {
-      const a = i * 2.3999632297,
-        r = 0.12 + 0.43 * Math.sqrt((i + 0.5) / ANEMONE.tentacles),
-        length = 0.42 + (i % 7) * 0.047;
-      const points = [0, 0.33, 0.66, 1].map(
-        (t) =>
-          new THREE.Vector3(
-            Math.cos(a) * (r + 0.16 * Math.sin((t * Math.PI) / 2)),
-            0.27 + length * t,
-            Math.sin(a) * (r + 0.16 * Math.sin((t * Math.PI) / 2)),
-          ),
-      );
-      const curve = new THREE.CatmullRomCurve3(points),
-        g = new THREE.TubeGeometry(curve, 9, 0.023 + (i % 3) * 0.003, 6, false);
-      add(g, true, a + i * 0.17);
-      const tip = new THREE.SphereGeometry(0.027 + (i % 3) * 0.003, 6, 5);
-      tip.translate(points[3].x, points[3].y, points[3].z);
-      add(tip, true, a + i * 0.17);
-    }
-    this.geometry = mergeGeometries(parts)!;
-    parts.forEach((g) => g.dispose());
+    // Pass 023: the Blender host anemone (pedestal, oral disc, a crown of tapered, curved
+    // tentacles with swollen tips, open in the middle for the fish), at the authored size.
+    this.geometry = anemoneGeometry('hostAnemone', HOST_ANEMONE_BOUNDS);
+    hostAnemoneMotion(this.geometry);
     this.geometry.computeBoundingBox();
     this.geometry.boundingBox!.expandByScalar(ANEMONE.maxBend);
     this.geometry.computeBoundingSphere();
     this.geometry.boundingSphere!.radius += ANEMONE.maxBend;
     this.material = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.7,
+      roughness: 0.82,
+      flatShading: true,
     });
     this.material.onBeforeCompile = (shader) => {
       shader.uniforms.anemoneTime = this.timeUniform;

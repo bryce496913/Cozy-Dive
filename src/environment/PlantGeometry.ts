@@ -2,6 +2,16 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PlantSpecies } from './PlantSpecies';
 import { coralGeometry } from './shared/CoralLibrary';
+import { fittedPlant, type PlantKind } from './shared/VegetationLibrary';
+
+/** Pass 023: the library plant that redraws each seagrass and macroalgae species. */
+const PLANT_KIND: Partial<Record<PlantSpecies['id'], PlantKind>> = {
+  'turtle-grass': 'seagrass',
+  'turtle-grass-meadow': 'meadowBlade',
+  caulerpa: 'caulerpa',
+  'red-macroalgae': 'redAlga',
+  halimeda: 'halimeda',
+};
 
 /** Species-specific marine forms share one merged, current-deformed template per variant. */
 export function createPlantGeometry(
@@ -15,7 +25,7 @@ export function createPlantGeometry(
   };
   const parts: THREE.BufferGeometry[] = [],
     tint = new THREE.Color(species.color);
-  const add = (g: THREE.BufferGeometry, phase: number) => {
+  const add = (g: THREE.BufferGeometry, phase: number, library = false) => {
     if (!g.attributes.normal) g.computeVertexNormals();
     if (g.index) {
       const expanded = g.toNonIndexed();
@@ -26,7 +36,9 @@ export function createPlantGeometry(
     const p = g.attributes.position,
       // Pass 022: library coral keeps its authored colour blocks; plants take the species tint.
       authored =
-        species.category === 'coral' ? g.getAttribute('color') : undefined,
+        species.category === 'coral' || library
+          ? g.getAttribute('color')
+          : undefined,
       colors: number[] = [],
       motion: number[] = [];
     for (let i = 0; i < p.count; i++) {
@@ -226,6 +238,16 @@ export function createPlantGeometry(
         }
       }
     }
+  }
+  const kind = PLANT_KIND[species.id];
+  if (kind) {
+    // Pass 023: the plant library, fitted to the bounds of the plant this generator grew, so the
+    // species' footprint, height and fish interests stay; it keeps its own colour blocks.
+    const grown = mergeGeometries(parts, false)!;
+    parts.forEach((g) => g.dispose());
+    parts.length = 0;
+    add(fittedPlant(kind, seed, grown), 0, true);
+    grown.dispose();
   }
   const result = mergeGeometries(parts, false)!;
   parts.forEach((g) => g.dispose());

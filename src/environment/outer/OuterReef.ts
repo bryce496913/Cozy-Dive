@@ -17,6 +17,7 @@ import {
   coralMaterial,
   coralMotion,
 } from '../shared/CoralLibrary';
+import { fittedPlant } from '../shared/VegetationLibrary';
 import { LevelInstances, type DetailLevel } from './LevelInstances';
 import { seabedHeight } from './OuterTerrain';
 import { ChristmasTreeWorms } from './ChristmasTreeWorms';
@@ -495,7 +496,8 @@ export class OuterReef {
     this.sightings.push(...this.worms.sightings);
     // Soft corals, sea fans and seagrass, swaying in the reef's current.
     const tissue = this.plantMaterial('Sea_Fan_0', true),
-      algae = this.plantMaterial('Caulerpa_0');
+      // Pass 023: seagrass shows the plant library's flat colour blocks too.
+      algae = this.plantMaterial('Caulerpa_0', true);
     for (const family of ['soft', 'fan', 'grass', 'blade'] as const)
       for (const [t, matrices] of this.groups(family)) {
         // V0.8 Pass 085: arching turtle-grass tufts instead of the straight library blades.
@@ -513,7 +515,15 @@ export class OuterReef {
                 t * 1.3,
               )
             : authoredPlantGeometry(
-                (organic ?? this.part(`${PLANT_NODES[family]}_${t}`)).geometry,
+                // Pass 023: the plant library, fitted to the template it replaces.
+                this.own(
+                  fittedPlant(
+                    family === 'blade' ? 'meadowBlade' : 'seagrass',
+                    2400 + t * 53,
+                    (organic ?? this.part(`${PLANT_NODES[family]}_${t}`))
+                      .geometry,
+                  ),
+                ),
                 motion,
               ),
         );
