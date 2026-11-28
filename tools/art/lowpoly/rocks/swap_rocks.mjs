@@ -1,6 +1,10 @@
 /* Pass 024: write the faceted rocks re-authored by facet_rocks.py back into the shipped GLBs.
  *
- *   node tools/art/lowpoly/rocks/swap_rocks.mjs <facet-dir>
+ *   node tools/art/lowpoly/rocks/swap_rocks.mjs <facet-dir> [file.glb ...] [--untexture]
+ *
+ * Pass 025 reuses it for the tank decorations (ornaments/reef-props.glb): `--untexture` also
+ * drops the photographic textures of every material a swapped mesh uses (the facet colours carry
+ * the look), sets their base colour to white, and prunes the unused images.
  *
  * Only the visible rock meshes (and their distance levels) change: each becomes flat-shaded
  * triangles with a colour per facet and zero UVs. Every other node, the separate COLLIDER_ hulls,
@@ -13,14 +17,17 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { draco, prune } from '@gltf-transform/functions';
 import draco3d from 'draco3dgltf';
 
-const FILES = [
+const ROCK_FILES = [
   'reef/reef-environment.glb',
   'reef/reef-benchmark.glb',
   'reef/reef-habitat.glb',
   'reef/reef-outer.glb',
   'reef/geology.glb',
 ];
-const dir = process.argv[2];
+const dir = process.argv[2],
+  untexture = process.argv.includes('--untexture'),
+  named = process.argv.slice(3).filter((a) => !a.startsWith('--')),
+  FILES = named.length ? named : ROCK_FILES;
 const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({
@@ -77,6 +84,16 @@ for (const file of FILES) {
       .setAttribute('COLOR_0', accessor(color, 'VEC4'))
       .setAttribute('TEXCOORD_0', accessor(uv, 'VEC2'))
       .setIndices(accessor(index, 'SCALAR'));
+    const material = prim.getMaterial();
+    if (untexture && material)
+      material
+        .setBaseColorTexture(null)
+        .setNormalTexture(null)
+        .setMetallicRoughnessTexture(null)
+        .setOcclusionTexture(null)
+        .setBaseColorFactor([1, 1, 1, 1])
+        // Thin decimated planks and shells: show both faces, no see-through gaps.
+        .setDoubleSided(true);
     swapped++;
   }
   // Drop the replaced rock data (unused accessors), then compress.
@@ -84,7 +101,7 @@ for (const file of FILES) {
   // empty node (spots, pivots), which prune would otherwise remove.
   await doc.transform(
     prune({
-      propertyTypes: ['Accessor'],
+      propertyTypes: untexture ? ['Accessor', 'Texture'] : ['Accessor'],
       keepAttributes: true,
       keepLeaves: true,
     }),
@@ -100,5 +117,5 @@ for (const file of FILES) {
     }),
   );
   await io.write(target, doc);
-  console.log(`${file}: ${swapped} rock meshes`);
+  console.log(`${file}: ${swapped} meshes`);
 }

@@ -17,7 +17,15 @@ export interface OrnamentModel {
 export class OrnamentGeometry {
   readonly materials = [
     0x665044, 0xaaa18a, 0x8e8159, 0x343e3f, 0x586d4c, 0x343529,
-  ].map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.93 }));
+  ].map(
+    (color) =>
+      new THREE.MeshStandardMaterial({
+        color,
+        roughness: 0.93,
+        // Pass 025: faceted fallback ornaments.
+        flatShading: true,
+      }),
+  );
   create(kind: OrnamentKind): OrnamentModel {
     const root = new THREE.Group(),
       solids: THREE.Mesh[] = [],

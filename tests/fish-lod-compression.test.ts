@@ -149,6 +149,8 @@ describe('Pass 017/018 asset compression', () => {
         id !== 'wreckMinis' &&
         id !== 'caveMinis' &&
         id !== 'iceMinis' &&
+        // Pass 025: the tank decorations are faceted vertex colour (no image maps).
+        id !== 'reefProps' &&
         // The faceted low-poly creatures are flat vertex colour by design (no image maps).
         !BLENDER_LARGE_CREATURES.has(id as never)
       ) {

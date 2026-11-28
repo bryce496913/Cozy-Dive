@@ -42,3 +42,27 @@ describe('Pass 024b faceted terrain', () => {
     f.dispose();
   });
 });
+
+describe('Pass 025 faceted tank decorations', () => {
+  it('ships reef-props as flat vertex-coloured facets with no images, colliders kept', async () => {
+    const { readFileSync } = await import('node:fs');
+    const b = readFileSync('public/assets/models/ornaments/reef-props.glb'),
+      json = JSON.parse(
+        b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8'),
+      ) as {
+        images?: unknown[];
+        nodes: { name: string; mesh?: number }[];
+        meshes: { primitives: { attributes: Record<string, number> }[] }[];
+      };
+    expect(json.images ?? []).toHaveLength(0);
+    const node = (n: string) => json.nodes.find((x) => x.name === n);
+    for (const name of ['Arch_Stone', 'Statue_Stone', 'Bark_And_Bore']) {
+      const mesh = json.meshes[node(name)!.mesh!];
+      expect(mesh.primitives[0].attributes.COLOR_0, name).toBeDefined();
+    }
+    expect(
+      json.nodes.filter((n) => n.name.startsWith('COLLIDER_')).length,
+    ).toBeGreaterThan(50);
+    expect(node('DYNAMIC_ChestLid')).toBeDefined();
+  });
+});
