@@ -6,3 +6,4 @@ public/assets/draco
 public/assets/basis
 tools/art/pass082/section.json
 src/environment/shared/coralMeshes.ts
+src/environment/shared/vegetationMeshes.ts

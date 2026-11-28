@@ -16,6 +16,7 @@ import {
   coralMaterial,
   type CoralFamily,
 } from './shared/CoralLibrary';
+import { plantGeometry, type PlantKind } from './shared/VegetationLibrary';
 
 /** Pass 022: the library family each catalog coral is drawn with. */
 const TANK_CORAL_FAMILY: Partial<Record<TankKind, CoralFamily>> = {
@@ -24,6 +25,16 @@ const TANK_CORAL_FAMILY: Partial<Record<TankKind, CoralFamily>> = {
   plate: 'plate',
   soft: 'soft',
   'sea-fan': 'fan',
+  // Pass 023 (audit): the two further catalog colonies.
+  'branching-tall': 'branching',
+  'plate-tiered': 'plate',
+};
+/** Pass 023: the library plant each catalog seagrass or alga is drawn with. */
+const TANK_PLANT_KIND: Partial<Record<TankKind, PlantKind>> = {
+  seagrass: 'seagrass',
+  caulerpa: 'caulerpa',
+  halimeda: 'halimeda',
+  'red-algae': 'redAlga',
 };
 /** The zero UVs the plant conversion expects. */
 function withUv(g: THREE.BufferGeometry): THREE.BufferGeometry {
@@ -96,6 +107,8 @@ export class TankDecoration {
           // v0.6 Pass 034: so has the sea cave's limestone arch, in its own rock material.
           // Pass 022: tank corals are library colonies (no textured library nodes).
           const family = TANK_CORAL_FAMILY[d.kind],
+            // Pass 023: tank seagrass and algae are library plants.
+            plant = TANK_PLANT_KIND[d.kind],
             procedural =
               d.kind === 'kelp'
                 ? kelpPatchGeometry()
@@ -105,7 +118,9 @@ export class TankDecoration {
                     ? withUv(
                         coralGeometry({ family, seed: 7300 + d.kind.length }),
                       )
-                    : undefined;
+                    : plant
+                      ? plantGeometry(plant, 7400 + d.kind.length)
+                      : undefined;
           if (procedural) this.ownedGeometry.add(procedural);
           for (const suffix of procedural ? [''] : ['', '_Tips']) {
             const node = procedural

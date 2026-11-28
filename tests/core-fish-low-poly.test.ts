@@ -197,8 +197,9 @@ describe('original anchored fish migration', () => {
       g.dispose();
     },
   );
-  // Pass B6b: the moray nodes are replaced with the Blender moray too; the anemone keeps its own.
-  it('replaces the fish and moray parts while preserving the shared anemone resources and all rig names', () => {
+  // Pass B6b / Pass 023: the moray and host-anemone nodes are replaced with the Blender library too;
+  // any other library mesh keeps the shared resources it still uses.
+  it('replaces the fish, moray and anemone parts while preserving shared resources still in use and all rig names', () => {
     const scene = new THREE.Group(),
       geometry = new THREE.BoxGeometry(),
       texture = new THREE.DataTexture(new Uint8Array(4), 1, 1),
@@ -207,6 +208,7 @@ describe('original anchored fish migration', () => {
       ...ANCHORED_FISH_PARTS,
       ...MORAY_ASSET_PARTS,
       'AnemoneTissue',
+      'OtherLibraryPart',
     ]) {
       const m = new THREE.Mesh(geometry, material);
       m.name = name;
@@ -223,7 +225,8 @@ describe('original anchored fish migration', () => {
       td = vi.spyOn(texture, 'dispose');
     const asset = { scene, scenes: [scene], animations: [] };
     rebuildAnchoredFish(asset);
-    expect(mesh(scene, 'AnemoneTissue').geometry).toBe(geometry);
+    expect(mesh(scene, 'OtherLibraryPart').geometry).toBe(geometry);
+    expect(mesh(scene, 'AnemoneTissue').geometry).not.toBe(geometry);
     expect(gd).not.toHaveBeenCalled();
     expect(md).not.toHaveBeenCalled();
     expect(td).not.toHaveBeenCalled();

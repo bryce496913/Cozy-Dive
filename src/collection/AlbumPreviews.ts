@@ -1,4 +1,8 @@
 import {
+  plantGeometry,
+  plantKindForNode,
+} from '../environment/shared/VegetationLibrary';
+import {
   coralFamilyForNode,
   coralGeometry,
   coralMaterial,
@@ -120,10 +124,16 @@ export async function buildPreview(
   }
   if (m.type === 'reef') {
     // Pass 022: coral cards draw the shared coral library, not the textured library nodes.
-    const family = coralFamilyForNode(m.node);
-    if (family) {
-      const geometry = coralGeometry({ family, seed: 7300 }),
-        material = coralMaterial(),
+    const family = coralFamilyForNode(m.node),
+      plant = plantKindForNode(m.node);
+    // Pass 023: plant cards draw the shared plant library likewise.
+    const geometry = family
+      ? coralGeometry({ family, seed: 7300 })
+      : plant
+        ? plantGeometry(plant, 7400)
+        : undefined;
+    if (geometry) {
+      const material = coralMaterial(),
         object = fitted(new THREE.Mesh(geometry, material));
       return {
         object,
