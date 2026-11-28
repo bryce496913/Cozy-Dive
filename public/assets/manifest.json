@@ -860,42 +860,17 @@
   {
     "id": "hammerhead",
     "file": "assets/models/creatures/hammerhead.glb",
-    "sha256": "bdfccde96e6167dda2595b3dcad48cc9711770e0b58b1a929af7896c6be6da05",
+    "sha256": "0e9447ab890aeac352706a6b05a5a010efed03c0e4661364ac813a976d6e57c9",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 684916,
+    "bytes": 24076,
     "visualPrimitives": 2,
-    "visualTriangles": 8996,
+    "visualTriangles": 776,
     "collisionTriangles": 0,
     "materials": 1,
-    "images": [
-      {
-        "name": "p078-hammerhead-skin-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 306334
-      },
-      {
-        "name": "p078-hammerhead-skin-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 17353
-      },
-      {
-        "name": "p078-hammerhead-skin-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 36573
-      }
-    ],
-    "geometryAccessorBytes": 108312,
+    "images": [],
+    "geometryAccessorBytes": 0,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
@@ -921,42 +896,17 @@
   {
     "id": "whale-shark",
     "file": "assets/models/creatures/whale-shark.glb",
-    "sha256": "5f299a7ef16562ed7b9fdec9469c1d32752cab26ad627e0caa7ce5e39e63cee8",
+    "sha256": "b7496a8b0c027068a35a30dca1d17dee5f8bf9f16edeea7d2911fc76cb9a3e67",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 858252,
+    "bytes": 40516,
     "visualPrimitives": 2,
-    "visualTriangles": 8996,
+    "visualTriangles": 1240,
     "collisionTriangles": 0,
     "materials": 1,
-    "images": [
-      {
-        "name": "p078-whale-shark-skin-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 306334
-      },
-      {
-        "name": "p092-whale-shark-marks",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 40468
-      },
-      {
-        "name": "p078-whale-shark-skin-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 36573
-      }
-    ],
-    "geometryAccessorBytes": 164400,
+    "images": [],
+    "geometryAccessorBytes": 0,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
@@ -982,42 +932,17 @@
   {
     "id": "whitetip-shark",
     "file": "assets/models/creatures/whitetip-shark.glb",
-    "sha256": "5912e6b75f172f6ea0e83a773f2acf6f3e3814ebb660ff54e79e39fe0fbb8935",
+    "sha256": "2159a5efd6c2b7bc8fb3f184429c74a8c87d26f01dfd04f7f27b49f296b6b3e3",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 690516,
+    "bytes": 23300,
     "visualPrimitives": 2,
-    "visualTriangles": 8998,
+    "visualTriangles": 640,
     "collisionTriangles": 0,
     "materials": 1,
-    "images": [
-      {
-        "name": "p078-whitetip-shark-skin-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 306334
-      },
-      {
-        "name": "p078-whitetip-shark-skin-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 17353
-      },
-      {
-        "name": "p078-whitetip-shark-skin-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 36573
-      }
-    ],
-    "geometryAccessorBytes": 216144,
+    "images": [],
+    "geometryAccessorBytes": 0,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
@@ -1597,42 +1522,17 @@
   {
     "id": "leopard-shark",
     "file": "assets/models/creatures/leopard-shark.glb",
-    "sha256": "12ea763df91fedd6a8e89b12dd21dcad9d89367613b2056b47cf9af7ae61e611",
+    "sha256": "13bdd788d747549a24000f461757e6fff7275cbd717ba0fe0ba00e505fd12ae4",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 700844,
+    "bytes": 22148,
     "visualPrimitives": 2,
-    "visualTriangles": 9296,
+    "visualTriangles": 640,
     "collisionTriangles": 0,
     "materials": 1,
-    "images": [
-      {
-        "name": "p078-leopard-shark-skin-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 306334
-      },
-      {
-        "name": "p078-leopard-shark-skin-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 17353
-      },
-      {
-        "name": "p078-leopard-shark-skin-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 36573
-      }
-    ],
-    "geometryAccessorBytes": 112392,
+    "images": [],
+    "geometryAccessorBytes": 0,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
@@ -1803,42 +1703,17 @@
   {
     "id": "nurse-shark",
     "file": "assets/models/creatures/nurse-shark.glb",
-    "sha256": "c9a4df821de409877a1a61a1be5fac970ee296e7a5690830a0cc23378876a802",
+    "sha256": "eaec0939005f06719313136008124a5903d1dfa3e925cb8a24be45a25ed0d90f",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 694376,
+    "bytes": 23204,
     "visualPrimitives": 2,
-    "visualTriangles": 8995,
+    "visualTriangles": 664,
     "collisionTriangles": 0,
     "materials": 1,
-    "images": [
-      {
-        "name": "p078-nurse-shark-skin-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 306334
-      },
-      {
-        "name": "p078-nurse-shark-skin-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 17353
-      },
-      {
-        "name": "p078-nurse-shark-skin-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 36573
-      }
-    ],
-    "geometryAccessorBytes": 217872,
+    "images": [],
+    "geometryAccessorBytes": 0,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
@@ -2138,6 +2013,24 @@
     "bytes": 20012,
     "visualPrimitives": 2,
     "visualTriangles": 748,
+    "collisionTriangles": 0,
+    "materials": 1,
+    "images": [],
+    "geometryAccessorBytes": 0,
+    "animations": [],
+    "units": "aquarium world units; library gallery root offsets are normalized at runtime",
+    "usage": "Default aquarium hero asset"
+  },
+  {
+    "id": "scalloped-hammerhead",
+    "file": "assets/models/creatures/scalloped-hammerhead.glb",
+    "sha256": "30684d11e483603a3967404bf87715016f59d77caae5bb96a9a4fbfec6cc7c63",
+    "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
+    "license": "CC0-1.0",
+    "attribution": "Not required; authoring source retained",
+    "bytes": 24612,
+    "visualPrimitives": 2,
+    "visualTriangles": 808,
     "collisionTriangles": 0,
     "materials": 1,
     "images": [],

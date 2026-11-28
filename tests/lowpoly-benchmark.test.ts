@@ -25,6 +25,13 @@ const CASES = [
   ['eagleRay', 'Ray_Root', 'wings'],
   ['mantaRay', 'Manta_Root', 'wings'],
   ['batRay', 'BatRay_Root', 'wings'],
+  // Pass B4
+  ['whitetipShark', 'Whitetip_Root', 'lateral'],
+  ['leopardShark', 'LeopardShark_Root', 'lateral'],
+  ['nurseShark', 'NurseShark_Root', 'lateral'],
+  ['hammerhead', 'Hammerhead_Root', 'lateral'],
+  ['scallopedHammerhead', 'ScallopedHammerhead_Root', 'lateral'],
+  ['whaleShark', 'WhaleShark_Root', 'lateral'],
 ] as const;
 
 describe('Blender faceted low-poly benchmark creatures', () => {

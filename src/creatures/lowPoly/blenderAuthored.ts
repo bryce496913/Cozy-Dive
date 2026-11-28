@@ -24,4 +24,10 @@ export const BLENDER_LARGE_CREATURES: ReadonlySet<LargeCreatureId> =
     'eagleRay',
     'mantaRay',
     'batRay',
+    'whitetipShark',
+    'leopardShark',
+    'nurseShark',
+    'hammerhead',
+    'scallopedHammerhead',
+    'whaleShark',
   ]);

@@ -162,11 +162,13 @@ describe('V0.8 Pass 095 lionfish', () => {
 });
 
 describe('V0.8 Pass 095 leopard shark', () => {
-  it('is rebuilt to the Pass 092 standard (it was still the Pass 078 build)', () => {
+  // Superseded: the leopard shark is now the Blender faceted low-poly build (Pass B4, see
+  // tests/lowpoly-benchmark.test.ts), which keeps no Pass 092 stamp.
+  it('is no longer the Pass 078 build', () => {
     const a = new ReefAsset('public/assets/models/creatures/leopard-shark.glb'),
       root = a.doc.nodes.find((n) => n.name.endsWith('_Root'));
-    expect((root?.extras as { standards_pass?: string }).standards_pass).toBe(
-      '092',
-    );
+    expect(
+      (root?.extras as { standards_pass?: string } | undefined)?.standards_pass,
+    ).not.toBe('078');
   });
 });
