@@ -18,6 +18,8 @@ import { SoloCreature } from '../outer/SoloCreature';
 import { createRockGeometry } from '../RockGeometry';
 import { Octopus } from '../shared/Octopus';
 import { limb, merged, tinted } from './CaveLobsters';
+import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
+import { BLENDER_LION_MESHES } from '../../fish/lowPoly/blender/fishMeshes';
 import { OCTOPUS_DEN, octopusDenGeometry } from '../shared/OctopusDen';
 import { organicTube } from '../shared/organicGeometry';
 import { CAVE_LIFE, caveHabitat, caveObstacles } from './CaveLife';
@@ -323,6 +325,12 @@ function lionTrunk(): THREE.BufferGeometry {
 }
 /** A lionfish body facing +z, its belly at y 0 (about 30 cm before scaling), with head tentacles. */
 export function lionBody(): THREE.BufferGeometry {
+  // Pass B6: the body, soft fins, eyes and tentacles are authored in Blender (tools/art/lowpoly/
+  // fish_anchored.py) through LION_PROFILE, so the spines and fans stay seated on it.
+  return blenderGeometry(BLENDER_LION_MESHES.lionfish);
+}
+/** The earlier code-built body (Pass 095), kept for reference. */
+export function lionBodyCoded(): THREE.BufferGeometry {
   const parts = [lionTrunk()],
     v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   // Soft dorsal behind the spines, anal fin and the rounded tail: spotted, ray-lined fans.
