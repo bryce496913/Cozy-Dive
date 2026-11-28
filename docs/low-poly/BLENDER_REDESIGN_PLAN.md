@@ -1,0 +1,64 @@
+# Blender low-poly redesign — style review and pass plan
+
+The official visual style is **faceted low-poly stylized realism**, following the reference
+whale, penguin, dolphin, seal and shark: deliberately faceted geometry, clean colour regions,
+recognizable anatomy, strong silhouettes and natural movement. [LOW_POLY_ART_DIRECTION.md](../LOW_POLY_ART_DIRECTION.md)
+remains the art direction. This page records how it is now implemented: **every model is authored
+in Blender**, one ordered pass at a time.
+
+## Review of existing standards and pipeline: conflicts found
+
+| Where                                            | Conflict with the official style                                                                                                                                                                                                                               | Resolution                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Migration Passes 017–021                         | The creatures were rebuilt in the new style, but as **TypeScript geometry builders** (`src/creatures/lowPoly/`, `src/fish/lowPoly/`). The asset loader intercepts their GLB paths and generates them. The direction now is that models are created in Blender. | Each creature is re-authored in Blender to the **same runtime contract** (root and pivot names, `Body`/`Body_LOD1`, morph names, axis, target size), and the loader reads its GLB (`BLENDER_LARGE_CREATURES`). Generated builders stay as fallbacks until each one's own pass. |
+| Pass 109 (`tools/art/pass109/`)                  | Imported the shipping high-detail GLBs into `.blend` sources. These are editable but are the old stylized-realism models, not the new style. Its small-resident draft failed visual review and was rolled back.                                                | Superseded. New sources live in `tools/art/lowpoly/sources/`, authored from designed sections and outlines with the toolkit below.                                                                                                                                             |
+| `tools/art/v07/standards.json` and `cozy_art.py` | The V0.7 PBR templates require base, normal and ORM texture maps and "hero" texture tiers.                                                                                                                                                                     | Not used for low-poly assets: flat vertex-colour palettes, no image maps (the art direction forbids photographic or noisy maps).                                                                                                                                               |
+| Runtime `AssetValidation`                        | Demanded decoded PBR textures on every GLB `Body` that was not code-generated, so a Blender low-poly GLB was rejected and silently replaced by a fallback. Found in this pass's in-game check.                                                                 | Blender low-poly creatures have their own branch: vertex colours required, no maps, `flatShading` on.                                                                                                                                                                          |
+| Tests from V0.7/V0.8 (Passes 067/092)            | Assert the old dense assets: more than 5,000 triangles, KTX2 textures, a distance level under 20% of the body, a "Pass 092 build" stamp.                                                                                                                       | For the Blender low-poly creatures these are replaced by the low-poly contract in `tests/lowpoly-benchmark.test.ts`. The remaining assets keep their checks until their pass.                                                                                                  |
+| Distance levels                                  | Earlier assets carry a decimated `Body_LOD1`.                                                                                                                                                                                                                  | The art direction requires the silhouette and identity at every distance: a low-poly creature keeps one designed mesh for both levels (it is already light).                                                                                                                   |
+
+## Blender toolkit
+
+`tools/art/lowpoly/lowpoly.py`:
+
+- **`loft`:** one continuous body through designed cross-sections. Each ring is a station where anatomy or a colour boundary changes, with a pointed or capped nose and tail.
+- **`fin`:** closed, tapered fins and flippers from designed outlines, thick at the root and thin at the edge.
+- **`build_object`:** flat-shaded faces, each coloured from the species palette by anatomy, scaled to the target size.
+- **`add_morph`:** shape keys built from each animal's own propulsion, with default weights at rest.
+- **`export`:** the standard GLB settings, without morph normals.
+
+`tools/art/lowpoly/qa_views.py` renders the required three-quarter, side, front and top views.
+
+## Pass plan (the requested list)
+
+| Pass                       | Models                                                                                                                                                                                         | Status        |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| **B1: style benchmarks**   | Humpback whale, emperor penguin, harbour seal, blacktip reef shark                                                                                                                             | **This pass** |
+| B2: sharks                 | Whitetip reef shark (white tips), leopard shark, nurse shark, great hammerhead, scalloped hammerhead, whale shark                                                                              | Planned       |
+| B3: rays, turtle, sunfish  | Spotted eagle ray (spots, wing stroke), reef manta ray (wing stroke), bat ray (wing stroke), green sea turtle (solid head), ocean sunfish                                                      | Planned       |
+| B4: polar and pinnipeds    | California sea lion, Weddell seal, Weddell seal pup, leopard seal, Adélie penguin, killer whale, polar bear                                                                                    | Planned       |
+| B5: fish and anchored life | Firefish (thinner dorsal), seahorse (opaque, eyes), frogfish (closed mouth and body), moray eel, bumphead parrotfish (beak and nose), lionfish (opaque body)                                   | Planned       |
+| B6: small creatures        | Day octopus, Spanish shawl (opaque, fewer cerata), kelp crab and rock crab (opaque, no growths), spiny lobster (opaque, with a dark den opening), sea butterfly, Antarctic krill, giant isopod | Planned       |
+| Later                      | Coral, plants, rocks, props and office, following the art direction's migration order                                                                                                          | Planned       |
+
+Each pass:
+
+- authors its models in Blender;
+- renders the four QA views;
+- checks them in the live game at their intended scale;
+- keeps every identity, sighting, save, collection and behaviour contract;
+- keeps the shared download budget;
+- stops for visual approval.
+
+## B1 results
+
+- Sources: `tools/art/lowpoly/sources/*.blend`. Script: `tools/art/lowpoly/benchmark_creatures.py`.
+- Size: 268 to 340 triangles each, 11 to 24 KB per GLB after compression. The old dense files were 400 KB or more.
+- QA views: [qa-four-views.png](blender-benchmark/qa-four-views.png). In the aquarium as tank miniatures: [in-aquarium.png](blender-benchmark/in-aquarium.png).
+- Propulsion:
+  - the whale's flukes beat up and down;
+  - the penguin rows with its flippers;
+  - the shark and seal sweep side to side.
+- Known limits:
+  - Rendering was checked on SwiftShader only.
+  - The benchmark sits below the art direction's provisional large-creature triangle range (600–2,500). That range is "a starting range, not a cap", and the reference models are similarly light. Adding geometry only where it improves the silhouette is a decision for review.

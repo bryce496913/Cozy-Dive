@@ -146,8 +146,8 @@ describe('V0.8 Pass 092 marine animals', () => {
     'eagle-ray',
     'manta-ray',
     'great-white-shark',
-    'reef-shark',
-    'humpback-whale',
+    // The reef shark and humpback are now the Blender faceted low-poly builds (see
+    // tests/lowpoly-benchmark.test.ts).
   ])('%s is the Pass 092 build', (id) => {
     expect(rootExtras(asset(id)).standards_pass).toBe('092');
   });

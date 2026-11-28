@@ -1,3 +1,4 @@
+import { BLENDER_LARGE_CREATURES } from '../src/creatures/lowPoly/blenderAuthored';
 import { it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -53,7 +54,12 @@ it.each(
     for (const p of mesh.primitives)
       for (const attr of ['POSITION', 'NORMAL', 'TEXCOORD_0'])
         expect(p.attributes[attr]).toBeDefined();
-  expect(row.visualTriangles).toBeGreaterThan(5000);
+  // The faceted low-poly creatures are deliberately light (the official style's large-creature
+  // range, counting Body and its distance level); the earlier detailed assets stay dense.
+  if (BLENDER_LARGE_CREATURES.has(id as never)) {
+    expect(row.visualTriangles).toBeGreaterThan(500);
+    expect(row.visualTriangles).toBeLessThan(5000);
+  } else expect(row.visualTriangles).toBeGreaterThan(5000);
   if (id === 'chromis') {
     expect(row.animations).toContain('SwimPreview');
     expect(
