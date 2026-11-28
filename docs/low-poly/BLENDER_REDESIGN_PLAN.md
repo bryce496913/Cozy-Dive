@@ -193,3 +193,28 @@ Each pass:
   - No console errors.
   - Checked on SwiftShader only.
   - The tank-baby moray and the album card were not opened in the browser.
+
+## B7 results: remaining small creatures, the lobster's antennae and den
+
+- **Script:** `tools/art/lowpoly/small_b7.py`. Source: `sources/small-b7.blend`. Generated data: `src/creatures/lowPoly/blender/smallMeshesB7.ts`, with the same contract as the B2 small creatures.
+- **Creatures:** each keeps its code shape's bounds (largest dimension, footprint centre and resting height), so instancing, tank sizes and resting heights do not change. Every earlier function remains as `…Coded`.
+  - Antarctic sea urchin: a purple test bristling with faceted spines.
+  - Brittle star: a disc with five banded arms.
+  - Sea cucumber: a lumpy body with paler papillae.
+  - Antarctic scallop: a fan-shaped, ribbed upper valve with a scalloped rim over a pale lower valve, hinge "ears" and a row of small blue eyes in the gap ([views](blender-b7/scallop.png), redone after review).
+  - Sea pen: a stalk with paired orange leaves.
+  - Salp: a banded, pale barrel with its orange gut.
+  - Bat star (the kelp sea star): a five-armed star.
+  - Cleaner shrimp: red with a white back stripe, white whips and legs.
+  - Comb jelly: a pale oval with eight comb rows.
+- **The lobster's antennae:** spiny, dark basal segments and long banded whips, in the same pivot frame. The cave's sweep animation is unchanged.
+- **The lobster's den** (from the review list, "a dark den opening"): a faceted rock hood over a black hole running back into the rock, with stones round the mouth. It keeps the same frame (mouth at z 0, floor at y 0) and size (`DEN`).
+- **Superseded check:** the V0.7 Pass 068 "smooth-shaded, not faceted" test now lists these shapes as faceted on purpose, like the B2 ones.
+- **QA:** [part views](blender-b7/qa-views.png) and [as the album draws them](blender-b7/in-album.png).
+  - The album showed all 115 sightings with no console errors.
+  - Checked on SwiftShader only.
+  - The cave and ice scenes were not walked in the browser.
+- **Still code-built:**
+  - the animated octopus, sea spider, ribbon worm, colossal squid and jellyfish;
+  - the coral-like glass sponge, soft coral and feather star;
+  - smaller shapes such as the purple urchin, Christmas tree worms, sea angel, krill swarm instances and encrusting life.

@@ -1,3 +1,5 @@
+import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
+import { BLENDER_SMALL_MESHES_B7 } from '../../creatures/lowPoly/blender/smallMeshesB7';
 import * as THREE from 'three';
 import {
   GELATINOUS_PRESETS,
@@ -242,7 +244,12 @@ function anchorIceGeometry(): THREE.BufferGeometry {
 /** A scallop: a ribbed fan shell (about 8 cm), hinge at the origin, opening towards +z. */
 /** An Antarctic scallop (about 10 cm across), hinge at -z, lying on y 0, slightly agape: two
  * ribbed, fan-shaped valves with ears at the hinge, and a row of tiny blue mantle eyes. */
+/** Pass B7: authored in Blender (tools/art/lowpoly/small_b7.py) in the same bounds and frame. */
 export function scallopGeometry(): THREE.BufferGeometry {
+  return blenderGeometry(BLENDER_SMALL_MESHES_B7.scallop);
+}
+/** The earlier code-built shape, kept for reference. */
+export function scallopGeometryCoded(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [],
     ribs = 18,
     // V0.7 Pass 068: each valve is a ringed polar sheet, so its dome, radial ribs and growth lines
@@ -296,7 +303,12 @@ export function scallopGeometry(): THREE.BufferGeometry {
   return merge(parts);
 }
 /** A sea urchin: a dark red test bristling with spines (about 7 cm across). */
+/** Pass B7: authored in Blender (tools/art/lowpoly/small_b7.py) in the same bounds and frame. */
 export function urchinGeometry(): THREE.BufferGeometry {
+  return blenderGeometry(BLENDER_SMALL_MESHES_B7.urchin);
+}
+/** The earlier code-built shape, kept for reference. */
+export function urchinGeometryCoded(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [],
     test = new THREE.SphereGeometry(0.035, 12, 8);
   test.scale(1, 0.7, 1);
@@ -328,7 +340,12 @@ export function urchinGeometry(): THREE.BufferGeometry {
 /** A brittle star: a small disc and five long, wavy, banded arms (about 25 cm across).
  * V0.7 Pass 068: a soft pentagonal dome and five continuous, tapering, slightly flattened arms
  * (one surface each, banded by position) instead of chains of cylinders. */
+/** Pass B7: authored in Blender (tools/art/lowpoly/small_b7.py) in the same bounds and frame. */
 export function brittleStarGeometry(): THREE.BufferGeometry {
+  return blenderGeometry(BLENDER_SMALL_MESHES_B7.brittleStar);
+}
+/** The earlier code-built shape, kept for reference. */
+export function brittleStarGeometryCoded(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [],
     disc = new THREE.SphereGeometry(1, 25, 8, 0, Math.PI * 2, 0, Math.PI / 2),
     dp = disc.getAttribute('position');
@@ -405,7 +422,12 @@ function latheBody(
 /** A sea cucumber (about 25 cm long) along x, its mouth at +x: a soft, tapering, warty body,
  * a flat sole of tube feet, rows of pointed papillae along the back, and a crown of branched
  * feeding tentacles. */
+/** Pass B7: authored in Blender (tools/art/lowpoly/small_b7.py) in the same bounds and frame. */
 export function cucumberGeometry(): THREE.BufferGeometry {
+  return blenderGeometry(BLENDER_SMALL_MESHES_B7.seaCucumber);
+}
+/** The earlier code-built shape, kept for reference. */
+export function cucumberGeometryCoded(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [],
     radius = (u: number) =>
       0.042 *
@@ -482,7 +504,12 @@ export function cucumberGeometry(): THREE.BufferGeometry {
 /** A sea pen: a stalk with a feathery plume of leaves (unit height), base at y 0.
  * V0.7 Pass 068: the leaves are curved, flattened, tapering blades sweeping up from the rachis,
  * each fringed with polyps, instead of flat boxes. */
+/** Pass B7: authored in Blender (tools/art/lowpoly/small_b7.py) in the same bounds and frame. */
 export function seaPenGeometry(): THREE.BufferGeometry {
+  return blenderGeometry(BLENDER_SMALL_MESHES_B7.seaPen);
+}
+/** The earlier code-built shape, kept for reference. */
+export function seaPenGeometryCoded(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   parts.push(
     coloured(
@@ -621,7 +648,12 @@ export function isopodGeometryCoded(): THREE.BufferGeometry {
 /** A salp: a clear barrel (about 12 cm long) along x, with muscle bands and a dark gut. */
 /** A salp (about 12 cm long) along x: a clear, open-ended barrel ringed by raised muscle bands,
  * a dark gut nucleus and a pale gill bar inside. */
+/** Pass B7: authored in Blender (tools/art/lowpoly/small_b7.py) in the same bounds and frame. */
 export function salpGeometry(): THREE.BufferGeometry {
+  return blenderGeometry(BLENDER_SMALL_MESHES_B7.salp);
+}
+/** The earlier code-built shape, kept for reference. */
+export function salpGeometryCoded(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [],
     bands = 7,
     radius = (u: number) =>
