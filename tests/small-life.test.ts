@@ -66,6 +66,15 @@ const FACETED = new Set([
   'krill',
   'isopod',
   'spanish shawl',
+  // Pass B7: the Blender faceted low-poly small creatures (the official style is faceted).
+  'comb jelly',
+  'scallop',
+  'ice urchin',
+  'brittle star',
+  'sea cucumber',
+  'sea pen',
+  'salp',
+  'bat star',
 ]);
 const SMALL: [string, () => THREE.BufferGeometry][] = [
   ['cave crab', crabBody],

@@ -1,3 +1,5 @@
+import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
+import { BLENDER_SMALL_MESHES_B7 } from '../../creatures/lowPoly/blender/smallMeshesB7';
 import { benthicGait } from './BenthicGait';
 import * as THREE from 'three';
 import { organicTube, smoothed } from '../shared/organicGeometry';
@@ -189,7 +191,12 @@ export function articulated(
  * spiny, articulated basal segments, then a long annulated whip (a continuous surface ringed every
  * centimetre, banded in groups), and a short pair of feelers.
  */
+/** Pass B7: authored in Blender (tools/art/lowpoly/small_b7.py) in the same bounds and frame. */
 export function lobsterAntennae(): THREE.BufferGeometry {
+  return blenderGeometry(BLENDER_SMALL_MESHES_B7.lobsterAntennae);
+}
+/** The earlier code-built shape, kept for reference. */
+export function lobsterAntennaeCoded(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
     const base = [
@@ -288,7 +295,12 @@ function twoSided(
  * arching over a dark hole that runs back `DEN.deep` m into the rock, closed by darkness, with
  * stones heaped round the mouth.
  */
+/** Pass B7: authored in Blender (tools/art/lowpoly/small_b7.py) in the same bounds and frame. */
 export function lobsterDen(): THREE.BufferGeometry {
+  return blenderGeometry(BLENDER_SMALL_MESHES_B7.lobsterDen);
+}
+/** The earlier code-built shape, kept for reference. */
+export function lobsterDenCoded(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [],
     { half, high, deep } = DEN,
     arc = 10,

@@ -1,3 +1,4 @@
+import { BLENDER_SMALL_MESHES_B7 } from '../../creatures/lowPoly/blender/smallMeshesB7';
 import { CREATURE_LOOKS } from '../../config/creatureLooks';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -65,7 +66,12 @@ export const LION_RAYS = LION.rays;
  * body (carapace with a pointed rostrum, six tail segments curving down to a fanned tail), red
  * flanks with the white stripe down its back, stalked black eyes, three pairs of long white
  * antennae, and five pairs of jointed legs, the front two ending in little claws. */
+/** Pass B7: authored in Blender (tools/art/lowpoly/small_b7.py) in the same bounds and frame. */
 export function shrimpGeometry(): THREE.BufferGeometry {
+  return blenderGeometry(BLENDER_SMALL_MESHES_B7.shrimp);
+}
+/** The earlier code-built shape, kept for reference. */
+export function shrimpGeometryCoded(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [],
     v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z),
     red: [number, number, number] = [0.85, 0.12, 0.1],

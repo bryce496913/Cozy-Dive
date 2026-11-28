@@ -1,3 +1,5 @@
+import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
+import { BLENDER_SMALL_MESHES_B7 } from '../../creatures/lowPoly/blender/smallMeshesB7';
 import * as THREE from 'three';
 import { organicTube, smoothed } from '../shared/organicGeometry';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -181,7 +183,12 @@ export function seaButterflyShapeCoded(): THREE.BufferGeometry {
 }
 
 /** A comb jelly, about 5 cm tall. */
+/** Pass B7: authored in Blender (tools/art/lowpoly/small_b7.py) in the same bounds and frame. */
 export function combJellyShape(): THREE.BufferGeometry {
+  return blenderGeometry(BLENDER_SMALL_MESHES_B7.combJelly);
+}
+/** The earlier code-built shape, kept for reference. */
+export function combJellyShapeCoded(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   // The body: a clear oval, slightly lobed.
   const body = new THREE.SphereGeometry(0.025, 18, 14),
