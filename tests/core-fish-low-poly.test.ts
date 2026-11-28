@@ -179,6 +179,7 @@ describe('Pass 017 canonical core fish', () => {
 
 import {
   ANCHORED_FISH_PARTS,
+  MORAY_ASSET_PARTS,
   anchoredFishGeometry,
   rebuildAnchoredFish,
 } from '../src/fish/lowPoly/anchored';
@@ -196,12 +197,17 @@ describe('original anchored fish migration', () => {
       g.dispose();
     },
   );
-  it('replaces only fish parts while preserving shared moray resources and all rig names', () => {
+  // Pass B6b: the moray nodes are replaced with the Blender moray too; the anemone keeps its own.
+  it('replaces the fish and moray parts while preserving the shared anemone resources and all rig names', () => {
     const scene = new THREE.Group(),
       geometry = new THREE.BoxGeometry(),
       texture = new THREE.DataTexture(new Uint8Array(4), 1, 1),
       material = new THREE.MeshStandardMaterial({ map: texture });
-    for (const name of [...ANCHORED_FISH_PARTS, 'MorayBody', 'AnemoneTissue']) {
+    for (const name of [
+      ...ANCHORED_FISH_PARTS,
+      ...MORAY_ASSET_PARTS,
+      'AnemoneTissue',
+    ]) {
       const m = new THREE.Mesh(geometry, material);
       m.name = name;
       scene.add(m);
@@ -217,11 +223,11 @@ describe('original anchored fish migration', () => {
       td = vi.spyOn(texture, 'dispose');
     const asset = { scene, scenes: [scene], animations: [] };
     rebuildAnchoredFish(asset);
-    expect(mesh(scene, 'MorayBody').geometry).toBe(geometry);
+    expect(mesh(scene, 'AnemoneTissue').geometry).toBe(geometry);
     expect(gd).not.toHaveBeenCalled();
     expect(md).not.toHaveBeenCalled();
     expect(td).not.toHaveBeenCalled();
-    for (const name of ANCHORED_FISH_PARTS) {
+    for (const name of [...ANCHORED_FISH_PARTS, ...MORAY_ASSET_PARTS]) {
       const part = mesh(scene, name);
       expect(part.geometry).not.toBe(geometry);
       expect((part.material as THREE.MeshStandardMaterial).map).toBeNull();

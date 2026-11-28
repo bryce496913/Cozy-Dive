@@ -8,6 +8,9 @@ import {
   anchoredFishGeometryCoded,
 } from '../src/fish/lowPoly/anchored';
 import { lionBody, lionProfile } from '../src/environment/cave/CaveVisitors';
+import { morayTubeGeometry } from '../src/creatures/Moray';
+import { morayHeadParts } from '../src/creatures/MorayHead';
+import { BLENDER_MORAY_MESHES } from '../src/fish/lowPoly/blender/fishMeshes';
 
 /**
  * Pass B6: firefish, bumphead parrotfish, seahorse, frogfish and the cave lionfish are authored in
@@ -159,5 +162,40 @@ describe('Pass B6 Blender lionfish', () => {
       g.getAttribute('position').count,
     );
     g.dispose();
+  });
+});
+
+describe('Pass B6b Blender moray', () => {
+  it('builds the body in tube space: cross-section in x/y, morayT along z, flat-coloured facets', () => {
+    const g = morayTubeGeometry(BLENDER_MORAY_MESHES.morayTube),
+      b = box(g),
+      t = g.getAttribute('morayT');
+    expect(b.min.z).toBeCloseTo(0, 2);
+    expect(b.max.z).toBeCloseTo(1, 2);
+    // The thickest ring matches the code tube's radius (0.169 m at the head end).
+    expect(b.max.x).toBeGreaterThan(0.15);
+    expect(b.max.x).toBeLessThan(0.18);
+    for (let i = 0; i < t.count; i++)
+      expect(t.getX(i)).toBeCloseTo(g.getAttribute('position').getZ(i), 5);
+    expect(colours(g)).toBeGreaterThanOrEqual(3);
+    expect(colours(g)).toBeLessThanOrEqual(8);
+    g.dispose();
+  });
+
+  it('gives the head and jaw faceted skins, eyes and teeth in a light mesh', () => {
+    const parts = morayHeadParts(),
+      all = [parts.headSkin, ...parts.head, parts.jawSkin, ...parts.jaw];
+    const triangles = all.reduce(
+      (n, g) => n + g.getAttribute('position').count / 3,
+      0,
+    );
+    expect(triangles).toBeGreaterThan(300);
+    expect(triangles).toBeLessThan(2000);
+    // Eyes, teeth, nostrils and gills are their own colours on the detail mesh.
+    expect(colours(parts.head[0])).toBeGreaterThanOrEqual(4);
+    // The snout reaches the head frame's tip; the jaw sits behind its hinge.
+    expect(box(parts.headSkin).max.z).toBeGreaterThan(0.33);
+    expect(box(parts.jawSkin).min.z).toBeGreaterThan(-0.12 + 0.07 - 0.01);
+    all.forEach((g) => g.dispose());
   });
 });

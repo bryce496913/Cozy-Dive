@@ -7,28 +7,26 @@ import type { CreatureAnchor } from './CreatureAnchor';
 import type { ConvexCollider } from '../player/collision';
 import { findMorayDen, type MorayDen } from './MorayDen';
 import { MORAY_JAW_HINGE, morayHeadParts } from './MorayHead';
+import { blenderGeometry } from './lowPoly/blender/blenderGeometry';
+import type { BlenderMesh } from './lowPoly/blender/smallMeshes';
+import { BLENDER_MORAY_MESHES } from '../fish/lowPoly/blender/fishMeshes';
 import type { FishHabitat } from '../fish/FishHabitat';
 import { safeFishPosition } from '../fish/FishHabitat';
 import type { PlayerPresence } from '../fish/FishDiverReaction';
 
-function mottled(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  const p = g.attributes.position,
-    c = new Float32Array(p.count * 3),
-    color = new THREE.Color();
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      y = p.getY(i),
-      z = p.getZ(i);
-    const patch =
-      Math.sin(z * 79 + Math.sin(x * 48 + y * 31) * 2) *
-      Math.cos(x * 41 - y * 37 + z * 23);
-    color.setHex(patch > 0.2 ? 0x454a46 : patch > -0.05 ? 0x8e8f7b : 0xcec8aa);
-    color.toArray(c, i * 3);
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+/**
+ * A Blender moray part in tube space (Pass B6b), with the shader's attributes: `morayT` is its
+ * position along the body (z), and no procedural skin mask.
+ */
+export function morayTubeGeometry(mesh: BlenderMesh): THREE.BufferGeometry {
+  const g = blenderGeometry(mesh),
+    p = g.getAttribute('position'),
+    t = new Float32Array(p.count);
+  for (let i = 0; i < p.count; i++) t[i] = Math.min(1, Math.max(0, p.getZ(i)));
+  g.setAttribute('morayT', new THREE.BufferAttribute(t, 1));
   g.setAttribute(
     'moraySkinMask',
-    new THREE.BufferAttribute(new Float32Array(p.count).fill(1), 1),
+    new THREE.BufferAttribute(new Float32Array(p.count), 1),
   );
   return g;
 }
@@ -44,42 +42,6 @@ function mergeOwned(gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
   });
   return out;
 }
-/** Small procedural skin field keeps pale/dark mottling crisp without a texture or CPU deformation. */
-function skinShader(
-  shader: { vertexShader: string; fragmentShader: string },
-  body: boolean,
-): void {
-  shader.vertexShader = shader.vertexShader
-    .replace(
-      '#include <common>',
-      `#include <common>
-varying vec3 vMoraySkin;
-varying float vMorayMask;
-attribute float moraySkinMask;`,
-    )
-    .replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>
-vMoraySkin=vec3(position.xy,${body ? 'morayT*2.6' : 'position.z'});vMorayMask=${body ? '1.' : 'moraySkinMask'};`,
-    );
-  shader.fragmentShader = shader.fragmentShader
-    .replace(
-      '#include <common>',
-      `#include <common>
-varying vec3 vMoraySkin;
-varying float vMorayMask;`,
-    )
-    .replace(
-      '#include <color_fragment>',
-      `#include <color_fragment>
-    float mottling=sin(vMoraySkin.x*65.+2.*sin(vMoraySkin.z*39.+vMoraySkin.y*27.))*cos(vMoraySkin.z*55.+sin(vMoraySkin.y*65.));
-    float mark=smoothstep(.08,.25,mottling);
-    vec3 skin=mix(vec3(.60,.57,.43),vec3(.055,.07,.055),mark);
-    diffuseColor.rgb=mix(diffuseColor.rgb,skin,vMorayMask);`,
-    );
-}
-/** GPU-deformed tapered body + a tiny head/jaw rig. Soft retreat replaces an oversized hiding-site collider. */
-/** A den at a given mouth (no supporting reef rock). */
 function givenDen(mouth: Vec3, axis: Vec3): MorayDen {
   const m = new THREE.Vector3(mouth.x, mouth.y, mouth.z),
     a = new THREE.Vector3(axis.x, 0, axis.z).normalize(),
@@ -116,10 +78,12 @@ export class Moray {
     vertexColors: true,
     roughness: 0.78,
     side: THREE.DoubleSide,
+    flatShading: true,
   });
   readonly headMaterial = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.78,
+    flatShading: true,
   });
   readonly extensionUniform = { value: 0 };
   readonly phaseUniform = { value: 0 };
@@ -195,71 +159,11 @@ export class Moray {
       homeRadius: 2.8,
       habitatKind: 'sheltered-crevice',
     };
-    const p: number[] = [],
-      n: number[] = [],
-      t: number[] = [],
-      ix: number[] = [];
-    const rows = 44,
-      columns = 14;
-    for (let i = 0; i <= rows; i++)
-      for (let j = 0; j <= columns; j++) {
-        const u = i / rows,
-          a = (j / columns) * Math.PI * 2,
-          r = 0.009 + 0.16 * Math.sin(u * Math.PI * 0.5) ** 0.75;
-        p.push(Math.cos(a) * r, Math.sin(a) * r * 0.85, u);
-        n.push(Math.cos(a), Math.sin(a), 0);
-        t.push(u);
-      }
-    for (let i = 0; i < rows; i++)
-      for (let j = 0; j < columns; j++) {
-        const a = i * (columns + 1) + j,
-          b = a + columns + 1;
-        ix.push(a, a + 1, b, a + 1, b + 1, b);
-      }
-    // Close both ends of the animated tube. The old open rings were visible through the mouth and
-    // at full extension, making an otherwise opaque eel appear hollow.
-    const firstCap = p.length / 3;
-    p.push(0, 0, 0);
-    n.push(0, 0, -1);
-    t.push(0);
-    const lastCap = p.length / 3;
-    p.push(0, 0, 1);
-    n.push(0, 0, 1);
-    t.push(1);
-    for (let j = 0; j < columns; j++) {
-      ix.push(firstCap, j + 1, j);
-      const a = rows * (columns + 1) + j;
-      ix.push(lastCap, a, a + 1);
-    }
-    const body = new THREE.BufferGeometry();
-    body.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-    body.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
-    body.setAttribute('morayT', new THREE.Float32BufferAttribute(t, 1));
-    body.setIndex(ix);
-    mottled(body);
-    const finP: number[] = [],
-      finT: number[] = [],
-      finN: number[] = [],
-      finI: number[] = [];
-    for (let i = 0; i <= rows; i++) {
-      const u = i / rows,
-        r = 0.009 + 0.16 * Math.sin(u * Math.PI * 0.5) ** 0.75;
-      for (const edge of [0, 1]) {
-        finP.push(0, r * 0.82 + edge * 0.085 * Math.sin(Math.PI * u), u);
-        finT.push(u);
-        finN.push(1, 0, 0);
-      }
-      if (i < rows) {
-        const a = i * 2;
-        finI.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-      }
-    }
-    const fin = new THREE.BufferGeometry();
-    fin.setAttribute('position', new THREE.Float32BufferAttribute(finP, 3));
-    fin.setAttribute('normal', new THREE.Float32BufferAttribute(finN, 3));
-    fin.setAttribute('morayT', new THREE.Float32BufferAttribute(finT, 1));
-    fin.setIndex(finI);
-    mottled(fin);
+    // Pass B6b: the body tube and dorsal fin are authored in Blender (tools/art/lowpoly/
+    // fish_anchored.py) in the tube's own space: the cross-section in x/y and z the position along
+    // the body, which the vertex shader bends along the moray's path (morayT).
+    const body = morayTubeGeometry(BLENDER_MORAY_MESHES.morayTube),
+      fin = morayTubeGeometry(BLENDER_MORAY_MESHES.morayDorsal);
     this.geometry = mergeOwned([body, fin]);
     this.geometry.boundingBox = new THREE.Box3(
       new THREE.Vector3(-0.4, -0.4, -1.9),
@@ -287,14 +191,9 @@ export class Moray {
         transformed=morayCenter(morayT)+ms*position.x+mu*position.y;`,
         );
     };
-    const deform = this.material.onBeforeCompile;
-    this.material.onBeforeCompile = (shader, renderer) => {
-      deform.call(this.material, shader, renderer);
-      skinShader(shader, true);
-    };
-    this.headMaterial.onBeforeCompile = (shader) => skinShader(shader, false);
-    this.headMaterial.customProgramCacheKey = () => 'moray-head-mottle-v2';
-    this.material.customProgramCacheKey = () => 'moray-unfold-v2';
+    // The faceted skin is its colour blocks (no procedural mottle); flat shading keeps every facet
+    // crisp as the tube bends.
+    this.material.customProgramCacheKey = () => 'moray-unfold-v3';
     this.root.add(new THREE.Mesh(this.geometry, this.material));
     // Pass 019 hotfix: a sculpted moray head (snout, brow, eyes, nostrils, teeth, hinged jaw).
     // Skin surfaces are separate meshes so the authored body skin can be applied to them.

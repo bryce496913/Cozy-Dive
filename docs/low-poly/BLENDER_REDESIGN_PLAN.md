@@ -31,15 +31,15 @@ in Blender**, one ordered pass at a time.
 
 ## Pass plan (the requested list)
 
-| Pass                         | Models                                                                                                                                                       | Status                     |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
-| B1: style benchmarks         | Humpback whale, emperor penguin, harbour seal, blacktip reef shark                                                                                           | Done                       |
-| B2: small and rare creatures | The rare libraries, Spanish shawl (opaque, fewer cerata), crabs, spiny lobster, sea butterfly, Antarctic krill, giant isopod                                 | Done                       |
-| B3: polar animals and rays   | Weddell seal, Weddell seal pup, Adélie penguin, polar bear, spotted eagle ray (spots), reef manta ray, bat ray, each ray with a wing stroke                  | Done                       |
-| B4: sharks                   | Whitetip reef shark (white tips), leopard shark, nurse shark, great hammerhead, scalloped hammerhead, whale shark                                            | Done                       |
-| B5: other large animals      | Green sea turtle (solid head), ocean sunfish, California sea lion, leopard seal, killer whale                                                                | Done                       |
-| B6: fish and anchored life   | Firefish (thinner dorsal), seahorse (opaque, eyes), frogfish (closed mouth and body), moray eel, bumphead parrotfish (beak and nose), lionfish (opaque body) | **This pass** (moray: B6b) |
-| Later                        | Spiny lobster den and antennae, the remaining code-built small shapes, then coral, plants, rocks, props and office                                           | Planned                    |
+| Pass                         | Models                                                                                                                                                       | Status              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
+| B1: style benchmarks         | Humpback whale, emperor penguin, harbour seal, blacktip reef shark                                                                                           | Done                |
+| B2: small and rare creatures | The rare libraries, Spanish shawl (opaque, fewer cerata), crabs, spiny lobster, sea butterfly, Antarctic krill, giant isopod                                 | Done                |
+| B3: polar animals and rays   | Weddell seal, Weddell seal pup, Adélie penguin, polar bear, spotted eagle ray (spots), reef manta ray, bat ray, each ray with a wing stroke                  | Done                |
+| B4: sharks                   | Whitetip reef shark (white tips), leopard shark, nurse shark, great hammerhead, scalloped hammerhead, whale shark                                            | Done                |
+| B5: other large animals      | Green sea turtle (solid head), ocean sunfish, California sea lion, leopard seal, killer whale                                                                | Done                |
+| B6: fish and anchored life   | Firefish (thinner dorsal), seahorse (opaque, eyes), frogfish (closed mouth and body), moray eel, bumphead parrotfish (beak and nose), lionfish (opaque body) | Done (moray in B6b) |
+| Later                        | Spiny lobster den and antennae, the remaining code-built small shapes, then coral, plants, rocks, props and office                                           | Planned             |
 
 Each pass:
 
@@ -172,3 +172,25 @@ Each pass:
   - Checked on SwiftShader only.
   - The parrotfish and the cave lionfish were checked by unit tests and the QA views, not walked to in the browser.
 - **Not in this pass: the moray eel (B6b).** Its body is a tube deformed along its path in the vertex shader, and its head and jaw carry the authored body skin. Re-authoring it needs that shader contract kept, so it gets its own pass.
+
+## B6b results: moray eel
+
+- **Source:** `tools/art/lowpoly/fish_anchored.py`; the moray meshes are in `fishMeshes.ts` as `BLENDER_MORAY_MESHES`.
+- **Body:** a faceted 8-sided tube and dorsal fin, authored in the tube's own space (the cross-section in x/y, z the position along the body). The vertex shader still bends it along the moray's path through `morayT`, so the den, emergence and retreat behaviour and its safety checks are unchanged.
+- **Head and jaw:** authored in the same head and hinge frames, with:
+  - faceted skin;
+  - snowflake blotches as clean colour blocks, cream with dark and ochre patches;
+  - ringed eyes, nostril tubes, gill openings, a dark palate and teeth.
+- **Shading:** the procedural shader mottle, which drew noise over the colours, is removed. Both moray materials are flat-shaded.
+- **One moray everywhere:** the moray nodes of `anchored-life.glb` (`MorayBody`, `MorayDorsal`, `MorayHead`, `MorayJaw`) are replaced at load time with the same Blender meshes, the way the seahorse and frogfish parts are. So these all match:
+  - the aquarium's deforming body;
+  - the tank-baby moray;
+  - the album card.
+
+  The head and jaw keep each node's place and extent, and the old texture is no longer applied to the head.
+
+- **Size:** about 1,070 triangles in all. The old library body alone was 15,500.
+- **QA:** [part views](blender-b6b/qa-four-views.png) and [in its den in the aquarium](blender-b6b/in-aquarium.png).
+  - No console errors.
+  - Checked on SwiftShader only.
+  - The tank-baby moray and the album card were not opened in the browser.
