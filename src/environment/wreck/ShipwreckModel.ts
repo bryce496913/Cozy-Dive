@@ -1,3 +1,4 @@
+import { facetTerrain } from '../shared/TerrainFacets';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
@@ -1334,12 +1335,14 @@ export class ShipwreckModel {
         // V0.7 Pass 076: corroded, growth-covered steel behaves as a dielectric; metalness with no
         // environment map only darkened it into a slab.
         metalness: 0.05,
+        flatShading: true,
         side: THREE.DoubleSide,
       }),
       steel = new THREE.MeshStandardMaterial({
         vertexColors: true,
         roughness: 0.86,
         metalness: 0.06,
+        flatShading: true,
       }),
       // V0.8 Pass 087 (consistency audit: the colonies' reef-bright instance colours read as
       // stickers in the wreck's murk): a grey-green veil of silt over every colony, so they keep
@@ -1350,6 +1353,7 @@ export class ShipwreckModel {
           vertexColors: true,
           color: 0xa9b5a8,
           roughness,
+          flatShading: true,
           side: THREE.DoubleSide,
         }),
       surfaces: Record<GrowthSurface, THREE.MeshStandardMaterial> = {
@@ -1362,6 +1366,8 @@ export class ShipwreckModel {
       };
     this.materials.push(shell, steel, ...Object.values(surfaces));
     const add = (g: THREE.BufferGeometry, m: THREE.Material, name: string) => {
+      // Pass 025: faceted steel in colour blocks.
+      g = facetTerrain(g);
       this.geometries.push(g);
       const mesh = new THREE.Mesh(g, m);
       mesh.name = name;

@@ -3,6 +3,7 @@
 All code-generated terrain is now drawn as faceted low-poly: flat facets in clean colour blocks. The shapes are unchanged, so every collider, anchor and passage stays exactly where it was.
 
 ## What changed
+
 - `src/environment/shared/TerrainFacets.ts`:
   - `facetTerrain()` un-indexes a terrain geometry, gives each triangle the mean of its vertex colours stepped to 14 levels, and computes flat normals.
   - `facetMaterial()` removes the photographic maps and turns on flat shading.
@@ -16,10 +17,12 @@ All code-generated terrain is now drawn as faceted low-poly: flat facets in clea
 - Aquarium fallback sand, outer tunnel, cliff and wall, and the crevice rock: flat-shaded.
 
 ## Tests
+
 - The Pass 080/081 tests that required normal and roughness maps now require faceted, map-free surfaces.
 - New tests cover `facetTerrain`: bounds are preserved, normals are flat per facet, and colours are blocked.
 
 ## Validation
+
 - Typecheck, ESLint and the build pass.
 - Tests: 1525 passed, 4 failed. The 4 failures are the same ones already failing on main.
 - Browser check (SwiftShader only): aquarium views render the faceted sand and rocks with no console errors.
@@ -27,5 +30,6 @@ All code-generated terrain is now drawn as faceted low-poly: flat facets in clea
 - No real-GPU or MacBook performance has been measured.
 
 ## Known limitations
+
 - The terrain is still the original dense grids (for example 120×140 cells), so the facets are small. Coarser, designed grids would be a follow-up, and would have to keep the colliders and seabed functions in step.
 - Un-indexing roughly triples the vertex count of the terrain meshes.

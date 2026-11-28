@@ -96,65 +96,16 @@
   {
     "id": "reef-props",
     "file": "assets/models/ornaments/reef-props.glb",
-    "sha256": "f724162e7c4b128ec764132cc9e5fb6d5f06869bc4bc54eb703a6813e795f49e",
+    "sha256": "8e96a83a9d916b1947a86cf1218518f519b551e1620a055fa9cc75e9fdbe9036",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 1264560,
+    "bytes": 476668,
     "visualPrimitives": 25,
-    "visualTriangles": 107900,
+    "visualTriangles": 30922,
     "collisionTriangles": 10718,
     "materials": 9,
-    "images": [
-      {
-        "name": "wood-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 189429
-      },
-      {
-        "name": "wood-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 38413
-      },
-      {
-        "name": "wood-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 23167
-      },
-      {
-        "name": "stone-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 275329
-      },
-      {
-        "name": "stone-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 23728
-      },
-      {
-        "name": "stone-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 12584
-      }
-    ],
+    "images": [],
     "geometryAccessorBytes": 0,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
