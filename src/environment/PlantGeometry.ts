@@ -24,13 +24,18 @@ export function createPlantGeometry(
     }
     g.deleteAttribute('uv');
     const p = g.attributes.position,
+      // Pass 022: library coral keeps its authored colour blocks; plants take the species tint.
+      authored =
+        species.category === 'coral' ? g.getAttribute('color') : undefined,
       colors: number[] = [],
       motion: number[] = [];
     for (let i = 0; i < p.count; i++) {
       if (species.category === 'coral' && p.getY(i) < 0) p.setY(i, 0);
       const t = Math.max(0, Math.min(1, p.getY(i))),
         shade = 0.8 + t * 0.18 + Math.sin(phase) * 0.025;
-      colors.push(tint.r * shade, tint.g * shade, tint.b * shade);
+      if (authored)
+        colors.push(authored.getX(i), authored.getY(i), authored.getZ(i));
+      else colors.push(tint.r * shade, tint.g * shade, tint.b * shade);
       motion.push(
         t * t * species.sway,
         phase,

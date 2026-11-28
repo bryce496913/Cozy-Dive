@@ -50,7 +50,8 @@ describe('procedural plant templates', () => {
           expect(Number.isFinite(p.getX(i) + p.getY(i) + p.getZ(i))).toBe(true);
           expect(Math.hypot(n.getX(i), n.getY(i), n.getZ(i))).toBeCloseTo(1, 4);
           maxY = Math.max(maxY, p.getY(i));
-          if (m.getX(i) === 0) bases++;
+          // An anchored base: no sway (library coral's faceted base spans its lowest band).
+          if (m.getX(i) <= species.sway * 0.01) bases++;
           if (m.getX(i) > species.sway * 0.25) tips++;
           expect(Math.hypot(p.getX(i), p.getZ(i))).toBeLessThan(
             species.reach + species.width * 0.5 + 0.1,

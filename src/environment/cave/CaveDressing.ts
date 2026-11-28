@@ -1,3 +1,5 @@
+import { CORAL_MESHES } from '../shared/coralMeshes';
+import { compactGeometry } from '../shared/CoralLibrary';
 import { HabitatSurface } from '../shared/HabitatSurface';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -183,44 +185,16 @@ export function hangingGeometry(kind = 0): THREE.BufferGeometry {
   return g;
 }
 /** A cluster of sun-coral cups: short orange tubes, each crowned with a ring of yellow polyp tips. */
-export function coralClusterGeometry(seed: number): {
+export function coralClusterGeometry(): {
   cups: THREE.BufferGeometry;
   polyps: THREE.BufferGeometry;
 } {
-  const rand = random(seed),
-    cups: THREE.BufferGeometry[] = [],
-    polyps: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 9; i++) {
-    const a = rand() * Math.PI * 2,
-      r = Math.sqrt(rand()) * 0.13,
-      h = 0.04 + rand() * 0.05,
-      w = 0.018 + rand() * 0.012,
-      x = Math.cos(a) * r,
-      z = Math.sin(a) * r;
-    const cup = new THREE.CylinderGeometry(w, w * 0.8, h, 8, 1, true);
-    cup.translate(x, h / 2, z);
-    cups.push(only(cup.toNonIndexed(), ['position', 'normal']));
-    cup.dispose();
-    for (let k = 0; k < 8; k++) {
-      const b = (k / 8) * Math.PI * 2,
-        t = new THREE.ConeGeometry(0.005, 0.028, 3);
-      t.translate(0, 0.014, 0);
-      t.rotateZ(0.6);
-      t.rotateY(-b);
-      t.translate(x + Math.cos(b) * w * 0.8, h, z + Math.sin(b) * w * 0.8);
-      polyps.push(only(t.toNonIndexed(), ['position', 'normal']));
-      t.dispose();
-    }
-  }
-  const out = {
-    cups: mergeGeometries(cups, false)!,
-    polyps: mergeGeometries(polyps, false)!,
+  // Pass 022: authored in Blender with the coral library (tools/art/lowpoly/coral_library.py):
+  // closed, flared faceted cups with dark mouths, and their tentacle crowns as a separate mesh.
+  return {
+    cups: compactGeometry(CORAL_MESHES.sunCoralCups),
+    polyps: compactGeometry(CORAL_MESHES.sunCoralPolyps),
   };
-  cups.forEach((g) => g.dispose());
-  polyps.forEach((g) => g.dispose());
-  out.cups.computeVertexNormals();
-  out.polyps.computeVertexNormals();
-  return out;
 }
 
 export class CaveDressing {
@@ -355,11 +329,12 @@ export class CaveDressing {
     stalagmites.instanceMatrix.needsUpdate = true;
 
     // Sun-coral clusters: on the lower walls and the shaded sides of the boulders.
-    const { cups, polyps } = coralClusterGeometry(35061);
+    const { cups, polyps } = coralClusterGeometry();
     const cupMaterial = this.own(
       new THREE.MeshStandardMaterial({
         name: 'Sun coral cups',
-        color: 0xe0661c,
+        vertexColors: true,
+        flatShading: true,
         emissive: 0x3a1204,
         roughness: 0.6,
       }),
@@ -367,7 +342,8 @@ export class CaveDressing {
     this.polypMaterial = this.own(
       new THREE.MeshStandardMaterial({
         name: 'Sun coral polyps',
-        color: 0xffc23a,
+        vertexColors: true,
+        flatShading: true,
         emissive: 0x5a3a06,
         roughness: 0.5,
       }),

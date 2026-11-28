@@ -73,8 +73,8 @@ describe('V0.7 Pass 069 reef library corals', () => {
 });
 
 describe('V0.7 Pass 069 code-built growth', () => {
+  // The ice soft coral is now the shared faceted coral library (Pass 022), checked below.
   const growth: [string, () => THREE.BufferGeometry][] = [
-    ['ice soft coral', softCoralGeometry],
     ['glass sponge', spongeGeometry],
     ['wreck soft coral', () => softCoral()],
     ['barrel sponge', barrelSponge],
@@ -82,6 +82,23 @@ describe('V0.7 Pass 069 code-built growth', () => {
     ['cave tubes', tubeClusterGeometry],
     ['sea squirts', squirtClusterGeometry],
   ];
+  it('ice soft coral is the faceted library colony: non-indexed, flat facets, finite', () => {
+    const g = softCoralGeometry(),
+      p = g.getAttribute('position'),
+      n = g.getAttribute('normal');
+    expect(g.index).toBeNull();
+    expect(Array.from(p.array as Float32Array).every(Number.isFinite)).toBe(
+      true,
+    );
+    // Every triangle's three corners share its face normal.
+    for (let i = 0; i < n.count; i += 3)
+      expect(
+        n.getX(i) * n.getX(i + 1) +
+          n.getY(i) * n.getY(i + 1) +
+          n.getZ(i) * n.getZ(i + 1),
+      ).toBeGreaterThan(0.9999);
+    g.dispose();
+  });
   it.each(growth)(
     '%s is non-indexed with smooth normals and finite positions',
     (_n, build) => {
