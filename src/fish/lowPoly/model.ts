@@ -1,3 +1,5 @@
+import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
+import { BLENDER_CORE_FISH_MESHES } from './blender/fishMeshes';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
@@ -175,10 +177,31 @@ function join(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return result;
 }
 /** One continuous body + tail deformation envelope. Construction only; never rebuild per frame. */
-export function coreFishGeometry(id: SpeciesId): THREE.BufferGeometry {
-  const d: FishDesign = CORE_FISH[id],
-    h = d.depth / 2,
-    w = d.width / 2;
+/** The Blender-authored core fish (Pass B6), by species. */
+const BLENDER_FISH: Partial<
+  Record<SpeciesId, keyof typeof BLENDER_CORE_FISH_MESHES>
+> = { 'firefish-goby': 'firefishGoby', parrotfish: 'parrotfish' };
+/** A Blender rest mesh in normalized units, with the zero UVs every core fish carries. */
+function blenderFishBody(
+  key: keyof typeof BLENDER_CORE_FISH_MESHES,
+): THREE.BufferGeometry {
+  const g = blenderGeometry(BLENDER_CORE_FISH_MESHES[key]);
+  g.setAttribute(
+    'uv',
+    new THREE.BufferAttribute(
+      new Float32Array(g.getAttribute('position').count * 2),
+      2,
+    ),
+  );
+  return g;
+}
+/** The code-built rest shape in normalized units (every species without a Blender mesh). */
+function codedFishBody(
+  id: SpeciesId,
+  d: FishDesign,
+  h: number,
+  w: number,
+): THREE.BufferGeometry {
   // Put rings at every hard longitudinal color boundary so markings follow the body volume.
   const marks = markingStations(d.pattern);
   const xs = [...new Set([...STATIONS, ...ANATOMY_STATIONS, ...marks])].sort(
@@ -483,7 +506,15 @@ export function coreFishGeometry(id: SpeciesId): THREE.BufferGeometry {
     );
     parts.push(paint(forehead, [d.palette[0]], () => 0));
   }
-  const g = join(parts);
+  return join(parts);
+}
+export function coreFishGeometry(id: SpeciesId): THREE.BufferGeometry {
+  const d: FishDesign = CORE_FISH[id],
+    h = d.depth / 2,
+    w = d.width / 2;
+  const blender = BLENDER_FISH[id];
+  // Pass B6: Blender-authored species replace the coded rest shape; both share every pose below.
+  const g = blender ? blenderFishBody(blender) : codedFishBody(id, d, h, w);
   g.scale(d.length, d.length, d.length);
   for (const sign of [1, -1])
     addPose(g, sign > 0 ? 'Stroke_Left' : 'Stroke_Right', (p, out) => {

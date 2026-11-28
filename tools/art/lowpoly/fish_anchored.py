@@ -1,0 +1,393 @@
+"""Pass B6: faceted low-poly fish and anchored life, authored in Blender.
+
+    python3 tools/art/lowpoly/fish_anchored.py
+
+Writes `src/fish/lowPoly/blender/fishMeshes.ts` (unindexed flat-shaded triangles with a linear
+colour per corner, the generated-geometry contract of the B2 small creatures) and the source
+`tools/art/lowpoly/sources/fish-anchored.blend`.
+
+- **Core fish** (firefish, bumphead parrotfish): a rest mesh in the core fish's normalized
+  units (length 1, head towards +X, the tail end at x = -0.5). `coreFishGeometry` scales it by the
+  design length and adds the same stroke and fin poses as every core fish.
+- **Anchored fish** (seahorse, frogfish): each part in its pivot's own coordinates (the face
+  towards +Z), the shapes and pivots of the code-built parts it replaces, so the existing
+  controllers keep posing them unchanged.
+"""
+from __future__ import annotations
+
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import lowpoly as lp  # noqa: E402
+from lowpoly import Section as S  # noqa: E402
+
+ROOT = HERE.parents[2]
+
+
+def transform(b: lp.Builder, start: int, fn) -> None:
+    """Apply fn (game-space point -> point) to the vertices added since `start`."""
+    for i in range(start, len(b.verts)):
+        b.verts[i] = np.asarray(fn(b.verts[i]), float)
+
+
+def eye(b, centre, r, side):
+    """A dark eye bead in a pale ring, set slightly proud of the head."""
+    c = np.asarray(centre, float)
+    lp.gem(b, c, (r * 1.45, r * 1.45, r * 0.6), 'eye_ring', 6, 2)
+    lp.gem(b, c + [side * r * 0.45, 0, 0], (r, r, r * 0.6), 'eye', 6, 2)
+
+
+# ====================================================================== core fish (normalized)
+
+
+def firefish():
+    b = lp.Builder()
+    body = [S(0.47, 0.035, 0.03, 0.028), S(0.4, 0.06, 0.055, 0.05), S(0.3, 0.075, 0.068, 0.06),
+            S(0.12, 0.077, 0.07, 0.064), S(-0.08, 0.068, 0.06, 0.056), S(-0.24, 0.048, 0.042, 0.038),
+            S(-0.35, 0.03, 0.026, 0.02)]
+    lp.loft(b, body, 8, 'body', nose=(0.51, -0.005), tail=(-0.39, 0.0))
+    # The firefish's mark: a tall, thin first dorsal held upright like a flag.
+    lp.fin(b, [(0.3, 0.07, 0.0), (0.27, 0.2, 0.0), (0.245, 0.36, 0.0), (0.225, 0.37, 0.0), (0.22, 0.2, 0.0),
+               (0.2, 0.07, 0.0)], 0.012, 'pennant', root=1)
+    lp.fin(b, [(0.14, 0.07, 0.0), (0.05, 0.11, 0.0), (-0.2, 0.1, 0.0), (-0.3, 0.06, 0.0), (-0.32, 0.03, 0.0)],
+           0.01, 'dorsal', root=1)
+    lp.fin(b, [(0.0, -0.055, 0.0), (-0.1, -0.1, 0.0), (-0.26, -0.09, 0.0), (-0.3, -0.03, 0.0)], 0.01, 'anal',
+           root=1)
+    # Swept, pointed tail.
+    lp.fin(b, [(-0.34, 0.025, 0.0), (-0.44, 0.13, 0.0), (-0.5, 0.17, 0.0), (-0.46, 0.04, 0.0), (-0.48, 0.0, 0.0),
+               (-0.46, -0.04, 0.0), (-0.5, -0.17, 0.0), (-0.44, -0.13, 0.0), (-0.34, -0.025, 0.0)], 0.012, 'tail',
+           root=1)
+    for side in (1, -1):
+        pts = [(0.19, -0.02, 0.05), (0.12, -0.03, 0.12), (0.06, -0.035, 0.13), (0.08, -0.025, 0.06)]
+        lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.008, 'pectoral', root=1)
+        eye(b, (0.4, 0.02, side * 0.05), 0.016, side)
+    cream, yellow, red, deep = '#efe7d0', '#f2c64a', '#e0503f', '#8f2a3c'
+
+    def colour(part, c, n):
+        if part == 'eye':
+            return '#101214'
+        if part == 'eye_ring':
+            return '#f6e36a'
+        if part == 'pennant':
+            return red if c[1] > 0.3 else cream
+        if part == 'tail':
+            return deep if abs(c[1]) > 0.11 else red
+        if part in ('dorsal', 'anal'):
+            return red if c[0] < -0.12 else cream
+        if part == 'pectoral':
+            return cream
+        # A yellow face, a white body, flushing to flame red at the rear.
+        if c[0] > 0.36:
+            return yellow
+        if c[0] < -0.22:
+            return red
+        if c[0] < -0.06:
+            return '#ef8d5a'
+        return cream
+
+    return b, colour
+
+
+def parrotfish():
+    b = lp.Builder()
+    # The bumphead: a heavy body, a steep bulbous forehead and a fused beak of pale plates.
+    body = [S(0.46, 0.06, 0.07, 0.06, -0.02), S(0.4, 0.17, 0.12, 0.1, 0.02), S(0.3, 0.24, 0.17, 0.125, 0.03),
+            S(0.12, 0.22, 0.19, 0.135, 0.0), S(-0.08, 0.19, 0.17, 0.125, 0.0), S(-0.26, 0.12, 0.11, 0.085, 0.0),
+            S(-0.36, 0.06, 0.055, 0.04, 0.0)]
+    lp.loft(b, body, 10, 'body', nose=None, tail=(-0.4, 0.0))
+    # The forehead bump: a faceted dome over the eyes.
+    lp.gem(b, (0.38, 0.17, 0.0), (0.09, 0.09, 0.08), 'bump', 8, 3)
+    # Fused dental plates: upper and lower beak, closed.
+    for y, top in ((0.0, True), (-0.06, False)):
+        lp.loft(b, [S(0.45, 0.03, 0.03, 0.055, y), S(0.53, 0.022, 0.022, 0.04, y + (0.0 if top else 0.005))], 6,
+                'beak', nose=(0.55, y + 0.0))
+    lp.fin(b, [(0.2, 0.2, 0.0), (0.1, 0.26, 0.0), (-0.2, 0.22, 0.0), (-0.32, 0.12, 0.0), (-0.34, 0.06, 0.0)], 0.014,
+           'dorsal', root=1)
+    lp.fin(b, [(-0.05, -0.16, 0.0), (-0.15, -0.22, 0.0), (-0.3, -0.13, 0.0), (-0.33, -0.05, 0.0)], 0.014, 'anal',
+           root=1)
+    lp.fin(b, [(-0.37, 0.05, 0.0), (-0.46, 0.15, 0.0), (-0.5, 0.17, 0.0), (-0.48, 0.0, 0.0), (-0.5, -0.17, 0.0),
+               (-0.46, -0.15, 0.0), (-0.37, -0.05, 0.0)], 0.016, 'tail', root=1)
+    for side in (1, -1):
+        pts = [(0.17, -0.03, 0.12), (0.08, -0.05, 0.22), (0.02, -0.06, 0.22), (0.06, -0.04, 0.12)]
+        lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.012, 'pectoral', root=1)
+        eye(b, (0.33, 0.07, side * 0.115), 0.022, side)
+    green, pale, dark, beak = '#5d8f7d', '#a5c8a1', '#2f5a59', '#d9c79a'
+
+    def colour(part, c, n):
+        if part == 'eye':
+            return '#0d1011'
+        if part == 'eye_ring':
+            return '#c8a24a'
+        if part == 'beak':
+            return beak
+        if part == 'bump':
+            return '#8fb79e'  # the pale forehead hump
+        if part in ('dorsal', 'anal', 'tail', 'pectoral'):
+            return dark
+        if c[0] > 0.36 and c[1] < 0.04:
+            return pale  # pale face and chin
+        return pale if c[1] < -0.1 else green
+
+    return b, colour
+
+
+# ====================================================================== anchored parts (pivot space)
+
+
+def horse_colour(part, c, n):
+    if part == 'eye':
+        return '#141a16'
+    if part == 'eye_ring':
+        return '#e8dc94'
+    if part in ('fin', 'dorsal'):
+        return '#c9c48f'
+    if part == 'crown':
+        return '#5f7551'
+    # Ringed trunk: alternate light and olive bands, paler on the belly.
+    band = int(math.floor(c[1] * 28)) % 2 == 0
+    if c[1] > 0.88:
+        return '#b5ba86' if band else '#8f9d6f'
+    return '#a4ad7b' if band else '#7c8c62'
+
+
+def horse_body():
+    b = lp.Builder()
+    pts = [(0, 0.3, -0.03), (0, 0.48, -0.015), (0, 0.66, -0.08), (0, 0.84, -0.1), (0, 1.0, -0.025), (0, 1.025, 0.07),
+           (0, 0.985, 0.17), (0, 0.984, 0.34)]
+    radii = [0.03, 0.1, 0.09, 0.05, 0.06, 0.078, 0.035, 0.024]
+    lp.tube(b, pts, radii, 8, 'body')
+    # A faceted crown (coronet) and a closed chest keel: solid, opaque shapes.
+    lp.cone(b, (0, 1.06, 0.01), (0, 1.13, 0.0), 0.03, 5, 'crown')
+    lp.fin(b, [(0, 0.55, -0.08), (0, 0.6, -0.13), (0, 0.74, -0.135), (0, 0.8, -0.1)], 0.018, 'body', root=1)
+    for side in (1, -1):
+        eye(b, (side * 0.074, 1.033, 0.07), 0.026, side)
+    return b, horse_colour
+
+
+def horse_tail():
+    b = lp.Builder()
+    lp.tube(b, [(0, 0, -0.03), (0, -0.15, -0.06), (0, -0.275, 0.035), (0, -0.285, 0.18), (0, -0.18, 0.25),
+                (0, -0.1, 0.16), (0, -0.15, 0.095), (0, -0.2, 0.14)],
+            [0.03, 0.026, 0.022, 0.019, 0.016, 0.013, 0.01, 0.006], 6, 'body')
+    return b, lambda part, c, n: horse_colour(part, c + [0, 0.33, 0], n)
+
+
+def horse_dorsal():
+    b = lp.Builder()
+    lp.fin(b, [(0, -0.11, 0.0), (0, -0.08, -0.09), (0, 0.08, -0.12), (0, 0.12, 0.0)], 0.014, 'dorsal', root=1)
+    return b, horse_colour
+
+
+def horse_fin():
+    b = lp.Builder()
+    lp.fin(b, [(0, 0, 0), (0.07, 0.02, 0), (0.085, -0.025, 0), (0.015, -0.04, 0)], 0.01, 'fin', root=1)
+    return b, horse_colour
+
+
+def frog_colour(part, c, n):
+    if part == 'eye':
+        return '#1b1d16'
+    if part == 'eye_ring':
+        return '#d9b36a'
+    if part == 'mouth':
+        return '#5a3a2e'  # the closed lip line
+    if part == 'wart':
+        return '#cdb98a'
+    if part == 'lure':
+        return '#e0a66a'
+    if part == 'web':
+        return '#8a7b55'
+    if c[1] < 0.2:
+        return '#737c59'
+    # Mottled, warty skin: blotches of ochre and olive over the sand-coloured body.
+    blotch = (c[0] * 23.0 + c[2] * 17.0 + c[1] * 11.0) % 1.0
+    return '#c9a46a' if blotch < 0.22 else '#8d8a5f' if blotch > 0.8 else '#b3a67d'
+
+
+def frog_body():
+    b = lp.Builder()
+    start = len(b.verts)
+    # A round, closed body: no gaps, the mouth shut.
+    lp.loft(b, [S(-0.39, 0.025, 0.025, 0.025, 0.2), S(-0.25, 0.17, 0.16, 0.14, 0.24), S(-0.05, 0.27, 0.25, 0.26, 0.29),
+                S(0.2, 0.23, 0.15, 0.29, 0.3), S(0.375, 0.12, 0.06, 0.18, 0.28)], 10, 'body', nose=(0.41, 0.28))
+    # The closed lip line across the front.
+    lp.loft(b, [S(0.33, 0.012, 0.012, 0.19, 0.25), S(0.4, 0.01, 0.01, 0.12, 0.26)], 6, 'mouth', nose=(0.415, 0.26))
+    lp.fin(b, [(-0.28, 0.43, 0.0), (-0.16, 0.6, 0.0), (0.05, 0.55, 0.0), (0.19, 0.43, 0.0)], 0.03, 'body', root=1)
+    transform(b, start, lambda p: (-p[2], p[1], p[0]))
+    for side in (1, -1):
+        eye(b, (side * 0.245, 0.415, 0.25), 0.034, side)
+    return b, frog_colour
+
+
+def frog_foot():
+    b = lp.Builder()
+    lp.tube(b, [(0.19, 0.25, 0.035), (0.27, 0.1, 0.15), (0.37, 0.028, 0.27)], [0.05, 0.04, 0.025], 6, 'body')
+    lp.fin(b, [(0.3, 0.023, 0.19), (0.4, 0.023, 0.21), (0.43, 0.023, 0.25), (0.42, 0.023, 0.34), (0.32, 0.023, 0.33)],
+           0.02, 'web', root=1)
+    return b, frog_colour
+
+
+def frog_jaw():
+    b = lp.Builder()
+    start = len(b.verts)
+    lp.loft(b, [S(0.15, 0.04, 0.04, 0.1, 0.23), S(0.32, 0.065, 0.065, 0.17, 0.225), S(0.41, 0.02, 0.02, 0.16, 0.25)], 10,
+            'body', nose=(0.43, 0.245))
+    transform(b, start, lambda p: (-p[2], p[1] - 0.31, p[0] - 0.16))
+    return b, lambda part, c, n: frog_colour(part, c + [0, 0.31, 0], n)
+
+
+def frog_lure():
+    b = lp.Builder()
+    lp.tube(b, [(0, 0, 0), (0, 0.12, 0.05), (0, 0.17, 0.11), (0, 0.15, 0.19)], [0.01, 0.009, 0.008, 0.008], 5, 'body')
+    lp.gem(b, (0, 0.11, 0.22), (0.026, 0.024, 0.026), 'lure', 6, 3)
+    return b, lambda part, c, n: '#8a7b55' if part == 'body' else frog_colour(part, c, n)
+
+
+# ====================================================================== lionfish (cave, game space)
+
+# The cave lionfish's side profile (CaveVisitors.ts LION_PROFILE): z (+z the snout), back, belly
+# and half-width in metres. Its spines and pectoral fans are posed against this profile, so the
+# Blender body follows it exactly.
+LION_PROFILE = [(-0.168, 0.068, 0.042, 0.004), (-0.15, 0.072, 0.036, 0.007), (-0.12, 0.082, 0.028, 0.009),
+                (-0.08, 0.1, 0.018, 0.015), (-0.03, 0.118, 0.006, 0.022), (0.02, 0.126, 0.002, 0.026),
+                (0.06, 0.122, 0.008, 0.026), (0.09, 0.11, 0.018, 0.022), (0.115, 0.092, 0.03, 0.015),
+                (0.132, 0.074, 0.042, 0.007), (0.14, 0.062, 0.048, 0.001)]
+
+
+def lion_profile(z):
+    P = LION_PROFILE
+    if z <= P[0][0]:
+        return P[0][1:]
+    for a, b in zip(P, P[1:]):
+        if z <= b[0]:
+            t = (z - a[0]) / (b[0] - a[0])
+            k = t * t * (3 - 2 * t)
+            return tuple(a[i] + (b[i] - a[i]) * k for i in (1, 2, 3))
+    return P[-1][1:]
+
+
+def lionfish():
+    """Built head towards +X (builder x = game z), then turned to face +Z like the cave's fish."""
+    b = lp.Builder()
+    g = lambda gx, gy, gz: (gz, gy, -gx)  # noqa: E731 - game point -> builder point
+    sections = []
+    for z, back, belly, half in reversed(LION_PROFILE[1:-1]):
+        sections.append(S(z, (back - belly) / 2, (back - belly) / 2, max(half, 0.003), (back + belly) / 2, 0.25))
+    lp.loft(b, sections, 8, 'body', nose=(0.145, 0.055), tail=(-0.172, 0.055))
+    # Soft dorsal, anal fin and the rounded tail: closed, solid fans.
+    lp.fin(b, [g(0, 0.098, -0.075), g(0, 0.115, -0.035), g(0, 0.16, -0.06), g(0, 0.17, -0.095), g(0, 0.152, -0.125),
+               g(0, 0.095, -0.14)], 0.004, 'softfin', root=1)
+    lp.fin(b, [g(0, 0.024, -0.09), g(0, 0.012, -0.05), g(0, -0.035, -0.075), g(0, -0.045, -0.105),
+               g(0, -0.02, -0.13), g(0, 0.03, -0.14)], 0.004, 'softfin', root=1)
+    lp.fin(b, [g(0, 0.055, -0.162), g(0, 0.09, -0.17), g(0, 0.118, -0.2), g(0, 0.118, -0.235), g(0, 0.09, -0.262),
+               g(0, 0.055, -0.27), g(0, 0.02, -0.262), g(0, -0.008, -0.235), g(0, -0.008, -0.2), g(0, 0.02, -0.17)],
+           0.004, 'tailfin', root=1)
+    lp.gem(b, (0.139, 0.056, 0.0), (0.008, 0.007, 0.012), 'lips', 6, 2)
+    half = lion_profile(0.095)[2]
+    for s in (1, -1):
+        lp.gem(b, g(s * (half - 0.001), 0.088, 0.095), (0.012, 0.011, 0.006), 'eye_ring', 6, 2)
+        lp.gem(b, g(s * (half + 0.002), 0.089, 0.096), (0.0075, 0.0075, 0.005), 'eye', 6, 2)
+        # Long brow tentacles leaning out and back.
+        lp.tube(b, [g(s * (half - 0.006), 0.1, 0.09), g(s * (half - 0.0), 0.12, 0.085), g(s * (half + 0.006), 0.14, 0.078)],
+                [0.0028, 0.002, 0.0008], 4, 'tentacle')
+        lp.cone(b, g(s * 0.01, 0.046, 0.12), g(s * 0.01, 0.034, 0.12), 0.003, 4, 'tab')
+        lp.fin(b, [g(s * 0.012, 0.012, 0.045), g(s * 0.022, -0.02, 0.04), g(s * 0.034, -0.042, 0.0),
+                   g(s * 0.03, -0.04, -0.035), g(s * 0.016, -0.012, -0.05)], 0.004, 'softfin', root=1)
+    lp.rotate_x_to_z(b)
+    maroon, fine, cream, throat = '#a5372a', '#7c2a20', '#f2e3cf', '#f6ece0'
+
+    def colour(part, c, n):
+        x, y, z = c
+        if part == 'eye':
+            return '#151210'
+        if part in ('eye_ring', 'lips'):
+            return maroon
+        if part == 'tentacle':
+            return maroon if int(y * 160) % 2 else cream
+        if part == 'tab':
+            return cream
+        if part in ('softfin', 'tailfin'):
+            # Spotted, translucent-looking fins drawn as solid pale fans with maroon spots.
+            return maroon if (y * 97 + z * 61) % 1.0 < 0.22 else '#e9d6c0'
+        # Broad maroon bars with fine ones between, slanting forward on the head.
+        head = min(1.0, max(0.0, (z - 0.02) / 0.06))
+        t = z * 92 + (y - 0.06) * (6 + 22 * head) + abs(x) * 12
+        belly = lion_profile(z)[1]
+        if y < belly + 0.012 and z > 0.0:
+            return throat
+        if math.sin(t) > 0.25:
+            return maroon
+        if abs(math.sin(t * 2 + 1.6)) > 0.94:
+            return fine
+        return cream
+
+    return b, colour
+
+
+CORE = [('firefishGoby', firefish), ('parrotfish', parrotfish)]
+ANCHORED = [('HorseBody', horse_body), ('HorseTail', horse_tail), ('HorseDorsal', horse_dorsal),
+            ('HorseLeftFin', horse_fin), ('HorseRightFin', horse_fin), ('FrogBody', frog_body),
+            ('FrogFoot', frog_foot), ('FrogJaw', frog_jaw), ('FrogLure', frog_lure)]
+LION = [('lionfish', lionfish)]
+
+
+def extent(b: lp.Builder) -> float:
+    p = np.array(b.verts)
+    return float(np.max(p.max(0) - p.min(0)))
+
+
+def build() -> None:
+    import bpy  # noqa: PLC0415
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    root = bpy.data.objects.new('FishAnchored_Root', None)
+    bpy.context.collection.objects.link(root)
+    out = {}
+    for i, (name, builder) in enumerate(CORE + ANCHORED + LION):
+        b, colour = builder()
+        # Kept at their authored size: normalized for the core fish, metres in pivot space for the
+        # anchored parts (the controllers' coordinates).
+        obj, _ = lp.build_object(name, b, colour, extent(b), root, lp.material(f'{name}_LowPoly'))
+        pos, rgb = lp.triangles(obj)
+        out[name] = {'position': pos, 'color': rgb}
+        obj.location.x = i * 1.4
+        print(f'{name}: {len(pos) // 9} triangles')
+    (HERE / 'sources').mkdir(exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(HERE / 'sources' / 'fish-anchored.blend'), compress=True)
+    target = ROOT / 'src/fish/lowPoly/blender/fishMeshes.ts'
+    target.parent.mkdir(parents=True, exist_ok=True)
+    lines = [
+        '// Generated by tools/art/lowpoly/fish_anchored.py from its Blender source',
+        '// (tools/art/lowpoly/sources/fish-anchored.blend). Do not edit by hand.',
+        "import type { BlenderMesh } from '../../../creatures/lowPoly/blender/smallMeshes';",
+        '/** Core fish rest meshes in normalized units (length 1, head towards +X). */',
+        'export const BLENDER_CORE_FISH_MESHES = {',
+    ]
+    for name, _ in CORE:
+        d = out[name]
+        lines.append(f'  {name}: {{ position: {json.dumps(d["position"])}, color: {json.dumps(d["color"])} }},')
+    lines.append('} as const satisfies Record<string, BlenderMesh>;')
+    lines.append('/** Seahorse and frogfish parts in their pivots\' coordinates (metres, face towards +Z). */')
+    lines.append('export const BLENDER_ANCHORED_MESHES = {')
+    for name, _ in ANCHORED:
+        d = out[name]
+        lines.append(f'  {name}: {{ position: {json.dumps(d["position"])}, color: {json.dumps(d["color"])} }},')
+    lines.append('} as const satisfies Record<string, BlenderMesh>;')
+    lines.append('/** The cave lionfish body, facing +Z with its belly at y 0 (metres). */')
+    lines.append('export const BLENDER_LION_MESHES = {')
+    for name, _ in LION:
+        d = out[name]
+        lines.append(f'  {name}: {{ position: {json.dumps(d["position"])}, color: {json.dumps(d["color"])} }},')
+    lines.append('} as const satisfies Record<string, BlenderMesh>;')
+    target.write_text('\n'.join(lines) + '\n')
+    print('wrote', target)
+
+
+if __name__ == '__main__':
+    build()

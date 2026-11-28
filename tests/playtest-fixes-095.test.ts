@@ -131,8 +131,10 @@ describe('V0.8 Pass 095 lionfish', () => {
       [ptop, pbelly] = lionProfile(-0.15);
     expect(top - belly).toBeGreaterThan(half * 4);
     expect(ptop - pbelly).toBeLessThan((top - belly) * 0.4);
+    // Pass B6: the body is the Blender faceted low-poly build (it was a 10,000-vertex loft).
     const g = lionBody();
-    expect(g.getAttribute('position').count).toBeGreaterThan(10000);
+    expect(g.getAttribute('position').count / 3).toBeGreaterThan(200);
+    expect(g.getAttribute('position').count / 3).toBeLessThan(2500);
     g.dispose();
   });
 

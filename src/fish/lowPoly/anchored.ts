@@ -8,6 +8,8 @@ import {
 } from '../../geometry/lowPoly/geometry';
 import { lowPolyMaterial } from '../../rendering/lowPoly/resources';
 import type { LoadedAsset } from '../../assets/AssetValidation';
+import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
+import { BLENDER_ANCHORED_MESHES } from './blender/fishMeshes';
 export const ANCHORED_FISH_PARTS = [
   'HorseBody',
   'HorseTail',
@@ -33,8 +35,25 @@ function combine(parts: THREE.BufferGeometry[]) {
   if (!result) throw Error('Anchored fish attributes');
   return result;
 }
-/** Geometry in the existing controller's pivot coordinates. +Z is the face of both animals. */
+/**
+ * Pass B6: the seahorse and frogfish parts are authored in Blender (tools/art/lowpoly/
+ * fish_anchored.py) in the same pivot coordinates, with the zero UVs the parts carry.
+ */
 export function anchoredFishGeometry(
+  name: AnchoredFishPart,
+): THREE.BufferGeometry {
+  const g = blenderGeometry(BLENDER_ANCHORED_MESHES[name]);
+  g.setAttribute(
+    'uv',
+    new THREE.BufferAttribute(
+      new Float32Array(g.getAttribute('position').count * 2),
+      2,
+    ),
+  );
+  return g;
+}
+/** The earlier code-built parts, in the existing controller's pivot coordinates. +Z is the face. */
+export function anchoredFishGeometryCoded(
   name: AnchoredFishPart,
 ): THREE.BufferGeometry {
   let raw: THREE.BufferGeometry;
