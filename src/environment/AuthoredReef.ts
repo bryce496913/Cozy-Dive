@@ -1,3 +1,4 @@
+import { rockMaterial } from './shared/RockSurface';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../config/waterProfiles';
 import { addCaustics } from '../rendering/atmosphere/Caustics';
@@ -357,18 +358,8 @@ export class AuthoredReef {
     }
   }
   private buildRocks(): void {
-    const base = this.standard('Rock_0');
-    const materials = ROCK_TINTS.map((tint) => {
-      const m = this.own(
-        triplanarMaterial(base, {
-          scale: REEF_LAYOUT.rockTexelScale,
-          ao: 0.55,
-        }),
-      );
-      m.color.setHex(tint);
-      m.vertexColors = true;
-      return m;
-    });
+    // Pass 024: faceted rock in clean colour blocks, each formation with its gentle tint.
+    const materials = ROCK_TINTS.map((tint) => this.own(rockMaterial(tint)));
     const majors = this.q.rocks.filter((r) => r.solid),
       den = this.q.anchoredLife.moray.den;
     this.rockSurfaces.length = 0;
@@ -685,16 +676,8 @@ export class AuthoredReef {
       ? [{ x: filter.root.position.x, z: filter.root.position.z }]
       : [];
     const rocks = backdropRocks(keep);
-    const base = this.standard('Rock_0'),
-      material = this.own(
-        triplanarMaterial(base, {
-          scale: REEF_LAYOUT.rockTexelScale * 1.3,
-          ao: 0.6,
-        }),
-      );
-    material.vertexColors = true;
     // Slightly cooler and darker: distant reef reads behind the hero formations.
-    material.color.setHex(0xd6dcd9);
+    const material = this.own(rockMaterial(0xd6dcd9));
     for (let template = 0; template < 6; template++) {
       const items = rocks.filter((r) => r.template === template);
       if (!items.length) continue;
@@ -884,13 +867,8 @@ export class AuthoredReef {
       m.name = name;
       return m;
     };
-    const rock = family(
-        this.standard('Rock_0'),
-        'Reef benchmark rock',
-        REEF_LAYOUT.rockTexelScale,
-        0.88,
-        true,
-      ),
+    // Pass 024: the sections' rock is the shared faceted rock surface.
+    const rock = this.own(rockMaterial(0xf0f4f6)),
       branching = family(
         this.relief('Coral_Branching_0'),
         'Reef benchmark branching coral',
@@ -915,9 +893,6 @@ export class AuthoredReef {
         REEF_LAYOUT.rockTexelScale * 3.2,
         0.92,
       );
-    rock.normalScale.setScalar(0.85);
-    // The shared rock map is olive; a slightly cooler tint keeps limestone from reading beige.
-    rock.color.setRGB(0.94, 0.97, 1.0);
     soft.normalScale.setScalar(0.45);
     // Plating colonies are thin shells: both faces must shade.
     massive.side = THREE.DoubleSide;

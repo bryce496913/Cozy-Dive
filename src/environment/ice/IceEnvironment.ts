@@ -1,3 +1,4 @@
+import { rockMaterial } from '../shared/RockSurface';
 import { HabitatSurface } from '../shared/HabitatSurface';
 import * as THREE from 'three';
 import {
@@ -644,7 +645,8 @@ export class IceEnvironment {
     const rocks = mergeGeometries(stones, false);
     stones.forEach((g) => g.dispose());
     if (rocks) {
-      this.add(rocks, rock, 'Dropstones');
+      // Pass 024: faceted Blender rock in clean colour blocks.
+      this.add(rocks, this.own(rockMaterial(0xdfe6ea)), 'Dropstones');
     }
     this.plantAlgae();
     // The geology is only needed while building (pieces are copied out).

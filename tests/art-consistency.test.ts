@@ -32,7 +32,14 @@ describe('V0.7 Pass 080 rock surfaces', () => {
     const kelp = new KelpEnvironment(testGeology()),
       cave = new CaveEnvironment(testGeology());
     try {
-      for (const name of ['Kelp boulders', 'Kelp wall', 'Kelp tunnel']) {
+      // Pass 024: the boulders are faceted low-poly rock (flat-shaded vertex colour).
+      const boulder = meshNamed(kelp.root, 'Kelp boulders').material;
+      if (!(boulder instanceof THREE.MeshStandardMaterial))
+        throw Error('boulders: not PBR');
+      expect(boulder.name).toBe('Pass024_rock');
+      expect(boulder.flatShading).toBe(true);
+      expect(boulder.vertexColors).toBe(true);
+      for (const name of ['Kelp wall', 'Kelp tunnel']) {
         const m = meshNamed(kelp.root, name).material;
         if (!(m instanceof THREE.MeshStandardMaterial))
           throw Error(`${name}: not PBR`);

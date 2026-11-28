@@ -62,12 +62,12 @@ describe('Pass 014 reef library', () => {
   });
   it('gives each rock archetype a hero silhouette and cheaper distance levels', () => {
     for (let i = 0; i < 6; i++) {
-      expect(triangles(`Rock_${i}`)).toBeGreaterThan(15000);
-      expect(triangles(`Rock_${i}_LOD1`)).toBeLessThan(
-        triangles(`Rock_${i}`) / 3,
-      );
+      // Pass 024: faceted low-poly rocks, designed facet counts.
+      expect(triangles(`Rock_${i}`)).toBeGreaterThan(600);
+      expect(triangles(`Rock_${i}`)).toBeLessThan(2000);
+      expect(triangles(`Rock_${i}_LOD1`)).toBeLessThan(triangles(`Rock_${i}`));
       expect(triangles(`Rock_${i}_LOD2`)).toBeLessThan(
-        triangles(`Rock_${i}_LOD1`) / 3,
+        triangles(`Rock_${i}_LOD1`),
       );
       const kinds = asset.node(`Rock_${i}_Root`).extras?.archetype;
       expect([

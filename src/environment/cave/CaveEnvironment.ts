@@ -1,3 +1,4 @@
+import { rockMaterial } from '../shared/RockSurface';
 import { limestoneGeometry } from '../shared/LimestoneGeometry';
 import { type Geology, placeGeology } from '../shared/Geology';
 import { HabitatSurface } from '../shared/HabitatSurface';
@@ -379,7 +380,8 @@ export class CaveEnvironment {
     rocks.push(...this.skylightRubble(), ...this.pillars(colliders, geology));
     const merged = mergeGeometries(rocks, false);
     rocks.forEach((g) => g.dispose());
-    if (merged) this.add(merged, this.rock, 'Cave boulders');
+    // Pass 024: the boulders and pillars are faceted Blender rock in clean colour blocks.
+    if (merged) this.add(merged, this.own(rockMaterial()), 'Cave boulders');
     this.largeLife();
     this.add(this.sponges(), this.glow, 'Cave glowing sponges');
     // A crack low in the wall at the back, too.
