@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { smoothed } from '../shared/organicGeometry';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { blenderSmall } from '../../creatures/lowPoly/blender/blenderGeometry';
 
 /**
  * v0.6 Pass 053 (visual consistency): the Spanish shawl nudibranch rebuilt to the creature
@@ -79,7 +80,15 @@ function tube(
 }
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
+/**
+ * Low-poly pass B2: the Blender-authored faceted model (tools/art/lowpoly/), same orientation,
+ * size, base and attributes as the code-built shape it replaces (kept below as the reference).
+ */
 export function spanishShawlGeometry(): THREE.BufferGeometry {
+  return blenderSmall('spanishShawl');
+}
+/** The earlier code-built shape (superseded by the Blender model above; kept for reference). */
+export function spanishShawlGeometryCoded(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   // The body: slender, deepest just behind the head, tapering to a pointed tail.
   const body = new THREE.SphereGeometry(1, 14, 8),

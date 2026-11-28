@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { organicTube, smoothed } from '../shared/organicGeometry';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { blenderSmall } from '../../creatures/lowPoly/blender/blenderGeometry';
 
 /**
  * v0.6 Pass 053 (visual consistency): the small drifting life under the ice, rebuilt from capsules
@@ -51,7 +52,15 @@ function stick(
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 /** A krill facing +z, about 4 cm long. */
+/**
+ * Low-poly pass B2: the Blender-authored faceted model (tools/art/lowpoly/), same orientation,
+ * size, base and attributes as the code-built shape it replaces (kept below as the reference).
+ */
 export function krillShape(): THREE.BufferGeometry {
+  return blenderSmall('krill');
+}
+/** The earlier code-built shape (superseded by the Blender model above; kept for reference). */
+export function krillShapeCoded(): THREE.BufferGeometry {
   const pink: RGB = [0.95, 0.45, 0.4],
     clear: RGB = [0.98, 0.7, 0.62],
     parts: THREE.BufferGeometry[] = [];
@@ -112,7 +121,15 @@ export function krillShape(): THREE.BufferGeometry {
 }
 
 /** A sea butterfly, about 1 cm, wings out to the sides (x). */
+/**
+ * Low-poly pass B2: the Blender-authored faceted model (tools/art/lowpoly/), same orientation,
+ * size, base and attributes as the code-built shape it replaces (kept below as the reference).
+ */
 export function seaButterflyShape(): THREE.BufferGeometry {
+  return blenderSmall('seaButterfly');
+}
+/** The earlier code-built shape (superseded by the Blender model above; kept for reference). */
+export function seaButterflyShapeCoded(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const body = new THREE.SphereGeometry(1, 8, 6);
   body.scale(0.0038, 0.006, 0.003);

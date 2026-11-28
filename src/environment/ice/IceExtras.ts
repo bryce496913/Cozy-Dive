@@ -17,6 +17,7 @@ import { ICE_SIGHTS } from '../../discovery/sights';
 import type { PlayerPresence } from '../../fish/FishDiverReaction';
 import { iceFloor } from './IceTerrain';
 import { IceUnderside } from './IceUnderside';
+import { blenderSmall } from '../../creatures/lowPoly/blender/blenderGeometry';
 
 /**
  * v0.6 Pass 052 (playtest: "there needs to be a lot more life, creatures and environment in here";
@@ -523,7 +524,15 @@ export function seaPenGeometry(): THREE.BufferGeometry {
 /** A giant isopod (about 18 cm long) along x, head at +x: a domed, armoured carapace of
  * overlapping plates (pereonites) with flared edges, a broad tail fan (pleotelson and uropods),
  * compound eyes, two pairs of antennae and seven pairs of jointed walking legs. */
+/**
+ * Low-poly pass B2: the Blender-authored faceted model (tools/art/lowpoly/), same orientation,
+ * size, base and attributes as the code-built shape it replaces (kept below as the reference).
+ */
 export function isopodGeometry(): THREE.BufferGeometry {
+  return blenderSmall('isopod');
+}
+/** The earlier code-built shape (superseded by the Blender model above; kept for reference). */
+export function isopodGeometryCoded(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [],
     half = (u: number) =>
       0.042 * Math.pow(Math.sin(Math.PI * (0.04 + 0.92 * u)), 0.42),

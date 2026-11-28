@@ -8,6 +8,7 @@ import type { CaveRock } from './CaveEnvironment';
 import { limb, merged, tinted } from './CaveLobsters';
 import { caveFloor } from './CaveTerrain';
 import { organicTube, toned } from '../shared/organicGeometry';
+import { blenderSmall } from '../../creatures/lowPoly/blender/blenderGeometry';
 
 /**
  * v0.6 Pass 041: small rock crabs picking their way round the feet of the cave's boulders, built
@@ -84,7 +85,15 @@ function segment(
 }
 
 /** A crab facing +z (walking sideways along x), its underside at y 0. */
+/**
+ * Low-poly pass B2: the Blender-authored faceted model (tools/art/lowpoly/), same orientation,
+ * size, base and attributes as the code-built shape it replaces (kept below as the reference).
+ */
 export function crabBody(): THREE.BufferGeometry {
+  return blenderSmall('crab');
+}
+/** The earlier code-built shape (superseded by the Blender model above; kept for reference). */
+export function crabBodyCoded(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [],
     v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   // The carapace: broad and flattened, widest at the front, its edges sharpened into a rim, and

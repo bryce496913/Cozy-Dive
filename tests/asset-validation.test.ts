@@ -1,4 +1,7 @@
-import { BLENDER_LARGE_CREATURES } from '../src/creatures/lowPoly/blenderAuthored';
+import {
+  BLENDER_LARGE_CREATURES,
+  BLENDER_LOW_POLY_LIBRARIES,
+} from '../src/creatures/lowPoly/blenderAuthored';
 import { it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -56,7 +59,10 @@ it.each(
         expect(p.attributes[attr]).toBeDefined();
   // The faceted low-poly creatures are deliberately light (the official style's large-creature
   // range, counting Body and its distance level); the earlier detailed assets stay dense.
-  if (BLENDER_LARGE_CREATURES.has(id as never)) {
+  if (
+    BLENDER_LARGE_CREATURES.has(id as never) ||
+    BLENDER_LOW_POLY_LIBRARIES.has(id)
+  ) {
     expect(row.visualTriangles).toBeGreaterThan(500);
     expect(row.visualTriangles).toBeLessThan(5000);
   } else expect(row.visualTriangles).toBeGreaterThan(5000);

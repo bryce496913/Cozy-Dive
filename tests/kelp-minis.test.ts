@@ -319,8 +319,14 @@ describe('Pass 102 canonical collection and anatomy', () => {
         asset.doc.meshes[asset.node(name).mesh!].weights?.every((w) => w === 0),
       ).toBe(true);
       const p = asset.primitive(name);
-      expect(p.indices.length / 3).toBeGreaterThan(2000);
-      expect(p.indices.length / 3).toBeLessThan(12000);
+      // Low-poly pass B2: the Spanish shawl is the Blender faceted model (a light designed mesh).
+      if (name === 'Spanish_Shawl') {
+        expect(p.indices.length / 3).toBeGreaterThan(200);
+        expect(p.indices.length / 3).toBeLessThan(1200);
+      } else {
+        expect(p.indices.length / 3).toBeGreaterThan(2000);
+        expect(p.indices.length / 3).toBeLessThan(12000);
+      }
       expect(p.colors).toBeDefined();
       expect([...p.positions].every(Number.isFinite)).toBe(true);
       const morphs = asset.morphPositions(name);
