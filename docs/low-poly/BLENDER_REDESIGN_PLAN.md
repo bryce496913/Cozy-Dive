@@ -62,3 +62,17 @@ Each pass:
 - Known limits:
   - Rendering was checked on SwiftShader only.
   - The benchmark sits below the art direction's provisional large-creature triangle range (600–2,500). That range is "a starting range, not a cap", and the reference models are similarly light. Adding geometry only where it improves the silhouette is a decision for review.
+
+## B2 results
+
+- **Rare libraries** (`rare-minis.glb`, `reef-minis.glb`): every animal is re-authored in Blender with the same node names, sizes, morphs and axes. The wild animals, album cards and aquarium miniatures all update together. File sizes: 73 KB (was 405 KB) and 139 KB (was 299 KB).
+- **Small shapes:** the cave, kelp and ice systems build these synchronously. They are now Blender meshes exported to `src/creatures/lowPoly/blender/smallMeshes.ts`, served through the existing functions (`crabBody`, `krillShape`, `seaButterflyShape`, `isopodGeometry`, `spinyLobsterBody`, `spanishShawlGeometry`):
+  - each keeps its orientation, base on y = 0, largest dimension and attribute contract;
+  - the earlier code shapes remain, as `…Coded`.
+- **Spanish shawl:** it has fewer, stronger cerata and is opaque. Its wild nudibranchs and its `kelp-minis.glb` node (rebuilt through the Pass 102 pipeline) now share one source.
+- **QA:** [rare creature views](blender-b2/qa-rare.png), [small creature views](blender-b2/qa-small.png), [as the album draws them](blender-b2/in-album.png).
+- **Known limits:**
+  - The spiny lobster's antennae are still the cave's separate, animated code mesh.
+  - The lobster's dark den opening from the review list is not part of this pass.
+  - The other code-built small shapes (urchin, brittle star, sea cucumber, sea spider and others) remain for a later pass.
+  - The cave and ice scenes themselves were not walked in the browser; their geometry contracts are covered by unit tests.

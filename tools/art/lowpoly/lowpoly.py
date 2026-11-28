@@ -200,3 +200,95 @@ def export(path, root_names: list[str]) -> None:
         export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_animations=False,
         export_morph_normal=False,
     )
+
+
+# ------------------------------------------------------------------ small-creature parts
+
+
+def _frame(t: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    t = t / max(1e-9, np.linalg.norm(t))
+    ref = np.array([0.0, 1.0, 0.0]) if abs(t[1]) < 0.9 else np.array([1.0, 0.0, 0.0])
+    n = np.cross(t, ref)
+    n /= np.linalg.norm(n)
+    return n, np.cross(t, n)
+
+
+def tube(b: Builder, pts, radii, sides: int, part: str, caps: bool = True) -> None:
+    """A faceted limb, antenna or arm: few-sided rings along a polyline, closed at both ends."""
+    pts = [np.asarray(p, float) for p in pts]
+    radii = list(np.broadcast_to(np.asarray(radii, float), (len(pts),)))
+    rings = []
+    for i, p in enumerate(pts):
+        t = pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]
+        n, bn = _frame(t)
+        rings.append([b.v(p + (n * np.cos(a) + bn * np.sin(a)) * radii[i])
+                      for a in np.linspace(0, 2 * np.pi, sides, endpoint=False)])
+    for r0, r1 in zip(rings, rings[1:]):
+        for j in range(sides):
+            b.f((r0[j], r0[(j + 1) % sides], r1[(j + 1) % sides], r1[j]), part)
+    if caps:
+        b.f(tuple(reversed(rings[0])), part)
+        b.f(tuple(rings[-1]), part)
+
+
+def cone(b: Builder, base, tip, radius: float, sides: int, part: str, tip_part: str | None = None) -> None:
+    """A faceted spike, ceras or papilla: a few-sided base ring rising to a point."""
+    base, tip = np.asarray(base, float), np.asarray(tip, float)
+    n, bn = _frame(tip - base)
+    angles = np.linspace(0, 2 * np.pi, sides, endpoint=False)
+    ring = [b.v(base + (n * np.cos(a) + bn * np.sin(a)) * radius) for a in angles]
+    t = b.v(tip)
+    if tip_part:
+        # Two bands: the body colour below, the tip colour on the last third.
+        mid_c = base + (tip - base) * 0.65
+        mid = [b.v(mid_c + (n * np.cos(a) + bn * np.sin(a)) * radius * 0.4) for a in angles]
+        for j in range(sides):
+            jj = (j + 1) % sides
+            b.f((ring[j], ring[jj], mid[jj], mid[j]), part)
+            b.f((mid[j], mid[jj], t), tip_part)
+    else:
+        for j in range(sides):
+            b.f((ring[j], ring[(j + 1) % sides], t), part)
+    b.f(tuple(reversed(ring)), part)
+
+
+def gem(b: Builder, centre, radii, part: str, sides: int = 6, rings: int = 3) -> None:
+    """A faceted closed ellipsoid (eyes, claws, small rounded parts)."""
+    c, r = np.asarray(centre, float), np.asarray(radii, float)
+    top = b.v(c + [0, r[1], 0])
+    bottom = b.v(c - [0, r[1], 0])
+    layers = []
+    for k in range(1, rings):
+        v = np.pi * k / rings
+        layers.append([b.v(c + r * [np.sin(v) * np.cos(a), np.cos(v), np.sin(v) * np.sin(a)])
+                       for a in np.linspace(0, 2 * np.pi, sides, endpoint=False)])
+    for j in range(sides):
+        jj = (j + 1) % sides
+        b.f((top, layers[0][jj], layers[0][j]), part)
+        b.f((bottom, layers[-1][j], layers[-1][jj]), part)
+    for l0, l1 in zip(layers, layers[1:]):
+        for j in range(sides):
+            jj = (j + 1) % sides
+            b.f((l0[j], l0[jj], l1[jj], l1[j]), part)
+
+
+def rotate_x_to_z(b: Builder) -> None:
+    """Turn a model authored head-towards +X to head-towards +Z (a proper rotation about +Y)."""
+    b.verts = [np.array([-p[2], p[1], p[0]]) for p in b.verts]
+
+
+def triangles(obj) -> tuple[list[float], list[float]]:
+    """A flat-shaded Blender mesh as an unindexed triangle list in game space (x, y up, z) with
+    one colour per face corner: the generated-geometry contract of the code-built small shapes."""
+    mesh = obj.data
+    mesh.calc_loop_triangles()
+    col = mesh.color_attributes['Col']
+    pos, rgb = [], []
+    for tri in mesh.loop_triangles:
+        for li, vi in zip(tri.loops, tri.vertices):
+            co = mesh.vertices[vi].co
+            pos += [round(co[0], 5), round(co[2], 5), round(-co[1], 5)]
+            c = col.data[li].color
+            # Stored linear in Blender; three.js vertex colours are linear too.
+            rgb += [round(c[0], 4), round(c[1], 4), round(c[2], 4)]
+    return pos, rgb

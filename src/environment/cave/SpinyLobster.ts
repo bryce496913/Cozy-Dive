@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { organicTube, polarSheet, smoothed } from '../shared/organicGeometry';
 import { articulated, limb, merged, podomere, tinted } from './CaveLobsters';
+import { blenderSmall } from '../../creatures/lowPoly/blender/blenderGeometry';
 
 /**
  * v0.6 Pass 053 (visual consistency): the spiny lobster rebuilt to the creature standard. Same
@@ -60,7 +61,15 @@ function painted(
   out.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
   return out;
 }
+/**
+ * Low-poly pass B2: the Blender-authored faceted model (tools/art/lowpoly/), same orientation,
+ * size, base and attributes as the code-built shape it replaces (kept below as the reference).
+ */
 export function spinyLobsterBody(): THREE.BufferGeometry {
+  return blenderSmall('spinyLobster');
+}
+/** The earlier code-built shape (superseded by the Blender model above; kept for reference). */
+export function spinyLobsterBodyCoded(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   // The carapace. V0.7 Pass 078: a squarish, tapering shell (finer than before) whose surface is
   // covered in small tubercles and crossed by the cervical groove, painted per vertex: red-brown,
