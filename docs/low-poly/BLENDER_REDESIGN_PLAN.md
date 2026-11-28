@@ -35,8 +35,8 @@ in Blender**, one ordered pass at a time.
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
 | B1: style benchmarks         | Humpback whale, emperor penguin, harbour seal, blacktip reef shark                                                                                           | Done          |
 | B2: small and rare creatures | The rare libraries, Spanish shawl (opaque, fewer cerata), crabs, spiny lobster, sea butterfly, Antarctic krill, giant isopod                                 | Done          |
-| B3: polar animals and rays   | Weddell seal, Weddell seal pup, Adélie penguin, polar bear, spotted eagle ray (spots), reef manta ray, bat ray, each ray with a wing stroke                  | **This pass** |
-| B4: sharks                   | Whitetip reef shark (white tips), leopard shark, nurse shark, great hammerhead, scalloped hammerhead, whale shark                                            | Planned       |
+| B3: polar animals and rays   | Weddell seal, Weddell seal pup, Adélie penguin, polar bear, spotted eagle ray (spots), reef manta ray, bat ray, each ray with a wing stroke                  | Done          |
+| B4: sharks                   | Whitetip reef shark (white tips), leopard shark, nurse shark, great hammerhead, scalloped hammerhead, whale shark                                            | **This pass** |
 | B5: other large animals      | Green sea turtle (solid head), ocean sunfish, California sea lion, leopard seal, killer whale                                                                | Planned       |
 | B6: fish and anchored life   | Firefish (thinner dorsal), seahorse (opaque, eyes), frogfish (closed mouth and body), moray eel, bumphead parrotfish (beak and nose), lionfish (opaque body) | Planned       |
 | Later                        | Spiny lobster den and antennae, the remaining code-built small shapes, then coral, plants, rocks, props and office                                           | Planned       |
@@ -103,3 +103,27 @@ Each pass:
 - **Known limits:**
   - Each spot and patch is a flat facet colour, so its edges follow the facets.
   - Triangle counts sit below the art direction's provisional large-creature range, as in B1.
+
+## B4 results
+
+- **Models:** the whitetip reef shark, leopard shark, nurse shark, great hammerhead, scalloped hammerhead and whale shark are authored in Blender, through one shark builder in `benchmark_creatures.py` that is reshaped per species. They keep the same roots, `Body`/`Body_LOD1`, side-to-side tail stroke and target sizes.
+- **Identity:**
+  - **Whitetip reef shark:** white tips on the dorsal fin and the upper tail lobe, and a slimmer body.
+  - **Leopard shark:** tan, with dark saddles and spotted fins; a long tail with a small lower lobe.
+  - **Nurse shark:** broad, flattened head with barbels; two rounded dorsal fins set well back; a long tail with no lower lobe.
+  - **Great hammerhead:** a tall sickle-shaped first dorsal fin, and a wide cephalofoil (the hammer-shaped head) with a nearly straight front edge and eyes at its tips.
+  - **Scalloped hammerhead:** a notched (scalloped) cephalofoil, a lower dorsal fin, and dark pectoral-fin and lower-tail tips.
+  - **Whale shark:** broad, flat head with a wide mouth, and pale spots modelled across the back.
+- **Size:** 160 to 310 triangles per mesh, 22 to 41 KB per GLB. The scalloped hammerhead previously had no file of its own; it now loads its own GLB.
+- **QA:** [four views](blender-b4/qa-four-views.png) and [as tank miniatures](blender-b4/in-aquarium.png).
+  - All six load as their Blender meshes, with no console errors.
+  - Checked on SwiftShader only.
+- **Superseded checks:**
+  - the Pass 092 stamps for the whale shark and leopard shark;
+  - the whale shark's baked marking texture.
+
+  The Pass 084 test that every shark has its own body plan is kept. It now treats a station without vertices as zero depth.
+
+- **Known limits:**
+  - The leopard shark's saddles follow the facets.
+  - The great white shark and the blacktip are not part of this pass; the blacktip was already done in B1.

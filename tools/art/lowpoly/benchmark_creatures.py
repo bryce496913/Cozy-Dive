@@ -486,6 +486,189 @@ def bat_ray():
     return b, colour, _ray_stroke
 
 
+# ====================================================================== pass B4
+
+
+def _shark(*, depth=1.0, width=1.0, nose=0.5, dorsal=1.0, dorsal_x=0.0, pect=1.0, lower_lobe=1.0, dorsal2=1.0,
+           tail_up=1.0, flat_head=False):
+    """A shark body from the B1 blacktip's stations, reshaped per species."""
+    b = lp.Builder()
+    base = [(0.45, 0.02, 0.016, 0.03), (0.38, 0.04, 0.036, 0.055), (0.27, 0.062, 0.055, 0.073), (0.12, 0.078, 0.064, 0.08),
+            (-0.02, 0.074, 0.058, 0.074), (-0.16, 0.058, 0.044, 0.054), (-0.27, 0.04, 0.03, 0.034), (-0.35, 0.026, 0.02, 0.018)]
+    body = []
+    for k, (x, t, bo, w) in enumerate(base):
+        head = clamp01((x - 0.2) / 0.25) if flat_head else 0.0
+        body.append(S(x, t * depth * (1 - 0.35 * head), bo * depth * (1 - 0.3 * head), w * width * (1 + 0.5 * head), 0.0 if k < 7 else 0.005))
+    lp.loft(b, body, 8, 'body', nose=(nose, -0.004), tail=(-0.39, 0.008))
+    d, dx = dorsal, dorsal_x
+    top_y = 0.06 * depth
+    lp.fin(b, [(0.13 + dx, top_y, 0.0), (0.06 + dx, top_y + 0.07 * d, 0.0), (0.0 + dx, top_y + 0.14 * d, 0.0),
+               (-0.025 + dx, top_y + 0.145 * d, 0.0), (-0.03 + dx, top_y + 0.09 * d, 0.0), (-0.05 + dx, top_y + 0.04 * d, 0.0),
+               (-0.07 + dx, top_y + 0.005, 0.0)], 0.016, 'dorsal', root=1)
+    for side in (1, -1):
+        q = pect
+        pts = [(0.22, -0.035, 0.055), (0.22 - 0.07 * q, -0.035 - 0.035 * q, 0.055 + 0.095 * q),
+               (0.22 - 0.15 * q, -0.035 - 0.075 * q, 0.055 + 0.195 * q), (0.22 - 0.185 * q, -0.035 - 0.09 * q, 0.055 + 0.235 * q),
+               (0.22 - 0.18 * q, -0.035 - 0.075 * q, 0.055 + 0.185 * q), (0.07, -0.07, 0.15 * q), (0.1, -0.045, 0.06)]
+        lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.012, 'pectoral', root=1)
+        pts = [(-0.1, -0.045, 0.03), (-0.15, -0.075, 0.06), (-0.17, -0.075, 0.05), (-0.16, -0.04, 0.025)]
+        lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.008, 'pelvic', root=1)
+    e = dorsal2
+    lp.fin(b, [(-0.2, 0.04, 0.0), (-0.24, 0.04 + 0.045 * e, 0.0), (-0.26, 0.04 + 0.04 * e, 0.0), (-0.27, 0.035, 0.0)],
+           0.008, 'dorsal2', root=1)
+    lp.fin(b, [(-0.22, -0.03, 0.0), (-0.26, -0.07, 0.0), (-0.28, -0.065, 0.0), (-0.28, -0.025, 0.0)], 0.008, 'anal', root=1)
+    u, lo = tail_up, lower_lobe
+    lp.fin(b, [(-0.33, 0.03, 0.0), (-0.42, 0.03 + 0.07 * u, 0.0), (-0.5, 0.03 + 0.14 * u, 0.0), (-0.53, 0.03 + 0.15 * u, 0.0),
+               (-0.5, 0.03 + 0.09 * u, 0.0), (-0.46, 0.05, 0.0), (-0.45 - 0.02 * lo, 0.0, 0.0), (-0.44 - 0.06 * lo, -0.1 * lo, 0.0),
+               (-0.42 - 0.05 * lo, -0.1 * lo, 0.0), (-0.41, -0.04 * max(lo, 0.3), 0.0), (-0.34, -0.02, 0.0)], 0.012, 'caudal', root=1)
+    return b
+
+
+def _shark_stroke(p, sign):
+    rear = clamp01((-p[:, 0] + 0.08) / 0.62)
+    out = p.copy()
+    out[:, 2] += sign * 0.11 * rear * rear
+    return out
+
+
+def _eye_gills(c, top, eye_x=0.385):
+    if eye_x - 0.025 < c[0] < eye_x + 0.025 and abs(c[2]) > 0.035 and 0.0 < c[1] < 0.025:
+        return '#0a0d0f'
+    if 0.22 < c[0] < 0.31 and abs(c[2]) > 0.05 and -0.025 < c[1] < 0.03:
+        return '#3b464b' if int((c[0] - 0.22) * 110) % 2 == 0 else top
+    return None
+
+
+def whitetip():
+    b = _shark(depth=0.9, width=0.95, nose=0.49, dorsal=0.9, dorsal_x=0.03)
+    top, belly, white = '#6b726f', '#e6e3d6', '#f6f4ec'
+
+    def colour(part, c, n):
+        if part == 'dorsal':
+            return white if c[1] > 0.14 else top
+        if part == 'caudal':
+            return white if c[1] > 0.13 else top  # the white upper-lobe tip
+        if part in ('pectoral', 'pelvic', 'anal', 'dorsal2'):
+            return belly if n[1] < -0.3 else top
+        return _eye_gills(c, top) or (belly if c[1] < -0.022 else top)
+
+    return b, colour, _shark_stroke
+
+
+def leopard():
+    b = _shark(depth=0.8, width=0.8, nose=0.49, dorsal=0.7, pect=0.75, tail_up=0.8, lower_lobe=0.35, dorsal2=1.3)
+    top, belly, saddle = '#a89772', '#e3dac0', '#3f3a2e'
+
+    def colour(part, c, n):
+        if n[1] < -0.3 and part in ('body', 'pectoral', 'pelvic'):
+            return belly
+        # Dark saddles across the back and spots along the flanks.
+        if part == 'body' and c[1] > 0.02 and int((c[0] + 0.6) * 24) % 2 == 0 and c[0] < 0.33:
+            return saddle
+        if part in ('dorsal', 'dorsal2', 'caudal') and int((c[0] + 0.6) * 22 + c[1] * 25) % 3 == 0:
+            return saddle
+        return _eye_gills(c, top) or (belly if c[1] < -0.022 else top)
+
+    return b, colour, _shark_stroke
+
+
+def nurse():
+    # Broad, flattened, with two rounded dorsals set well back and a long tail with no lower lobe.
+    b = _shark(depth=0.85, width=1.3, nose=0.47, dorsal=0.55, dorsal_x=-0.15, pect=0.8, lower_lobe=0.0, dorsal2=1.2,
+               tail_up=0.35, flat_head=True)
+    for z in (0.02, -0.02):
+        lp.cone(b, (0.45, -0.012, z), (0.475, -0.04, z), 0.005, 4, 'barbel')
+    top, belly = '#8a7c5f', '#c7b993'
+
+    def colour(part, c, n):
+        if part == 'barbel':
+            return '#5c523f'
+        if part != 'body':
+            return top
+        return _eye_gills(c, top, 0.4) or (belly if c[1] < -0.02 else top)
+
+    return b, colour, _shark_stroke
+
+
+def _hammer(b, *, span, front_notches):
+    # The cephalofoil: a flat wing across the head, eyes on its tips.
+    half = span / 2
+    pts = [(0.47, 0.0, 0.0), (0.47, 0.0, half * 0.5), (0.46, 0.0, half), (0.41, 0.0, half), (0.39, 0.0, half * 0.55),
+           (0.35, 0.0, 0.03)]
+    if front_notches:
+        pts = [(0.48, 0.0, 0.0), (0.465, 0.0, half * 0.25), (0.475, 0.0, half * 0.5), (0.46, 0.0, half * 0.8),
+               (0.45, 0.0, half), (0.41, 0.0, half), (0.39, 0.0, half * 0.55), (0.35, 0.0, 0.03)]
+    for side in (1, -1):
+        lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.018, 'head', root=0, tip_thickness=0.7)
+        lp.gem(b, (0.43, 0.002, side * (half + 0.004)), (0.01, 0.009, 0.006), 'eye', 5, 2)
+
+
+def great_hammerhead():
+    # Tall sickle-shaped first dorsal and a nearly straight cephalofoil front.
+    b = _shark(depth=0.95, width=0.9, nose=0.44, dorsal=1.55, dorsal_x=0.02, pect=0.85, dorsal2=1.4)
+    _hammer(b, span=0.34, front_notches=False)
+    top, belly = '#6e8582', '#dcdccd'
+
+    def colour(part, c, n):
+        if part == 'eye':
+            return '#0a0d0f'
+        if part in ('head', 'pectoral') and n[1] < -0.3:
+            return belly
+        if part == 'body' and 0.22 < c[0] < 0.31 and abs(c[2]) > 0.045 and -0.025 < c[1] < 0.03:
+            return '#3b464b' if int((c[0] - 0.22) * 110) % 2 == 0 else top
+        return belly if part == 'body' and c[1] < -0.022 else top
+
+    return b, colour, _shark_stroke
+
+
+def scalloped_hammerhead():
+    # A swept, scalloped cephalofoil (notched front edge) and a lower first dorsal; darker fin tips.
+    b = _shark(depth=0.9, width=0.88, nose=0.44, dorsal=1.1, pect=0.8)
+    _hammer(b, span=0.3, front_notches=True)
+    top, belly, tip = '#718783', '#dddccd', '#2e3a39'
+
+    def colour(part, c, n):
+        if part == 'eye':
+            return '#0a0d0f'
+        if part == 'pectoral':
+            return tip if abs(c[2]) > 0.2 else (belly if n[1] < -0.3 else top)
+        if part == 'caudal' and c[1] < -0.06:
+            return tip
+        if part == 'head' and n[1] < -0.3:
+            return belly
+        if part == 'body' and 0.22 < c[0] < 0.31 and abs(c[2]) > 0.045 and -0.025 < c[1] < 0.03:
+            return '#3b464b' if int((c[0] - 0.22) * 110) % 2 == 0 else top
+        return belly if part == 'body' and c[1] < -0.022 else top
+
+    return b, colour, _shark_stroke
+
+
+def whale_shark():
+    # Broad flat head with a wide terminal mouth, ridges along the back, a checker of pale spots and bars.
+    b = _shark(depth=1.15, width=1.4, nose=0.47, dorsal=0.85, dorsal_x=-0.06, pect=1.1, lower_lobe=0.8, dorsal2=0.8,
+               tail_up=1.05, flat_head=True)
+    for x in (0.3, 0.2, 0.1, 0.0, -0.1, -0.2):
+        for z in (0.035, 0.065, 0.095):
+            for zs in (1, -1):
+                w = width_at = 0.08 * 1.4 * (1 - abs(x - 0.1) * 1.3)
+                if z > w:
+                    continue
+                y = 0.078 * 1.15 * (1 - (z / max(w, 1e-3)) ** 2) ** 0.5
+                lp.gem(b, (x + 0.03 * ((z * 100) % 2), 0.92 * y, zs * z), (0.012, 0.004, 0.012), 'spot', 5, 2)
+    top, belly, spot = '#4e6870', '#d9d8c2', '#e9eadb'
+
+    def colour(part, c, n):
+        if part == 'spot':
+            return spot
+        if part == 'body' and c[0] > 0.44:
+            return '#1b2427'  # the wide mouth
+        if part in ('pectoral',) and n[1] < -0.3:
+            return belly
+        return _eye_gills(c, top, 0.42) or (belly if part == 'body' and c[1] < -0.03 else top)
+
+    return b, colour, _shark_stroke
+
+
 SPECIES = [
     # file, root node, target largest dimension (m), builder
     ('humpback-whale', 'Humpback_Root', 3.05, humpback),
@@ -500,6 +683,13 @@ SPECIES = [
     ('eagle-ray', 'Ray_Root', 4.35, eagle_ray),
     ('manta-ray', 'Manta_Root', 4.8, manta_ray),
     ('bat-ray', 'BatRay_Root', 3.7, bat_ray),
+    # Pass B4
+    ('whitetip-shark', 'Whitetip_Root', 2.9, whitetip),
+    ('leopard-shark', 'LeopardShark_Root', 1.65, leopard),
+    ('nurse-shark', 'NurseShark_Root', 2.65, nurse),
+    ('hammerhead', 'Hammerhead_Root', 3.05, great_hammerhead),
+    ('scalloped-hammerhead', 'ScallopedHammerhead_Root', 3.05, scalloped_hammerhead),
+    ('whale-shark', 'WhaleShark_Root', 3.05, whale_shark),
 ]
 
 

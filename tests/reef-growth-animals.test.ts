@@ -141,9 +141,8 @@ describe('V0.8 Pass 092 marine animals', () => {
   it.each([
     'minke-whale',
     'sea-otter',
-    'whale-shark',
     'great-white-shark',
-    // The reef shark, humpback, polar bear and both rays are now the Blender faceted low-poly
+    // The reef shark, humpback, polar bear, both rays and the whale shark are now the Blender faceted low-poly
     // builds (see tests/lowpoly-benchmark.test.ts).
   ])('%s is the Pass 092 build', (id) => {
     expect(rootExtras(asset(id)).standards_pass).toBe('092');
@@ -172,29 +171,8 @@ describe('V0.8 Pass 092 marine animals', () => {
     expect(z1 - z0).toBeGreaterThan(y1 - y0);
   });
 
-  // The eagle ray's spots are now modelled facets (Pass B3).
-  it.each(['whale-shark'])(
-    'bakes the %s markings into a texture on their own UV set (spots no longer follow triangles)',
-    (id) => {
-      const a = asset(id),
-        material = (
-          a.doc as unknown as {
-            materials: {
-              pbrMetallicRoughness: {
-                baseColorTexture?: { texCoord?: number };
-              };
-            }[];
-          }
-        ).materials[0],
-        prim = a.primitive('Body');
-      expect(material.pbrMetallicRoughness.baseColorTexture?.texCoord).toBe(1);
-      expect(prim.attributes).toContain('TEXCOORD_1');
-      // The vertex colour no longer carries the pattern (it is white).
-      const c = prim.colors!,
-        scale = Math.max(...c) > 1.5 ? 255 : 1;
-      expect(Math.min(...c) / scale).toBeGreaterThan(0.95);
-    },
-  );
+  // The eagle ray's and whale shark's spots are now modelled facets (Passes B3 and B4), so the
+  // Pass 092 baked marking-texture check no longer applies to any shipped asset.
 
   // The Pass 092 manta marking-density check was superseded by the Blender faceted low-poly manta
   // (Pass B3), whose markings are flat colour blocks by design.

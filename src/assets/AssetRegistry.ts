@@ -491,7 +491,7 @@ export const ASSET_REGISTRY = {
     requireMorphs: true,
   },
   scallopedHammerhead: {
-    path: 'generated/large-creatures/scalloped-hammerhead',
+    path: 'assets/models/creatures/scalloped-hammerhead.glb',
     requiredNodes: ['ScallopedHammerhead_Root', 'Body', 'Body_LOD1'],
     minDimension: 2.7,
     maxDimension: 3.4,
