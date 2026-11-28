@@ -330,11 +330,142 @@ def lionfish():
     return b, colour
 
 
+# ====================================================================== moray (tube and head spaces)
+
+# The moray's body is a tube the vertex shader bends along its path: the cross-section in x/y
+# (metres), z the position along the body (0 deep in the den .. 1 at the head), exactly as the
+# code tube it replaces (Moray.ts). The head and jaw are in the procedural head frame (+z towards
+# the snout, Z0..Z1) and the jaw's hinge frame (MorayHead.ts).
+MORAY_Z0, MORAY_Z1 = -0.12, 0.34
+MORAY_HINGE = (0.0, -0.012, -0.07)
+
+
+def moray_radius(u):
+    return 0.009 + 0.16 * math.sin(u * math.pi * 0.5) ** 0.75
+
+
+def moray_profile(u):
+    snout = max(0.0, 1 - u) ** 0.35
+    w = 0.17 * (1 - 0.55 * u ** 2.1) * (0.35 + 0.65 * snout)
+    top = (0.15 * (1 - 0.52 * u ** 1.7) + 0.028 * math.exp(-(((u - 0.36) / 0.16) ** 2))) * (0.3 + 0.7 * snout)
+    jaw = 0.085 * (1 - 0.45 * u ** 1.5) * (0.3 + 0.7 * snout)
+    return w, top, jaw
+
+
+def moray_skin(part, c, n, along):
+    """Giant-moray skin: one olive colour, the facets giving the form."""
+    if part in ('eye',):
+        return '#111613'
+    if part == 'iris':
+        return '#d8c47a'
+    if part == 'tooth':
+        return '#e9e4d2'
+    if part in ('lining', 'gill'):
+        return '#4a3934'
+    if part == 'nostril':
+        return '#4f522a'
+    # A giant moray: olive all over, a touch paler on the throat and belly.
+    return '#5f6332' if c[1] > -0.02 else '#767a42'
+
+
+def moray_tube():
+    b = lp.Builder()
+    us = [i / 18 for i in range(19)]
+    # Built along +X (x = position along the body), turned so x becomes z below.
+    lp.loft(b, [S(u, moray_radius(u) * 0.85, moray_radius(u) * 0.85, moray_radius(u)) for u in reversed(us)], 8, 'skin')
+    b.verts = [np.array([-p[2], p[1], p[0]]) for p in b.verts]
+    return b, lambda part, c, n: moray_skin(part, c, n, c[2])
+
+
+def moray_dorsal():
+    b = lp.Builder()
+    us = [i / 12 for i in range(13)]
+    edge = [(0.0, moray_radius(u) * 0.82 + 0.085 * math.sin(math.pi * u), u) for u in us]
+    root = [(0.0, moray_radius(u) * 0.8, u) for u in reversed(us)]
+    lp.fin(b, edge + root, 0.012, 'fin', root=1)
+    return b, lambda part, c, n: '#565a2d'
+
+
+def moray_head():
+    b = lp.Builder()
+    us = [i / 10 for i in range(11)]
+    sections = []
+    for u in reversed(us):
+        w, top, _ = moray_profile(u)
+        sections.append(S(MORAY_Z0 + (MORAY_Z1 - MORAY_Z0) * u, top, 0.014, w, 0.0, 0.15))
+    lp.loft(b, sections, 10, 'skin', nose=(MORAY_Z1 + 0.012, 0.01))
+    b.verts = [np.array([-p[2], p[1], p[0]]) for p in b.verts]
+
+    def colour(part, c, n):
+        if c[1] < -0.008:
+            return '#4a3934'  # the palate, facing into the gape
+        return moray_skin(part, c, n, (c[2] - MORAY_Z0) / (MORAY_Z1 - MORAY_Z0))
+
+    return b, colour
+
+
+def moray_head_detail():
+    b = lp.Builder()
+    for side in (-1, 1):
+        u = 0.58
+        w, top, _ = moray_profile(u)
+        z = MORAY_Z0 + (MORAY_Z1 - MORAY_Z0) * u
+        cx, cy = side * w * 0.8, top * 0.62
+        lp.gem(b, (cx, cy, z), (0.016, 0.021, 0.021), 'iris', 6, 3)
+        lp.gem(b, (cx + side * 0.012, cy, z + 0.004), (0.008, 0.011, 0.011), 'eye', 6, 2)
+        nw, ntop, _ = moray_profile(0.93)
+        nz = MORAY_Z0 + (MORAY_Z1 - MORAY_Z0) * 0.93
+        lp.cone(b, (side * nw * 0.55, ntop * 0.5, nz), (side * nw * 0.55, ntop * 0.62 + 0.016, nz + 0.022), 0.006, 5,
+                'nostril')
+        gw = moray_profile(0.08)[0]
+        lp.gem(b, (side * gw * 0.95, -0.004, MORAY_Z0 + 0.04), (0.006, 0.014, 0.018), 'gill', 5, 2)
+        for k in range(6):
+            u = 0.3 + k * 0.11
+            w = moray_profile(u)[0]
+            z = MORAY_Z0 + (MORAY_Z1 - MORAY_Z0) * u
+            lp.cone(b, (side * w * 0.8, -0.006, z), (side * w * 0.8, -0.026 + k * 0.001, z), 0.0055, 4, 'tooth')
+    return b, lambda part, c, n: moray_skin(part, c, n, 0.0)
+
+
+def moray_jaw():
+    b = lp.Builder()
+    us = [0.05 + 0.93 * i / 9 for i in range(10)]
+    sections = []
+    for u in reversed(us):
+        w, _, jaw = moray_profile(u)
+        sections.append(S(MORAY_Z0 + (MORAY_Z1 - MORAY_Z0) * u, 0.008, jaw, w * 0.92, 0.0, 0.2))
+    lp.loft(b, sections, 10, 'skin', nose=(MORAY_Z0 + (MORAY_Z1 - MORAY_Z0) * 0.995, -0.01))
+    hx, hy, hz = MORAY_HINGE
+    b.verts = [np.array([-p[2] - hx, p[1] - hy, p[0] - hz]) for p in b.verts]
+
+    def colour(part, c, n):
+        if c[1] > -0.012 - MORAY_HINGE[1] + 0.004:
+            return '#4a3934'  # the floor of the mouth
+        return moray_skin(part, c, n, (c[2] + MORAY_HINGE[2] - MORAY_Z0) / (MORAY_Z1 - MORAY_Z0))
+
+    return b, colour
+
+
+def moray_jaw_detail():
+    b = lp.Builder()
+    hx, hy, hz = MORAY_HINGE
+    for side in (-1, 1):
+        for k in range(6):
+            u = 0.3 + k * 0.11
+            w = moray_profile(u)[0]
+            z = MORAY_Z0 + (MORAY_Z1 - MORAY_Z0) * u
+            lp.cone(b, (side * w * 0.72 - hx, 0.004 - hy, z - hz), (side * w * 0.72 - hx, 0.022 - hy, z - hz), 0.005, 4,
+                    'tooth')
+    return b, lambda part, c, n: moray_skin(part, c, n, 0.0)
+
+
 CORE = [('firefishGoby', firefish), ('parrotfish', parrotfish)]
 ANCHORED = [('HorseBody', horse_body), ('HorseTail', horse_tail), ('HorseDorsal', horse_dorsal),
             ('HorseLeftFin', horse_fin), ('HorseRightFin', horse_fin), ('FrogBody', frog_body),
             ('FrogFoot', frog_foot), ('FrogJaw', frog_jaw), ('FrogLure', frog_lure)]
 LION = [('lionfish', lionfish)]
+MORAY = [('morayTube', moray_tube), ('morayDorsal', moray_dorsal), ('morayHead', moray_head),
+         ('morayHeadDetail', moray_head_detail), ('morayJaw', moray_jaw), ('morayJawDetail', moray_jaw_detail)]
 
 
 def extent(b: lp.Builder) -> float:
@@ -349,7 +480,7 @@ def build() -> None:
     root = bpy.data.objects.new('FishAnchored_Root', None)
     bpy.context.collection.objects.link(root)
     out = {}
-    for i, (name, builder) in enumerate(CORE + ANCHORED + LION):
+    for i, (name, builder) in enumerate(CORE + ANCHORED + LION + MORAY):
         b, colour = builder()
         # Kept at their authored size: normalized for the core fish, metres in pivot space for the
         # anchored parts (the controllers' coordinates).
@@ -382,6 +513,13 @@ def build() -> None:
     lines.append('/** The cave lionfish body, facing +Z with its belly at y 0 (metres). */')
     lines.append('export const BLENDER_LION_MESHES = {')
     for name, _ in LION:
+        d = out[name]
+        lines.append(f'  {name}: {{ position: {json.dumps(d["position"])}, color: {json.dumps(d["color"])} }},')
+    lines.append('} as const satisfies Record<string, BlenderMesh>;')
+    lines.append('/** The moray: its tube and dorsal fin in tube space (z 0..1 along the body), its head in')
+    lines.append(' * the head frame and its jaw in the hinge frame (metres). */')
+    lines.append('export const BLENDER_MORAY_MESHES = {')
+    for name, _ in MORAY:
         d = out[name]
         lines.append(f'  {name}: {{ position: {json.dumps(d["position"])}, color: {json.dumps(d["color"])} }},')
     lines.append('} as const satisfies Record<string, BlenderMesh>;')

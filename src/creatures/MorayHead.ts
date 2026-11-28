@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { blenderGeometry } from './lowPoly/blender/blenderGeometry';
+import type { BlenderMesh } from './lowPoly/blender/smallMeshes';
+import { BLENDER_MORAY_MESHES } from '../fish/lowPoly/blender/fishMeshes';
 
 /**
  * Pass 019 hotfix: a sculpted moray head in place of the earlier ellipsoid. A long tapering snout
@@ -198,7 +201,35 @@ export interface MorayHeadParts {
   readonly jaw: THREE.BufferGeometry[];
 }
 
+/** A Blender part (Pass B6b) with the moray shader's attributes: zero UVs and no shader mottle. */
+function blenderPart(mesh: BlenderMesh): THREE.BufferGeometry {
+  const g = blenderGeometry(mesh),
+    count = g.getAttribute('position').count;
+  g.setAttribute(
+    'uv',
+    new THREE.BufferAttribute(new Float32Array(count * 2), 2),
+  );
+  g.setAttribute(
+    'moraySkinMask',
+    new THREE.BufferAttribute(new Float32Array(count), 1),
+  );
+  return g;
+}
+/**
+ * Pass B6b: the head and jaw are authored in Blender (tools/art/lowpoly/fish_anchored.py) in the
+ * same head and hinge frames: faceted skin with the snowflake blotches as colour blocks, eyes,
+ * nostrils, gill openings and teeth.
+ */
 export function morayHeadParts(): MorayHeadParts {
+  return {
+    headSkin: blenderPart(BLENDER_MORAY_MESHES.morayHead),
+    head: [blenderPart(BLENDER_MORAY_MESHES.morayHeadDetail)],
+    jawSkin: blenderPart(BLENDER_MORAY_MESHES.morayJaw),
+    jaw: [blenderPart(BLENDER_MORAY_MESHES.morayJawDetail)],
+  };
+}
+/** The earlier code-built head (Pass 019 hotfix), kept for reference. */
+export function morayHeadPartsCoded(): MorayHeadParts {
   const stations = 64,
     around = 72,
     upper: THREE.Vector3[][] = [],
