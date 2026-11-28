@@ -2,6 +2,17 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { rockMaterial } from '../src/environment/shared/RockSurface';
 import { facetTerrain } from '../src/environment/shared/TerrainFacets';
+import {
+  createRockGeometry,
+  ROCK_FAMILIES,
+} from '../src/environment/RockGeometry';
+import { rockCollider } from '../src/environment/rockCollider';
+import {
+  NATURAL_FAMILIES,
+  naturalMaterial,
+  rockCluster,
+  type NaturalFamily,
+} from '../src/environment/shared/NaturalMaterials';
 
 /** Pass 024a: the shared faceted rock material. */
 describe('Pass 024 rock material', () => {
@@ -27,7 +38,7 @@ describe('Pass 024b faceted terrain', () => {
     g.setAttribute('color', new THREE.BufferAttribute(colours, 3));
     g.computeBoundingBox();
     const before = g.boundingBox!.clone();
-    const f = facetTerrain(g);
+    const f = facetTerrain(g, 14);
     f.computeBoundingBox();
     expect(f.boundingBox!.equals(before)).toBe(true);
     expect(f.index).toBeNull();
@@ -64,5 +75,75 @@ describe('Pass 025 faceted tank decorations', () => {
       json.nodes.filter((n) => n.name.startsWith('COLLIDER_')).length,
     ).toBeGreaterThan(50);
     expect(node('DYNAMIC_ChestLid')).toBeDefined();
+  });
+});
+
+describe('Pass 024c shared rock language', () => {
+  it('builds every family as deterministic broad flat planes, its own collider', () => {
+    for (let family = 0; family < ROCK_FAMILIES.length; family++) {
+      const a = createRockGeometry(5000 + family, family),
+        b = createRockGeometry(5000 + family, family);
+      expect(a.name).toBe(ROCK_FAMILIES[family]);
+      expect(Array.from(a.getAttribute('position').array)).toEqual(
+        Array.from(b.getAttribute('position').array),
+      );
+      const triangles = a.getAttribute('position').count / 3;
+      expect(triangles).toBeGreaterThanOrEqual(12);
+      expect(triangles).toBeLessThan(80);
+      const collider = rockCollider(a, new THREE.Matrix4()),
+        p = a.getAttribute('position'),
+        v = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i);
+        const gap = Math.min(
+          ...collider.planes.map(
+            (pl) => pl.offset - (pl.x * v.x + pl.y * v.y + pl.z * v.z),
+          ),
+        );
+        // Every drawn vertex is on the collider surface: no invisible walls, no soft rock.
+        expect(gap).toBeGreaterThan(-1e-5);
+        expect(gap).toBeLessThan(1e-5);
+      }
+      a.dispose();
+      b.dispose();
+    }
+  });
+
+  it('gives the families distinct proportions (shelf flat, tall narrow)', () => {
+    const size = (f: number) => {
+      const g = createRockGeometry(77, f);
+      g.computeBoundingBox();
+      const s = new THREE.Vector3();
+      g.boundingBox!.getSize(s);
+      g.dispose();
+      return s;
+    };
+    const shelf = size(4),
+      tall = size(5);
+    expect(shelf.y / Math.max(shelf.x, shelf.z)).toBeLessThan(0.55);
+    expect(tall.y / Math.max(tall.x, tall.z)).toBeGreaterThan(1.3);
+  });
+
+  it('groups a cluster: a main mass and seated supporting stones, none floating', () => {
+    const g = rockCluster(42, 1.2);
+    g.computeBoundingBox();
+    expect(g.boundingBox!.min.y).toBeLessThan(0);
+    expect(g.boundingBox!.min.y).toBeGreaterThan(-0.3);
+    const c = g.getAttribute('position').count / 3;
+    expect(c).toBeGreaterThan(40);
+    expect(
+      Array.from(rockCluster(42, 1.2).getAttribute('position').array),
+    ).toEqual(Array.from(g.getAttribute('position').array));
+    g.dispose();
+  });
+
+  it('names the natural material families, all flat and map-free', () => {
+    for (const family of Object.keys(NATURAL_FAMILIES) as NaturalFamily[]) {
+      const m = naturalMaterial(family);
+      expect(m.flatShading).toBe(true);
+      expect(m.map).toBeNull();
+      expect(m.normalMap).toBeNull();
+      m.dispose();
+    }
   });
 });

@@ -249,11 +249,126 @@ export function carveConvexHull(
     massing,
   );
 }
-/** A small reusable sculpted family. Surface-detail seeds never consume the aquarium layout RNG. */
+/**
+ * Pass 024c: the shared low-poly rock language. Every code-built rock is one of these deliberately
+ * shaped families (the brief's rounded, layered, fractured, shelf, tall and pebble forms), drawn as
+ * broad flat planes. Families 0-3 keep their historical envelopes (so every existing placement,
+ * collider and shelter is unchanged); 4-6 are new profiles.
+ */
+export const ROCK_FAMILIES = [
+  'Rounded weathered stone',
+  'Broad layered rock',
+  'Angular fractured rock',
+  'Weathered boulder',
+  'Flat shelf rock',
+  'Tall irregular formation',
+  'Pebble',
+] as const;
+/** Facet budget (hull points kept) per family: fewer points, broader planes. */
+const FAMILY_POINTS = [26, 22, 14, 24, 16, 18, 11];
+
+/** Profile of each family, applied to the unit icosphere before the hull is taken. */
+function shapeProfile(
+  p: THREE.Vector3,
+  raw: THREE.Vector3,
+  family: number,
+  phase: number,
+  tilt: number,
+): void {
+  // The historical families read the unit icosphere's coordinates (before the surface waves).
+  const { x, y } = raw;
+  if (family === 1) {
+    p.y *= 0.75;
+    p.x += p.y * tilt;
+    p.z *= 0.95;
+  } else if (family === 2) {
+    p.x *= 0.9 + 0.07 * Math.sin(y * 3 + phase);
+    p.y += x * 0.09;
+    p.z *= 0.92;
+  } else if (family === 4) {
+    // Flat shelf: a broad slab, slightly dipping.
+    p.y = p.y * 0.4 + p.x * tilt * 0.15;
+    p.z *= 0.85;
+  } else if (family === 5) {
+    // Tall irregular formation: narrow, leaning a little, wider at the foot.
+    const foot = 0.62 - 0.12 * y;
+    p.x = p.x * foot + y * tilt * 0.2;
+    p.z *= foot * 0.9;
+  } else if (family === 6) {
+    p.y *= 0.7;
+    p.z *= 0.85;
+  }
+}
+
+/** Farthest-point subset of the hull vertices, seeded by the six axis extremes (keeps the bounds). */
+function broadPlanes(points: readonly THREE.Vector3[], count: number) {
+  const unique: THREE.Vector3[] = [];
+  for (const p of points)
+    if (!unique.some((q) => q.distanceToSquared(p) < 1e-12)) unique.push(p);
+  if (unique.length <= count) return unique;
+  const chosen = new Set<number>();
+  for (const axis of ['x', 'y', 'z'] as const) {
+    let lo = 0,
+      hi = 0;
+    unique.forEach((p, i) => {
+      if (p[axis] < unique[lo][axis]) lo = i;
+      if (p[axis] > unique[hi][axis]) hi = i;
+    });
+    chosen.add(lo).add(hi);
+  }
+  const gap = unique.map(() => Infinity);
+  const update = (k: number) =>
+    unique.forEach((p, i) => {
+      gap[i] = Math.min(gap[i], p.distanceToSquared(unique[k]));
+    });
+  chosen.forEach(update);
+  while (chosen.size < count) {
+    let best = -1;
+    gap.forEach((d, i) => {
+      if (!chosen.has(i) && (best < 0 || d > gap[best])) best = i;
+    });
+    chosen.add(best);
+    update(best);
+  }
+  return [...chosen].sort((a, b) => a - b).map((i) => unique[i]);
+}
+
+/** Tonal facet colour (a light multiplier; each world's rock material carries its hue). */
+function facetTone(
+  family: number,
+  cx: number,
+  cy: number,
+  cz: number,
+  ny: number,
+  phase: number,
+): number {
+  const strata =
+    family === 1 || family === 4
+      ? Math.sin(cy * 9 + phase) > 0
+        ? 0.04
+        : -0.04
+      : 0;
+  const patch = Math.sin(cx * 2.3 + cz * 1.7 + phase) > 0.35 ? 0.03 : 0;
+  if (ny > 0.55) return 0.96 + patch; // lit tops
+  if (ny < -0.35) return 0.66; // shadowed undersides
+  return (ny > 0 ? 0.86 : 0.78) + strata + patch * 0.5;
+}
+
+export interface RockOptions {
+  /**
+   * 'full' keeps the whole convex envelope as the drawn rock (the aquarium templates, whose
+   * envelope is the accepted collision for the authored reef rocks); 'faceted' (default) keeps
+   * only the family's facet budget of envelope points, and the collider becomes that same shape.
+   */
+  readonly envelope?: 'full' | 'faceted';
+}
+
+/** A small reusable rock of one family. Surface-detail seeds never consume the aquarium layout RNG. */
 export function createRockGeometry(
   seed: number,
   family: number,
   detail = 2,
+  options: RockOptions = {},
 ): THREE.BufferGeometry {
   let state = seed >>> 0;
   const random = (): number => {
@@ -275,78 +390,80 @@ export function createRockGeometry(
     const layers = Math.sin(y * 7 + x * 2 + phase) * 0.025;
     const radius = 0.91 + wave * 0.07 + layers;
     const p = new THREE.Vector3(x * radius, y * radius, z * radius);
-    if (family === 1) {
-      p.y *= 0.75;
-      p.x += p.y * tilt;
-      p.z *= 0.95;
-    }
-    if (family === 2) {
-      p.x *= 0.9 + 0.07 * Math.sin(y * 3 + phase);
-      p.y += x * 0.09;
-      p.z *= 0.92;
-    }
+    shapeProfile(p, new THREE.Vector3(x, y, z), family, phase, tilt);
     // Keep all templates inside the original unit-rock envelope, preserving the open channel.
     if (p.length() > 1) p.normalize();
     points.push(p);
   }
   source.dispose();
-  // Displaced points may be concave; explicitly rebuild the convex hull: it is the rock's envelope
-  // and its collider.
-  const hull = new ConvexGeometry(points);
-  const hullPositions = Array.from(hull.getAttribute('position').array);
-  hull.dispose();
-  // V0.7 Pass 070: the rendered rock is a finer surface projected onto that hull and then carved
-  // only inward (it was the bare hull: smooth, inflated). Fractured faces, bedding grooves on
-  // slabs, solution pits and rounded wear give it a formed, weathered character, and because
-  // carving never pushes outward the rock stays inside its collider and routes never narrow.
-  const geometry = carvedRock(hullPositions, family, detail, random, phase);
-  const positions = geometry.getAttribute('position'),
-    carve = geometry.getAttribute('carve'),
-    colors = new Float32Array(positions.count * 3),
-    color = new THREE.Color();
-  for (let i = 0; i < positions.count; i++) {
-    const x = positions.getX(i),
-      y = positions.getY(i),
-      z = positions.getZ(i);
-    const bands =
-      Math.sin(y * 10 + x * 2.4 + phase) * Math.cos(z * 3.5 + phase) * 0.035;
-    const mineral = Math.sin(x * 4.5 + z * 3.2 + phase) * 0.045;
-    // Carved hollows (pits, grooves) hold shadow and silt; fresh fracture faces read paler.
-    const hollow = carve.getX(i);
-    const light = Math.max(
-      0.55,
-      0.82 + bands + mineral + Math.max(0, y) * 0.08 - hollow * 2.2,
-    );
-    color.setRGB(
-      light * (1 + 0.035 * Math.sin(phase)),
-      light,
-      light * (0.97 + 0.025 * Math.cos(phase)),
-    );
-    color.toArray(colors, i * 3);
+  // The convex envelope of the profiled points (unchanged since Pass 070 for families 0-3).
+  const envelope = new ConvexGeometry(points);
+  const ep = envelope.getAttribute('position'),
+    envelopePoints: THREE.Vector3[] = [];
+  for (let i = 0; i < ep.count; i++)
+    envelopePoints.push(new THREE.Vector3().fromBufferAttribute(ep, i));
+  const budget = Math.max(
+    8,
+    Math.round(
+      (FAMILY_POINTS[family] ?? FAMILY_POINTS[3]) * (detail >= 2 ? 1 : 0.7),
+    ),
+  );
+  // Flat facets: the envelope itself, or the hull of the kept points (inside the envelope, with its
+  // exact bounds).
+  let hull: THREE.BufferGeometry = envelope;
+  if (options.envelope !== 'full') {
+    hull = new ConvexGeometry(broadPlanes(envelopePoints, budget));
+    envelope.dispose();
   }
-  geometry.deleteAttribute('carve');
+  const geometry = hull.index ? hull.toNonIndexed() : hull;
+  if (geometry !== hull) hull.dispose();
+  geometry.computeVertexNormals();
+  const positions = geometry.getAttribute('position'),
+    normals = geometry.getAttribute('normal'),
+    colors = new Float32Array(positions.count * 3);
+  for (let t = 0; t < positions.count; t += 3) {
+    let cx = 0,
+      cy = 0,
+      cz = 0;
+    for (let j = 0; j < 3; j++) {
+      cx += positions.getX(t + j) / 3;
+      cy += positions.getY(t + j) / 3;
+      cz += positions.getZ(t + j) / 3;
+    }
+    const light = facetTone(family, cx, cy, cz, normals.getY(t), phase);
+    for (let j = 0; j < 3; j++)
+      colors.set(
+        [
+          light * (1 + 0.03 * Math.sin(phase)),
+          light,
+          light * (0.97 + 0.025 * Math.cos(phase)),
+        ],
+        (t + j) * 3,
+      );
+  }
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  // The drawn rock is its own collider: visual and collision agree exactly. Plain data, so clones
+  // keep it; the collider uses it while the geometry is untransformed (see rockCollider).
+  geometry.userData.collisionHull = Array.from(positions.array as Float32Array);
   geometry.computeBoundingBox();
-  // The exact convex envelope travels with the geometry (plain data, so clones keep it); the
-  // collider uses it while the geometry is untransformed (see rockCollider).
-  geometry.userData.collisionHull = hullPositions;
   geometry.userData.collisionBox = geometry
     .boundingBox!.min.toArray()
     .concat(geometry.boundingBox!.max.toArray());
-  geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
-  geometry.name = ['Weathered boulder', 'Sedimentary slab', 'Fractured stone'][
-    family
-  ];
+  geometry.userData.faceted = true;
+  geometry.name = ROCK_FAMILIES[family] ?? ROCK_FAMILIES[3];
   return geometry;
 }
 export function createRockTemplates(seed = 94721): RockTemplates {
   return {
     major: Array.from({ length: 6 }, (_, i) =>
-      createRockGeometry(seed + i * 193, Math.floor(i / 2), 2),
+      // The full envelope: it is the accepted collision of the authored tank rocks.
+      createRockGeometry(seed + i * 193, Math.floor(i / 2), 2, {
+        envelope: 'full',
+      }),
     ),
     pebbles: Array.from({ length: 3 }, (_, i) =>
-      createRockGeometry(seed + 1709 + i * 127, i, 1),
+      createRockGeometry(seed + 1709 + i * 127, i, 1, { envelope: 'full' }),
     ),
   };
 }
@@ -363,7 +480,7 @@ export function rockShape(
   family: number,
   detail = 2,
 ): THREE.BufferGeometry {
-  const key = `${seed}/${family}/${detail}`;
+  const key = `${seed}/${family}/${detail}/faceted`;
   let shape = shapes.get(key);
   if (!shape) {
     shape = createRockGeometry(seed, family, detail);

@@ -184,7 +184,9 @@ export class HardscapeSystem {
           for (let i = 0; i < 4; i++) {
             const angle = i * 2.4 + variant;
             add(
-              createRockGeometry(seed + variant * 41 + i * 193, 0, 2),
+              createRockGeometry(seed + variant * 41 + i * 193, 0, 2, {
+                envelope: 'full',
+              }),
               new THREE.Vector3(
                 Math.cos(angle) * 0.35,
                 0.35 + (i % 2) * 0.3,

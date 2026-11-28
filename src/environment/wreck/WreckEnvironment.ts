@@ -1,4 +1,4 @@
-import { facetTerrain } from '../shared/TerrainFacets';
+import { facetsSurface, facetTerrain } from '../shared/TerrainFacets';
 import * as THREE from 'three';
 import { WRECK } from '../../config/wreck';
 import type { ConvexCollider } from '../../player/collision';
@@ -87,7 +87,7 @@ export class WreckEnvironment {
     this.materials.push(rock, inside, sand);
     const add = (g: THREE.BufferGeometry, m: THREE.Material, name: string) => {
       // Pass 024b: faceted, colour-blocked terrain.
-      g = facetTerrain(g);
+      if (facetsSurface(m)) g = facetTerrain(g);
       this.geometries.push(g);
       const mesh = new THREE.Mesh(g, m);
       mesh.name = name;
@@ -101,7 +101,7 @@ export class WreckEnvironment {
       midZ = (w.nearZ + w.farZ) / 2;
 
     // The sandy floor, pale where it is open, greyer where the scour runs along the hull.
-    const floor = new THREE.PlaneGeometry(width, depth, 120, 140);
+    const floor = new THREE.PlaneGeometry(width, depth, 60, 70);
     floor.rotateX(-Math.PI / 2);
     floor.translate(0, 0, midZ);
     const fp = floor.getAttribute('position');
@@ -120,7 +120,7 @@ export class WreckEnvironment {
     add(floor, sand, 'Wreck sand');
 
     // The roof: rumpled rock seen from below, open at the shaft.
-    const roof = new THREE.PlaneGeometry(width, depth, 100, 110);
+    const roof = new THREE.PlaneGeometry(width, depth, 50, 55);
     roof.rotateX(Math.PI / 2);
     roof.translate(0, 0, midZ);
     const rp = roof.getAttribute('position');

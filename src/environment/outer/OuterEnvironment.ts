@@ -1,4 +1,4 @@
-import { facetTerrain } from '../shared/TerrainFacets';
+import { facetsSurface, facetTerrain } from '../shared/TerrainFacets';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../../config/waterProfiles';
 import { beamGeometry, beamMaterial } from '../shared/LightBeam';
@@ -167,7 +167,7 @@ export class OuterEnvironment {
     name: string,
   ): THREE.Mesh {
     // Pass 024b: faceted, colour-blocked terrain.
-    geometry = facetTerrain(geometry);
+    if (facetsSurface(material)) geometry = facetTerrain(geometry);
     this.geometries.push(geometry);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;
@@ -385,7 +385,7 @@ export class OuterEnvironment {
     const b = OUTER.bounds,
       w = b.max.x - b.min.x + 60,
       d = from - to,
-      g = new THREE.PlaneGeometry(w, d, 150, depthSegments);
+      g = new THREE.PlaneGeometry(w, d, 75, Math.ceil(depthSegments / 2));
     g.rotateX(-Math.PI / 2);
     g.translate(0, 0, from - d / 2);
     const pos = g.getAttribute('position'),
