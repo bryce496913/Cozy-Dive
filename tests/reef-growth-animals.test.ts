@@ -141,13 +141,10 @@ describe('V0.8 Pass 092 marine animals', () => {
   it.each([
     'minke-whale',
     'sea-otter',
-    'polar-bear',
     'whale-shark',
-    'eagle-ray',
-    'manta-ray',
     'great-white-shark',
-    // The reef shark and humpback are now the Blender faceted low-poly builds (see
-    // tests/lowpoly-benchmark.test.ts).
+    // The reef shark, humpback, polar bear and both rays are now the Blender faceted low-poly
+    // builds (see tests/lowpoly-benchmark.test.ts).
   ])('%s is the Pass 092 build', (id) => {
     expect(rootExtras(asset(id)).standards_pass).toBe('092');
   });
@@ -175,7 +172,8 @@ describe('V0.8 Pass 092 marine animals', () => {
     expect(z1 - z0).toBeGreaterThan(y1 - y0);
   });
 
-  it.each(['whale-shark', 'eagle-ray'])(
+  // The eagle ray's spots are now modelled facets (Pass B3).
+  it.each(['whale-shark'])(
     'bakes the %s markings into a texture on their own UV set (spots no longer follow triangles)',
     (id) => {
       const a = asset(id),
@@ -198,42 +196,6 @@ describe('V0.8 Pass 092 marine animals', () => {
     },
   );
 
-  // Mean length of edges across a colour change over the mean edge: as shipped before this pass
-  // 0.82 for the manta (its large patches stay in the mesh), now 0.66.
-  it('spends manta triangles on its markings: smaller triangles where its colour changes', () => {
-    const prim = asset('manta-ray').primitive('Body'),
-      p = prim.positions,
-      c = prim.colors!,
-      stride = c.length / (p.length / 3),
-      scale = Math.max(...c) > 1.5 ? 255 : 1,
-      tone = (i: number) =>
-        (c[i * stride] + c[i * stride + 1] + c[i * stride + 2]) / (3 * scale),
-      len = (a: number, b: number) =>
-        Math.hypot(
-          p[a * 3] - p[b * 3],
-          p[a * 3 + 1] - p[b * 3 + 1],
-          p[a * 3 + 2] - p[b * 3 + 2],
-        );
-    let edge = 0,
-      n = 0,
-      markEdge = 0,
-      marks = 0;
-    const f = prim.indices;
-    for (let t = 0; t < f.length; t += 3)
-      for (const [a, b] of [
-        [f[t], f[t + 1]],
-        [f[t + 1], f[t + 2]],
-        [f[t + 2], f[t]],
-      ]) {
-        const l = len(a, b);
-        edge += l;
-        n++;
-        if (Math.abs(tone(a) - tone(b)) > 0.15) {
-          markEdge += l;
-          marks++;
-        }
-      }
-    expect(marks).toBeGreaterThan(100);
-    expect(markEdge / marks / (edge / n)).toBeLessThan(0.75);
-  });
+  // The Pass 092 manta marking-density check was superseded by the Blender faceted low-poly manta
+  // (Pass B3), whose markings are flat colour blocks by design.
 });

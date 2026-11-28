@@ -17,6 +17,14 @@ const CASES = [
   ['emperorPenguin', 'EmperorPenguin_Root', 'flippers'],
   ['harbourSeal', 'Seal_Root', 'lateral'],
   ['reefShark', 'Shark_Root', 'lateral'],
+  // Pass B3
+  ['weddellSeal', 'WeddellSeal_Root', 'lateral'],
+  ['weddellSealPup', 'WeddellSealPup_Root', 'lateral'],
+  ['adeliePenguin', 'AdeliePenguin_Root', 'flippers'],
+  ['polarBear', 'PolarBear_Root', 'paddle'],
+  ['eagleRay', 'Ray_Root', 'wings'],
+  ['mantaRay', 'Manta_Root', 'wings'],
+  ['batRay', 'BatRay_Root', 'wings'],
 ] as const;
 
 describe('Blender faceted low-poly benchmark creatures', () => {
@@ -47,7 +55,7 @@ describe('Blender faceted low-poly benchmark creatures', () => {
 
   it.each(CASES)(
     '%s is to scale, head towards +X, faceted and colour-blocked',
-    (id) => {
+    (id, _root, kind) => {
       const a = new ReefAsset(`public/${ASSET_REGISTRY[id].path}`),
         p = a.primitive('Body'),
         lo = [Infinity, Infinity, Infinity],
@@ -57,12 +65,14 @@ describe('Blender faceted low-poly benchmark creatures', () => {
         hi[i % 3] = Math.max(hi[i % 3], p.positions[i]);
       }
       const size = hi.map((v, k) => v - lo[k]);
-      // The longest axis is the body (X) and equals the design's target size.
-      expect(size[0]).toBeCloseTo(largeCreatureDesign(id).target, 2);
-      expect(size[0]).toBeGreaterThanOrEqual(Math.max(size[1], size[2]));
+      // The longest dimension equals the design's target size: the body along X, or for a ray
+      // its wingspan (Z) or whip tail (X), never its height.
+      expect(Math.max(...size)).toBeCloseTo(largeCreatureDesign(id).target, 2);
+      if (kind === 'wings') expect(size[1]).toBeLessThan(0.2 * size[2]);
+      else expect(size[0]).toBeGreaterThanOrEqual(Math.max(size[1], size[2]));
       const triangles = p.indices.length / 3;
       // A designed low-poly mesh: enough faces for the silhouette, far from the dense assets.
-      expect(triangles).toBeGreaterThan(200);
+      expect(triangles).toBeGreaterThan(kind === 'wings' ? 120 : 200);
       expect(triangles).toBeLessThan(2500);
       // Flat shading: every face has its own corners (no smoothing across facets).
       expect(p.positions.length / 3).toBeGreaterThanOrEqual(triangles * 1.5);
@@ -93,7 +103,9 @@ describe('Blender faceted low-poly benchmark creatures', () => {
     }
     // Whales beat their flukes up and down; penguins row with flippers (up/down); the shark and
     // the seal sweep side to side.
+    // A bear paddles fore and aft; rays beat their wings up and down.
     if (kind === 'lateral') expect(z).toBeGreaterThan(5 * y);
+    else if (kind === 'paddle') expect(x).toBeGreaterThan(y + z);
     else expect(y).toBeGreaterThan(z);
     expect(x + y + z).toBeGreaterThan(0);
   });

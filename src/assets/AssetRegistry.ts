@@ -468,7 +468,7 @@ export const ASSET_REGISTRY = {
     requireMorphs: true,
   },
   batRay: {
-    path: 'generated/large-creatures/bat-ray',
+    path: 'assets/models/creatures/bat-ray.glb',
     requiredNodes: ['BatRay_Root', 'Body', 'Body_LOD1'],
     minDimension: 3.3,
     maxDimension: 4.2,
@@ -776,7 +776,7 @@ export const ASSET_REGISTRY = {
     requireMorphs: true,
   },
   weddellSealPup: {
-    path: 'generated/large-creatures/weddell-seal-pup',
+    path: 'assets/models/creatures/weddell-seal-pup.glb',
     requiredNodes: ['WeddellSealPup_Root', 'Body', 'Body_LOD1'],
     minDimension: 1.2,
     maxDimension: 1.7,
