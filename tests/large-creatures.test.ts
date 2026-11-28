@@ -1,3 +1,4 @@
+import { BLENDER_LARGE_CREATURES } from '../src/creatures/lowPoly/blenderAuthored';
 import { describe, expect, it } from 'vitest';
 import { ASSET_REGISTRY, type AssetId } from '../src/assets/AssetRegistry';
 import { ReefAsset } from '../validation/ReefAsset';
@@ -31,6 +32,13 @@ const CREATURES = [
   ['adelie-penguin', 'AdeliePenguin'],
   ['western-gull', 'Gull'],
 ] as const;
+
+/** The creatures re-authored in Blender in the official faceted low-poly style. */
+const LOW_POLY = new Set<string>(
+  [...BLENDER_LARGE_CREATURES].map((id) =>
+    ASSET_REGISTRY[id].path.split('/').pop()!.replace('.glb', ''),
+  ),
+);
 
 const MAMMALS: readonly AssetId[] = [
   'killerWhale',
@@ -75,7 +83,10 @@ describe('V0.7 Pass 067 large creatures', () => {
         expect(a.primitive(name).positions.every(Number.isFinite)).toBe(true);
       }
       expect(tris(a, 'Body')).toBeLessThan(8000);
-      expect(tris(a, 'Body_LOD1')).toBeLessThan(tris(a, 'Body') * 0.2);
+      // A faceted low-poly creature keeps one designed mesh at every distance (its identity and
+      // silhouette must not change); the earlier detailed assets carry a light distance level.
+      if (LOW_POLY.has(id)) expect(tris(a, 'Body_LOD1')).toBe(tris(a, 'Body'));
+      else expect(tris(a, 'Body_LOD1')).toBeLessThan(tris(a, 'Body') * 0.2);
     },
   );
 

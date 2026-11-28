@@ -781,42 +781,17 @@
   {
     "id": "reef-shark",
     "file": "assets/models/creatures/reef-shark.glb",
-    "sha256": "daeb42bfd1659c11a8af05db8a03615e7d5d2720a314b003f02a07015f419416",
+    "sha256": "22599e3aeb99dcb3a74d63648660ef8709254396d38db6c8b9bd9fe89703ee57",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 693980,
+    "bytes": 23556,
     "visualPrimitives": 2,
-    "visualTriangles": 9297,
+    "visualTriangles": 640,
     "collisionTriangles": 0,
     "materials": 1,
-    "images": [
-      {
-        "name": "p078-reef-shark-skin-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 306334
-      },
-      {
-        "name": "p078-reef-shark-skin-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 17353
-      },
-      {
-        "name": "p078-reef-shark-skin-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 36573
-      }
-    ],
-    "geometryAccessorBytes": 112224,
+    "images": [],
+    "geometryAccessorBytes": 0,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Outer reef big creatures (Pass 025)"
@@ -1039,42 +1014,17 @@
   {
     "id": "humpback-whale",
     "file": "assets/models/creatures/humpback-whale.glb",
-    "sha256": "95f998364747f93f1fcf1e17828752694dba5e7b1672bdc72ef4b0bfb67a078c",
+    "sha256": "12f95a8a0f688d7527daac9a9d193f0e37062ded4dadc6eafee2147a4f346398",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 441096,
+    "bytes": 22224,
     "visualPrimitives": 2,
-    "visualTriangles": 9296,
+    "visualTriangles": 680,
     "collisionTriangles": 0,
     "materials": 1,
-    "images": [
-      {
-        "name": "p078-humpback-whale-skin-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 145165
-      },
-      {
-        "name": "p078-humpback-whale-skin-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 11425
-      },
-      {
-        "name": "p078-humpback-whale-skin-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 10077
-      }
-    ],
-    "geometryAccessorBytes": 111768,
+    "images": [],
+    "geometryAccessorBytes": 0,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
@@ -1740,42 +1690,17 @@
   {
     "id": "harbour-seal",
     "file": "assets/models/creatures/harbour-seal.glb",
-    "sha256": "cb76d24b738264a36097b3b29696d55e9a6b104370c86363d9e3c37e15042691",
+    "sha256": "dca9982918a59b63bf2a3163391677ba6a58b775d02dda0d9d3f3d5817ee136d",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 473924,
+    "bytes": 14212,
     "visualPrimitives": 2,
-    "visualTriangles": 8999,
+    "visualTriangles": 536,
     "collisionTriangles": 0,
     "materials": 1,
-    "images": [
-      {
-        "name": "p078-harbour-seal-skin-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 145165
-      },
-      {
-        "name": "p078-harbour-seal-skin-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 11425
-      },
-      {
-        "name": "p078-harbour-seal-skin-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 10077
-      }
-    ],
-    "geometryAccessorBytes": 108624,
+    "images": [],
+    "geometryAccessorBytes": 0,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
@@ -1971,42 +1896,17 @@
   {
     "id": "emperor-penguin",
     "file": "assets/models/creatures/emperor-penguin.glb",
-    "sha256": "119d7cb757187f8ea3536e491e8ceac0fb49cd97cb1bbec641931aefe85b0b06",
+    "sha256": "ab448dfeb6438a8935395346dcb05e4312b35d56caf775484d4c2fc7c36f6f72",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 611872,
+    "bytes": 10684,
     "visualPrimitives": 2,
-    "visualTriangles": 6177,
+    "visualTriangles": 552,
     "collisionTriangles": 0,
     "materials": 1,
-    "images": [
-      {
-        "name": "p068-emperor-penguin-skin-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 324887
-      },
-      {
-        "name": "p068-emperor-penguin-skin-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 7222
-      },
-      {
-        "name": "p068-emperor-penguin-skin-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 73363
-      }
-    ],
-    "geometryAccessorBytes": 79488,
+    "images": [],
+    "geometryAccessorBytes": 0,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
@@ -2543,10 +2443,10 @@
     "collisionTriangles": 0,
     "materials": 4,
     "images": [],
-    "geometryAccessorBytes": 421491,
+    "geometryAccessorBytes": 36624,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
-    "usage": "Kelp forest rare miniatures; shared habitat, album and aquarium models (Pass 102)"
+    "usage": "Default aquarium hero asset"
   },
   {
     "id": "wreck-minis",
@@ -2561,10 +2461,10 @@
     "collisionTriangles": 0,
     "materials": 4,
     "images": [],
-    "geometryAccessorBytes": 283353,
+    "geometryAccessorBytes": 106008,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
-    "usage": "Four rare shipwreck miniature discoveries; shared album and aquarium art (Pass 103)"
+    "usage": "Default aquarium hero asset"
   },
   {
     "id": "cave-minis",
@@ -2604,10 +2504,10 @@
         "encodedBytes": 15205
       }
     ],
-    "geometryAccessorBytes": 711973,
+    "geometryAccessorBytes": 253320,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
-    "usage": "Four rare sea cave miniature discoveries; shared album and aquarium art (Pass 104)"
+    "usage": "Default aquarium hero asset"
   },
   {
     "id": "ice-minis",
@@ -2622,9 +2522,9 @@
     "collisionTriangles": 0,
     "materials": 3,
     "images": [],
-    "geometryAccessorBytes": 267745,
+    "geometryAccessorBytes": 0,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
-    "usage": "Three Antarctic miniature discoveries; shared album and aquarium art (Pass 105)"
+    "usage": "Default aquarium hero asset"
   }
 ]

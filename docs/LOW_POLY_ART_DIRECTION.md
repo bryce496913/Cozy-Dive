@@ -52,3 +52,11 @@ Pass 020's semantic roster, contact contracts and validation are recorded in
 
 Pass 021's complete 31-identity roster, canonical reuse decisions and validation are recorded in
 [the rare-creature migration report](low-poly/PASS_021_VALIDATION.md).
+
+## Blender authoring (official)
+
+Models in this style are authored in Blender (`tools/art/lowpoly/`), keeping each model's runtime
+contract, and replace the generated TypeScript builders one reviewed pass at a time. Conflicting
+earlier standards (V0.7 PBR texture templates, dense-asset tests, the texture-only runtime
+validation) and the ordered pass plan are recorded in
+[the Blender redesign plan](low-poly/BLENDER_REDESIGN_PLAN.md).

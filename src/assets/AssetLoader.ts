@@ -2,6 +2,7 @@ import { rebuildAnchoredFish } from '../fish/lowPoly/anchored';
 import { CORE_FISH, CORE_FISH_IDS } from '../fish/lowPoly/designs';
 import { coreFishAsset } from '../fish/lowPoly/model';
 import { LARGE_CREATURE_IDS } from '../creatures/lowPoly/designs';
+import { BLENDER_LARGE_CREATURES } from '../creatures/lowPoly/blenderAuthored';
 import { largeCreatureAsset } from '../creatures/lowPoly/model';
 import * as THREE from 'three';
 import { versioned } from '../config/release';
@@ -95,8 +96,11 @@ export class AssetLoader {
         coreFishAsset(species, spec.requiredNodes[0], spec.requiredNodes),
       );
     }
-    const creature = LARGE_CREATURE_IDS.find((id) =>
-      url.endsWith(ASSET_REGISTRY[id].path),
+    const creature = LARGE_CREATURE_IDS.find(
+      (id) =>
+        url.endsWith(ASSET_REGISTRY[id].path) &&
+        // Blender-authored low-poly models load from their GLB.
+        !BLENDER_LARGE_CREATURES.has(id),
     );
     if (creature) {
       const spec = ASSET_REGISTRY[creature];

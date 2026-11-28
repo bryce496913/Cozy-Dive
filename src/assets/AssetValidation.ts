@@ -1,5 +1,6 @@
 import { CORE_FISH, CORE_FISH_IDS } from '../fish/lowPoly/designs';
 import { LARGE_CREATURE_IDS } from '../creatures/lowPoly/designs';
+import { BLENDER_LARGE_CREATURES } from '../creatures/lowPoly/blenderAuthored';
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 export type LoadedAsset = Pick<GLTF, 'scene' | 'scenes' | 'animations'>;
@@ -22,6 +23,8 @@ export function validateAsset(id: AssetId, asset: LoadedAsset): void {
   const craftedLarge = LARGE_CREATURE_IDS.some(
     (id) => id === asset.scene.userData.largeCreature,
   );
+  // Blender-authored faceted low-poly creatures: flat vertex-colour palettes, no image maps.
+  const blenderLowPoly = BLENDER_LARGE_CREATURES.has(id as never);
   let meshes = 0,
     morphs = 0,
     collisionMeshes = 0;
@@ -59,6 +62,15 @@ export function validateAsset(id: AssetId, asset: LoadedAsset): void {
           m.normalMap)
       )
         throw Error(`${id}: invalid crafted palette material`);
+      if (blenderLowPoly) {
+        // Its palette is its vertex colours, with no image maps (both checked on the shipped GLBs
+        // by the low-poly tests); this only skips the old texture requirement. Its
+        // facet normals follow the strokes (face normals from the deformed positions).
+        m.vertexColors = !!g.getAttribute('color');
+        m.flatShading = true;
+        m.needsUpdate = true;
+        continue;
+      }
       if (
         !crafted &&
         !craftedLarge &&

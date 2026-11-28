@@ -1,3 +1,4 @@
+import { BLENDER_LARGE_CREATURES } from '../src/creatures/lowPoly/blenderAuthored';
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import * as THREE from 'three';
@@ -147,7 +148,9 @@ describe('Pass 017/018 asset compression', () => {
         id !== 'kelpMinis' &&
         id !== 'wreckMinis' &&
         id !== 'caveMinis' &&
-        id !== 'iceMinis'
+        id !== 'iceMinis' &&
+        // The faceted low-poly creatures are flat vertex colour by design (no image maps).
+        !BLENDER_LARGE_CREATURES.has(id as never)
       ) {
         expect(json.extensionsUsed, id).toContain('KHR_texture_basisu');
         expect(images.length, id).toBeGreaterThan(0);
