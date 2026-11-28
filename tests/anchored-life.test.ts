@@ -307,6 +307,7 @@ describe('anchored marine inhabitants', () => {
     expect(exposed).toBeGreaterThan(100);
     expect(hidden).toBeGreaterThan(1000);
     expect(m.headGeometry.attributes.position.count).toBeGreaterThan(500);
+    // A plain olive giant moray (Pass B6b): a darker back and a paler belly, no mottle.
     const colors = m.geometry.attributes.color;
     expect(
       new Set(
@@ -314,7 +315,7 @@ describe('anchored marine inhabitants', () => {
           colors.getX(i).toFixed(2),
         ),
       ).size,
-    ).toBeGreaterThanOrEqual(3);
+    ).toBeGreaterThanOrEqual(2);
   });
   it('keeps moray surface winding consistent with its outward lighting normals', () => {
     const g = a.anchoredLife.moray.geometry,

@@ -176,10 +176,9 @@ Each pass:
 ## B6b results: moray eel
 
 - **Source:** `tools/art/lowpoly/fish_anchored.py`; the moray meshes are in `fishMeshes.ts` as `BLENDER_MORAY_MESHES`.
-- **Body:** a faceted 8-sided tube and dorsal fin, authored in the tube's own space (the cross-section in x/y, z the position along the body). The vertex shader still bends it along the moray's path through `morayT`, so the den, emergence and retreat behaviour and its safety checks are unchanged.
+- **Body:** a faceted 8-sided olive tube and darker olive dorsal fin, authored in the tube's own space (the cross-section in x/y, z the position along the body). The vertex shader still bends it along the moray's path through `morayT`, so the den, emergence and retreat behaviour and its safety checks are unchanged.
 - **Head and jaw:** authored in the same head and hinge frames, with:
-  - faceted skin;
-  - snowflake blotches as clean colour blocks, cream with dark and ochre patches;
+  - faceted skin in one olive colour, like a giant moray: a darker back, a slightly paler throat and belly, and no pattern (changed after review; the blotched snowflake skin read as a checkerboard);
   - ringed eyes, nostril tubes, gill openings, a dark palate and teeth.
 - **Shading:** the procedural shader mottle, which drew noise over the colours, is removed. Both moray materials are flat-shaded.
 - **One moray everywhere:** the moray nodes of `anchored-life.glb` (`MorayBody`, `MorayDorsal`, `MorayHead`, `MorayJaw`) are replaced at load time with the same Blender meshes, the way the seahorse and frogfish parts are. So these all match:

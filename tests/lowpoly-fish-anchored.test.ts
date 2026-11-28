@@ -166,7 +166,7 @@ describe('Pass B6 Blender lionfish', () => {
 });
 
 describe('Pass B6b Blender moray', () => {
-  it('builds the body in tube space: cross-section in x/y, morayT along z, flat-coloured facets', () => {
+  it('builds the body in tube space: cross-section in x/y, morayT along z, plain olive facets', () => {
     const g = morayTubeGeometry(BLENDER_MORAY_MESHES.morayTube),
       b = box(g),
       t = g.getAttribute('morayT');
@@ -177,8 +177,9 @@ describe('Pass B6b Blender moray', () => {
     expect(b.max.x).toBeLessThan(0.18);
     for (let i = 0; i < t.count; i++)
       expect(t.getX(i)).toBeCloseTo(g.getAttribute('position').getZ(i), 5);
-    expect(colours(g)).toBeGreaterThanOrEqual(3);
-    expect(colours(g)).toBeLessThanOrEqual(8);
+    // A giant moray: olive all over (a paler throat and belly), no pattern.
+    expect(colours(g)).toBeGreaterThanOrEqual(2);
+    expect(colours(g)).toBeLessThanOrEqual(3);
     g.dispose();
   });
 

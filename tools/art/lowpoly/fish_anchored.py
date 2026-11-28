@@ -353,7 +353,7 @@ def moray_profile(u):
 
 
 def moray_skin(part, c, n, along):
-    """Snowflake-moray skin as clean colour blocks: cream, with dark blotches and ochre flecks."""
+    """Giant-moray skin: one olive colour, the facets giving the form."""
     if part in ('eye',):
         return '#111613'
     if part == 'iris':
@@ -363,14 +363,9 @@ def moray_skin(part, c, n, along):
     if part in ('lining', 'gill'):
         return '#4a3934'
     if part == 'nostril':
-        return '#8a8466'
-    # A per-facet hash, so the blotches scatter irregularly instead of lining up in bands.
-    blotch = (math.sin(along * 127.1 + math.atan2(c[1], c[0]) * 311.7 + c[1] * 74.7) * 43758.5453) % 1.0
-    if blotch < 0.24:
-        return '#3e433d'
-    if blotch > 0.88:
-        return '#c9a24e'
-    return '#d6cfb2' if c[1] > -0.02 else '#e3dcc2'
+        return '#4f522a'
+    # A giant moray: olive all over, a touch paler on the throat and belly.
+    return '#5f6332' if c[1] > -0.02 else '#767a42'
 
 
 def moray_tube():
@@ -388,7 +383,7 @@ def moray_dorsal():
     edge = [(0.0, moray_radius(u) * 0.82 + 0.085 * math.sin(math.pi * u), u) for u in us]
     root = [(0.0, moray_radius(u) * 0.8, u) for u in reversed(us)]
     lp.fin(b, edge + root, 0.012, 'fin', root=1)
-    return b, lambda part, c, n: '#3e433d' if (math.sin(c[2] * 91.3 + c[1] * 47.1) * 43758.5453) % 1.0 < 0.35 else '#cfc6a6'
+    return b, lambda part, c, n: '#565a2d'
 
 
 def moray_head():
