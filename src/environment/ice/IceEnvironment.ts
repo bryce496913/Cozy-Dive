@@ -1,3 +1,4 @@
+import { facetTerrain } from '../shared/TerrainFacets';
 import { rockMaterial } from '../shared/RockSurface';
 import { HabitatSurface } from '../shared/HabitatSurface';
 import * as THREE from 'three';
@@ -890,6 +891,8 @@ export class IceEnvironment {
     m: THREE.Material,
     name: string,
   ): THREE.Mesh {
+    // Pass 024b: faceted, colour-blocked terrain.
+    g = facetTerrain(g);
     this.geometries.push(g);
     const mesh = new THREE.Mesh(g, m);
     mesh.name = name;

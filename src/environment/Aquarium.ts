@@ -1,3 +1,4 @@
+import { facetTerrain } from './shared/TerrainFacets';
 import { AnchoredLife } from '../creatures/AnchoredLife';
 import { OrnamentSystem } from './ornaments/OrnamentSystem';
 import { marineInterests } from './MarineHabitat';
@@ -78,10 +79,14 @@ export class Aquarium {
       color.toArray(colors, i * 3);
     }
     sandGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    sandGeometry.computeVertexNormals();
+    // Pass 024b: faceted, colour-blocked sand.
     const sand = new THREE.Mesh(
-      sandGeometry,
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
+      facetTerrain(sandGeometry),
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.95,
+        flatShading: true,
+      }),
     );
     this.root.add(sand);
     this.sand = sand;

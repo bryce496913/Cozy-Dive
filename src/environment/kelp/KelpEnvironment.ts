@@ -1,3 +1,4 @@
+import { facetTerrain } from '../shared/TerrainFacets';
 import { rockMaterial } from '../shared/RockSurface';
 import * as THREE from 'three';
 import { HabitatSurface } from '../shared/HabitatSurface';
@@ -469,6 +470,8 @@ export class KelpEnvironment {
     material: THREE.Material,
     name: string,
   ): THREE.Mesh {
+    // Pass 024b: faceted, colour-blocked terrain.
+    geometry = facetTerrain(geometry);
     this.geometries.push(geometry);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;

@@ -132,6 +132,21 @@ export class HabitatSurface {
     options: THREE.MeshStandardMaterialParameters,
     scale = 0.7,
   ): THREE.MeshStandardMaterial {
+    // Pass 024b: the low-poly art direction draws terrain as flat facets in clean colour blocks
+    // (the geometry's own colours), not photographic relief maps. The maps stay available to
+    // dressing that still asks for them via `mappedMaterial`.
+    void scale;
+    return new THREE.MeshStandardMaterial({
+      ...options,
+      flatShading: true,
+      metalness: 0,
+    });
+  }
+  /** The pre-Pass 024b world-space mapped surface (kept for fallback and comparison). */
+  mappedMaterial(
+    options: THREE.MeshStandardMaterialParameters,
+    scale = 0.7,
+  ): THREE.MeshStandardMaterial {
     const source = new THREE.MeshStandardMaterial({
       ...options,
       map: this.maps[0],

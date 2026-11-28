@@ -1,3 +1,4 @@
+import { facetMaterial, SAND_TONE } from './shared/TerrainFacets';
 import { rockMaterial } from './shared/RockSurface';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../config/waterProfiles';
@@ -632,6 +633,10 @@ export class AuthoredReef {
     m.normalScale.set(0.9, 0.9);
     m.vertexColors = true;
     m.roughness = 1;
+    // Pass 024b: faceted sand in colour blocks, no photographic maps.
+    facetMaterial(m);
+    // The sand map's mean tone, which it used to multiply in.
+    m.color.setHex(SAND_TONE);
     // V0.7 Pass 064: surface caustics on the tank sand.
     const caustics = WATER_PROFILES.tank.caustics;
     if (caustics) addCaustics(m, caustics);

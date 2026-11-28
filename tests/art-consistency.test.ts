@@ -43,17 +43,17 @@ describe('V0.7 Pass 080 rock surfaces', () => {
         const m = meshNamed(kelp.root, name).material;
         if (!(m instanceof THREE.MeshStandardMaterial))
           throw Error(`${name}: not PBR`);
-        // Relief and roughness maps (they were a plain colour), at the limestone template's
-        // roughness (0.82 to 0.92), like the cave's carved stone.
-        expect(m.normalMap, name).toBeTruthy();
-        expect(m.roughnessMap, name).toBeTruthy();
+        // Pass 024b: faceted stone in colour blocks (no photographic maps), at the limestone
+        // template's roughness (0.82 to 0.92), like the cave's carved stone.
+        expect(m.flatShading, name).toBe(true);
+        expect(m.normalMap, name).toBeNull();
         expect(m.roughness).toBeGreaterThanOrEqual(0.82);
         expect(m.roughness).toBeLessThanOrEqual(0.92);
       }
       const caveRock = meshNamed(cave.root, 'Cave tunnel').material;
       if (!(caveRock instanceof THREE.MeshStandardMaterial))
         throw Error('cave rock: not PBR');
-      expect(caveRock.normalMap).toBeTruthy();
+      expect(caveRock.flatShading).toBe(true);
     } finally {
       kelp.dispose();
       cave.dispose();
@@ -145,8 +145,9 @@ describe('V0.7 Pass 081 remaining plain surfaces', () => {
     if (!(found instanceof THREE.Mesh)) throw Error(`no mesh ${name}`);
     const m = found.material;
     if (!(m instanceof THREE.MeshStandardMaterial)) throw Error(name);
-    expect(m.normalMap, name).toBeTruthy();
-    expect(m.roughnessMap, name).toBeTruthy();
+    // Pass 024b: every surface here is faceted, colour-blocked and map-free.
+    expect(m.flatShading, name).toBe(true);
+    expect(m.normalMap, name).toBeNull();
   };
 
   it('maps the wreck cavern sand, walls, roof and its carved fallen rocks', () => {
