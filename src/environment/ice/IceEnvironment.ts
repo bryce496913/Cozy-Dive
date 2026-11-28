@@ -1,5 +1,5 @@
-import { facetTerrain } from '../shared/TerrainFacets';
-import { rockMaterial } from '../shared/RockSurface';
+import { naturalMaterial } from '../shared/NaturalMaterials';
+import { facetsSurface, facetTerrain } from '../shared/TerrainFacets';
 import { HabitatSurface } from '../shared/HabitatSurface';
 import * as THREE from 'three';
 import {
@@ -357,7 +357,7 @@ export class IceEnvironment {
     );
 
     // The seabed.
-    const bed = new THREE.PlaneGeometry(60, 74, 150, 180);
+    const bed = new THREE.PlaneGeometry(60, 74, 75, 90);
     bed.rotateX(-Math.PI / 2);
     bed.translate(0, 0, -33);
     const bp = bed.getAttribute('position'),
@@ -391,7 +391,7 @@ export class IceEnvironment {
     this.add(bed, seabed, 'Ice seabed');
 
     // The rock wall at the near end, with the tunnel's hole through it.
-    const wall = new THREE.PlaneGeometry(60, top + 6, 120, 44);
+    const wall = new THREE.PlaneGeometry(60, top + 6, 60, 22);
     wall.translate(0, (top + 6) / 2 - 2, t.wallZ);
     const wp = wall.getAttribute('position'),
       wc: number[] = [];
@@ -647,7 +647,7 @@ export class IceEnvironment {
     stones.forEach((g) => g.dispose());
     if (rocks) {
       // Pass 024: faceted Blender rock in clean colour blocks.
-      this.add(rocks, this.own(rockMaterial(0xdfe6ea)), 'Dropstones');
+      this.add(rocks, this.own(naturalMaterial('glacialStone')), 'Dropstones');
     }
     this.plantAlgae();
     // The geology is only needed while building (pieces are copied out).
@@ -892,7 +892,7 @@ export class IceEnvironment {
     name: string,
   ): THREE.Mesh {
     // Pass 024b: faceted, colour-blocked terrain.
-    g = facetTerrain(g);
+    if (facetsSurface(m)) g = facetTerrain(g);
     this.geometries.push(g);
     const mesh = new THREE.Mesh(g, m);
     mesh.name = name;

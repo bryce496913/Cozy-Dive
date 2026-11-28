@@ -1,3 +1,4 @@
+import { naturalMaterial } from './shared/NaturalMaterials';
 import { facetMaterial, SAND_TONE } from './shared/TerrainFacets';
 import { rockMaterial } from './shared/RockSurface';
 import * as THREE from 'three';
@@ -682,7 +683,7 @@ export class AuthoredReef {
       : [];
     const rocks = backdropRocks(keep);
     // Slightly cooler and darker: distant reef reads behind the hero formations.
-    const material = this.own(rockMaterial(0xd6dcd9));
+    const material = this.own(naturalMaterial('reefFoundation'));
     for (let template = 0; template < 6; template++) {
       const items = rocks.filter((r) => r.template === template);
       if (!items.length) continue;
@@ -873,7 +874,7 @@ export class AuthoredReef {
       return m;
     };
     // Pass 024: the sections' rock is the shared faceted rock surface.
-    const rock = this.own(rockMaterial(0xf0f4f6)),
+    const rock = this.own(naturalMaterial('sandstone')),
       branching = family(
         this.relief('Coral_Branching_0'),
         'Reef benchmark branching coral',

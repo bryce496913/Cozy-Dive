@@ -1,5 +1,5 @@
+import { naturalMaterial } from '../shared/NaturalMaterials';
 import { facetMaterial, SAND_TONE } from '../shared/TerrainFacets';
-import { rockMaterial } from '../shared/RockSurface';
 import type { SightCandidate } from '../../discovery/journal';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../../config/waterProfiles';
@@ -358,7 +358,7 @@ export class OuterReef {
     const D = OUTER_DETAIL;
     // Rocks: three detail levels, the reef's tinted limestone.
     // Pass 024: the faceted rock surface (tinted a little, as the reef's limestone was).
-    this.rock = this.own(rockMaterial(0xe4e6dc));
+    this.rock = this.own(naturalMaterial('greyStone'));
     const v = this.variants?.model;
     // V0.8 Pass 085: the composed variants' own families (as in the tank): limestone reading its
     // painted weathering, colonies with relief maps of their kind and their painted colour.
@@ -602,8 +602,8 @@ export class OuterReef {
       return m;
     };
     // Pass 024: composed rock and distant silhouettes share the faceted rock surface.
-    const rock = this.own(rockMaterial(0xf0f4f6)),
-      backdrop = this.own(rockMaterial(0xd1dbe0));
+    const rock = this.own(naturalMaterial('sandstone')),
+      backdrop = this.own(naturalMaterial('reefFoundation'));
     const massive = family(
       relief('Coral_Massive_2'),
       REEF_LAYOUT.coralTexelScale * 1.4,

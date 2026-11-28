@@ -36,7 +36,7 @@ describe('V0.7 Pass 080 rock surfaces', () => {
       const boulder = meshNamed(kelp.root, 'Kelp boulders').material;
       if (!(boulder instanceof THREE.MeshStandardMaterial))
         throw Error('boulders: not PBR');
-      expect(boulder.name).toBe('Pass024_rock');
+      expect(boulder.name).toMatch(/^Pass024_/);
       expect(boulder.flatShading).toBe(true);
       expect(boulder.vertexColors).toBe(true);
       for (const name of ['Kelp wall', 'Kelp tunnel']) {

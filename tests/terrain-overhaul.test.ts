@@ -18,7 +18,7 @@ const inside = (c: ReturnType<typeof rockCollider>, p: THREE.Vector3) =>
     (pl) => pl.x * p.x + pl.y * p.y + pl.z * p.z - pl.offset < 1e-6,
   );
 
-describe('V0.7 Pass 070 carved rocks', () => {
+describe('V0.7 Pass 070 / Pass 024c faceted rocks', () => {
   it.each(SEEDS)(
     'rock %i/%i/%i renders inside its convex envelope with exactly the envelope bounds',
     (seed, family, detail) => {
@@ -47,19 +47,23 @@ describe('V0.7 Pass 070 carved rocks', () => {
       expect(collider.max).toEqual(plain.max);
       const p = g.getAttribute('position'),
         v = new THREE.Vector3();
-      let carved = 0;
       for (let i = 0; i < p.count; i++) {
         v.fromBufferAttribute(p, i);
         expect(inside(collider, v)).toBe(true);
-        // Measurably carved: many vertices sit well inside the envelope.
+      }
+      // Pass 024c: drawn as broad flat planes (it was carved relief): a small facet budget, every
+      // vertex on its own collider surface, so the visual and collision shapes agree exactly.
+      expect(p.count / 3).toBeLessThan(80);
+      expect(g.index).toBeNull();
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i);
         const depth = Math.min(
           ...collider.planes.map(
             (pl) => pl.offset - (pl.x * v.x + pl.y * v.y + pl.z * v.z),
           ),
         );
-        if (depth > 0.02) carved++;
+        expect(depth).toBeLessThan(1e-5);
       }
-      expect(carved / p.count).toBeGreaterThan(0.3);
       hullGeometry.dispose();
       g.dispose();
     },

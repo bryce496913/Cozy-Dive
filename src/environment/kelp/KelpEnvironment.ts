@@ -1,5 +1,5 @@
-import { facetTerrain } from '../shared/TerrainFacets';
-import { rockMaterial } from '../shared/RockSurface';
+import { naturalMaterial } from '../shared/NaturalMaterials';
+import { facetsSurface, facetTerrain } from '../shared/TerrainFacets';
 import * as THREE from 'three';
 import { HabitatSurface } from '../shared/HabitatSurface';
 import { WATER_PROFILES } from '../../config/waterProfiles';
@@ -450,7 +450,8 @@ export class KelpEnvironment {
     const merged = mergeGeometries(rocks, false);
     rocks.forEach((g) => g.dispose());
     // Pass 024: the boulders are faceted Blender rock in clean colour blocks.
-    if (merged) this.add(merged, this.own(rockMaterial()), 'Kelp boulders');
+    if (merged)
+      this.add(merged, this.own(naturalMaterial('volcanic')), 'Kelp boulders');
     this.add(this.tankWalls(), this.rock, 'Kelp tank walls');
     colliders.push(...this.tankWallColliders());
     const sky = new THREE.PlaneGeometry(260, 260);
@@ -471,7 +472,7 @@ export class KelpEnvironment {
     name: string,
   ): THREE.Mesh {
     // Pass 024b: faceted, colour-blocked terrain.
-    geometry = facetTerrain(geometry);
+    if (facetsSurface(material)) geometry = facetTerrain(geometry);
     this.geometries.push(geometry);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;
@@ -485,7 +486,7 @@ export class KelpEnvironment {
     const b = KELP.bounds,
       w = b.max.x - b.min.x + 40,
       d = KELP.tunnel.wallZ + 4 - (b.min.z - 10),
-      g = new THREE.PlaneGeometry(w, d, 120, 140);
+      g = new THREE.PlaneGeometry(w, d, 60, 70);
     g.rotateX(-Math.PI / 2);
     g.translate(0, 0, KELP.tunnel.wallZ + 4 - d / 2);
     const pos = g.getAttribute('position'),

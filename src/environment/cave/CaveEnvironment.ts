@@ -1,5 +1,5 @@
-import { facetTerrain } from '../shared/TerrainFacets';
-import { rockMaterial } from '../shared/RockSurface';
+import { naturalMaterial } from '../shared/NaturalMaterials';
+import { facetsSurface, facetTerrain } from '../shared/TerrainFacets';
 import { limestoneGeometry } from '../shared/LimestoneGeometry';
 import { type Geology, placeGeology } from '../shared/Geology';
 import { HabitatSurface } from '../shared/HabitatSurface';
@@ -382,7 +382,8 @@ export class CaveEnvironment {
     const merged = mergeGeometries(rocks, false);
     rocks.forEach((g) => g.dispose());
     // Pass 024: the boulders and pillars are faceted Blender rock in clean colour blocks.
-    if (merged) this.add(merged, this.own(rockMaterial()), 'Cave boulders');
+    if (merged)
+      this.add(merged, this.own(naturalMaterial('volcanic')), 'Cave boulders');
     this.largeLife();
     this.add(this.sponges(), this.glow, 'Cave glowing sponges');
     // A crack low in the wall at the back, too.
@@ -415,7 +416,7 @@ export class CaveEnvironment {
     name: string,
   ): THREE.Mesh {
     // Pass 024b: faceted, colour-blocked terrain.
-    geometry = facetTerrain(geometry);
+    if (facetsSurface(material)) geometry = facetTerrain(geometry);
     this.geometries.push(geometry);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;
@@ -563,7 +564,7 @@ export class CaveEnvironment {
   private floorMesh(): THREE.BufferGeometry {
     const c = CAVE.chamber,
       s = CAVE.skylight,
-      g = new THREE.PlaneGeometry(c.rx * 2 + 4, c.rz * 2 + 4, 110, 110),
+      g = new THREE.PlaneGeometry(c.rx * 2 + 4, c.rz * 2 + 4, 55, 55),
       // Where the sunbeam's pool falls (as in poolMesh) and its radius.
       poolX = s.x - 0.12 * (this.roofAt(s.x, s.z) - caveFloor(s.x, s.z)),
       poolR = s.radius * 2.2;
