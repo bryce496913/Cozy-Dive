@@ -36,8 +36,8 @@ in Blender**, one ordered pass at a time.
 | B1: style benchmarks         | Humpback whale, emperor penguin, harbour seal, blacktip reef shark                                                                                           | Done          |
 | B2: small and rare creatures | The rare libraries, Spanish shawl (opaque, fewer cerata), crabs, spiny lobster, sea butterfly, Antarctic krill, giant isopod                                 | Done          |
 | B3: polar animals and rays   | Weddell seal, Weddell seal pup, Adélie penguin, polar bear, spotted eagle ray (spots), reef manta ray, bat ray, each ray with a wing stroke                  | Done          |
-| B4: sharks                   | Whitetip reef shark (white tips), leopard shark, nurse shark, great hammerhead, scalloped hammerhead, whale shark                                            | **This pass** |
-| B5: other large animals      | Green sea turtle (solid head), ocean sunfish, California sea lion, leopard seal, killer whale                                                                | Planned       |
+| B4: sharks                   | Whitetip reef shark (white tips), leopard shark, nurse shark, great hammerhead, scalloped hammerhead, whale shark                                            | Done          |
+| B5: other large animals      | Green sea turtle (solid head), ocean sunfish, California sea lion, leopard seal, killer whale                                                                | **This pass** |
 | B6: fish and anchored life   | Firefish (thinner dorsal), seahorse (opaque, eyes), frogfish (closed mouth and body), moray eel, bumphead parrotfish (beak and nose), lionfish (opaque body) | Planned       |
 | Later                        | Spiny lobster den and antennae, the remaining code-built small shapes, then coral, plants, rocks, props and office                                           | Planned       |
 
@@ -127,3 +127,26 @@ Each pass:
 - **Known limits:**
   - The leopard shark's saddles follow the facets.
   - The great white shark and the blacktip are not part of this pass; the blacktip was already done in B1.
+
+## B5 results
+
+- **Models:** the green sea turtle, ocean sunfish, California sea lion, leopard seal and killer whale are authored in Blender. They keep the same roots, `Body`/`Body_LOD1`, stroke morphs and target sizes.
+- **Identity:**
+  - **Green sea turtle:** a solid, rounded olive head on a short neck (no gaps or see-through parts); a domed carapace in two scute tones over a pale plastron; four flippers.
+  - **Ocean sunfish:** a tall, flattened disc ending in the clavus (its stub tail fin), with long dorsal and anal fins, a round eye and a small mouth.
+  - **California sea lion:** a sleek brown body with a distinct neck, a pointed muzzle, external ears and long foreflippers.
+  - **Leopard seal:** a long body and a big head, silver-grey above and pale below, with dark spots.
+  - **Killer whale:** a tall dorsal fin, white eye patch, chin, belly and flank sweep, a grey saddle and pale fluke undersides.
+- **Propulsion:**
+  - **Turtle:** beats its flippers up and down.
+  - **Sunfish:** sculls its dorsal and anal fins together, side to side.
+  - **Sea lion:** "flies" with its foreflippers, sweeping them down and back. This sets it apart from the true seals.
+  - **Leopard seal:** sculls side to side with its hind flippers.
+  - **Killer whale:** beats its flukes up and down.
+- **Size:** 111 to 144 triangles per mesh, 9 to 17 KB per GLB.
+- **Tank:** the turtle is now built to its full 2.15 m design length, which is larger than the old model. Its hatchling's tank scale goes from 0.25 to 0.19, so it stays inside its swimming envelope at the size it was before.
+- **QA:** [four views](blender-b5/qa-four-views.png) and [as tank miniatures](blender-b5/in-aquarium.png).
+  - All five load as their Blender meshes, with no console errors.
+  - Checked on SwiftShader only.
+- **Known limits:**
+  - Patches such as the killer whale's saddle follow the facets.

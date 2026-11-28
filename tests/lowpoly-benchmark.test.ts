@@ -32,6 +32,12 @@ const CASES = [
   ['hammerhead', 'Hammerhead_Root', 'lateral'],
   ['scallopedHammerhead', 'ScallopedHammerhead_Root', 'lateral'],
   ['whaleShark', 'WhaleShark_Root', 'lateral'],
+  // Pass B5
+  ['seaTurtle', 'Turtle_Root', 'flippers'],
+  ['sunfish', 'Sunfish_Root', 'tall'],
+  ['seaLion', 'SeaLion_Root', 'flippers'],
+  ['leopardSeal', 'LeopardSeal_Root', 'lateral'],
+  ['killerWhale', 'Orca_Root', 'vertical'],
 ] as const;
 
 describe('Blender faceted low-poly benchmark creatures', () => {
@@ -76,6 +82,8 @@ describe('Blender faceted low-poly benchmark creatures', () => {
       // its wingspan (Z) or whip tail (X), never its height.
       expect(Math.max(...size)).toBeCloseTo(largeCreatureDesign(id).target, 2);
       if (kind === 'wings') expect(size[1]).toBeLessThan(0.2 * size[2]);
+      // The sunfish is a tall disc: its fins make it taller than it is long.
+      else if (kind === 'tall') expect(size[1]).toBeGreaterThan(size[0]);
       else expect(size[0]).toBeGreaterThanOrEqual(Math.max(size[1], size[2]));
       const triangles = p.indices.length / 3;
       // A designed low-poly mesh: enough faces for the silhouette, far from the dense assets.
@@ -111,7 +119,8 @@ describe('Blender faceted low-poly benchmark creatures', () => {
     // Whales beat their flukes up and down; penguins row with flippers (up/down); the shark and
     // the seal sweep side to side.
     // A bear paddles fore and aft; rays beat their wings up and down.
-    if (kind === 'lateral') expect(z).toBeGreaterThan(5 * y);
+    // The sunfish sculls its tall dorsal and anal fins side to side.
+    if (kind === 'lateral' || kind === 'tall') expect(z).toBeGreaterThan(5 * y);
     else if (kind === 'paddle') expect(x).toBeGreaterThan(y + z);
     else expect(y).toBeGreaterThan(z);
     expect(x + y + z).toBeGreaterThan(0);

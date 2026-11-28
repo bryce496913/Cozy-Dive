@@ -669,6 +669,176 @@ def whale_shark():
     return b, colour, _shark_stroke
 
 
+# ====================================================================== pass B5
+
+
+def green_turtle():
+    b = lp.Builder()
+    # A domed, faceted carapace over a flat plastron.
+    shell = [S(0.3, 0.02, 0.012, 0.08, 0.0, 0.3), S(0.22, 0.09, 0.03, 0.2, 0.0, 0.2), S(0.05, 0.13, 0.035, 0.26, 0.0, 0.2),
+             S(-0.12, 0.11, 0.03, 0.23, 0.0, 0.2), S(-0.26, 0.05, 0.02, 0.13, 0.0, 0.3), S(-0.33, 0.012, 0.008, 0.04, 0.0)]
+    lp.loft(b, shell, 10, 'shell', nose=None, tail=None)
+    # A solid, rounded head on a short neck (no gaps or see-through parts).
+    lp.loft(b, [S(0.27, 0.035, 0.03, 0.04, 0.0), S(0.34, 0.045, 0.04, 0.05, 0.0), S(0.42, 0.05, 0.042, 0.055, 0.005),
+                S(0.48, 0.035, 0.03, 0.04, 0.0)], 8, 'head', nose=(0.51, -0.005))
+    for side in (1, -1):
+        fore = [(0.18, -0.01, 0.2), (0.14, -0.01, 0.3), (0.07, -0.015, 0.39), (0.02, -0.02, 0.41), (0.05, -0.015, 0.34),
+                (0.08, -0.01, 0.26), (0.1, -0.01, 0.2)]
+        lp.fin(b, fore if side > 0 else lp.mirror_z(fore), 0.022, 'flipper', root=1)
+        hind = [(-0.22, -0.01, 0.12), (-0.3, -0.012, 0.2), (-0.36, -0.014, 0.22), (-0.34, -0.012, 0.14), (-0.28, -0.01, 0.1)]
+        lp.fin(b, hind if side > 0 else lp.mirror_z(hind), 0.016, 'flipper', root=1)
+    lp.cone(b, (-0.32, 0.0, 0.0), (-0.38, -0.005, 0.0), 0.012, 4, 'head')
+    plate, rim, skin, belly = '#5d4a2c', '#806441', '#6f7a4a', '#d9c996'
+
+    def colour(part, c, n):
+        if part == 'shell':
+            if n[1] < -0.3:
+                return belly
+            # Alternating scute tones across the carapace.
+            return plate if (int((c[0] + 1) * 9) + int((c[2] + 1) * 7)) % 2 == 0 else rim
+        if part == 'head' and 0.42 < c[0] < 0.47 and abs(c[2]) > 0.03 and c[1] > 0.0:
+            return '#111111'
+        if part == 'flipper':
+            return '#e3dab4' if n[1] < -0.3 else skin
+        if part == 'head':
+            return '#c9bd8a' if c[1] < -0.02 else '#5e6a3c'  # pale jaw, olive crown
+        return belly if n[1] < -0.4 else skin
+
+    def stroke(p, sign):
+        out = p.copy()
+        wing = np.maximum(0, np.abs(p[:, 2]) - 0.2)
+        out[:, 1] += sign * 0.5 * wing
+        return out
+
+    return b, colour, stroke
+
+
+def ocean_sunfish():
+    b = lp.Builder()
+    # A tall, flattened disc that ends abruptly in the clavus, with long dorsal and anal fins.
+    body = [S(0.3, 0.06, 0.06, 0.035, 0.0, 0.3), S(0.22, 0.2, 0.2, 0.07, 0.0), S(0.05, 0.27, 0.27, 0.085, 0.0),
+            S(-0.12, 0.24, 0.24, 0.07, 0.0), S(-0.2, 0.18, 0.18, 0.05, 0.0)]
+    lp.loft(b, body, 14, 'body', nose=(0.33, -0.01))
+    lp.fin(b, [(-0.2, -0.17, 0.0), (-0.27, -0.12, 0.0), (-0.29, 0.0, 0.0), (-0.27, 0.12, 0.0), (-0.2, 0.17, 0.0)], 0.03,
+           'clavus', root=1)
+    lp.fin(b, [(-0.03, 0.24, 0.0), (-0.1, 0.48, 0.0), (-0.16, 0.5, 0.0), (-0.17, 0.2, 0.0)], 0.035, 'fin', root=1)
+    lp.fin(b, [(-0.03, -0.24, 0.0), (-0.1, -0.48, 0.0), (-0.16, -0.5, 0.0), (-0.17, -0.2, 0.0)], 0.035, 'fin', root=1)
+    for side in (1, -1):
+        pts = [(0.12, 0.0, 0.07), (0.07, 0.04, 0.1), (0.04, 0.02, 0.1), (0.06, -0.02, 0.07)]
+        lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.01, 'pectoral', root=1)
+    grey, pale, dark = '#8a949a', '#d3d7d3', '#5b6469'
+
+    def colour(part, c, n):
+        if part in ('fin', 'clavus'):
+            return dark
+        if part == 'pectoral':
+            return dark
+        if 0.2 < c[0] < 0.26 and abs(c[2]) > 0.04 and 0.02 < c[1] < 0.07:
+            return '#0c0e10'  # the round eye
+        if c[0] > 0.31:
+            return '#4b5154'  # the small mouth
+        return pale if c[1] < -0.08 else grey
+
+    def stroke(p, sign):
+        # The dorsal and anal fins scull together from side to side.
+        out = p.copy()
+        fin = clamp01((np.abs(p[:, 1]) - 0.22) / 0.26)
+        out[:, 2] += sign * 0.3 * fin
+        return out
+
+    return b, colour, stroke
+
+
+def sea_lion():
+    b = lp.Builder()
+    # A sleek body with a distinct neck and pointed muzzle, external ears and big foreflippers.
+    body = [S(0.5, 0.015, 0.012, 0.016, -0.005, 0.2), S(0.45, 0.032, 0.026, 0.035, 0.0), S(0.39, 0.048, 0.04, 0.05, 0.01),
+            S(0.32, 0.045, 0.04, 0.045, 0.0), S(0.22, 0.075, 0.07, 0.075, -0.01), S(0.06, 0.1, 0.095, 0.1, 0.0),
+            S(-0.1, 0.085, 0.08, 0.085, 0.0), S(-0.24, 0.055, 0.05, 0.055, 0.0), S(-0.33, 0.03, 0.025, 0.03, 0.0)]
+    lp.loft(b, body, 10, 'body', nose=(0.53, -0.006), tail=(-0.37, 0.0))
+    for z in (0.035, -0.035):
+        lp.cone(b, (0.37, 0.035, z), (0.35, 0.05, z * 1.2), 0.008, 4, 'ear')
+    for side in (1, -1):
+        fore = [(0.2, -0.06, 0.06), (0.13, -0.09, 0.16), (0.04, -0.12, 0.27), (0.0, -0.12, 0.29), (0.04, -0.1, 0.2),
+                (0.1, -0.07, 0.1), (0.12, -0.06, 0.06)]
+        lp.fin(b, fore if side > 0 else lp.mirror_z(fore), 0.018, 'flipper', root=1)
+        hind = [(-0.3, -0.01, 0.02), (-0.4, -0.02, 0.06), (-0.46, -0.025, 0.1), (-0.47, -0.02, 0.06), (-0.4, -0.01, 0.015)]
+        lp.fin(b, hind if side > 0 else lp.mirror_z(hind), 0.016, 'hind', root=1)
+    brown, belly, dark = '#5c4532', '#8b6d4e', '#2f241b'
+
+    def colour(part, c, n):
+        if part in ('flipper', 'hind', 'ear'):
+            return dark
+        if 0.39 < c[0] < 0.43 and abs(c[2]) > 0.03 and c[1] > 0.005:
+            return '#0b0b0b'
+        if c[0] > 0.5:
+            return '#151515'
+        return belly if c[1] < -0.04 else brown
+
+    def stroke(p, sign):
+        # Sea lions fly with their foreflippers: they sweep down and back.
+        out = p.copy()
+        wing = np.maximum(0, np.abs(p[:, 2]) - 0.08) * (p[:, 0] > -0.05)
+        out[:, 1] += sign * 0.7 * wing
+        out[:, 0] -= sign * 0.2 * wing
+        return out
+
+    return b, colour, stroke
+
+
+def leopard_seal():
+    # A long, serpentine body and a huge reptilian head; silver-grey, dark-spotted throat and flanks.
+    body = [S(0.49, 0.022, 0.02, 0.03, -0.01, 0.2), S(0.43, 0.045, 0.04, 0.055, 0.0), S(0.35, 0.055, 0.05, 0.068, 0.0),
+            S(0.27, 0.05, 0.05, 0.058, 0.0), S(0.15, 0.08, 0.082, 0.09, 0.0), S(0.0, 0.09, 0.09, 0.1, 0.0),
+            S(-0.15, 0.078, 0.075, 0.088, 0.0), S(-0.28, 0.05, 0.045, 0.058, 0.0), S(-0.37, 0.028, 0.025, 0.032, 0.0)]
+    return _pinniped(body, None, '#59616a', '#b7bcbf', '#2d3238', spots=30, seed=7, eye=0.41, nose=0.485, fore=(0.17, -0.06, 0.08))
+
+
+def killer_whale():
+    b = lp.Builder()
+    body = [S(0.47, 0.03, 0.03, 0.035, -0.005, 0.3), S(0.4, 0.06, 0.06, 0.065, 0.0), S(0.28, 0.09, 0.09, 0.095, 0.0),
+            S(0.1, 0.11, 0.105, 0.11, 0.0), S(-0.08, 0.1, 0.095, 0.1, 0.0), S(-0.22, 0.07, 0.065, 0.068, 0.0),
+            S(-0.33, 0.04, 0.035, 0.035, 0.0), S(-0.4, 0.02, 0.018, 0.018, 0.0)]
+    lp.loft(b, body, 10, 'body', nose=(0.5, -0.01), tail=(-0.43, 0.0))
+    # The tall, upright dorsal fin.
+    lp.fin(b, [(0.08, 0.1, 0.0), (0.04, 0.2, 0.0), (0.0, 0.3, 0.0), (-0.02, 0.31, 0.0), (-0.03, 0.2, 0.0), (-0.07, 0.09, 0.0)],
+           0.02, 'dorsal', root=1)
+    for side in (1, -1):
+        pts = [(0.26, -0.07, 0.08), (0.2, -0.12, 0.15), (0.13, -0.15, 0.2), (0.09, -0.14, 0.19), (0.12, -0.1, 0.12),
+               (0.18, -0.07, 0.08)]
+        lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.018, 'flipper', root=1)
+        fluke = [(-0.4, 0.0, 0.01), (-0.46, 0.0, 0.08), (-0.52, 0.0, 0.16), (-0.55, 0.0, 0.15), (-0.52, 0.0, 0.07),
+                 (-0.5, 0.0, 0.005)]
+        lp.fin(b, fluke if side > 0 else lp.mirror_z(fluke), 0.016, 'fluke', root=1)
+    black, white, grey = '#121417', '#f2f1ec', '#a8adb2'
+
+    def colour(part, c, n):
+        if part in ('dorsal', 'flipper'):
+            return black
+        if part == 'fluke':
+            return white if n[1] < -0.3 else black
+        # The white eye patch above and behind the eye.
+        if 0.3 < c[0] < 0.38 and 0.0 < c[1] < 0.05 and abs(c[2]) > 0.05:
+            return white
+        # The grey saddle patch behind the dorsal fin.
+        if -0.14 < c[0] < 0.02 and c[1] > 0.045 and part == 'body':
+            return grey
+        # White chin and belly, and the white flank sweep towards the tail.
+        if c[1] < -0.045 and c[0] > -0.15:
+            return white
+        if -0.3 < c[0] < -0.08 and -0.04 < c[1] < 0.03 and abs(c[2]) > 0.05:
+            return white
+        return black
+
+    def stroke(p, sign):
+        rear = clamp01((-p[:, 0] + 0.08) / 0.62)
+        out = p.copy()
+        out[:, 1] += sign * 0.11 * rear * rear
+        return out
+
+    return b, colour, stroke
+
+
 SPECIES = [
     # file, root node, target largest dimension (m), builder
     ('humpback-whale', 'Humpback_Root', 3.05, humpback),
@@ -690,6 +860,12 @@ SPECIES = [
     ('hammerhead', 'Hammerhead_Root', 3.05, great_hammerhead),
     ('scalloped-hammerhead', 'ScallopedHammerhead_Root', 3.05, scalloped_hammerhead),
     ('whale-shark', 'WhaleShark_Root', 3.05, whale_shark),
+    # Pass B5
+    ('sea-turtle', 'Turtle_Root', 2.15, green_turtle),
+    ('ocean-sunfish', 'Sunfish_Root', 1.85, ocean_sunfish),
+    ('sea-lion', 'SeaLion_Root', 2.25, sea_lion),
+    ('leopard-seal', 'LeopardSeal_Root', 3.1, leopard_seal),
+    ('killer-whale', 'Orca_Root', 3.05, killer_whale),
 ]
 
 
