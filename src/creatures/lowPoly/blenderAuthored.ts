@@ -30,4 +30,9 @@ export const BLENDER_LARGE_CREATURES: ReadonlySet<LargeCreatureId> =
     'hammerhead',
     'scallopedHammerhead',
     'whaleShark',
+    'seaTurtle',
+    'sunfish',
+    'seaLion',
+    'leopardSeal',
+    'killerWhale',
   ]);

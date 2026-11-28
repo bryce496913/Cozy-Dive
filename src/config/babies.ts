@@ -184,7 +184,9 @@ export const MINIATURES_BEFORE_096: readonly BabyDefinition[] = [
     sighting: 'species:green-sea-turtle',
     label: 'Turtle hatchling',
     asset: 'seaTurtle',
-    scale: 0.25,
+    // The Blender low-poly turtle (Pass B5) is built to its full 2.15 m design length; 0.19 keeps the
+    // hatchling the size it was in the tank.
+    scale: 0.19,
     radius: 0.25,
     halfHeight: 0.16,
     speed: 0.16,
