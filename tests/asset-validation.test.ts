@@ -63,7 +63,8 @@ it.each(
     BLENDER_LARGE_CREATURES.has(id as never) ||
     BLENDER_LOW_POLY_LIBRARIES.has(id)
   ) {
-    expect(row.visualTriangles).toBeGreaterThan(500);
+    // Rays are a thin wing and a tail: their designed meshes are the lightest.
+    expect(row.visualTriangles).toBeGreaterThan(250);
     expect(row.visualTriangles).toBeLessThan(5000);
   } else expect(row.visualTriangles).toBeGreaterThan(5000);
   if (id === 'chromis') {

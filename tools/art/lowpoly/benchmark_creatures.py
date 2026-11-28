@@ -268,12 +268,238 @@ def blacktip():
     return b, colour, stroke
 
 
+
+
+# ====================================================================== pass B3
+
+
+def _pinniped(body, head_c, top, belly, spot, *, spots=0, seed=1, eye=0.42, nose=0.49, fore=(0.25, -0.06, 0.09)):
+    """A true seal: one heavy spindle body, small foreflippers, paired hind flippers sculling."""
+    b = lp.Builder()
+    lp.loft(b, body, 10, 'body', nose=(0.5, -0.012), tail=(-0.4, 0.0))
+    fx, fy, fz = fore
+    for side in (1, -1):
+        pts = [(fx, fy, fz), (fx - 0.07, fy - 0.05, fz + 0.07), (fx - 0.13, fy - 0.07, fz + 0.11), (fx - 0.16, fy - 0.06, fz + 0.08),
+               (fx - 0.11, fy - 0.02, fz + 0.01)]
+        lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.016, 'flipper', root=1)
+        hind = [(-0.34, 0.0, 0.012), (-0.44, 0.0, 0.05), (-0.52, 0.0, 0.1), (-0.54, 0.0, 0.06), (-0.53, 0.0, 0.02), (-0.4, 0.0, 0.004)]
+        hind = [(x, 0.35 * (z - 0.004), z) for x, _, z in hind]
+        lp.fin(b, hind if side > 0 else lp.mirror_z(hind), 0.02, 'hind', root=1)
+    marks = np.random.default_rng(seed).uniform([-0.3, -0.6, -1], [0.3, 0.6, 1], (spots, 3))
+
+    def colour(part, c, n):
+        if part in ('flipper', 'hind'):
+            return top
+        if eye - 0.03 < c[0] < eye + 0.03 and abs(c[2]) > 0.03 and c[1] > -0.01:
+            return '#101215'
+        if c[0] > nose:
+            return '#1d2024'
+        if spots and c[1] > -0.06 and (c[0] * 61.0 + abs(c[2]) * 113.0 + c[1] * 37.0) % 1.0 < 0.28:
+            return spot  # mottled flank blotches
+        return belly if c[1] < -0.04 else top
+
+    def stroke(p, sign):
+        rear = clamp01((-p[:, 0] - 0.1) / 0.45)
+        out = p.copy()
+        out[:, 2] += sign * 0.14 * rear * rear
+        return out
+
+    return b, colour, stroke
+
+
+def weddell():
+    body = [S(0.47, 0.03, 0.026, 0.034, -0.01, 0.2), S(0.43, 0.05, 0.042, 0.05, 0.0, 0.1), S(0.38, 0.054, 0.05, 0.057, 0.0),
+            S(0.32, 0.066, 0.072, 0.076, -0.005), S(0.18, 0.105, 0.11, 0.122, 0.0), S(0.0, 0.115, 0.115, 0.13, 0.0),
+            S(-0.15, 0.1, 0.095, 0.115, 0.0), S(-0.28, 0.064, 0.058, 0.074, 0.0), S(-0.37, 0.034, 0.03, 0.04, 0.0)]
+    # Dark slate above, paler below, silver-grey blotches along the flanks.
+    return _pinniped(body, None, '#3d4753', '#8e98a3', '#c2cad2', spots=26, seed=11, eye=0.41)
+
+
+def weddell_pup():
+    # A pup's own proportions: a big rounded head on a short, plump body, soft grey-brown coat.
+    body = [S(0.46, 0.04, 0.034, 0.045, -0.01, 0.2), S(0.4, 0.075, 0.06, 0.075, 0.0, 0.1), S(0.32, 0.082, 0.07, 0.085, 0.0),
+            S(0.25, 0.08, 0.085, 0.09, -0.005), S(0.12, 0.115, 0.12, 0.13, 0.0), S(-0.02, 0.12, 0.12, 0.135, 0.0),
+            S(-0.17, 0.1, 0.095, 0.11, 0.0), S(-0.3, 0.058, 0.052, 0.064, 0.0), S(-0.37, 0.032, 0.028, 0.036, 0.0)]
+    return _pinniped(body, None, '#8f8478', '#b8afa3', '#a1978a', spots=0, eye=0.38, nose=0.455, fore=(0.2, -0.07, 0.1))
+
+
+def adelie():
+    b = lp.Builder()
+    body = [S(0.36, 0.042, 0.034, 0.04, 0.03), S(0.3, 0.06, 0.056, 0.06, 0.022), S(0.22, 0.068, 0.08, 0.07, 0.012),
+            S(0.1, 0.09, 0.12, 0.11, 0.0), S(-0.04, 0.095, 0.125, 0.118, 0.0), S(-0.18, 0.08, 0.1, 0.1, 0.0),
+            S(-0.3, 0.05, 0.06, 0.06, 0.0), S(-0.38, 0.028, 0.03, 0.032, 0.0)]
+    lp.loft(b, body, 10, 'body', nose=(0.39, 0.03), tail=(-0.45, 0.005))
+    # A short, stubby beak.
+    lp.fin(b, [(0.37, 0.042, 0.0), (0.45, 0.032, 0.0), (0.45, 0.026, 0.0), (0.37, 0.016, 0.0)], 0.014, 'beak', root=1, tip_thickness=0.5)
+    for side in (1, -1):
+        pts = [(0.16, 0.02, 0.1), (0.08, 0.0, 0.17), (-0.04, -0.03, 0.22), (-0.1, -0.04, 0.23), (-0.08, -0.02, 0.19),
+               (0.02, 0.0, 0.14), (0.08, 0.0, 0.1)]
+        lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.014, 'flipper', root=1)
+        feet = [(-0.36, -0.05, 0.035), (-0.47, -0.06, 0.055), (-0.5, -0.055, 0.035), (-0.37, -0.03, 0.02)]
+        lp.fin(b, feet if side > 0 else lp.mirror_z(feet), 0.012, 'foot', root=1, tip_thickness=0.4)
+    lp.fin(b, [(-0.4, 0.01, 0.0), (-0.53, 0.0, 0.025), (-0.53, 0.0, -0.025)], 0.01, 'tail', root=1)
+    black, white = '#16191d', '#ecebe6'
+
+    def colour(part, c, n):
+        if part == 'beak':
+            return '#7a2a1c' if c[0] < 0.4 else black
+        if part == 'flipper':
+            return white if n[1] < -0.3 else black
+        if part == 'foot':
+            return '#e9a3a0'
+        if part == 'tail':
+            return black
+        # The white eye-ring round a black eye: the Adélie's mark.
+        if 0.27 < c[0] < 0.33 and abs(c[2]) > 0.04 and 0.02 < c[1] < 0.06:
+            return '#0b0d10' if 0.29 < c[0] < 0.31 else white
+        if c[0] < 0.24 and (c[1] < -0.02 or (abs(c[2]) > 0.09 and c[1] < 0.02)):
+            return white
+        return black
+
+    def stroke(p, sign):
+        out = p.copy()
+        wing = np.maximum(0, np.abs(p[:, 2]) - 0.12)
+        out[:, 1] += sign * 1.2 * wing
+        out[:, 0] -= sign * 0.15 * wing
+        return out
+
+    return b, colour, stroke
+
+
+def polar_bear():
+    b = lp.Builder()
+    body = [S(0.49, 0.018, 0.016, 0.022, 0.0, 0.2), S(0.44, 0.03, 0.026, 0.04, 0.005, 0.2), S(0.38, 0.05, 0.04, 0.055, 0.01),
+            S(0.3, 0.055, 0.05, 0.06, 0.005), S(0.2, 0.075, 0.08, 0.085, 0.0), S(0.05, 0.095, 0.1, 0.11, 0.0),
+            S(-0.12, 0.1, 0.105, 0.115, 0.0), S(-0.28, 0.08, 0.085, 0.095, 0.0), S(-0.38, 0.045, 0.045, 0.05, 0.0)]
+    lp.loft(b, body, 10, 'body', nose=(0.52, -0.002), tail=(-0.43, 0.0))
+    for z in (0.03, -0.03):
+        lp.cone(b, (0.34, 0.05, z), (0.33, 0.075, z * 1.3), 0.014, 4, 'ear')
+    # Four legs swept back (swimming), big paws: the front pair paddles, the hind pair trails.
+    for zs in (1, -1):
+        lp.tube(b, [(0.15, -0.04, zs * 0.06), (0.1, -0.12, zs * 0.08), (0.03, -0.16, zs * 0.085)], [0.038, 0.032, 0.03], 6, 'leg')
+        lp.gem(b, (0.0, -0.17, zs * 0.088), (0.045, 0.02, 0.035), 'paw', 6, 2)
+        lp.tube(b, [(-0.28, -0.04, zs * 0.06), (-0.36, -0.08, zs * 0.07), (-0.45, -0.09, zs * 0.07)], [0.038, 0.032, 0.03], 6, 'leg')
+        lp.gem(b, (-0.49, -0.09, zs * 0.07), (0.045, 0.018, 0.035), 'paw', 6, 2)
+    lp.cone(b, (-0.4, 0.02, 0.0), (-0.45, 0.025, 0.0), 0.02, 4, 'body')
+    cream, shade, black = '#eeeadc', '#d8d1bb', '#141414'
+
+    def colour(part, c, n):
+        if part == 'paw':
+            return shade if n[1] < 0 else cream
+        if c[0] > 0.505:
+            return black  # the nose
+        if 0.38 < c[0] < 0.42 and abs(c[2]) > 0.03 and 0.02 < c[1] < 0.05:
+            return black  # the eyes
+        return shade if c[1] < -0.06 or part == 'ear' else cream
+
+    def stroke(p, sign):
+        # Paddling: the front legs reach and pull (fore and aft), the hind legs trail a little.
+        out = p.copy()
+        low = np.maximum(0, -0.05 - p[:, 1])
+        front = p[:, 0] > -0.1
+        out[:, 0] += np.where(front, sign * 1.1 * low, -sign * 0.4 * low)
+        return out
+
+    return b, colour, stroke
+
+
+def _ray(sections, tail_len, *, sides=8):
+    b = lp.Builder()
+    lp.loft(b, sections, sides, 'body', nose=None, tail=None)
+    x0 = sections[-1].x
+    lp.tube(b, [(x0, 0.0, 0.0), (x0 - tail_len * 0.4, 0.004, 0.0), (x0 - tail_len, 0.01, 0.0)], [0.012, 0.007, 0.002], 5, 'tail')
+    return b
+
+
+def _ray_stroke(p, sign):
+    # A travelling wave out along the wings: the tips rise and fall most, the trailing edge follows.
+    out = p.copy()
+    wing = np.maximum(0, np.abs(p[:, 2]) - 0.06)
+    outboard = np.minimum(1, wing / 0.4)
+    out[:, 1] += sign * 0.42 * wing * outboard
+    out[:, 1] -= sign * 0.05 * outboard * (p[:, 0] < 0.0)
+    return out
+
+
+def eagle_ray():
+    b = _ray([S(0.3, 0.025, 0.02, 0.04, 0.005, 0.3), S(0.24, 0.045, 0.025, 0.09, 0.0), S(0.14, 0.05, 0.022, 0.3, 0.0),
+              S(0.06, 0.04, 0.016, 0.5, 0.0), S(-0.02, 0.036, 0.016, 0.3, 0.0), S(-0.1, 0.03, 0.015, 0.11, 0.0),
+              S(-0.14, 0.016, 0.01, 0.03, 0.0)], 0.6)
+    # The projecting, duck-billed snout.
+    lp.loft(b, [S(0.36, 0.012, 0.01, 0.025, 0.0), S(0.31, 0.02, 0.016, 0.035, 0.0)], 6, 'snout', nose=(0.4, -0.002))
+    lp.fin(b, [(-0.12, 0.02, 0.0), (-0.16, 0.05, 0.0), (-0.18, 0.02, 0.0)], 0.005, 'body', root=1)
+    # Raised white spots scattered across the back and wings.
+    for x, z in ((0.17, 0.08), (0.12, 0.17), (0.07, 0.27), (0.05, 0.12), (0.0, 0.2), (-0.03, 0.06), (-0.06, 0.13),
+                 (0.1, 0.04), (0.03, 0.36), (0.18, 0.2)):
+        for zs in (1, -1):
+            lp.gem(b, (x, 0.032 * (1 - z / 0.5) + 0.006, zs * z), (0.019, 0.005, 0.019), 'spot', 5, 2)
+    top, belly, spot = '#232b39', '#ecece4', '#f1f1ea'
+
+    def colour(part, c, n):
+        if part in ('tail',):
+            return top
+        if n[1] < -0.2:
+            return belly
+        if part == 'spot':
+            return spot
+        return top
+
+    return b, colour, _ray_stroke
+
+
+def manta_ray():
+    b = _ray([S(0.22, 0.03, 0.03, 0.14, 0.0, 0.4), S(0.14, 0.055, 0.035, 0.32, 0.0), S(0.04, 0.05, 0.03, 0.5, 0.0),
+              S(-0.06, 0.045, 0.028, 0.3, 0.0), S(-0.14, 0.035, 0.022, 0.12, 0.0), S(-0.2, 0.02, 0.014, 0.04, 0.0)], 0.22)
+    # Cephalic lobes curling forward beside the wide terminal mouth.
+    for side in (1, -1):
+        pts = [(0.19, 0.0, 0.13), (0.3, -0.01, 0.12), (0.36, -0.03, 0.095), (0.34, -0.035, 0.075), (0.22, -0.01, 0.08)]
+        lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.014, 'lobe', root=1, tip_thickness=0.5)
+    black, white = '#161a20', '#eef0ed'
+
+    def colour(part, c, n):
+        if part == 'tail':
+            return black
+        if n[1] < -0.2:
+            return '#2a2f36' if c[0] > 0.2 and abs(c[2]) < 0.1 else white
+        # The pale shoulder patches of a reef manta.
+        if 0.0 < c[0] < 0.14 and 0.14 < abs(c[2]) < 0.3:
+            return '#b9c0c6'
+        return black
+
+    return b, colour, _ray_stroke
+
+
+def bat_ray():
+    b = _ray([S(0.28, 0.06, 0.03, 0.06, 0.02, 0.4), S(0.2, 0.07, 0.03, 0.12, 0.01, 0.3), S(0.1, 0.05, 0.02, 0.38, 0.0),
+              S(0.0, 0.04, 0.018, 0.5, 0.0), S(-0.08, 0.035, 0.016, 0.26, 0.0), S(-0.14, 0.02, 0.012, 0.06, 0.0)], 0.55)
+    for z in (0.04, -0.04):
+        lp.gem(b, (0.24, 0.085, z), (0.016, 0.014, 0.014), 'eye', 5, 2)
+    top, belly = '#3a3027', '#eae4d6'
+
+    def colour(part, c, n):
+        if part == 'eye':
+            return '#101010'
+        if part == 'tail':
+            return top
+        return belly if n[1] < -0.2 else top
+
+    return b, colour, _ray_stroke
+
+
 SPECIES = [
     # file, root node, target largest dimension (m), builder
     ('humpback-whale', 'Humpback_Root', 3.05, humpback),
     ('emperor-penguin', 'EmperorPenguin_Root', 1.28, emperor),
     ('harbour-seal', 'Seal_Root', 1.72, harbour_seal),
     ('reef-shark', 'Shark_Root', 2.9, blacktip),
+    # Pass B3
+    ('weddell-seal', 'WeddellSeal_Root', 2.8, weddell),
+    ('weddell-seal-pup', 'WeddellSealPup_Root', 1.45, weddell_pup),
+    ('adelie-penguin', 'AdeliePenguin_Root', 0.78, adelie),
+    ('polar-bear', 'PolarBear_Root', 2.65, polar_bear),
+    ('eagle-ray', 'Ray_Root', 4.35, eagle_ray),
+    ('manta-ray', 'Manta_Root', 4.8, manta_ray),
+    ('bat-ray', 'BatRay_Root', 3.7, bat_ray),
 ]
 
 

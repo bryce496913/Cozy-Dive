@@ -31,15 +31,15 @@ in Blender**, one ordered pass at a time.
 
 ## Pass plan (the requested list)
 
-| Pass                       | Models                                                                                                                                                                                         | Status        |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| **B1: style benchmarks**   | Humpback whale, emperor penguin, harbour seal, blacktip reef shark                                                                                                                             | **This pass** |
-| B2: sharks                 | Whitetip reef shark (white tips), leopard shark, nurse shark, great hammerhead, scalloped hammerhead, whale shark                                                                              | Planned       |
-| B3: rays, turtle, sunfish  | Spotted eagle ray (spots, wing stroke), reef manta ray (wing stroke), bat ray (wing stroke), green sea turtle (solid head), ocean sunfish                                                      | Planned       |
-| B4: polar and pinnipeds    | California sea lion, Weddell seal, Weddell seal pup, leopard seal, Adélie penguin, killer whale, polar bear                                                                                    | Planned       |
-| B5: fish and anchored life | Firefish (thinner dorsal), seahorse (opaque, eyes), frogfish (closed mouth and body), moray eel, bumphead parrotfish (beak and nose), lionfish (opaque body)                                   | Planned       |
-| B6: small creatures        | Day octopus, Spanish shawl (opaque, fewer cerata), kelp crab and rock crab (opaque, no growths), spiny lobster (opaque, with a dark den opening), sea butterfly, Antarctic krill, giant isopod | Planned       |
-| Later                      | Coral, plants, rocks, props and office, following the art direction's migration order                                                                                                          | Planned       |
+| Pass                         | Models                                                                                                                                                       | Status        |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| B1: style benchmarks         | Humpback whale, emperor penguin, harbour seal, blacktip reef shark                                                                                           | Done          |
+| B2: small and rare creatures | The rare libraries, Spanish shawl (opaque, fewer cerata), crabs, spiny lobster, sea butterfly, Antarctic krill, giant isopod                                 | Done          |
+| B3: polar animals and rays   | Weddell seal, Weddell seal pup, Adélie penguin, polar bear, spotted eagle ray (spots), reef manta ray, bat ray, each ray with a wing stroke                  | **This pass** |
+| B4: sharks                   | Whitetip reef shark (white tips), leopard shark, nurse shark, great hammerhead, scalloped hammerhead, whale shark                                            | Planned       |
+| B5: other large animals      | Green sea turtle (solid head), ocean sunfish, California sea lion, leopard seal, killer whale                                                                | Planned       |
+| B6: fish and anchored life   | Firefish (thinner dorsal), seahorse (opaque, eyes), frogfish (closed mouth and body), moray eel, bumphead parrotfish (beak and nose), lionfish (opaque body) | Planned       |
+| Later                        | Spiny lobster den and antennae, the remaining code-built small shapes, then coral, plants, rocks, props and office                                           | Planned       |
 
 Each pass:
 
@@ -76,3 +76,30 @@ Each pass:
   - The lobster's dark den opening from the review list is not part of this pass.
   - The other code-built small shapes (urchin, brittle star, sea cucumber, sea spider and others) remain for a later pass.
   - The cave and ice scenes themselves were not walked in the browser; their geometry contracts are covered by unit tests.
+
+## B3 results
+
+- **Models:** Weddell seal, Weddell seal pup, Adélie penguin, polar bear, spotted eagle ray, reef manta ray and bat ray are authored in Blender by `tools/art/lowpoly/benchmark_creatures.py`, with sources in `tools/art/lowpoly/sources/`. They keep the same root names, `Body`/`Body_LOD1`, stroke morphs and target sizes.
+- **Identity:**
+  - **Weddell seal:** dark slate back with pale blotches and a short, rounded head.
+  - **Weddell seal pup:** its own proportions (a big head on a short, plump body) and a soft grey-brown coat, rather than a scaled-down adult.
+  - **Adélie penguin:** white eye-ring, short beak and pink feet.
+  - **Polar bear:** ears, four legs and big paws.
+  - **Spotted eagle ray:** a projecting snout and raised white spots.
+  - **Reef manta ray:** cephalic lobes and pale shoulder patches.
+  - **Bat ray:** a raised head with eyes on top.
+- **Propulsion:**
+  - **Seals:** the hind flippers scull side to side.
+  - **Adélie penguin:** rows with its flippers.
+  - **Polar bear:** the front paws paddle fore and aft, and the hind legs trail.
+  - **Rays:** beat their wings up and down, the tips moving most.
+- **Size:**
+  - 138 to 374 triangles per mesh (the bat ray and manta are the lightest), 7 to 26 KB per GLB.
+  - The Weddell seal pup and the bat ray previously had no file of their own; they now load their own GLBs.
+- **QA:** [four views](blender-b3/qa-four-views.png) and [as tank miniatures in the aquarium](blender-b3/in-aquarium.png).
+  - All seven load as their Blender meshes, with no fallback and no console errors.
+  - Checked on SwiftShader only.
+- **Superseded checks:** the Pass 092 build stamp for the polar bear and both rays, the eagle ray's baked marking texture and the manta marking-density check. These are replaced by the contract in `tests/lowpoly-benchmark.test.ts`.
+- **Known limits:**
+  - Each spot and patch is a flat facet colour, so its edges follow the facets.
+  - Triangle counts sit below the art direction's provisional large-creature range, as in B1.
