@@ -1,3 +1,8 @@
+import {
+  coralFamilyForNode,
+  coralGeometry,
+  coralMaterial,
+} from '../environment/shared/CoralLibrary';
 import * as THREE from 'three';
 import type { AssetLease, AssetLoader } from '../assets/AssetLoader';
 import { babyDefinition } from '../config/babies';
@@ -114,6 +119,21 @@ export async function buildPreview(
     };
   }
   if (m.type === 'reef') {
+    // Pass 022: coral cards draw the shared coral library, not the textured library nodes.
+    const family = coralFamilyForNode(m.node);
+    if (family) {
+      const geometry = coralGeometry({ family, seed: 7300 }),
+        material = coralMaterial(),
+        object = fitted(new THREE.Mesh(geometry, material));
+      return {
+        object,
+        update: () => undefined,
+        dispose: () => {
+          geometry.dispose();
+          material.dispose();
+        },
+      };
+    }
     const lease = await loaders.reef.acquire('reef'),
       node = lease.model.getObjectByName(m.node);
     if (!node) {

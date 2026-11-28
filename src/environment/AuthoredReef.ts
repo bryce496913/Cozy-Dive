@@ -33,7 +33,16 @@ import {
   type HabitatPlant,
   type ReefPresentation,
 } from './ReefHabitat';
-import { coralGeometry, coralMotion } from './shared/CoralLibrary';
+import {
+  coralGeometry,
+  coralMaterial,
+  coralMotion,
+} from './shared/CoralLibrary';
+import {
+  fieldColonies,
+  libraryField,
+  type FieldKind,
+} from './shared/CoralColonies';
 
 /** Library node prefixes for each procedural plant species template family. */
 export const PLANT_TEMPLATE_NODES: Readonly<
@@ -222,6 +231,37 @@ export class AuthoredReef {
     else this.geometries.add(value);
     return value;
   }
+  private hardCoral?: THREE.MeshStandardMaterial;
+  private softCoral?: THREE.MeshStandardMaterial;
+  /**
+   * Pass 022: a composed section's coral field as library colonies, near and far tiers (the far
+   * tier repeated for any further levels), on the shared coral surfaces.
+   */
+  private libraryLevels(
+    field: THREE.Mesh,
+    kind: FieldKind,
+    seed: number,
+    levels: number,
+  ): { levels: THREE.Mesh[]; material: THREE.Material } {
+    const colonies = fieldColonies(field.geometry),
+      near = this.own(libraryField(colonies, kind, seed, 1)),
+      far = this.own(libraryField(colonies, kind, seed, 0)),
+      named = (g: THREE.BufferGeometry) => {
+        const mesh = new THREE.Mesh(g);
+        mesh.name = `${field.name} library coral`;
+        return mesh;
+      };
+    return {
+      levels: [
+        named(near),
+        ...Array.from({ length: levels - 1 }, () => named(far)),
+      ],
+      material:
+        kind === 'Soft'
+          ? (this.softCoral ??= this.coralTissue())
+          : (this.hardCoral ??= this.own(coralMaterial())),
+    };
+  }
   private standard(name: string): THREE.MeshStandardMaterial {
     const m = this.part(name).material;
     if (!(m instanceof THREE.MeshStandardMaterial))
@@ -399,21 +439,8 @@ export class AuthoredReef {
   }
   private buildCorals(): void {
     const seen: Record<string, number> = {};
-    const brain = this.standard('Coral_Massive_0'),
-      massive = this.own(
-        triplanarMaterial(brain, {
-          scale: REEF_LAYOUT.coralTexelScale,
-          ao: 0.5,
-        }),
-      );
-    massive.vertexColors = true;
-    const boulder = this.own(
-      triplanarMaterial(this.standard('Coral_Massive_2'), {
-        scale: REEF_LAYOUT.coralTexelScale * 1.6,
-        ao: 0.5,
-      }),
-    );
-    boulder.vertexColors = true;
+    // Pass 022: every hard coral shares the flat colour-block coral surface.
+    const coralSurface = this.own(coralMaterial());
     for (const formation of this.q.hardscape.formations) {
       const variant = (seen[formation.kind] = (seen[formation.kind] ?? -1) + 1);
       if (
@@ -428,19 +455,13 @@ export class AuthoredReef {
       const group = new THREE.Group();
       group.name = `Authored coral ${name}`;
       group.position.copy(formation.position);
-      const node = this.part(name),
-        family =
+      const family =
           formation.kind === 'rounded'
             ? variant === 0
               ? 'brain'
               : 'massive'
             : formation.kind,
-        material =
-          formation.kind === 'rounded'
-            ? variant < 2
-              ? massive
-              : boulder
-            : node.material,
+        material = coralSurface,
         near = this.own(coralGeometry({ family, seed: 2200 + variant * 71 })),
         far = this.own(
           coralGeometry({ family, seed: 2200 + variant * 71, detail: 0 }),
@@ -485,9 +506,27 @@ export class AuthoredReef {
     m.customProgramCacheKey = () => 'cozy-plants-authored-v2';
     return m;
   }
+  /**
+   * Pass 022: the swaying soft-coral and sea-fan surface: the plants' water-motion program with the
+   * coral library's flat colour blocks instead of a photographic map.
+   */
+  private coralTissue(): THREE.MeshStandardMaterial {
+    const plants = this.q.plants.material,
+      m = this.own(plants.clone());
+    m.map = null;
+    m.normalMap = null;
+    m.roughnessMap = null;
+    m.color.set(0xffffff);
+    m.vertexColors = true;
+    m.flatShading = true;
+    m.roughness = 0.86;
+    m.onBeforeCompile = plants.onBeforeCompile;
+    m.customProgramCacheKey = () => 'cozy-plants-coral-v1';
+    return m;
+  }
   private buildVegetation(): void {
     const algae = this.plantMaterial(this.standard('Caulerpa_0')),
-      tissue = this.plantMaterial(this.standard('Sea_Fan_0'));
+      tissue = this.coralTissue();
     const templates = new Map<string, THREE.BufferGeometry>();
     for (const batch of this.q.plants.batches) {
       if (batch.species.id === 'turtle-grass-meadow') continue;
@@ -729,19 +768,22 @@ export class AuthoredReef {
       return found;
     };
     const m = this.composedMaterials();
-    const meshes = (
-      [
-        ['Reef_Ridge', m.rock],
-        ['Reef_Bommie', m.rock],
-        ['Reef_Branching', m.branching],
-        ['Reef_Massive', m.massive],
-        ['Reef_Soft', m.soft],
-        ['Reef_Sponge', m.sponge],
-      ] as const
-    ).map(([name, material]) => ({
-      levels: [node(name), node(`${name}_LOD1`)],
-      material,
-    }));
+    const meshes = [
+      ...(
+        [
+          ['Reef_Ridge', m.rock],
+          ['Reef_Bommie', m.rock],
+          ['Reef_Sponge', m.sponge],
+        ] as const
+      ).map(([name, material]) => ({
+        levels: [node(name), node(`${name}_LOD1`)],
+        material,
+      })),
+      // Pass 022: the section's coral fields are redrawn colony by colony with the shared library.
+      ...(['Branching', 'Massive', 'Soft'] as const).map((kind, k) =>
+        this.libraryLevels(node(`Reef_${kind}`), kind, 5100 + k * 997, 2),
+      ),
+    ];
     this.addSection(
       'Reef benchmark',
       meshes,
@@ -784,6 +826,12 @@ export class AuthoredReef {
       const match =
         /^Habitat_(Rock|Branching|Massive|Soft|Sponge)_[A-Za-z]+$/.exec(o.name);
       if (!match || !(o instanceof THREE.Mesh)) return;
+      const kind = match[1];
+      if (kind === 'Branching' || kind === 'Massive' || kind === 'Soft') {
+        // Pass 022: coral fields are redrawn colony by colony with the shared library.
+        meshes.push(this.libraryLevels(o, kind, 6100 + meshes.length * 131, 3));
+        return;
+      }
       meshes.push({
         levels: [
           o,
@@ -898,7 +946,12 @@ export class AuthoredReef {
       lod.name = `${label} ${near.name}`;
       lod.position.copy(centre);
       levels.forEach((mesh, level) => {
-        const m = new THREE.Mesh(mesh.geometry, material);
+        // Pass 022: swaying soft coral uses the plants' water-motion program, which places
+        // instances; a section's soft field is one identity instance.
+        const m =
+          material === this.softCoral
+            ? new THREE.InstancedMesh(mesh.geometry, material, 1)
+            : new THREE.Mesh(mesh.geometry, material);
         m.name = mesh.name;
         m.position.copy(centre).negate();
         lod.addLevel(m, distances[level]);

@@ -12,7 +12,11 @@ import { boxCollider } from '../passage/Crevice';
 import { REEF_LAYOUT } from '../ReefLayout';
 import { createRockGeometry } from '../RockGeometry';
 import { rockCollider } from '../rockCollider';
-import { coralGeometry, coralMotion } from '../shared/CoralLibrary';
+import {
+  coralGeometry,
+  coralMaterial,
+  coralMotion,
+} from '../shared/CoralLibrary';
 import { LevelInstances, type DetailLevel } from './LevelInstances';
 import { seabedHeight } from './OuterTerrain';
 import { ChristmasTreeWorms } from './ChristmasTreeWorms';
@@ -313,14 +317,28 @@ export class OuterReef {
       }
     return map;
   }
-  private plantMaterial(source: string): THREE.MeshStandardMaterial {
+  private plantMaterial(
+    source: string,
+    coral = false,
+  ): THREE.MeshStandardMaterial {
     const base = this.standard(source),
       m = this.own(this.plantSource.clone());
-    m.map = base.map;
-    m.normalMap = base.normalMap;
-    m.normalScale.set(0.6, 0.6);
-    m.roughnessMap = base.roughnessMap;
-    m.roughness = 0.9;
+    if (coral) {
+      // Pass 022: soft coral and sea fans show the coral library's flat colour blocks.
+      m.map = null;
+      m.normalMap = null;
+      m.roughnessMap = null;
+      m.color.set(0xffffff);
+      m.vertexColors = true;
+      m.flatShading = true;
+      m.roughness = 0.86;
+    } else {
+      m.map = base.map;
+      m.normalMap = base.normalMap;
+      m.normalScale.set(0.6, 0.6);
+      m.roughnessMap = base.roughnessMap;
+      m.roughness = 0.9;
+    }
     // The tank's sway shader, driven by this reef's own clock.
     const inject = this.plantSource.onBeforeCompile,
       time = this.plantTime;
@@ -328,7 +346,8 @@ export class OuterReef {
       inject.call(this.plantSource, shader, renderer);
       shader.uniforms.plantTime = time;
     };
-    m.customProgramCacheKey = () => 'cozy-plants-authored-v2';
+    m.customProgramCacheKey = () =>
+      coral ? 'cozy-plants-coral-v1' : 'cozy-plants-authored-v2';
     return m;
   }
 
@@ -427,6 +446,8 @@ export class OuterReef {
       geometry: THREE.BufferGeometry;
       matrices: THREE.Matrix4[];
     }[] = [];
+    // Pass 022: every hard coral, at every distance tier, shares the flat colour-block surface.
+    const coralSurface = this.own(coralMaterial());
     for (const family of ['branching', 'massive', 'plate'] as const)
       for (const [t, matrices] of this.groups(family)) {
         const coralFamily =
@@ -449,15 +470,14 @@ export class OuterReef {
               { geometry, until: D.drawn },
               { geometry: null, until: Infinity },
             ],
-            composed[family],
+            coralSurface,
             matrices,
           );
           this.collide(this.hulls(`${name}_Root`, v), matrices);
           continue;
         }
         const name = `${CORAL_NODES[family]}_${t}`,
-          source = this.part(name),
-          material = family === 'massive' && t < 2 ? massive : single(source);
+          material = coralSurface;
         if (family === 'massive') colonies.push({ geometry, matrices });
         this.add(
           `Outer coral ${name}`,
@@ -474,7 +494,7 @@ export class OuterReef {
     this.root.add(this.worms.root);
     this.sightings.push(...this.worms.sightings);
     // Soft corals, sea fans and seagrass, swaying in the reef's current.
-    const tissue = this.plantMaterial('Sea_Fan_0'),
+    const tissue = this.plantMaterial('Sea_Fan_0', true),
       algae = this.plantMaterial('Caulerpa_0');
     for (const family of ['soft', 'fan', 'grass', 'blade'] as const)
       for (const [t, matrices] of this.groups(family)) {

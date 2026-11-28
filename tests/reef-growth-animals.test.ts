@@ -53,7 +53,10 @@ function waist(v: readonly THREE.Vector3[]) {
     reach[k] = Math.max(reach[k], Math.hypot(p.x, p.z));
   }
   const top = reach.indexOf(Math.max(...reach));
-  return Math.min(...reach.slice(1, Math.max(2, top))) / reach[top];
+  // A faceted low-poly mesh (Pass 022) can span a band with faces and no vertex in it: skip
+  // empty bands rather than read them as a zero-width stalk.
+  const below = reach.slice(1, Math.max(2, top)).filter((r) => r > 0);
+  return (below.length ? Math.min(...below) : reach[0]) / reach[top];
 }
 
 describe('V0.8 Pass 092 reef growth', () => {

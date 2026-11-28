@@ -344,7 +344,9 @@ export class IceGarden {
       new THREE.MeshStandardMaterial({
         name: 'Soft corals',
         color: 0xffffff,
-        roughness: 0.6,
+        // Pass 022: matte, faceted coral (its Antarctic white, pink and orange are per instance).
+        roughness: 0.86,
+        flatShading: true,
       }),
       GARDEN.corals,
       'Soft corals',

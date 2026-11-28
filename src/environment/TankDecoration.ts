@@ -11,6 +11,31 @@ import { authoredPlantGeometry } from './AuthoredReef';
 import { caveArchGeometry } from './cave/CaveEnvironment';
 import { kelpPatchGeometry } from './kelp/KelpStalks';
 import { LevelInstances } from './outer/LevelInstances';
+import {
+  coralGeometry,
+  coralMaterial,
+  type CoralFamily,
+} from './shared/CoralLibrary';
+
+/** Pass 022: the library family each catalog coral is drawn with. */
+const TANK_CORAL_FAMILY: Partial<Record<TankKind, CoralFamily>> = {
+  boulder: 'massive',
+  branching: 'branching',
+  plate: 'plate',
+  soft: 'soft',
+  'sea-fan': 'fan',
+};
+/** The zero UVs the plant conversion expects. */
+function withUv(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  g.setAttribute(
+    'uv',
+    new THREE.BufferAttribute(
+      new Float32Array(g.getAttribute('position').count * 2),
+      2,
+    ),
+  );
+  return g;
+}
 
 interface Piece {
   geometry: THREE.BufferGeometry;
@@ -69,18 +94,28 @@ export class TankDecoration {
             box = new THREE.Box3();
           // v0.6 Pass 032: kelp has no library node; it is built in code, in unit height.
           // v0.6 Pass 034: so has the sea cave's limestone arch, in its own rock material.
-          const procedural =
-            d.kind === 'kelp'
-              ? kelpPatchGeometry()
-              : d.kind === 'arch'
-                ? caveArchGeometry()
-                : undefined;
+          // Pass 022: tank corals are library colonies (no textured library nodes).
+          const family = TANK_CORAL_FAMILY[d.kind],
+            procedural =
+              d.kind === 'kelp'
+                ? kelpPatchGeometry()
+                : d.kind === 'arch'
+                  ? caveArchGeometry()
+                  : family
+                    ? withUv(
+                        coralGeometry({ family, seed: 7300 + d.kind.length }),
+                      )
+                    : undefined;
           if (procedural) this.ownedGeometry.add(procedural);
           for (const suffix of procedural ? [''] : ['', '_Tips']) {
             const node = procedural
               ? new THREE.Mesh(
                   procedural,
-                  d.kind === 'arch' ? this.limestone() : this.plants,
+                  d.kind === 'arch'
+                    ? this.limestone()
+                    : family && family !== 'soft' && family !== 'fan'
+                      ? this.coral()
+                      : this.plants,
                 )
               : lease.model.getObjectByName(d.node + suffix);
             if (!(node instanceof THREE.Mesh)) continue;
@@ -154,6 +189,15 @@ export class TankDecoration {
         return false;
       }
     })());
+  }
+  private coralSurface?: THREE.MeshStandardMaterial;
+  /** Pass 022: the shared hard-coral surface (owned here). */
+  private coral(): THREE.MeshStandardMaterial {
+    if (!this.coralSurface) {
+      this.coralSurface = coralMaterial();
+      this.ownedMaterials.add(this.coralSurface);
+    }
+    return this.coralSurface;
   }
   /** v0.6 Pass 034: the arch's pale limestone (owned here). */
   private limestone(): THREE.MeshStandardMaterial {
