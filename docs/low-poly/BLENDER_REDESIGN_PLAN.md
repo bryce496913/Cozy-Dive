@@ -201,7 +201,7 @@ Each pass:
   - Antarctic sea urchin: a purple test bristling with faceted spines.
   - Brittle star: a disc with five banded arms.
   - Sea cucumber: a lumpy body with paler papillae.
-  - Antarctic scallop: two ribbed valves, slightly agape, with a row of blue eyes.
+  - Antarctic scallop: a fan-shaped, ribbed upper valve with a scalloped rim over a pale lower valve, hinge "ears" and a row of small blue eyes in the gap ([views](blender-b7/scallop.png), redone after review).
   - Sea pen: a stalk with paired orange leaves.
   - Salp: a banded, pale barrel with its orange gut.
   - Bat star (the kelp sea star): a five-armed star.

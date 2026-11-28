@@ -113,27 +113,69 @@ def sea_cucumber():
     return b, lambda part, c, n: '#e8a06a' if part == 'papilla' else ('#9c4f33' if c[1] > 0.03 else '#c9805a')
 
 
+def _valve(b, sign, rim_y, dome, part):
+    """One fan-shaped valve: ribs radiating from the hinge (at the origin, opening towards +X) to a
+    scalloped rim; closed underneath so it reads as a solid shell from every side."""
+    ribs, rings = 11, 3
+    angles = [math.radians(-78 + 156 * k / (2 * ribs)) for k in range(2 * ribs + 1)]
+
+    def radius(a):
+        # A rounded fan: widest straight ahead, drawn in towards the hinge at the sides.
+        return 0.045 * (0.62 + 0.38 * math.cos(a) ** 0.6)
+
+    grid = []
+    for i in range(1, rings + 1):
+        t = i / rings
+        row = []
+        for k, a in enumerate(angles):
+            ridge = k % 2 == 0
+            r = radius(a) * t * (1.0 if ridge or i < rings else 0.93)  # the scalloped rim
+            lift = dome * (1 - t * t) + (0.0028 if ridge else 0.0) * t
+            row.append(b.v((math.cos(a) * r, rim_y + sign * lift, math.sin(a) * r)))
+        grid.append(row)
+    apex = b.v((0.0, rim_y + sign * dome, 0.0))
+    for k in range(len(angles) - 1):
+        b.f([apex, grid[0][k], grid[0][k + 1]], part)
+        for i in range(rings - 1):
+            b.f([grid[i][k], grid[i + 1][k], grid[i + 1][k + 1], grid[i][k + 1]], part)
+    # The flat inside face closing the valve along the rim.
+    hinge = b.v((0.0, rim_y, 0.0))
+    rim = grid[-1]
+    for k in range(len(angles) - 1):
+        b.f([hinge, rim[k + 1], rim[k]], part + '_inside')
+    b.f([hinge, apex, grid[0][0]], part + '_inside')
+    b.f([hinge, grid[0][-1], apex], part + '_inside')
+    for i in range(rings - 1):
+        b.f([hinge, grid[i][0], grid[i + 1][0]], part + '_inside')
+        b.f([hinge, grid[i + 1][-1], grid[i][-1]], part + '_inside')
+
+
 def scallop():
     b = lp.Builder()
-    # Two ribbed fan valves, slightly agape, with a row of blue eyes along the mantle.
-    for y, top in ((0.012, True), (0.0, False)):
-        sign = 1 if top else -1
-        lp.loft(b, [S(0.03, 0.003, 0.003, 0.012, y), S(0.0, 0.012 if top else 0.004, 0.004 if top else 0.012, 0.045, y),
-                    S(-0.04, 0.003, 0.003, 0.03, y)], 10, 'valve' if top else 'lower')
-        _ = sign
-    lp.fin(b, [(0.028, 0.006, -0.008), (0.036, 0.006, -0.014), (0.036, 0.006, 0.014), (0.028, 0.006, 0.008)], 0.004,
-           'ear', root=1)
-    for i in range(7):
-        z = -0.035 + i * 0.0117
-        lp.gem(b, (-0.035 + 0.02 * (abs(z) / 0.045) ** 2, 0.007, z), (0.0025, 0.0025, 0.0025), 'eye', 4, 2)
+    # Two ribbed fan valves, slightly agape: a domed, coloured upper valve over a flatter, pale
+    # lower one, with the hinge "ears" either side of the umbo and a row of blue eyes in the gap.
+    _valve(b, 1, 0.009, 0.014, 'valve')
+    _valve(b, -1, 0.003, 0.006, 'lower')
+    for side in (1, -1):
+        lp.fin(b, [(0.004, 0.009, 0.0), (-0.004, 0.01, side * 0.004), (-0.006, 0.009, side * 0.018),
+                   (0.006, 0.009, side * 0.016)], 0.004, 'ear', root=1)
+    for k in range(9):
+        a = math.radians(-60 + 120 * k / 8)
+        r = 0.045 * (0.62 + 0.38 * math.cos(a) ** 0.6) * 0.9
+        lp.gem(b, (math.cos(a) * r, 0.006, math.sin(a) * r), (0.0019, 0.0019, 0.0019), 'eye', 4, 2)
 
     def colour(part, c, n):
         if part == 'eye':
             return '#2f6fd6'
-        if part == 'lower':
-            return '#e6d9c4'
-        ribs = int((math.atan2(c[2], -c[0] + 0.04) + 2) * 9) % 2
-        return '#c9643f' if ribs else '#e0915a'
+        if part in ('lower', 'lower_inside', 'valve_inside'):
+            return '#efe4d0'
+        if part == 'ear':
+            return '#b9532f'
+        # Ribs: alternating rust and coral rays from the hinge, paler towards the rim.
+        ray = int((math.atan2(c[2], c[0]) + 1.4) / 0.14) % 2
+        if math.hypot(c[0], c[2]) > 0.033:
+            return '#e8956a' if ray else '#d97b52'
+        return '#c95f3b' if ray else '#b24c2e'
 
     return b, colour
 
