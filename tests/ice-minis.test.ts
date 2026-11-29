@@ -348,7 +348,13 @@ describe('Pass 105 identity and collection', () => {
       expect(asset.morphPositions(name)).toHaveLength(
         Object.keys(rig[kind]).length,
       );
-      expect(p.indices.length / 3).toBeGreaterThan(1000);
+      // Creature remake: the Blender faceted remakes are designed light meshes (their palette
+      // material is `<Node>_LowPoly`); the textured skins keep their detailed anatomy.
+      const remade =
+        asset.doc.materials[
+          asset.doc.meshes[asset.node(name).mesh!].primitives[0].material!
+        ].name.endsWith('_LowPoly');
+      expect(p.indices.length / 3).toBeGreaterThan(remade ? 150 : 1000);
       expect(
         asset.doc.meshes[asset.node(name).mesh!].weights!.every((v) => v === 0),
       ).toBe(true);

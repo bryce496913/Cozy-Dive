@@ -1,4 +1,5 @@
 import {
+  BLENDER_AUTHORED_ASSETS,
   BLENDER_LARGE_CREATURES,
   BLENDER_LOW_POLY_LIBRARIES,
 } from '../src/creatures/lowPoly/blenderAuthored';
@@ -61,6 +62,7 @@ it.each(
   // range, counting Body and its distance level); the earlier detailed assets stay dense.
   if (
     BLENDER_LARGE_CREATURES.has(id as never) ||
+    BLENDER_AUTHORED_ASSETS.has(id) ||
     BLENDER_LOW_POLY_LIBRARIES.has(id)
   ) {
     // Rays are a thin wing and a tail: their designed meshes are the lightest.

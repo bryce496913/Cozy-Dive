@@ -367,37 +367,98 @@ def adelie():
 
 
 def polar_bear():
+    """Creature remake (after the owner's references): a heavy, faceted bear: a deep chest and a
+    high shoulder hump falling to broad hips, a long neck into a wedge head with a black-tipped
+    muzzle and small rounded ears, and four thick pillar legs with big paws, mid-stride in the
+    water (front pair reaching, hind pair trailing)."""
     b = lp.Builder()
-    body = [S(0.49, 0.018, 0.016, 0.022, 0.0, 0.2), S(0.44, 0.03, 0.026, 0.04, 0.005, 0.2), S(0.38, 0.05, 0.04, 0.055, 0.01),
-            S(0.3, 0.055, 0.05, 0.06, 0.005), S(0.2, 0.075, 0.08, 0.085, 0.0), S(0.05, 0.095, 0.1, 0.11, 0.0),
-            S(-0.12, 0.1, 0.105, 0.115, 0.0), S(-0.28, 0.08, 0.085, 0.095, 0.0), S(-0.38, 0.045, 0.045, 0.05, 0.0)]
-    lp.loft(b, body, 10, 'body', nose=(0.52, -0.002), tail=(-0.43, 0.0))
-    for z in (0.03, -0.03):
-        lp.cone(b, (0.34, 0.05, z), (0.33, 0.075, z * 1.3), 0.014, 4, 'ear')
-    # Four legs swept back (swimming), big paws: the front pair paddles, the hind pair trails.
+    body = [S(0.5, 0.012, 0.012, 0.016, -0.005, 0.1), S(0.47, 0.026, 0.024, 0.026, -0.004, 0.2),
+            S(0.42, 0.042, 0.036, 0.04, 0.0, 0.2), S(0.36, 0.055, 0.045, 0.052, 0.01, 0.2),
+            S(0.3, 0.06, 0.055, 0.058, 0.01), S(0.22, 0.085, 0.08, 0.08, 0.0),
+            S(0.12, 0.115, 0.1, 0.11, 0.0, 0.15), S(0.02, 0.122, 0.105, 0.115, -0.005, 0.15),
+            S(-0.1, 0.112, 0.1, 0.112, -0.008, 0.15), S(-0.22, 0.105, 0.095, 0.11, -0.005, 0.15),
+            S(-0.33, 0.085, 0.08, 0.09, 0.0), S(-0.41, 0.045, 0.045, 0.05, 0.0)]
+    lp.loft(b, body, 10, 'body', nose=(0.52, -0.01), tail=(-0.44, 0.005))
+    for z in (0.038, -0.038):
+        lp.gem(b, (0.345, 0.062, z), (0.014, 0.016, 0.01), 'ear', 5, 2)
+        lp.gem(b, (0.432, 0.03, z * 0.72), (0.007, 0.007, 0.006), 'eye', 4, 2)
+    # Four thick pillar legs, mid-stride, each ending in a big paw.
     for zs in (1, -1):
-        lp.tube(b, [(0.15, -0.04, zs * 0.06), (0.1, -0.12, zs * 0.08), (0.03, -0.16, zs * 0.085)], [0.038, 0.032, 0.03], 6, 'leg')
-        lp.gem(b, (0.0, -0.17, zs * 0.088), (0.045, 0.02, 0.035), 'paw', 6, 2)
-        lp.tube(b, [(-0.28, -0.04, zs * 0.06), (-0.36, -0.08, zs * 0.07), (-0.45, -0.09, zs * 0.07)], [0.038, 0.032, 0.03], 6, 'leg')
-        lp.gem(b, (-0.49, -0.09, zs * 0.07), (0.045, 0.018, 0.035), 'paw', 6, 2)
-    lp.cone(b, (-0.4, 0.02, 0.0), (-0.45, 0.025, 0.0), 0.02, 4, 'body')
-    cream, shade, black = '#eeeadc', '#d8d1bb', '#141414'
+        reach = 0.05 * zs
+        lp.tube(b, [(0.15, -0.04, zs * 0.07), (0.15 + reach, -0.14, zs * 0.082), (0.17 + reach, -0.22, zs * 0.085)],
+                [0.055, 0.045, 0.04], 7, 'leg')
+        lp.gem(b, (0.2 + reach, -0.235, zs * 0.086), (0.06, 0.022, 0.045), 'paw', 6, 2)
+        lp.tube(b, [(-0.27, -0.03, zs * 0.075), (-0.3 - reach, -0.13, zs * 0.085), (-0.33 - reach, -0.21, zs * 0.085)],
+                [0.06, 0.048, 0.042], 7, 'leg')
+        lp.gem(b, (-0.3 - reach, -0.225, zs * 0.086), (0.06, 0.022, 0.045), 'paw', 6, 2)
+    lp.cone(b, (-0.42, 0.02, 0.0), (-0.47, 0.03, 0.0), 0.022, 4, 'body')
+    cream, shade, warm, black = '#efe9d8', '#d6cdb4', '#e3dac2', '#151515'
 
     def colour(part, c, n):
-        if part == 'paw':
-            return shade if n[1] < 0 else cream
-        if c[0] > 0.505:
+        if part == 'eye':
+            return black
+        if c[0] > 0.495:
             return black  # the nose
-        if 0.38 < c[0] < 0.42 and abs(c[2]) > 0.03 and 0.02 < c[1] < 0.05:
-            return black  # the eyes
-        return shade if c[1] < -0.06 or part == 'ear' else cream
+        if part == 'paw':
+            return shade if n[1] < 0.2 else cream
+        if part == 'ear':
+            return shade
+        # Facets: lit planes cream, side planes warm, under planes shaded (the reference's
+        # paper-sculpture look comes from the faces, not from texture).
+        if n[1] < -0.3 or c[1] < -0.1:
+            return shade
+        return cream if n[1] > 0.35 else warm
 
     def stroke(p, sign):
         # Paddling: the front legs reach and pull (fore and aft), the hind legs trail a little.
         out = p.copy()
         low = np.maximum(0, -0.05 - p[:, 1])
         front = p[:, 0] > -0.1
-        out[:, 0] += np.where(front, sign * 1.1 * low, -sign * 0.4 * low)
+        out[:, 0] += np.where(front, sign * 0.55 * low, -sign * 0.25 * low)
+        return out
+
+    return b, colour, stroke
+
+
+def western_gull():
+    """Creature remake (after the owner's reference): a slim white gull with long, straight,
+    tapered wings ending in black primaries, a short fanned tail, a yellow bill and a dark eye.
+    Normalised so the body is a unit length; the wingspan is its largest dimension."""
+    b = lp.Builder()
+    body = [S(0.42, 0.04, 0.035, 0.035, 0.0, 0.1), S(0.34, 0.075, 0.06, 0.07, 0.005), S(0.2, 0.095, 0.085, 0.095, 0.0),
+            S(0.0, 0.1, 0.095, 0.105, 0.0), S(-0.2, 0.075, 0.07, 0.08, 0.005), S(-0.34, 0.035, 0.03, 0.04, 0.01)]
+    lp.loft(b, body, 8, 'body', tail=(-0.38, 0.012))
+    lp.loft(b, [S(0.42, 0.022, 0.016, 0.018, -0.004), S(0.52, 0.012, 0.01, 0.01, -0.012)], 6, 'bill', nose=(0.58, -0.022))
+    for z in (0.034, -0.034):
+        lp.gem(b, (0.37, 0.025, z), (0.012, 0.012, 0.008), 'eye', 4, 2)
+    # A short fanned tail.
+    lp.fin(b, [(-0.3, 0.02, 0.06), (-0.52, 0.02, 0.11), (-0.56, 0.02, 0.0), (-0.52, 0.02, -0.11), (-0.3, 0.02, -0.06)],
+           0.012, 'tail', root=1)
+    # Long straight wings: a broad inner arm, then a long tapered hand ending in black primaries.
+    for zs in (1, -1):
+        lp.fin(b, [(0.12, 0.03, zs * 0.06), (0.1, 0.06, zs * 0.55), (0.05, 0.05, zs * 1.0), (-0.04, 0.03, zs * 1.24),
+                   (-0.12, 0.03, zs * 1.2), (-0.12, 0.05, zs * 0.95), (-0.14, 0.06, zs * 0.55), (-0.12, 0.03, zs * 0.06)],
+               0.03, 'wing', root=1)
+    white, shade, grey, black, yellow = '#f5f4f2', '#dcdbe0', '#c8c8ce', '#1e1e22', '#e9b93c'
+
+    def colour(part, c, n):
+        if part == 'bill':
+            return yellow
+        if part == 'eye':
+            return black
+        if part == 'wing':
+            if abs(c[2]) > 0.98:
+                return black
+            return white if n[1] > 0 else shade
+        if n[1] < -0.3:
+            return shade
+        return white if n[1] > -0.3 else grey
+
+    def stroke(p, sign):
+        # The wingbeat: the wings sweep up (left pose) or down (right pose), most at the tips.
+        out = p.copy()
+        span = np.maximum(0, np.abs(p[:, 2]) - 0.08)
+        out[:, 1] += sign * 0.55 * span
         return out
 
     return b, colour, stroke
@@ -850,6 +911,8 @@ SPECIES = [
     ('weddell-seal-pup', 'WeddellSealPup_Root', 1.45, weddell_pup),
     ('adelie-penguin', 'AdeliePenguin_Root', 0.78, adelie),
     ('polar-bear', 'PolarBear_Root', 2.65, polar_bear),
+    # Creature remake
+    ('western-gull', 'Gull_Root', 1.48, western_gull),
     ('eagle-ray', 'Ray_Root', 4.35, eagle_ray),
     ('manta-ray', 'Manta_Root', 4.8, manta_ray),
     ('bat-ray', 'BatRay_Root', 3.7, bat_ray),

@@ -199,37 +199,11 @@ def pipefish(pose: str):
 
 
 def hairy_frogfish(pose: str):
-    b = lp.Builder()
-    s = side(pose)
-    lp.loft(b, [S(0.05, 0.03, 0.028, 0.035, 0.05), S(0.025, 0.045, 0.042, 0.045, 0.05), S(-0.01, 0.045, 0.042, 0.044, 0.05),
-                S(-0.04, 0.032, 0.03, 0.03, 0.05), S(-0.058, 0.014, 0.014, 0.014, 0.05)], 8, 'body',
-            nose=(0.064, 0.058), tail=(-0.064, 0.05))
-    lp.fin(b, [(-0.056, 0.05, 0.0), (-0.085, 0.07, s * 0.012), (-0.092, 0.05, s * 0.012), (-0.085, 0.03, s * 0.012)], 0.003, 'fin', root=1)
-    for z in (0.022, -0.022):
-        lp.gem(b, (0.045, 0.082, z), (0.0055, 0.0055, 0.0055), 'eye', 5, 2)
-    lp.tube(b, [(0.052, 0.085, 0.0), (0.06, 0.11, s * 0.004), (0.065, 0.12, s * 0.008)], 0.0013, 4, 'lure')
-    lp.gem(b, (0.067, 0.123, s * 0.009), (0.004, 0.003, 0.003), 'esca', 5, 2)
-    for zs in (1, -1):
-        step = 0.01 * s * zs
-        lp.tube(b, [(0.01, 0.04, zs * 0.04), (0.018 + step, 0.022, zs * 0.06), (0.026 + step, 0.002, zs * 0.064)], [0.008, 0.006, 0.006], 5, 'arm')
-        lp.tube(b, [(0.02, 0.02, zs * 0.015), (0.03 - step, 0.002, zs * 0.022)], 0.004, 5, 'arm')
-    rng = np.random.default_rng(7)
-    for _ in range(46):
-        u, v = rng.uniform(0, 2 * math.pi), rng.uniform(0.2, 2.4)
-        d = np.array([math.sin(v) * math.cos(u), math.cos(v), math.sin(v) * math.sin(u)])
-        root = np.array([0.005, 0.05, 0.0]) + d * [0.05, 0.043, 0.043]
-        if root[1] < 0.012:
-            continue
-        lp.cone(b, root - d * 0.002, root + d * rng.uniform(0.008, 0.014), 0.0025, 4, 'spinule', 'spinule')
-    lp.rotate_x_to_z(b)
-    tan, stripe, pale = '#c9a55a', '#4b3218', '#e8d6a0'
+    """Creature remake: built from the new tank frogfish (frogfish_variants.py), with its tan
+    tiger-striped skin and a coat of spinules, at the size of the node it replaces."""
+    from frogfish_variants import frogfish_variant  # noqa: PLC0415
 
-    def colour(part, c, n):
-        return {'eye': '#2a2010', 'esca': '#f0d8c8', 'lure': stripe, 'fin': tan, 'arm': tan,
-                'spinule': tan if int(c[1] * 200) % 2 else stripe}.get(
-            part, stripe if math.sin(c[0] * 120 + c[1] * 80) > 0.55 else (pale if c[1] < 0.03 else tan))
-
-    return b, colour
+    return frogfish_variant('hairy', pose, 0.163)
 
 
 def mimic_octopus(pose: str):
