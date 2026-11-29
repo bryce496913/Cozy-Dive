@@ -60,10 +60,14 @@ const ENVELOPE: Record<CoralFamily, readonly [Env, Env]> = {
 type Env = readonly [number, number, number, number, number];
 
 /**
- * Expand a compact authored mesh into caller-owned, unindexed flat-shaded geometry. Triangles that
- * millimetre quantisation collapsed (the finest twigs) are dropped.
+ * Expand a compact authored mesh into caller-owned, unindexed geometry. Triangles that millimetre
+ * quantisation collapsed (the finest twigs) are dropped. A mesh with per-triangle colours (`c`) is
+ * flat-shaded facets; one with per-vertex colours (`vc`, Pass 022c) keeps its smooth gradients and
+ * smooth normals (`userData.smoothNormals`).
  */
 export function compactGeometry(mesh: CompactMesh): THREE.BufferGeometry {
+  if (mesh.vc) return smoothCompactGeometry(mesh, mesh.vc);
+  const faceColours = mesh.c ?? [];
   const position: number[] = [],
     color: number[] = [],
     v = mesh.v;
@@ -83,7 +87,7 @@ export function compactGeometry(mesh: CompactMesh): THREE.BufferGeometry {
       ux * wy - uy * wx === 0
     )
       continue;
-    const k = mesh.c[t / 3] * 3;
+    const k = faceColours[t / 3] * 3;
     for (const i of [a, b, c]) {
       position.push(v[i] / 1000, v[i + 1] / 1000, v[i + 2] / 1000);
       color.push(mesh.p[k], mesh.p[k + 1], mesh.p[k + 2]);
@@ -96,6 +100,79 @@ export function compactGeometry(mesh: CompactMesh): THREE.BufferGeometry {
   g.computeBoundingBox();
   g.computeBoundingSphere();
   return g;
+}
+
+function smoothCompactGeometry(
+  mesh: CompactMesh,
+  vc: readonly number[],
+): THREE.BufferGeometry {
+  const v = mesh.v,
+    count = v.length / 3,
+    position = new Float32Array(count * 3),
+    color = new Float32Array(count * 3),
+    index: number[] = [];
+  for (let i = 0; i < count; i++) {
+    position.set(
+      [v[i * 3] / 1000, v[i * 3 + 1] / 1000, v[i * 3 + 2] / 1000],
+      i * 3,
+    );
+    const k = vc[i] * 3;
+    color.set([mesh.p[k], mesh.p[k + 1], mesh.p[k + 2]], i * 3);
+  }
+  for (let t = 0; t < mesh.f.length; t += 3) {
+    const a = mesh.f[t] * 3,
+      b = mesh.f[t + 1] * 3,
+      c = mesh.f[t + 2] * 3,
+      ux = v[b] - v[a],
+      uy = v[b + 1] - v[a + 1],
+      uz = v[b + 2] - v[a + 2],
+      wx = v[c] - v[a],
+      wy = v[c + 1] - v[a + 1],
+      wz = v[c + 2] - v[a + 2];
+    if (
+      uy * wz - uz * wy === 0 &&
+      uz * wx - ux * wz === 0 &&
+      ux * wy - uy * wx === 0
+    )
+      continue;
+    index.push(mesh.f[t], mesh.f[t + 1], mesh.f[t + 2]);
+  }
+  const indexed = new THREE.BufferGeometry();
+  indexed.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  indexed.setAttribute('color', new THREE.BufferAttribute(color, 3));
+  indexed.setIndex(index);
+  indexed.computeVertexNormals();
+  const g = indexed.toNonIndexed();
+  indexed.dispose();
+  g.userData.smoothNormals = true;
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return g;
+}
+
+/**
+ * Scale a library geometry, keeping smooth authored normals smooth (correctly transformed for a
+ * non-uniform scale) and recomputing flat ones.
+ */
+export function scaleLibraryGeometry(
+  geometry: THREE.BufferGeometry,
+  sx: number,
+  sy: number,
+  sz: number,
+): THREE.BufferGeometry {
+  geometry.scale(sx, sy, sz);
+  const normal = geometry.getAttribute('normal');
+  if (geometry.userData.smoothNormals && normal) {
+    for (let i = 0; i < normal.count; i++) {
+      const x = normal.getX(i) / sx,
+        y = normal.getY(i) / sy,
+        z = normal.getZ(i) / sz,
+        l = Math.hypot(x, y, z) || 1;
+      normal.setXYZ(i, x / l, y / l, z / l);
+    }
+    normal.needsUpdate = true;
+  } else geometry.computeVertexNormals();
+  return geometry;
 }
 
 export function coralGeometry({
@@ -122,7 +199,12 @@ export function coralGeometry({
       height / Math.max(1e-6, box.max.y),
     ),
     size = fit * (0.92 + hash(seed, 3) * 0.08);
-  geometry.scale(size, size * (0.97 + hash(seed, 4) * 0.03), size);
+  scaleLibraryGeometry(
+    geometry,
+    size,
+    size * (0.97 + hash(seed, 4) * 0.03),
+    size,
+  );
   // Restrained tonal variation between neighbouring colonies.
   const shift = 0.92 + hash(seed, 5) * 0.14,
     colour = geometry.getAttribute('color');
@@ -133,7 +215,6 @@ export function coralGeometry({
       colour.getY(i) * shift,
       colour.getZ(i) * (0.97 + (shift - 0.92) * 0.4),
     );
-  geometry.computeVertexNormals();
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
   geometry.name = `Pass022_${family}_${variant}_${detail}`;
@@ -152,13 +233,13 @@ export function fitToBox(
   const b = geometry.boundingBox!,
     [x0, y0, z0, x1, y1, z1] = bounds;
   geometry.translate(-b.min.x, -b.min.y, -b.min.z);
-  geometry.scale(
+  scaleLibraryGeometry(
+    geometry,
     (x1 - x0) / Math.max(1e-6, b.max.x - b.min.x),
     (y1 - y0) / Math.max(1e-6, b.max.y - b.min.y),
     (z1 - z0) / Math.max(1e-6, b.max.z - b.min.z),
   );
   geometry.translate(x0, y0, z0);
-  geometry.computeVertexNormals();
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
   return geometry;
@@ -181,8 +262,9 @@ export function coralFamilyForNode(node: string): CoralFamily | undefined {
 export function coralMaterial(): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    flatShading: true,
-    roughness: 0.86,
+    // Pass 022c: smooth, rounded stylised coral (soft gradients, as in the references).
+    flatShading: false,
+    roughness: 0.78,
     metalness: 0,
   });
   material.name = 'Pass022_coral';

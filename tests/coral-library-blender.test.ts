@@ -77,7 +77,8 @@ describe('Pass 022 Blender coral library', () => {
         a.computeBoundingBox();
         expect(a.boundingBox!.min.y).toBeCloseTo(0, 3);
         expect(colours(a)).toBeGreaterThanOrEqual(2);
-        expect(colours(a)).toBeLessThanOrEqual(24);
+        // Pass 022c: soft base-to-tip gradients (quantised) rather than a few flat blocks.
+        expect(colours(a)).toBeLessThanOrEqual(96);
         for (const g of [a, b, far]) g.dispose();
       }
       // Seeds spread over the variants: neighbouring colonies differ.

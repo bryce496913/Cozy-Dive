@@ -126,9 +126,12 @@ export const WATER_PROFILES: Readonly<Record<WaterWorldId, WaterProfile>> = {
     label: 'Shipwreck',
     water: WRECK.water,
     fogDensity: WRECK.fog,
-    hemisphere: { sky: 0x9fc8c4, ground: 0x161c1c, intensity: 0.9 },
+    // Pass 026: the cavern was the darkest world (mean frame brightness 43 to 53 of 255, against 70
+    // to 120 elsewhere) and its near-black ground light flattened the faceted hull's undersides. A
+    // lighter ground and a little more sky and fill keep its murk but let the planes read.
+    hemisphere: { sky: 0x9fc8c4, ground: 0x2c3a3a, intensity: 1.05 },
     sun: { color: 0xd8eee6, intensity: 0.7, position: [4, 60, -20] },
-    fill: { color: 0x3f7f86, intensity: 0.35, position: [-20, 10, 30] },
+    fill: { color: 0x3f7f86, intensity: 0.5, position: [-20, 10, 30] },
     shafts: null, // too deep for surface shafts; the mystery is the point
     caustics: null,
   },
