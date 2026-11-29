@@ -111,12 +111,17 @@ export function colonyFamily(
   box: THREE.Box3,
   seed: number,
 ): CoralFamily {
-  if (kind === 'Branching') return 'branching';
+  // Pass 027A: families by area, so a patch reads as one kind of colony with occasional
+  // contrasting neighbours: branching areas are mostly staghorn with cauliflower among them;
+  // massive areas are brain, boulder, cauliflower or tube-sponge patches.
+  if (kind === 'Branching')
+    return patch(box, seed, 11) % 4 === 0 ? 'cauliflower' : 'branching';
   if (kind === 'Soft') return 'soft';
   const s = box.getSize(new THREE.Vector3());
   if (s.y < 0.45 * Math.max(s.x, s.z)) return 'plate';
-  // Pass 026b: brain or tube-cluster by area (patches of one kind), not per colony at random.
-  return patch(box, seed, 3) % 3 === 0 ? 'brain' : 'massive';
+  return (['brain', 'massive', 'cauliflower', 'sponge'] as const)[
+    patch(box, seed, 3) % 4
+  ];
 }
 
 /**

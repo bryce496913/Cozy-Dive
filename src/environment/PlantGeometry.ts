@@ -81,6 +81,8 @@ export function createPlantGeometry(
       coralGeometry({
         family: species.id === 'sea-fan' ? 'fan' : 'soft',
         seed,
+        // Pass 027A: the finger leather coral's own designed form (not the mushroom or lobes).
+        shape: species.id === 'sea-fan' ? undefined : 1,
       }),
       random() * Math.PI * 2,
     );

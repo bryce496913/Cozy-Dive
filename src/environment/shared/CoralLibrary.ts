@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { CORAL_MESHES, CORAL_VARIANTS, type CompactMesh } from './coralMeshes';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { CORAL_MESHES, CORAL_SHAPES, type CompactMesh } from './coralMeshes';
 
 /**
  * Pass 022 (Blender rebuild): the shared faceted low-poly coral library. Every family is authored
@@ -10,17 +11,101 @@ import { CORAL_MESHES, CORAL_VARIANTS, type CompactMesh } from './coralMeshes';
  * differ while staying recognisable.
  */
 export type CoralFamily =
-  'branching' | 'massive' | 'brain' | 'plate' | 'fan' | 'soft';
+  | 'branching'
+  | 'massive'
+  | 'brain'
+  | 'plate'
+  | 'fan'
+  | 'soft'
+  /** Pass 027A: Pocillopora-like compact branching coral. */
+  | 'cauliflower'
+  /** Pass 027A: tube sponges (their own family; they used to stand in for massive and soft). */
+  | 'sponge';
+
+/**
+ * Pass 027A: palettes, chosen independently of the shape. Each is four stops along a colony's
+ * tone: deep (grooves, openings, undersides), base, body and growth tip. Restrained, natural
+ * families after the brief: warm, cool and natural colonies.
+ */
+export const CORAL_PALETTES: Readonly<
+  Record<CoralFamily, readonly (readonly [number, number, number, number])[]>
+> = {
+  branching: [
+    [0x8a4a44, 0xb86a62, 0xc98072, 0xe4baa0],
+    [0x5e5478, 0x8a7aa4, 0x9e87b2, 0xc5c5d8],
+    [0x8c7a62, 0xbca88c, 0xd6c5aa, 0xe6d1b5],
+    [0x3f6670, 0x5f8a96, 0x739eaa, 0xa6c4c8],
+  ],
+  cauliflower: [
+    [0x8a5448, 0xc08672, 0xd8a08a, 0xe8c2ac],
+    [0x7a4a56, 0xb07a86, 0xc8949c, 0xe0bcbe],
+    [0x6a5a44, 0x9a8466, 0xb2a48c, 0xd0c2a6],
+    [0x5e5072, 0x86749c, 0x9e87b2, 0xc4b6d2],
+  ],
+  massive: [
+    [0x6e6440, 0xa08f5e, 0xb8a46c, 0xd2c08a],
+    [0x5a5e46, 0x7f8466, 0x939481, 0xb2b49c],
+    [0x7a5a3e, 0xa88262, 0xc0a07e, 0xdcc4a2],
+    [0x6a4a3e, 0x946a56, 0xa87e66, 0xc8a088],
+  ],
+  brain: [
+    [0x5e5642, 0x8c7e60, 0xb2a48c, 0xcfc2a6],
+    [0x5a6046, 0x7f8a64, 0x939e78, 0xb6bc98],
+    [0x6e6040, 0xa0905c, 0xbca870, 0xd8c898],
+    [0x56604e, 0x7e8a72, 0xa6b8a2, 0xc4d0bc],
+  ],
+  plate: [
+    [0x6e3a36, 0x9e5450, 0xb85d56, 0xd89482],
+    [0x8a5a48, 0xc08a70, 0xe4baa0, 0xf0d6c2],
+    [0x4e4a6a, 0x7a6e98, 0x9e87b2, 0xc0b4d2],
+    [0x44604a, 0x5f8a66, 0x6f9a74, 0xa6c4a0],
+  ],
+  sponge: [
+    [0x5a3a14, 0x9a6a2a, 0xc0903e, 0xd8b062],
+    [0x6a3a2a, 0xb0704e, 0xd8a08a, 0xe8c0a8],
+    [0x3a2a4e, 0x6a5288, 0x8a74a8, 0xa896c4],
+    [0x6a2e1e, 0xb0582e, 0xd07a3e, 0xe8a066],
+  ],
+  soft: [
+    [0x7a6a52, 0xb8a88c, 0xd6c5aa, 0xe8dcc6],
+    [0x7a5258, 0xb08088, 0xc8a0a2, 0xe0c4c2],
+    [0x5e5470, 0x8c80a4, 0xa69ab8, 0xc8c0d8],
+    [0x5a4a3a, 0x8a7258, 0xa08a6e, 0xc4ae90],
+  ],
+  fan: [
+    [0x7a5a1e, 0xb08a36, 0xc8a24a, 0xe0c27a],
+    [0x4e3a5e, 0x765a8c, 0x8e72a4, 0xb4a0c4],
+    [0x6e2a24, 0xa8443a, 0xc05a4c, 0xd88a7a],
+    [0x7a5a3a, 0xb08a62, 0xd0b08a, 0xe8d6b8],
+  ],
+};
+
+/**
+ * Pass 027A: normal softening per family (crease angle, degrees): boulders keep broad visible
+ * facets, branches and fleshy coral are gently softened, fans stay crisp.
+ */
+const CREASE: Readonly<Record<CoralFamily, number>> = {
+  branching: 42,
+  cauliflower: 38,
+  massive: 22,
+  brain: 30,
+  plate: 34,
+  sponge: 40,
+  soft: 48,
+  fan: 0,
+};
 
 export interface CoralBuild {
   readonly family: CoralFamily;
   readonly seed: number;
   readonly detail?: 0 | 1;
   /**
-   * Pass 026b: pick the colour variant directly (so neighbouring colonies can share a palette, as
-   * one species patch); otherwise the seed picks it.
+   * Pass 026b / 027A: pick the palette directly (so neighbouring colonies can share one, as a
+   * species patch); otherwise the seed picks it. Independent of the shape.
    */
   readonly variant?: number;
+  /** Pass 027A: pick the designed silhouette directly; otherwise the seed picks it. */
+  readonly shape?: number;
 }
 
 /** A well-mixed 32-bit hash of the seed (deterministic, platform-independent). */
@@ -61,6 +146,15 @@ const ENVELOPE: Record<CoralFamily, readonly [Env, Env]> = {
     [-0.379, -0.329, 0.482, 0.452, 0.927],
     [-0.444, -0.341, 0.478, 0.431, 0.927],
   ],
+  // Pass 027A: compact cauliflower colonies and tube sponges.
+  cauliflower: [
+    [-0.6, -0.6, 0.6, 0.6, 0.7],
+    [-0.6, -0.6, 0.6, 0.6, 0.7],
+  ],
+  sponge: [
+    [-0.45, -0.45, 0.45, 0.45, 0.95],
+    [-0.45, -0.45, 0.45, 0.45, 0.95],
+  ],
 };
 type Env = readonly [number, number, number, number, number];
 
@@ -72,7 +166,9 @@ type Env = readonly [number, number, number, number, number];
  */
 export function compactGeometry(mesh: CompactMesh): THREE.BufferGeometry {
   if (mesh.vc) return smoothCompactGeometry(mesh, mesh.vc);
-  const faceColours = mesh.c ?? [];
+  if (mesh.t) return toneGeometry(mesh, CORAL_PALETTES.massive[0], 0);
+  const faceColours = mesh.c ?? [],
+    pal = mesh.p ?? [];
   const position: number[] = [],
     color: number[] = [],
     v = mesh.v;
@@ -95,7 +191,7 @@ export function compactGeometry(mesh: CompactMesh): THREE.BufferGeometry {
     const k = faceColours[t / 3] * 3;
     for (const i of [a, b, c]) {
       position.push(v[i] / 1000, v[i + 1] / 1000, v[i + 2] / 1000);
-      color.push(mesh.p[k], mesh.p[k + 1], mesh.p[k + 2]);
+      color.push(pal[k], pal[k + 1], pal[k + 2]);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -112,6 +208,7 @@ function smoothCompactGeometry(
   vc: readonly number[],
 ): THREE.BufferGeometry {
   const v = mesh.v,
+    pal = mesh.p ?? [],
     count = v.length / 3,
     position = new Float32Array(count * 3),
     color = new Float32Array(count * 3),
@@ -122,7 +219,7 @@ function smoothCompactGeometry(
       i * 3,
     );
     const k = vc[i] * 3;
-    color.set([mesh.p[k], mesh.p[k + 1], mesh.p[k + 2]], i * 3);
+    color.set([pal[k], pal[k + 1], pal[k + 2]], i * 3);
   }
   for (let t = 0; t < mesh.f.length; t += 3) {
     const a = mesh.f[t] * 3,
@@ -180,20 +277,87 @@ export function scaleLibraryGeometry(
   return geometry;
 }
 
+const scratch = new THREE.Color(),
+  stops = [
+    new THREE.Color(),
+    new THREE.Color(),
+    new THREE.Color(),
+    new THREE.Color(),
+  ];
+
+/**
+ * Pass 027A: a tone mesh coloured through a palette (deep, base, body, tip at tones 0, 1/3, 2/3,
+ * 1), one colour per facet, with normals softened up to the family's crease angle (0 = flat).
+ */
+function toneGeometry(
+  mesh: CompactMesh,
+  palette: readonly [number, number, number, number],
+  creaseDegrees: number,
+): THREE.BufferGeometry {
+  palette.forEach((hex, i) => stops[i].setHex(hex));
+  const tones = mesh.t ?? [],
+    v = mesh.v,
+    position: number[] = [],
+    color: number[] = [];
+  for (let t = 0; t < mesh.f.length; t += 3) {
+    const a = mesh.f[t] * 3,
+      b = mesh.f[t + 1] * 3,
+      c = mesh.f[t + 2] * 3,
+      ux = v[b] - v[a],
+      uy = v[b + 1] - v[a + 1],
+      uz = v[b + 2] - v[a + 2],
+      wx = v[c] - v[a],
+      wy = v[c + 1] - v[a + 1],
+      wz = v[c + 2] - v[a + 2];
+    if (
+      uy * wz - uz * wy === 0 &&
+      uz * wx - ux * wz === 0 &&
+      ux * wy - uy * wx === 0
+    )
+      continue;
+    const x = Math.min(0.9999, Math.max(0, (tones[t / 3] ?? 50) / 100)) * 3,
+      k = Math.floor(x);
+    scratch.copy(stops[k]).lerp(stops[k + 1], x - k);
+    for (const i of [a, b, c]) {
+      position.push(v[i] / 1000, v[i + 1] / 1000, v[i + 2] / 1000);
+      color.push(scratch.r, scratch.g, scratch.b);
+    }
+  }
+  let g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+  if (creaseDegrees > 0) {
+    const soft = toCreasedNormals(g, THREE.MathUtils.degToRad(creaseDegrees));
+    g.dispose();
+    g = soft;
+    g.userData.smoothNormals = true;
+  } else g.computeVertexNormals();
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return g;
+}
+
 export function coralGeometry({
   family,
   seed,
   detail = 1,
   variant: chosen,
+  shape: chosenShape,
 }: CoralBuild): THREE.BufferGeometry {
-  const variant =
+  const palettes = CORAL_PALETTES[family],
+    shape =
+      chosenShape === undefined
+        ? Math.floor(hash(seed, 1) * CORAL_SHAPES)
+        : ((Math.floor(chosenShape) % CORAL_SHAPES) + CORAL_SHAPES) %
+          CORAL_SHAPES,
+    variant =
       chosen === undefined
-        ? Math.floor(hash(seed, 1) * CORAL_VARIANTS)
-        : ((Math.floor(chosen) % CORAL_VARIANTS) + CORAL_VARIANTS) %
-          CORAL_VARIANTS,
-    mesh = CORAL_MESHES[`${family}_${variant}_${detail}`];
-  if (!mesh) throw Error(`Missing coral ${family} ${variant} ${detail}`);
-  const geometry = compactGeometry(mesh);
+        ? Math.floor(hash(seed, 2) * palettes.length)
+        : ((Math.floor(chosen) % palettes.length) + palettes.length) %
+          palettes.length,
+    mesh = CORAL_MESHES[`${family}_${shape}_${detail}`];
+  if (!mesh) throw Error(`Missing coral ${family} ${shape} ${detail}`);
+  const geometry = toneGeometry(mesh, palettes[variant], CREASE[family]);
   // Never larger than the family's envelope (placements, colliders, perches and rare-miniature
   // seats were tuned to it): fit inside it, then vary a few percent smaller. Callers already turn
   // each instance, so the library adds no yaw of its own.
@@ -227,7 +391,7 @@ export function coralGeometry({
     );
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
-  geometry.name = `Pass022_${family}_${variant}_${detail}`;
+  geometry.name = `Pass027A_${family}_${shape}_${detail}_p${variant}`;
   return geometry;
 }
 
@@ -298,7 +462,11 @@ export function coralMotion(
       0,
       Math.min(1, (position.getY(i) - Math.min(0, box.min.y)) / height),
     );
-    const flex = t < 0.1 ? 0 : t * t * sway;
+    // Anchored: nothing in the bottom tenth (and never within 6 cm of the base) moves.
+    const flex =
+      t < 0.1 || position.getY(i) - Math.min(0, box.min.y) < 0.06
+        ? 0
+        : t * t * sway;
     motion.set([flex, phase, 2 * flex, frequency], i * 4);
   }
   geometry.setAttribute('plantMotion', new THREE.BufferAttribute(motion, 4));

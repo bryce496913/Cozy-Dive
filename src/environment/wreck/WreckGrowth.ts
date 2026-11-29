@@ -353,7 +353,9 @@ export function encrustingMat(): THREE.BufferGeometry {
  */
 export function plateCoral(): THREE.BufferGeometry {
   return fitToBox(
-    coralGeometry({ family: 'plate', seed: 9203 }),
+    // Pass 027A: the layered-shelf form (a broad core, not the stalked table coral): the
+    // perch contract needs a broad base.
+    coralGeometry({ family: 'plate', seed: 9203, shape: 1 }),
     WRECK_GROWTH_BOUNDS.plate9203,
   );
 }

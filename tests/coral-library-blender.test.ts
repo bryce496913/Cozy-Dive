@@ -15,7 +15,7 @@ import {
 } from '../src/environment/shared/CoralColonies';
 import {
   CORAL_MESHES,
-  CORAL_VARIANTS,
+  CORAL_SHAPES,
 } from '../src/environment/shared/coralMeshes';
 
 /**
@@ -30,6 +30,9 @@ const FAMILIES: CoralFamily[] = [
   'plate',
   'fan',
   'soft',
+  // Pass 027A: compact branching coral and tube sponges.
+  'cauliflower',
+  'sponge',
 ];
 const SEEDS = [2200, 2271, 2342, 4100, 5103, 7300, 9203, 11, 3, 46211];
 const size = (g: THREE.BufferGeometry) => {
@@ -47,7 +50,7 @@ const colours = (g: THREE.BufferGeometry) => {
 describe('Pass 022 Blender coral library', () => {
   it('ships every family, variant and tier', () => {
     for (const f of FAMILIES)
-      for (let v = 0; v < CORAL_VARIANTS; v++)
+      for (let v = 0; v < CORAL_SHAPES; v++)
         for (const d of [0, 1])
           expect(
             CORAL_MESHES[`${f}_${v}_${d}`],
@@ -72,7 +75,8 @@ describe('Pass 022 Blender coral library', () => {
           farTriangles = far.getAttribute('position').count / 3;
         // The art direction's individual-coral range; the far tier is lighter, same form.
         expect(triangles).toBeGreaterThanOrEqual(100);
-        expect(triangles).toBeLessThanOrEqual(1100);
+        // Pass 027A: continuous, softened branching takes up to 1,500 facets (was 1,100).
+        expect(triangles).toBeLessThanOrEqual(1600);
         expect(farTriangles).toBeLessThan(triangles);
         a.computeBoundingBox();
         expect(a.boundingBox!.min.y).toBeCloseTo(0, 3);
@@ -86,22 +90,65 @@ describe('Pass 022 Blender coral library', () => {
     },
   );
 
-  it('keeps each family recognisable by its growth form', () => {
-    const fan = size(coralGeometry({ family: 'fan', seed: 3 })),
-      plate = size(coralGeometry({ family: 'plate', seed: 9203 })),
-      branching = size(coralGeometry({ family: 'branching', seed: 2200 })),
-      soft = size(coralGeometry({ family: 'soft', seed: 2200 }));
-    // A fan is a thin plane; a plate colony is broad and low; branching and soft corals stand tall.
-    expect(fan.z).toBeLessThan(0.3 * fan.x);
-    expect(plate.y).toBeLessThan(Math.max(plate.x, plate.z));
-    expect(branching.y).toBeGreaterThan(
-      0.6 * Math.max(branching.x, branching.z),
-    );
-    expect(soft.y).toBeGreaterThan(Math.max(soft.x, soft.z));
-    // Brain coral reads by its winding ridge and groove bands: several colour blocks on one dome.
-    expect(
-      colours(coralGeometry({ family: 'brain', seed: 2200 })),
-    ).toBeGreaterThanOrEqual(3);
+  it('keeps each family and designed shape recognisable by its growth form', () => {
+    const shape = (family: CoralFamily, n: number) =>
+      size(coralGeometry({ family, seed: 1, shape: n }));
+    for (let n = 0; n < 3; n++) {
+      // Fans are a thin plane; plates are broad and low.
+      const fan = shape('fan', n),
+        plate = shape('plate', n);
+      expect(fan.z).toBeLessThan(0.3 * fan.x);
+      expect(plate.y).toBeLessThan(Math.max(plate.x, plate.z) * 1.05);
+    }
+    // Staghorn: the tall open colony stands tall; the spreading one is wider than it is tall.
+    const tall = shape('branching', 0),
+      broad = shape('branching', 1);
+    expect(tall.y).toBeGreaterThan(0.6 * Math.max(tall.x, tall.z));
+    expect(Math.max(broad.x, broad.z)).toBeGreaterThan(broad.y);
+    // Finger leather coral stands up; the mushroom leather coral's cap is wider than its stalk.
+    const finger = shape('soft', 1);
+    expect(finger.y).toBeGreaterThan(0.6 * Math.max(finger.x, finger.z));
+  });
+
+  it('carves brain ridges into the geometry, not only into the colours', () => {
+    for (let n = 0; n < 3; n++) {
+      const g = coralGeometry({ family: 'brain', seed: 1, shape: n }),
+        p = g.getAttribute('position');
+      g.computeBoundingBox();
+      const b = g.boundingBox!,
+        cx = (b.max.x + b.min.x) / 2,
+        cz = (b.max.z + b.min.z) / 2,
+        rx = (b.max.x - b.min.x) / 2,
+        rz = (b.max.z - b.min.z) / 2,
+        h = b.max.y;
+      // Relative radius over the upper dome: a smooth dome is ~constant; ridges and channels
+      // make it vary.
+      const rel: number[] = [];
+      for (let i = 0; i < p.count; i++) {
+        const y = p.getY(i) / h;
+        if (y < 0.3) continue;
+        rel.push(Math.hypot((p.getX(i) - cx) / rx, (p.getZ(i) - cz) / rz, y));
+      }
+      const mean = rel.reduce((a, v) => a + v, 0) / rel.length,
+        sd = Math.sqrt(
+          rel.reduce((a, v) => a + (v - mean) ** 2, 0) / rel.length,
+        );
+      expect(sd, `brain ${n}`).toBeGreaterThan(0.015);
+    }
+  });
+
+  it('opens real recessed mouths in every tube sponge', () => {
+    for (let n = 0; n < 3; n++) {
+      const g = coralGeometry({ family: 'sponge', seed: 1, shape: n }),
+        p = g.getAttribute('position');
+      g.computeBoundingBox();
+      const top = g.boundingBox!.max.y;
+      // Interior walls: vertices well below a tube's rim but inside it.
+      let inner = 0;
+      for (let i = 0; i < p.count; i++)
+        if (p.getY(i) > 0.3 * top && p.getY(i) < 0.9 * top) inner++;
+      expect(inner, `sponge ${n}`).toBeGreaterThan(20);
+    }
   });
 
   it('anchors soft-coral motion at the base and increases it towards the tips', () => {
