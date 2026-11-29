@@ -5,7 +5,8 @@ import { OCTOPUS, OctopusMind, type OctopusDen } from '../../creatures/octopus';
 import type { SightCandidate } from '../../discovery/journal';
 import type { PlayerPresence } from '../../fish/FishDiverReaction';
 import { octopusDenGeometry } from './OctopusDen';
-import { profileBody } from '../../geometry/lowPoly/geometry';
+import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
+import { OCTOPUS_MANTLE } from '../../creatures/lowPoly/blender/octopusMeshes';
 
 /**
  * v0.6 Pass 043: an octopus, built and animated in code. A soft, wrinkled mantle with two raised
@@ -23,70 +24,10 @@ const ARMS = 8,
  * animal (it was a separate, simplified build). The mantle with its raised eyes, in body units.
  */
 export function octopusMantleGeometry(): THREE.BufferGeometry {
-  // A deliberately faceted continuous mantle: narrow at the rear, full over the organs, and
-  // tapering into the head. It replaces the procedurally wrinkled sphere.
-  const mantle = profileBody(
-    [
-      { x: -0.21, width: 0.035, height: 0.045, y: 0.14 },
-      { x: -0.16, width: 0.09, height: 0.105, y: 0.145 },
-      { x: -0.08, width: 0.125, height: 0.125, y: 0.13 },
-      { x: 0.01, width: 0.12, height: 0.112, y: 0.115 },
-      { x: 0.08, width: 0.1, height: 0.085, y: 0.105 },
-      { x: 0.13, width: 0.065, height: 0.055, y: 0.1 },
-    ],
-    10,
-  );
-  mantle.rotateY(-Math.PI / 2);
-  mantle.deleteAttribute('uv');
-  const eyes = [-1, 1].map((s) => {
-    const e = profileBody(
-      [
-        { x: -0.024, width: 0.014, height: 0.014 },
-        { x: 0, width: 0.026, height: 0.024 },
-        { x: 0.026, width: 0.012, height: 0.012 },
-      ],
-      6,
-    );
-    e.rotateZ(Math.PI / 2);
-    e.translate(s * 0.07, 0.155, 0.075);
-    return e;
-  });
-  const parts = [mantle, ...eyes].map((g) => g.toNonIndexed());
-  [mantle, ...eyes].forEach((g) => g.dispose());
-  parts.forEach((g, k) => {
-    const n = g.getAttribute('position').count,
-      c = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      const y = g.getAttribute('position').getY(i),
-        x = g.getAttribute('position').getX(i),
-        z = g.getAttribute('position').getZ(i),
-        region = z < -0.09 ? 0.84 : x > 0.045 ? 1.04 : 0.94;
-      const v = k ? 0.35 : region * (0.9 + 0.3 * y);
-      c[i * 3] = v;
-      c[i * 3 + 1] = v * 0.95;
-      c[i * 3 + 2] = v * 0.9;
-    }
-    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-    g.deleteAttribute('uv');
-  });
-  const merged = new THREE.BufferGeometry();
-  const total = parts.reduce((n, g) => n + g.getAttribute('position').count, 0),
-    pos = new Float32Array(total * 3),
-    nor = new Float32Array(total * 3),
-    col = new Float32Array(total * 3);
-  let o = 0;
-  for (const g of parts) {
-    const n = g.getAttribute('position').count;
-    pos.set(g.getAttribute('position').array, o * 3);
-    nor.set(g.getAttribute('normal').array, o * 3);
-    col.set(g.getAttribute('color').array, o * 3);
-    o += n;
-    g.dispose();
-  }
-  merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  merged.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  merged.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return merged;
+  // Creature remake: the Blender-authored faceted mantle (tools/art/lowpoly/octopus.py): a large
+  // egg-shaped mantle leaning up and back from a broad collar, dark hexagonal eyes at its front
+  // sides. Its colours are light multipliers under the camouflaging skin.
+  return blenderGeometry(OCTOPUS_MANTLE);
 }
 /** The eight arms' ring mesh (its positions and normals written by `poseOctopusArms`). */
 export function octopusArmsGeometry(): {
@@ -182,17 +123,18 @@ export function poseOctopusArms(
           0.35 * moving * (1 - reach) * u +
           0.25 * Math.sin(ripple + u * 4) * u,
         r = 0.07 + len * u,
+        // Creature remake: the tips coil up and back like the reference's.
         lift =
-          curl * 0.12 * u * u * (0.6 + 0.4 * Math.sin(ripple * 0.7 + u * 3)) +
+          curl * 0.16 * u * u * (0.6 + 0.4 * Math.sin(ripple * 0.7 + u * 3)) +
           0.015 * (1 - u),
-        inward = curl * 0.08 * u * u * u;
+        inward = curl * 0.15 * u * u * u * u;
       centre[j * 3] = Math.sin(swing) * (r - inward);
       centre[j * 3 + 1] = lift;
       centre[j * 3 + 2] = Math.cos(swing) * (r - inward);
     }
     for (let j = 0; j <= SEGMENTS; j++) {
       const u = j / SEGMENTS,
-        thick = 0.032 * (1 - u) + 0.005,
+        thick = 0.044 * (1 - u) ** 1.2 + 0.006,
         k = Math.min(j, SEGMENTS - 1),
         tx = centre[(k + 1) * 3] - centre[k * 3],
         ty = centre[(k + 1) * 3 + 1] - centre[k * 3 + 1],
@@ -309,7 +251,9 @@ export class Octopus {
       name: 'Octopus skin',
       color: colours.rock,
       vertexColors: true,
-      roughness: 0.55,
+      // Creature remake: faceted planes, like the reference's paper-sculpture octopus.
+      flatShading: true,
+      roughness: 0.6,
     });
     // The den, at its home.
     this.denMaterial = new THREE.MeshStandardMaterial({

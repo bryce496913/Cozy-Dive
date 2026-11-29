@@ -37,6 +37,8 @@ export const BLENDER_LARGE_CREATURES: ReadonlySet<LargeCreatureId> =
     'seaLion',
     'leopardSeal',
     'killerWhale',
+    // Creature remake
+    'seaOtter',
   ]);
 
 /**

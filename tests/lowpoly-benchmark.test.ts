@@ -38,6 +38,8 @@ const CASES = [
   ['seaLion', 'SeaLion_Root', 'flippers'],
   ['leopardSeal', 'LeopardSeal_Root', 'lateral'],
   ['killerWhale', 'Orca_Root', 'vertical'],
+  // Octopus and otter remake
+  ['seaOtter', 'Otter_Root', 'vertical'],
 ] as const;
 
 describe('Blender faceted low-poly benchmark creatures', () => {
