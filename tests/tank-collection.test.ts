@@ -90,6 +90,34 @@ describe('the home tank collects every discovery', () => {
     expect(loader.acquire).not.toHaveBeenCalled();
   });
 
+  it('draws a fully faded-in opaque animal opaque, with depth, and blends only while fading', async () => {
+    const loader = { acquire: vi.fn(), evictUnused: vi.fn() };
+    const definition = TANK_BABIES.find((b) => b.id === 'kelp-crab')!;
+    const art = await acquireCollectionArt(definition, loader);
+    const materials: THREE.Material[] = [];
+    art.model.traverse((o) => {
+      if (o instanceof THREE.Mesh)
+        materials.push(
+          ...(Array.isArray(o.material) ? o.material : [o.material]),
+        );
+    });
+    art.update(0.5, 0, 0);
+    for (const m of materials) {
+      expect(m.transparent).toBe(true);
+      expect(m.depthWrite).toBe(false);
+    }
+    // The field guide draws at full opacity: no back faces may show through.
+    art.update(1, 0, 0);
+    for (const m of materials) {
+      expect(m.transparent).toBe(false);
+      expect(m.depthWrite).toBe(true);
+      expect(m.opacity).toBe(1);
+    }
+    art.update(0.2, 0, 0);
+    for (const m of materials) expect(m.depthWrite).toBe(false);
+    art.dispose();
+  });
+
   it('keeps collected sponges and corals planted while allowing their return', () => {
     const definition = TANK_BABIES.find((b) => b.id === 'glass-sponge')!;
     const baby = new TankBaby(
