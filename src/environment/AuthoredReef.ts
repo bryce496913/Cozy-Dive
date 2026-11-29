@@ -1,4 +1,4 @@
-import { naturalMaterial } from './shared/NaturalMaterials';
+import { debrisMaterial, naturalMaterial } from './shared/NaturalMaterials';
 import { facetMaterial, SAND_TONE } from './shared/TerrainFacets';
 import { rockMaterial } from './shared/RockSurface';
 import * as THREE from 'three';
@@ -250,6 +250,9 @@ export class AuthoredReef {
     return this.own(fittedPlant(kind, seed, template));
   }
   private hardCoral?: THREE.MeshStandardMaterial;
+  private readonly debris: Partial<
+    Record<'shell' | 'rubble', THREE.MeshStandardMaterial>
+  > = {};
   private softCoral?: THREE.MeshStandardMaterial;
   /**
    * Pass 022: a composed section's coral field as library colonies, near and far tiers (the far
@@ -693,7 +696,11 @@ export class AuthoredReef {
       const node = this.part(name);
       const mesh = new THREE.InstancedMesh(
         node.geometry,
-        node.material,
+        // Pass 028: faceted, flat-toned debris (the photographic coral maps are retired).
+        (this.debris[name.startsWith('Shell') ? 'shell' : 'rubble'] ??=
+          this.own(
+            debrisMaterial(name.startsWith('Shell') ? 'shell' : 'rubble'),
+          )),
         items.length,
       );
       mesh.name = `Reef debris ${name}`;
@@ -927,6 +934,8 @@ export class AuthoredReef {
         0.92,
       );
     soft.normalScale.setScalar(0.45);
+    // Pass 028: sponges were the last section surface with relief maps.
+    facetMaterial(sponge);
     // Plating colonies are thin shells: both faces must shade.
     massive.side = THREE.DoubleSide;
     this.sectionMaterials = {

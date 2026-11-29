@@ -64,6 +64,9 @@ export function facetMaterial<T extends THREE.MeshStandardMaterial>(m: T): T {
   m.map = null;
   m.normalMap = null;
   m.roughnessMap = null;
+  // Pass 028: every photographic slot (the sand still carried its metalness map).
+  m.metalnessMap = null;
+  m.aoMap = null;
   m.flatShading = true;
   m.needsUpdate = true;
   return m;

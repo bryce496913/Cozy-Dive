@@ -1,4 +1,4 @@
-import { naturalMaterial } from '../shared/NaturalMaterials';
+import { debrisMaterial, naturalMaterial } from '../shared/NaturalMaterials';
 import { facetMaterial, SAND_TONE } from '../shared/TerrainFacets';
 import type { SightCandidate } from '../../discovery/journal';
 import * as THREE from 'three';
@@ -91,11 +91,6 @@ const PLANT_MOTION: Partial<
 };
 
 /** A library mesh's material (library pieces are single-material). */
-function single(mesh: THREE.Mesh): THREE.Material {
-  if (Array.isArray(mesh.material))
-    throw Error(`${mesh.name}: expected a single material`);
-  return mesh.material;
-}
 /**
  * Top of a convex hull above (x, z), or -Infinity when (x, z) is outside it. Exact: the hull is
  * the intersection of its planes, so its top is the lowest upward-facing plane over the point.
@@ -156,6 +151,9 @@ export class OuterReef {
   rock?: THREE.MeshStandardMaterial;
   readonly placements: readonly ReefPlacement[];
   readonly heads: ReefLayout['heads'];
+  private readonly debris: Partial<
+    Record<'shell' | 'rubble', THREE.MeshStandardMaterial>
+  > = {};
   private readonly sets: LevelInstances[] = [];
   private readonly geometries = new Set<THREE.BufferGeometry>();
   private readonly materials = new Set<THREE.Material>();
@@ -545,7 +543,8 @@ export class OuterReef {
             { geometry: node.geometry, until: D.drawn },
             { geometry: null, until: Infinity },
           ],
-          single(node),
+          // Pass 028: faceted, flat-toned debris (the photographic coral maps are retired).
+          (this.debris[family] ??= this.own(debrisMaterial(family))),
           matrices,
         );
       }

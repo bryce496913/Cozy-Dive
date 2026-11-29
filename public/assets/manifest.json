@@ -485,41 +485,16 @@
   {
     "id": "nudibranchs",
     "file": "assets/models/creatures/nudibranchs.glb",
-    "sha256": "5ba9e1fab1f61d7ee3a6be66fb4d48287a2877fb991f93e664dab95abf43d34e",
+    "sha256": "cfa4fbca1bcec7f6af4ae25b0d1d3b1b4383fbe3c6fc722bcb39a5a9b0a94697",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 550476,
+    "bytes": 43024,
     "visualPrimitives": 5,
-    "visualTriangles": 32533,
+    "visualTriangles": 4524,
     "collisionTriangles": 0,
     "materials": 1,
-    "images": [
-      {
-        "name": "nudi-skin-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 326829
-      },
-      {
-        "name": "nudi-skin-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 74287
-      },
-      {
-        "name": "nudi-skin-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 10871
-      }
-    ],
+    "images": [],
     "geometryAccessorBytes": 0,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
