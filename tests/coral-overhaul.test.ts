@@ -82,7 +82,7 @@ describe('V0.7 Pass 069 code-built growth', () => {
     ['cave tubes', tubeClusterGeometry],
     ['sea squirts', squirtClusterGeometry],
   ];
-  it('ice soft coral is the faceted library colony: non-indexed, flat facets, finite', () => {
+  it('ice soft coral is the stylised library colony: non-indexed, smooth unit normals, finite', () => {
     const g = softCoralGeometry(),
       p = g.getAttribute('position'),
       n = g.getAttribute('normal');
@@ -90,13 +90,9 @@ describe('V0.7 Pass 069 code-built growth', () => {
     expect(Array.from(p.array as Float32Array).every(Number.isFinite)).toBe(
       true,
     );
-    // Every triangle's three corners share its face normal.
-    for (let i = 0; i < n.count; i += 3)
-      expect(
-        n.getX(i) * n.getX(i + 1) +
-          n.getY(i) * n.getY(i + 1) +
-          n.getZ(i) * n.getZ(i + 1),
-      ).toBeGreaterThan(0.9999);
+    // Pass 022c: rounded, smooth-shaded tubes (the references' look), with unit normals.
+    for (let i = 0; i < n.count; i++)
+      expect(Math.hypot(n.getX(i), n.getY(i), n.getZ(i))).toBeCloseTo(1, 4);
     g.dispose();
   });
   it.each(growth)(
