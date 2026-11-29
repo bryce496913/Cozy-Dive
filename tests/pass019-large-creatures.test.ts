@@ -14,7 +14,15 @@ import {
 
 describe('Pass 019 canonical large creatures', () => {
   it('accounts for every existing marine showcase asset in the migration roster', () => {
-    expect(LARGE_CREATURE_IDS).toHaveLength(22);
+    // 22 in Pass 019, plus the owner's redesign (1777a37): the bat ray, the scalloped hammerhead
+    // and the Weddell seal pup each gained their own model.
+    expect(LARGE_CREATURE_IDS).toHaveLength(25);
+    for (const id of [
+      'batRay',
+      'scallopedHammerhead',
+      'weddellSealPup',
+    ] as const)
+      expect(LARGE_CREATURE_IDS).toContain(id);
     expect(new Set(LARGE_CREATURE_IDS).size).toBe(LARGE_CREATURE_IDS.length);
     for (const id of LARGE_CREATURE_IDS) {
       expect(ASSET_REGISTRY[id].path).toMatch(/^assets\/models\/creatures\//);

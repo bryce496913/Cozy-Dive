@@ -10,6 +10,8 @@ import type { LargeCreatureId } from './designs';
 export const BLENDER_LOW_POLY_LIBRARIES: ReadonlySet<string> = new Set([
   'rareMinis',
   'reefMinis',
+  // Pass 028: the tank nudibranchs, faceted from their own colour regions.
+  'nudibranchs',
 ]);
 export const BLENDER_LARGE_CREATURES: ReadonlySet<LargeCreatureId> =
   new Set<LargeCreatureId>([

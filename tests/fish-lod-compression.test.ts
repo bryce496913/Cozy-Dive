@@ -151,6 +151,8 @@ describe('Pass 017/018 asset compression', () => {
         id !== 'iceMinis' &&
         // Pass 025: the tank decorations are faceted vertex colour (no image maps).
         id !== 'reefProps' &&
+        // Pass 028: the tank nudibranchs are faceted vertex colour (no image maps).
+        id !== 'nudibranchs' &&
         // The faceted low-poly creatures are flat vertex colour by design (no image maps).
         !BLENDER_LARGE_CREATURES.has(id as never)
       ) {

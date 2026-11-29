@@ -25,6 +25,23 @@ export const NATURAL_FAMILIES = {
 } as const;
 export type NaturalFamily = keyof typeof NATURAL_FAMILIES;
 
+/**
+ * Pass 028: shells and coral rubble on the sand, flat-shaded in clean pale tones (they wore the
+ * Pass 015 photographic coral maps). Caller-owned.
+ */
+export function debrisMaterial(
+  kind: 'shell' | 'rubble',
+): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({
+    color: kind === 'shell' ? 0xeadfca : 0xd6c3ad,
+    roughness: 0.85,
+    metalness: 0,
+    flatShading: true,
+  });
+  m.name = `Pass028_${kind}`;
+  return m;
+}
+
 /** A flat-shaded natural material of a family. Caller-owned. */
 export function naturalMaterial(
   family: NaturalFamily,

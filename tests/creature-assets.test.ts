@@ -188,7 +188,9 @@ describe('Pass 015 authored nudibranchs', () => {
       const p = slugs.primitive(node.name);
       for (const attr of ['POSITION', 'NORMAL', 'TEXCOORD_0', 'COLOR_0'])
         expect(p.attributes).toContain(attr);
-      expect(p.indices.length / 3).toBeGreaterThan(4000);
+      // Pass 028: re-authored as faceted low-poly slugs from their own colour regions.
+      expect(p.indices.length / 3).toBeGreaterThan(600);
+      expect(p.indices.length / 3).toBeLessThan(1200);
       let reach = 0,
         low = Infinity,
         high = -Infinity;

@@ -204,7 +204,8 @@ describe('Pass 032 kelp forest: life and discovery', () => {
         expect(p.z).toBeLessThan(KELP.tunnel.wallZ);
       }
     }
-    expect(CRUISE_SPECIES['bat-ray'].asset).toBe('eagleRay');
+    // The owner's large-creature redesign (1777a37) gave the bat ray its own model.
+    expect(CRUISE_SPECIES['bat-ray'].asset).toBe('batRay');
   });
   it('names its sights, and seeing the kelp unlocks a kelp stand for the tank', () => {
     expect(sightLabel('species:garibaldi')).toBe('Garibaldi');
