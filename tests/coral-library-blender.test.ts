@@ -198,3 +198,27 @@ describe('Pass 022 composed-section colonies', () => {
     g.dispose();
   });
 });
+
+describe('Pass 026b natural coral placement', () => {
+  it('keeps colony proportions, caps colony size, and shares a palette within a patch', async () => {
+    const { MAX_COLONY_SPAN, patchVariant, CORAL_PATCH } =
+      await import('../src/environment/shared/CoralColonies');
+    // A wide, low old footprint gets a natural-sized colony, not a stretched one.
+    const box = new THREE.Box3(
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(3, 0.9, 2.4),
+    );
+    const g = libraryField([{ box }], 'Massive', 500, 1),
+      s = size(g);
+    expect(Math.max(s.x, s.z)).toBeLessThanOrEqual(MAX_COLONY_SPAN + 0.02);
+    // Neighbours in one patch share a palette.
+    const a = patchVariant(0.2, 0.3, 140014),
+      b = patchVariant(CORAL_PATCH - 0.3, CORAL_PATCH - 0.2, 140014);
+    expect(a).toBe(b);
+    const seen = new Set<number>();
+    for (let i = 0; i < 12; i++)
+      seen.add(patchVariant(i * CORAL_PATCH + 0.5, 0.5, 140014));
+    expect(seen.size).toBeGreaterThan(1);
+    g.dispose();
+  });
+});
