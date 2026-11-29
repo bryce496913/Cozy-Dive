@@ -11,4 +11,6 @@ export interface CompactMesh {
   /** Pass 027A: one tone (0 deep .. 100 growth tip) per triangle, coloured by a palette at runtime. */
   readonly t?: readonly number[];
   readonly p?: readonly number[];
+  /** Pass 027B: one tone (0 deep .. 100 sunlit) per vertex, coloured by a palette at runtime. */
+  readonly vt?: readonly number[];
 }

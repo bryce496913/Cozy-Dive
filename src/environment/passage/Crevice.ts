@@ -72,7 +72,6 @@ export class Crevice {
       roughness: 0.96,
       vertexColors: true,
       metalness: 0,
-      flatShading: true,
     });
     this.materials.push(rock);
     const colliders: ConvexCollider[] = [],

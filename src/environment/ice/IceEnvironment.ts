@@ -1,5 +1,5 @@
 import { naturalMaterial } from '../shared/NaturalMaterials';
-import { facetsSurface, facetTerrain } from '../shared/TerrainFacets';
+import { terrainSurface } from '../shared/TerrainFacets';
 import { HabitatSurface } from '../shared/HabitatSurface';
 import * as THREE from 'three';
 import {
@@ -328,6 +328,8 @@ export class IceEnvironment {
     );
     // The ice relief (melt dimples and veins, see `HabitatSurface`) at a readable strength.
     ice.normalScale.setScalar(0.6);
+    // Pass 027B: ice keeps its own crisp faceted identity (only stone and sediment soften).
+    ice.userData.hardFacets = true;
     const rock = this.own(
       this.rockSurface.material({
         name: 'Ice rock',
@@ -891,8 +893,8 @@ export class IceEnvironment {
     m: THREE.Material,
     name: string,
   ): THREE.Mesh {
-    // Pass 024b: faceted, colour-blocked terrain.
-    if (facetsSurface(m)) g = facetTerrain(g);
+    // Pass 027B: soft low-poly natural surfaces (ice keeps its facets).
+    g = terrainSurface(g, m);
     this.geometries.push(g);
     const mesh = new THREE.Mesh(g, m);
     mesh.name = name;

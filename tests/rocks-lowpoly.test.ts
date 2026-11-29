@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { rockMaterial } from '../src/environment/shared/RockSurface';
-import { facetTerrain } from '../src/environment/shared/TerrainFacets';
+import {
+  facetTerrain,
+  softTerrain,
+  terrainSurface,
+} from '../src/environment/shared/TerrainFacets';
 import {
   createRockGeometry,
   ROCK_FAMILIES,
@@ -14,12 +18,12 @@ import {
   type NaturalFamily,
 } from '../src/environment/shared/NaturalMaterials';
 
-/** Pass 024a: the shared faceted rock material. */
+/** Pass 024a: the shared rock material (Pass 027B: smoothly shaded soft low-poly stone). */
 describe('Pass 024 rock material', () => {
-  it('is flat-shaded, vertex-coloured and matte', () => {
+  it('is smoothly shaded, vertex-coloured and matte', () => {
     const m = rockMaterial(0xdfe6ea);
     expect(m.name).toBe('Pass024_rock');
-    expect(m.flatShading).toBe(true);
+    expect(m.flatShading).toBe(false);
     expect(m.vertexColors).toBe(true);
     expect(m.roughness).toBeCloseTo(0.92);
     expect(m.color.getHex()).toBe(0xdfe6ea);
@@ -54,6 +58,78 @@ describe('Pass 024b faceted terrain', () => {
   });
 });
 
+describe('Pass 027B soft terrain', () => {
+  const bumpy = () => {
+    const g = new THREE.PlaneGeometry(4, 4, 8, 8);
+    const p = g.getAttribute('position');
+    for (let i = 0; i < p.count; i++)
+      p.setZ(i, 0.3 * Math.sin(p.getX(i) * 1.7) * Math.cos(p.getY(i)));
+    const colours = new Float32Array(p.count * 3);
+    for (let i = 0; i < colours.length; i++) colours[i] = (i % 97) / 97;
+    g.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+    return g;
+  };
+
+  it('keeps the shape and smooth colours, sharing one normal per position', () => {
+    const g = bumpy();
+    g.computeBoundingBox();
+    const before = g.boundingBox!.clone(),
+      source = g.getAttribute('color').array.slice(),
+      index = Array.from(g.index!.array);
+    const f = softTerrain(g, 0);
+    f.computeBoundingBox();
+    expect(f.boundingBox!.equals(before)).toBe(true);
+    const n = f.getAttribute('normal'),
+      c = f.getAttribute('color'),
+      p = f.getAttribute('position');
+    // Colours are the source's per-vertex gradients, not a per-triangle mean.
+    for (let i = 0; i < c.count; i++)
+      expect(c.getX(i)).toBeCloseTo(source[index[i] * 3], 6);
+    // Every copy of a position carries the same unit normal (no per-facet lighting).
+    const seen = new Map<string, number>();
+    for (let i = 0; i < p.count; i++) {
+      expect(Math.hypot(n.getX(i), n.getY(i), n.getZ(i))).toBeCloseTo(1, 4);
+      const k = `${p.getX(i).toFixed(4)},${p.getY(i).toFixed(4)},${p.getZ(i).toFixed(4)}`,
+        j = seen.get(k);
+      if (j === undefined) seen.set(k, i);
+      else {
+        expect(n.getX(i)).toBeCloseTo(n.getX(j), 6);
+        expect(n.getY(i)).toBeCloseTo(n.getY(j), 6);
+      }
+    }
+    f.dispose();
+  });
+
+  it('keeps only a hint of each facet by default (a broad polygonal character)', () => {
+    const smooth = softTerrain(bumpy(), 0),
+      hinted = softTerrain(bumpy()),
+      a = smooth.getAttribute('normal'),
+      b = hinted.getAttribute('normal');
+    let moved = 0,
+      worst = 0;
+    for (let i = 0; i < a.count; i++) {
+      const dot =
+        a.getX(i) * b.getX(i) + a.getY(i) * b.getY(i) + a.getZ(i) * b.getZ(i);
+      if (dot < 0.99999) moved++;
+      worst = Math.max(worst, Math.acos(Math.min(1, dot)));
+    }
+    expect(moved).toBeGreaterThan(0);
+    // Gentle: no normal leaves its smooth direction by more than ~10 degrees here.
+    expect(worst).toBeLessThan(0.18);
+  });
+
+  it('keeps ice crisply faceted and softens natural stone', () => {
+    const stone = new THREE.MeshStandardMaterial(),
+      ice = new THREE.MeshStandardMaterial();
+    ice.userData.hardFacets = true;
+    expect(terrainSurface(bumpy(), stone).userData.softTerrain).toBe(true);
+    expect(terrainSurface(bumpy(), ice).userData.faceted).toBe(true);
+    const glow = new THREE.MeshStandardMaterial({ transparent: true }),
+      g = bumpy();
+    expect(terrainSurface(g, glow)).toBe(g);
+  });
+});
+
 describe('Pass 025 faceted tank decorations', () => {
   it('ships reef-props as flat vertex-coloured facets with no images, colliders kept', async () => {
     const { readFileSync } = await import('node:fs');
@@ -79,7 +155,7 @@ describe('Pass 025 faceted tank decorations', () => {
 });
 
 describe('Pass 024c shared rock language', () => {
-  it('builds every family as deterministic broad flat planes, its own collider', () => {
+  it('builds every family as a deterministic designed library stone, inside its own collider', () => {
     for (let family = 0; family < ROCK_FAMILIES.length; family++) {
       const a = createRockGeometry(5000 + family, family),
         b = createRockGeometry(5000 + family, family);
@@ -87,9 +163,16 @@ describe('Pass 024c shared rock language', () => {
       expect(Array.from(a.getAttribute('position').array)).toEqual(
         Array.from(b.getAttribute('position').array),
       );
+      // Pass 027B: a library stone in its budget (24-1,200 triangles), not a 12-80 facet hull.
+      expect(a.userData.softRock).toBe(true);
       const triangles = a.getAttribute('position').count / 3;
-      expect(triangles).toBeGreaterThanOrEqual(12);
-      expect(triangles).toBeLessThan(80);
+      expect(triangles).toBeGreaterThanOrEqual(24);
+      expect(triangles).toBeLessThanOrEqual(1200);
+      const normal = a.getAttribute('normal');
+      for (let i = 0; i < normal.count; i++)
+        expect(
+          Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)),
+        ).toBeCloseTo(1, 3);
       const collider = rockCollider(a, new THREE.Matrix4()),
         p = a.getAttribute('position'),
         v = new THREE.Vector3();
@@ -100,10 +183,21 @@ describe('Pass 024c shared rock language', () => {
             (pl) => pl.offset - (pl.x * v.x + pl.y * v.y + pl.z * v.z),
           ),
         );
-        // Every drawn vertex is on the collider surface: no invisible walls, no soft rock.
-        expect(gap).toBeGreaterThan(-1e-5);
-        expect(gap).toBeLessThan(1e-5);
+        // Every drawn vertex is inside its collider, and the collider is the drawn stone's own
+        // convex hull, so it never stands far off the visible rock (no invisible walls).
+        expect(gap).toBeGreaterThan(-5e-4);
       }
+      collider.planes.forEach((pl) => {
+        let nearest = Infinity;
+        for (let i = 0; i < p.count; i++) {
+          v.fromBufferAttribute(p, i);
+          nearest = Math.min(
+            nearest,
+            Math.abs(pl.offset - (pl.x * v.x + pl.y * v.y + pl.z * v.z)),
+          );
+        }
+        expect(nearest).toBeLessThan(5e-4);
+      });
       a.dispose();
       b.dispose();
     }
@@ -137,10 +231,10 @@ describe('Pass 024c shared rock language', () => {
     g.dispose();
   });
 
-  it('names the natural material families, all flat and map-free', () => {
+  it('names the natural material families, all smoothly shaded and map-free', () => {
     for (const family of Object.keys(NATURAL_FAMILIES) as NaturalFamily[]) {
       const m = naturalMaterial(family);
-      expect(m.flatShading).toBe(true);
+      expect(m.flatShading).toBe(false);
       expect(m.map).toBeNull();
       expect(m.normalMap).toBeNull();
       m.dispose();

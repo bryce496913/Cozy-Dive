@@ -1,5 +1,5 @@
 import { naturalMaterial } from '../shared/NaturalMaterials';
-import { facetsSurface, facetTerrain } from '../shared/TerrainFacets';
+import { terrainSurface } from '../shared/TerrainFacets';
 import { limestoneGeometry } from '../shared/LimestoneGeometry';
 import { type Geology, placeGeology } from '../shared/Geology';
 import { HabitatSurface } from '../shared/HabitatSurface';
@@ -415,8 +415,8 @@ export class CaveEnvironment {
     material: THREE.Material,
     name: string,
   ): THREE.Mesh {
-    // Pass 024b: faceted, colour-blocked terrain.
-    if (facetsSurface(material)) geometry = facetTerrain(geometry);
+    // Pass 027B: soft low-poly natural surfaces (ice keeps its facets).
+    geometry = terrainSurface(geometry, material);
     this.geometries.push(geometry);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;

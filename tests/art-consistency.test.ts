@@ -32,20 +32,20 @@ describe('V0.7 Pass 080 rock surfaces', () => {
     const kelp = new KelpEnvironment(testGeology()),
       cave = new CaveEnvironment(testGeology());
     try {
-      // Pass 024: the boulders are faceted low-poly rock (flat-shaded vertex colour).
+      // Pass 027B: the boulders are soft low-poly rock (smoothly shaded vertex colour).
       const boulder = meshNamed(kelp.root, 'Kelp boulders').material;
       if (!(boulder instanceof THREE.MeshStandardMaterial))
         throw Error('boulders: not PBR');
       expect(boulder.name).toMatch(/^Pass024_/);
-      expect(boulder.flatShading).toBe(true);
+      expect(boulder.flatShading).toBe(false);
       expect(boulder.vertexColors).toBe(true);
       for (const name of ['Kelp wall', 'Kelp tunnel']) {
         const m = meshNamed(kelp.root, name).material;
         if (!(m instanceof THREE.MeshStandardMaterial))
           throw Error(`${name}: not PBR`);
-        // Pass 024b: faceted stone in colour blocks (no photographic maps), at the limestone
+        // Pass 027B: soft stone (no photographic maps, smooth shading), at the limestone
         // template's roughness (0.82 to 0.92), like the cave's carved stone.
-        expect(m.flatShading, name).toBe(true);
+        expect(m.flatShading, name).toBe(false);
         expect(m.normalMap, name).toBeNull();
         expect(m.roughness).toBeGreaterThanOrEqual(0.82);
         expect(m.roughness).toBeLessThanOrEqual(0.92);
@@ -53,7 +53,7 @@ describe('V0.7 Pass 080 rock surfaces', () => {
       const caveRock = meshNamed(cave.root, 'Cave tunnel').material;
       if (!(caveRock instanceof THREE.MeshStandardMaterial))
         throw Error('cave rock: not PBR');
-      expect(caveRock.flatShading).toBe(true);
+      expect(caveRock.flatShading).toBe(false);
     } finally {
       kelp.dispose();
       cave.dispose();
@@ -145,8 +145,8 @@ describe('V0.7 Pass 081 remaining plain surfaces', () => {
     if (!(found instanceof THREE.Mesh)) throw Error(`no mesh ${name}`);
     const m = found.material;
     if (!(m instanceof THREE.MeshStandardMaterial)) throw Error(name);
-    // Pass 024b: every surface here is faceted, colour-blocked and map-free.
-    expect(m.flatShading, name).toBe(true);
+    // Pass 027B: every natural surface here is soft (smoothly shaded) and map-free.
+    expect(m.flatShading, name).toBe(false);
     expect(m.normalMap, name).toBeNull();
   };
 

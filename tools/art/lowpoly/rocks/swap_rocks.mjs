@@ -42,8 +42,29 @@ for (const file of FILES) {
   for (const node of doc.getRoot().listNodes()) {
     const json = path.join(dir, `${node.getName()}.json`);
     if (!node.getMesh() || !existsSync(json)) continue;
-    const m = JSON.parse(readFileSync(json, 'utf8')),
-      n = m.f.length,
+    const m = JSON.parse(readFileSync(json, 'utf8'));
+    if (m.n) {
+      // Pass 027B (soften_rocks.py): indexed soft stone with authored smooth normals and
+      // per-vertex colours, kept exactly (no flat per-facet normals).
+      const count = m.v.length / 3,
+        position = Float32Array.from(m.v, (x) => x / 1000),
+        normal = Float32Array.from(m.n, (x) => x / 1000),
+        color = new Float32Array(count * 4),
+        uv = new Float32Array(count * 2),
+        index = Uint32Array.from(m.f);
+      for (let i = 0; i < count; i++) {
+        const l =
+          Math.hypot(normal[i * 3], normal[i * 3 + 1], normal[i * 3 + 2]) || 1;
+        for (let k = 0; k < 3; k++) {
+          normal[i * 3 + k] /= l;
+          color[i * 4 + k] = m.col[i * 3 + k] / 255;
+        }
+        color[i * 4 + 3] = 1;
+      }
+      replace(node, { position, normal, color, uv, index });
+      continue;
+    }
+    const n = m.f.length,
       position = new Float32Array(n * 3),
       normal = new Float32Array(n * 3),
       color = new Float32Array(n * 4),
@@ -72,6 +93,9 @@ for (const file of FILES) {
         index[t + j] = t + j;
       }
     }
+    replace(node, { position, normal, color, uv, index });
+  }
+  function replace(node, { position, normal, color, uv, index }) {
     const prim = node.getMesh().listPrimitives()[0];
     for (const semantic of prim.listSemantics())
       prim.setAttribute(semantic, null);
