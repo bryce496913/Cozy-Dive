@@ -63,10 +63,22 @@ describe('V0.8 Pass 082 reef benchmark', () => {
 
   it('keeps the host anemone seated on the rock and the central channel open', () => {
     const anemone = { x: -7.2268, y: 2.2608, z: 0.9917 };
-    const ridge = points('Reef_Ridge').filter(
-      (v) => Math.hypot(v.x - anemone.x, v.z - anemone.z) < 0.18,
+    // Pass 027B: the rock's surface height under the anemone (a ray down onto the ridge), not its
+    // nearest vertex, so a smoother, lighter mesh of the same ridge is measured fairly.
+    const p = asset.primitive('Reef_Ridge'),
+      g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(p.positions, 3));
+    g.setIndex(new THREE.BufferAttribute(p.indices, 1));
+    const hits = new THREE.Raycaster(
+      new THREE.Vector3(anemone.x, 6, anemone.z),
+      new THREE.Vector3(0, -1, 0),
+    ).intersectObject(
+      new THREE.Mesh(
+        g,
+        new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
+      ),
     );
-    const top = Math.max(...ridge.map((v) => v.y));
+    const top = hits.length ? hits[0].point.y : -Infinity;
     expect(Math.abs(top - anemone.y)).toBeLessThan(0.2);
     for (const s of solids) expect(s.max.x).toBeLessThan(-2.6);
   });

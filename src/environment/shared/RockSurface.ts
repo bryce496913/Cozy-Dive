@@ -10,7 +10,7 @@ export function rockMaterial(tint = 0xffffff): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({
     color: tint,
     vertexColors: true,
-    flatShading: true,
+    // Pass 027B: smooth shading; the soft rock library's planes carry the low-poly character.
     roughness: 0.92,
     metalness: 0,
   });

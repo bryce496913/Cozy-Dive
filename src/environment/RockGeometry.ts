@@ -1,4 +1,10 @@
 import * as THREE from 'three';
+import {
+  ROCK_LIBRARY_VARIANTS,
+  rockLibraryGeometry,
+  rockLibraryHull,
+  type RockLibraryFamily,
+} from './shared/RockLibrary';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import {
   mergeVertices,
@@ -264,8 +270,6 @@ export const ROCK_FAMILIES = [
   'Tall irregular formation',
   'Pebble',
 ] as const;
-/** Facet budget (hull points kept) per family: fewer points, broader planes. */
-const FAMILY_POINTS = [26, 22, 14, 24, 16, 18, 11];
 
 /** Profile of each family, applied to the unit icosphere before the hull is taken. */
 function shapeProfile(
@@ -300,60 +304,6 @@ function shapeProfile(
   }
 }
 
-/** Farthest-point subset of the hull vertices, seeded by the six axis extremes (keeps the bounds). */
-function broadPlanes(points: readonly THREE.Vector3[], count: number) {
-  const unique: THREE.Vector3[] = [];
-  for (const p of points)
-    if (!unique.some((q) => q.distanceToSquared(p) < 1e-12)) unique.push(p);
-  if (unique.length <= count) return unique;
-  const chosen = new Set<number>();
-  for (const axis of ['x', 'y', 'z'] as const) {
-    let lo = 0,
-      hi = 0;
-    unique.forEach((p, i) => {
-      if (p[axis] < unique[lo][axis]) lo = i;
-      if (p[axis] > unique[hi][axis]) hi = i;
-    });
-    chosen.add(lo).add(hi);
-  }
-  const gap = unique.map(() => Infinity);
-  const update = (k: number) =>
-    unique.forEach((p, i) => {
-      gap[i] = Math.min(gap[i], p.distanceToSquared(unique[k]));
-    });
-  chosen.forEach(update);
-  while (chosen.size < count) {
-    let best = -1;
-    gap.forEach((d, i) => {
-      if (!chosen.has(i) && (best < 0 || d > gap[best])) best = i;
-    });
-    chosen.add(best);
-    update(best);
-  }
-  return [...chosen].sort((a, b) => a - b).map((i) => unique[i]);
-}
-
-/** Tonal facet colour (a light multiplier; each world's rock material carries its hue). */
-function facetTone(
-  family: number,
-  cx: number,
-  cy: number,
-  cz: number,
-  ny: number,
-  phase: number,
-): number {
-  const strata =
-    family === 1 || family === 4
-      ? Math.sin(cy * 9 + phase) > 0
-        ? 0.04
-        : -0.04
-      : 0;
-  const patch = Math.sin(cx * 2.3 + cz * 1.7 + phase) > 0.35 ? 0.03 : 0;
-  if (ny > 0.55) return 0.96 + patch; // lit tops
-  if (ny < -0.35) return 0.66; // shadowed undersides
-  return (ny > 0 ? 0.86 : 0.78) + strata + patch * 0.5;
-}
-
 export interface RockOptions {
   /**
    * 'full' keeps the whole convex envelope as the drawn rock (the aquarium templates, whose
@@ -363,13 +313,17 @@ export interface RockOptions {
   readonly envelope?: 'full' | 'faceted';
 }
 
-/** A small reusable rock of one family. Surface-detail seeds never consume the aquarium layout RNG. */
-export function createRockGeometry(
+/**
+ * The accepted envelope of a rock (Passes 070-024c): the convex hull every placement, collider and
+ * shelter was tuned to. Pass 027B draws a designed library stone fitted to its box instead of this
+ * hull; the hull remains the collider of the aquarium templates ('full').
+ */
+function legacyEnvelope(
   seed: number,
   family: number,
-  detail = 2,
-  options: RockOptions = {},
-): THREE.BufferGeometry {
+  detail: number,
+  options: RockOptions,
+): { box: THREE.Box3; hull?: number[] } {
   let state = seed >>> 0;
   const random = (): number => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -396,61 +350,138 @@ export function createRockGeometry(
     points.push(p);
   }
   source.dispose();
-  // The convex envelope of the profiled points (unchanged since Pass 070 for families 0-3).
-  const envelope = new ConvexGeometry(points);
-  const ep = envelope.getAttribute('position'),
-    envelopePoints: THREE.Vector3[] = [];
-  for (let i = 0; i < ep.count; i++)
-    envelopePoints.push(new THREE.Vector3().fromBufferAttribute(ep, i));
-  const budget = Math.max(
-    8,
-    Math.round(
-      (FAMILY_POINTS[family] ?? FAMILY_POINTS[3]) * (detail >= 2 ? 1 : 0.7),
-    ),
-  );
-  // Flat facets: the envelope itself, or the hull of the kept points (inside the envelope, with its
-  // exact bounds).
-  let hull: THREE.BufferGeometry = envelope;
-  if (options.envelope !== 'full') {
-    hull = new ConvexGeometry(broadPlanes(envelopePoints, budget));
-    envelope.dispose();
+  // The box of the convex envelope of the profiled points (unchanged since Pass 070 for families
+  // 0-3) is the box of the points; Pass 024c's broad-plane subset kept the same axis extremes. Only
+  // the aquarium templates ('full') need the envelope itself: it is their accepted collision.
+  const box = new THREE.Box3().setFromPoints(points);
+  if (options.envelope !== 'full') return { box };
+  const envelope = new ConvexGeometry(points),
+    hull = Array.from(envelope.getAttribute('position').array as Float32Array);
+  envelope.dispose();
+  return { box, hull };
+}
+
+/**
+ * Pull any vertex outside the convex envelope (triangle positions) back onto it, along its ray from
+ * the origin (inside every envelope): the aquarium templates' envelope is their accepted collider,
+ * so the drawn stone must never stand outside it.
+ */
+function clipToHull(g: THREE.BufferGeometry, hull: readonly number[]): void {
+  const planes: [number, number, number, number][] = [],
+    a = new THREE.Vector3(),
+    b = new THREE.Vector3(),
+    c = new THREE.Vector3(),
+    n = new THREE.Vector3();
+  for (let i = 0; i + 8 < hull.length; i += 9) {
+    a.fromArray(hull, i);
+    b.fromArray(hull, i + 3);
+    c.fromArray(hull, i + 6);
+    n.subVectors(c, b).cross(a.clone().sub(b)).normalize();
+    const off = n.dot(a);
+    if (off < 0) planes.push([-n.x, -n.y, -n.z, -off]);
+    else planes.push([n.x, n.y, n.z, off]);
   }
-  const geometry = hull.index ? hull.toNonIndexed() : hull;
-  if (geometry !== hull) hull.dispose();
-  geometry.computeVertexNormals();
-  const positions = geometry.getAttribute('position'),
-    normals = geometry.getAttribute('normal'),
-    colors = new Float32Array(positions.count * 3);
-  for (let t = 0; t < positions.count; t += 3) {
-    let cx = 0,
-      cy = 0,
-      cz = 0;
-    for (let j = 0; j < 3; j++) {
-      cx += positions.getX(t + j) / 3;
-      cy += positions.getY(t + j) / 3;
-      cz += positions.getZ(t + j) / 3;
-    }
-    const light = facetTone(family, cx, cy, cz, normals.getY(t), phase);
-    for (let j = 0; j < 3; j++)
-      colors.set(
-        [
-          light * (1 + 0.03 * Math.sin(phase)),
-          light,
-          light * (0.97 + 0.025 * Math.cos(phase)),
-        ],
-        (t + j) * 3,
+  const p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i),
+      len = Math.hypot(x, y, z);
+    if (len < 1e-9) continue;
+    // 0.5 mm inside, room for float rounding.
+    const r = hullRadius(planes, x / len, y / len, z / len) - 5e-4;
+    if (len > r) p.setXYZ(i, (x / len) * r, (y / len) * r, (z / len) * r);
+  }
+}
+
+/** Library family of each historical rock family (ROCK_FAMILIES order). */
+const LIBRARY_FAMILY: readonly RockLibraryFamily[] = [
+  'rounded',
+  'layered',
+  'chiselled',
+  'boulder',
+  'shelf',
+  'pillar',
+  'pebble',
+];
+
+/**
+ * A small reusable rock of one family. Surface-detail seeds never consume the aquarium layout RNG.
+ *
+ * Pass 027B: drawn as a designed stone from the soft low-poly rock library (a variant chosen by the
+ * seed; the near tier for hero rocks at detail 3, the lighter far tier of the same stone below), fitted exactly to the box of the
+ * rock's accepted envelope, so every placement, footprint and height is unchanged. Normals are smooth
+ * (computed after fitting, so stretching never creates harsh shading); colours are the library's
+ * smooth tone field as a light multiplier under each world's tinted material. The collider is the
+ * convex hull of the drawn stone ('faceted', default) or the accepted envelope ('full').
+ */
+export function createRockGeometry(
+  seed: number,
+  family: number,
+  detail = 2,
+  options: RockOptions = {},
+): THREE.BufferGeometry {
+  const envelope = legacyEnvelope(seed, family, detail, options);
+  const box = envelope.box,
+    variant =
+      (Math.imul((seed >>> 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0) %
+      ROCK_LIBRARY_VARIANTS,
+    libraryFamily = LIBRARY_FAMILY[family] ?? LIBRARY_FAMILY[3],
+    tier = detail >= 3 || options.envelope === 'full' ? 1 : 0,
+    stone = rockLibraryGeometry({
+      family: libraryFamily,
+      variant,
+      detail: tier,
+    });
+  const from = stone.boundingBox!,
+    size = box.getSize(new THREE.Vector3()),
+    have = from.getSize(new THREE.Vector3()),
+    fit = new THREE.Matrix4()
+      .makeTranslation(
+        (box.min.x + box.max.x) / 2,
+        box.min.y,
+        (box.min.z + box.max.z) / 2,
+      )
+      .multiply(
+        new THREE.Matrix4().makeScale(
+          size.x / have.x,
+          size.y / have.y,
+          size.z / have.z,
+        ),
+      )
+      .multiply(
+        new THREE.Matrix4().makeTranslation(
+          -(from.min.x + from.max.x) / 2,
+          -from.min.y,
+          -(from.min.z + from.max.z) / 2,
+        ),
       );
+  stone.applyMatrix4(fit);
+  if (envelope.hull) clipToHull(stone, envelope.hull);
+  stone.computeVertexNormals();
+  const geometry = stone.toNonIndexed();
+  let hull: ArrayLike<number>;
+  if (envelope.hull) hull = envelope.hull;
+  else {
+    // The stone's own convex hull (cached per variant), fitted the same way.
+    const h = rockLibraryHull(libraryFamily, variant, tier).slice(),
+      v = new THREE.Vector3();
+    for (let i = 0; i < h.length; i += 3) {
+      v.fromArray(h, i).applyMatrix4(fit);
+      v.toArray(h, i);
+    }
+    hull = h;
   }
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  // The drawn rock is its own collider: visual and collision agree exactly. Plain data, so clones
-  // keep it; the collider uses it while the geometry is untransformed (see rockCollider).
-  geometry.userData.collisionHull = Array.from(positions.array as Float32Array);
+  // Plain data, so clones keep it; the collider uses it while the geometry is untransformed (see
+  // rockCollider).
+  geometry.userData.collisionHull = Array.from(hull);
+  stone.dispose();
   geometry.computeBoundingBox();
   geometry.userData.collisionBox = geometry
     .boundingBox!.min.toArray()
     .concat(geometry.boundingBox!.max.toArray());
   geometry.computeBoundingSphere();
-  geometry.userData.faceted = true;
+  geometry.userData.softRock = true;
   geometry.name = ROCK_FAMILIES[family] ?? ROCK_FAMILIES[3];
   return geometry;
 }

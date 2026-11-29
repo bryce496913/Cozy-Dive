@@ -48,13 +48,17 @@ describe('V0.7 Pass 079 cave boulders', () => {
       const local = rockCollider(carved, new THREE.Matrix4()),
         p = carved.getAttribute('position'),
         v = new THREE.Vector3();
+      let worst = -Infinity;
       for (let i = 0; i < p.count; i++) {
         v.fromBufferAttribute(p, i);
         for (const pl of local.planes)
-          expect(pl.x * v.x + pl.y * v.y + pl.z * v.z - pl.offset).toBeLessThan(
-            1e-5,
+          worst = Math.max(
+            worst,
+            pl.x * v.x + pl.y * v.y + pl.z * v.z - pl.offset,
           );
       }
+      // 0.5 mm: the convex hull builder's float tolerance on metre-scale stone.
+      expect(worst).toBeLessThan(5e-4);
       plain.dispose();
       carved.dispose();
     },

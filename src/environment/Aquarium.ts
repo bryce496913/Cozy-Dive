@@ -1,5 +1,5 @@
 import { ChestGarden } from './ChestGarden';
-import { facetTerrain } from './shared/TerrainFacets';
+import { softTerrain } from './shared/TerrainFacets';
 import { AnchoredLife } from '../creatures/AnchoredLife';
 import { OrnamentSystem } from './ornaments/OrnamentSystem';
 import { marineInterests } from './MarineHabitat';
@@ -82,13 +82,12 @@ export class Aquarium {
       color.toArray(colors, i * 3);
     }
     sandGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    // Pass 024b: faceted, colour-blocked sand.
+    // Pass 027B: soft low-poly sand (smooth tones and normals; Pass 024b blocked it per facet).
     const sand = new THREE.Mesh(
-      facetTerrain(sandGeometry),
+      softTerrain(sandGeometry),
       new THREE.MeshStandardMaterial({
         vertexColors: true,
         roughness: 0.95,
-        flatShading: true,
       }),
     );
     this.root.add(sand);

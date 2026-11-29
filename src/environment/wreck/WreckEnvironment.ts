@@ -1,4 +1,4 @@
-import { facetsSurface, facetTerrain } from '../shared/TerrainFacets';
+import { terrainSurface } from '../shared/TerrainFacets';
 import * as THREE from 'three';
 import { WRECK } from '../../config/wreck';
 import type { ConvexCollider } from '../../player/collision';
@@ -86,8 +86,8 @@ export class WreckEnvironment {
       });
     this.materials.push(rock, inside, sand);
     const add = (g: THREE.BufferGeometry, m: THREE.Material, name: string) => {
-      // Pass 024b: faceted, colour-blocked terrain.
-      if (facetsSurface(m)) g = facetTerrain(g);
+      // Pass 027B: soft low-poly natural surfaces (ice keeps its facets).
+      g = terrainSurface(g, m);
       this.geometries.push(g);
       const mesh = new THREE.Mesh(g, m);
       mesh.name = name;

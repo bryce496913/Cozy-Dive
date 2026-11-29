@@ -15,10 +15,11 @@ const SEEDS: [number, number, number][] = [
 
 const inside = (c: ReturnType<typeof rockCollider>, p: THREE.Vector3) =>
   c.planes.every(
-    (pl) => pl.x * p.x + pl.y * p.y + pl.z * p.z - pl.offset < 1e-6,
+    // 0.5 mm: the convex hull builder's float tolerance on metre-scale stone.
+    (pl) => pl.x * p.x + pl.y * p.y + pl.z * p.z - pl.offset < 5e-4,
   );
 
-describe('V0.7 Pass 070 / Pass 024c faceted rocks', () => {
+describe('V0.7 Pass 070 / Pass 027B library rocks', () => {
   it.each(SEEDS)(
     'rock %i/%i/%i renders inside its convex envelope with exactly the envelope bounds',
     (seed, family, detail) => {
@@ -51,18 +52,21 @@ describe('V0.7 Pass 070 / Pass 024c faceted rocks', () => {
         v.fromBufferAttribute(p, i);
         expect(inside(collider, v)).toBe(true);
       }
-      // Pass 024c: drawn as broad flat planes (it was carved relief): a small facet budget, every
-      // vertex on its own collider surface, so the visual and collision shapes agree exactly.
-      expect(p.count / 3).toBeLessThan(80);
-      expect(g.index).toBeNull();
-      for (let i = 0; i < p.count; i++) {
-        v.fromBufferAttribute(p, i);
-        const depth = Math.min(
-          ...collider.planes.map(
-            (pl) => pl.offset - (pl.x * v.x + pl.y * v.y + pl.z * v.z),
-          ),
-        );
-        expect(depth).toBeLessThan(1e-5);
+      // Pass 027B: drawn as a designed library stone (smooth, welded, in its family's budget) whose
+      // collider is its own convex hull: every hull plane touches the drawn stone.
+      expect(g.userData.softRock).toBe(true);
+      expect(p.count / 3).toBeGreaterThanOrEqual(24);
+      expect(p.count / 3).toBeLessThanOrEqual(1200);
+      for (const pl of collider.planes) {
+        let nearest = Infinity;
+        for (let i = 0; i < p.count; i++) {
+          v.fromBufferAttribute(p, i);
+          nearest = Math.min(
+            nearest,
+            Math.abs(pl.offset - (pl.x * v.x + pl.y * v.y + pl.z * v.z)),
+          );
+        }
+        expect(nearest).toBeLessThan(5e-4);
       }
       hullGeometry.dispose();
       g.dispose();

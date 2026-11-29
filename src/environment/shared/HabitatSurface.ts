@@ -136,9 +136,10 @@ export class HabitatSurface {
     // (the geometry's own colours), not photographic relief maps. The maps stay available to
     // dressing that still asks for them via `mappedMaterial`.
     void scale;
+    // Pass 027B: smoothly shaded by default (the soft terrain's normals carry its broad planes).
     return new THREE.MeshStandardMaterial({
+      flatShading: false,
       ...options,
-      flatShading: true,
       metalness: 0,
     });
   }

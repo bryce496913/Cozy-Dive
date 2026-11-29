@@ -1,4 +1,4 @@
-import { facetsSurface, facetTerrain } from '../shared/TerrainFacets';
+import { terrainSurface } from '../shared/TerrainFacets';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../../config/waterProfiles';
 import { beamGeometry, beamMaterial } from '../shared/LightBeam';
@@ -116,7 +116,6 @@ export class OuterEnvironment {
         vertexColors: true,
         roughness: 0.97,
         metalness: 0,
-        flatShading: true,
         side: THREE.DoubleSide,
       }),
     );
@@ -133,7 +132,6 @@ export class OuterEnvironment {
         new THREE.MeshStandardMaterial({
           vertexColors: true,
           roughness: 1,
-          flatShading: true,
         }),
       ),
       'Outer seabed',
@@ -166,8 +164,8 @@ export class OuterEnvironment {
     material: THREE.Material,
     name: string,
   ): THREE.Mesh {
-    // Pass 024b: faceted, colour-blocked terrain.
-    if (facetsSurface(material)) geometry = facetTerrain(geometry);
+    // Pass 027B: soft low-poly natural surfaces (ice keeps its facets).
+    geometry = terrainSurface(geometry, material);
     this.geometries.push(geometry);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;
