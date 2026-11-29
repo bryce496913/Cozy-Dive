@@ -43,9 +43,26 @@ import {
 } from './shared/CoralLibrary';
 import { fittedPlant, plantKindForNode } from './shared/VegetationLibrary';
 import {
+  attachmentDebugRequested,
+  attachmentOverlay,
+} from './shared/AttachmentDiagnostics';
+import {
+  ATTACHMENT_PROFILES,
+  type AttachmentRecord,
+  OccupancyIndex,
+  PlacementReport,
+  SurfaceQuery,
+  occupantOf,
+  protectedZone,
+  type AttachmentProfile,
+} from './shared/SurfaceAttachment';
+import {
   fieldColonies,
   patchVariant,
   libraryField,
+  planCoralSection,
+  type ColonyPlan,
+  type CoralFieldInput,
   type FieldKind,
 } from './shared/CoralColonies';
 
@@ -157,6 +174,17 @@ export class AuthoredReef {
   /** Full-detail authored rock meshes, for settling perched animals onto the visible surface. */
   private readonly rockSurfaces: THREE.Mesh[] = [];
   private readonly ray = new THREE.Raycaster();
+  /**
+   * Pass 027C: the composed sections' shared surface attachment: one query over the visible
+   * section rock (and the tank rock and sand, for plants), one occupancy index every coral and
+   * plant registers into, and the placement report (development diagnostics).
+   */
+  readonly placementReport = new PlacementReport();
+  private readonly occupancy = new OccupancyIndex();
+  private surfaces?: SurfaceQuery;
+  /** Accepted coral attachments (diagnostics) and the debug overlay, if requested. */
+  readonly attachments: AttachmentRecord[] = [];
+  private overlay?: ReturnType<typeof attachmentOverlay>;
   private lease?: AssetLease;
   private readonly geometries = new Set<THREE.BufferGeometry>();
   private readonly materials = new Set<THREE.Material>();
@@ -263,6 +291,7 @@ export class AuthoredReef {
     kind: FieldKind,
     seed: number,
     levels: number,
+    plans?: readonly ColonyPlan[],
   ): { levels: THREE.Mesh[]; material: THREE.Material } {
     // Pass 026b: the reef models are placed scaled; cap colonies in real metres.
     field.updateWorldMatrix(true, false);
@@ -274,8 +303,8 @@ export class AuthoredReef {
     );
     const worldScale = Math.max(scale.x, scale.z),
       colonies = fieldColonies(field.geometry),
-      near = this.own(libraryField(colonies, kind, seed, 1, worldScale)),
-      far = this.own(libraryField(colonies, kind, seed, 0, worldScale)),
+      near = this.own(libraryField(colonies, kind, seed, 1, worldScale, plans)),
+      far = this.own(libraryField(colonies, kind, seed, 0, worldScale, plans)),
       named = (g: THREE.BufferGeometry) => {
         const mesh = new THREE.Mesh(g);
         mesh.name = `${field.name} library coral`;
@@ -810,9 +839,17 @@ export class AuthoredReef {
         levels: [node(name), node(`${name}_LOD1`)],
         material,
       })),
-      // Pass 022: the section's coral fields are redrawn colony by colony with the shared library.
-      ...(['Branching', 'Massive', 'Soft'] as const).map((kind, k) =>
-        this.libraryLevels(node(`Reef_${kind}`), kind, 5100 + k * 997, 2),
+      // Pass 022: the section's coral fields are redrawn colony by colony with the shared library;
+      // Pass 027C: every colony attached to the visible section rock (see attachCoral).
+      ...this.attachCoral(
+        (['Branching', 'Massive', 'Soft'] as const).map((kind, k) => ({
+          mesh: node(`Reef_${kind}`),
+          kind,
+          seed: 5100 + k * 997,
+        })),
+        [node('Reef_Ridge'), node('Reef_Bommie')],
+      ).map(({ mesh, kind, seed, plans }) =>
+        this.libraryLevels(mesh, kind, seed, 2, plans),
       ),
     ];
     this.addSection(
@@ -852,17 +889,25 @@ export class AuthoredReef {
       Soft: m.soft,
       Sponge: m.sponge,
     } as const;
-    const meshes: { levels: THREE.Mesh[]; material: THREE.Material }[] = [];
+    const meshes: { levels: THREE.Mesh[]; material: THREE.Material }[] = [],
+      fields: { mesh: THREE.Mesh; kind: FieldKind; seed: number }[] = [],
+      rocks: THREE.Mesh[] = [];
     model.traverse((o) => {
       const match =
         /^Habitat_(Rock|Branching|Massive|Soft|Sponge)_[A-Za-z]+$/.exec(o.name);
       if (!match || !(o instanceof THREE.Mesh)) return;
       const kind = match[1];
       if (kind === 'Branching' || kind === 'Massive' || kind === 'Soft') {
-        // Pass 022: coral fields are redrawn colony by colony with the shared library.
-        meshes.push(this.libraryLevels(o, kind, 6100 + meshes.length * 131, 3));
+        // Pass 022: coral fields are redrawn colony by colony with the shared library (the seed
+        // keeps its Pass 026b order: the meshes and fields before it).
+        fields.push({
+          mesh: o,
+          kind,
+          seed: 6100 + (meshes.length + fields.length) * 131,
+        });
         return;
       }
+      if (kind === 'Rock') rocks.push(o);
       meshes.push({
         levels: [
           o,
@@ -872,6 +917,9 @@ export class AuthoredReef {
         material: families[match[1] as keyof typeof families],
       });
     });
+    // Pass 027C: every colony of every field attached together to the visible formations.
+    for (const { mesh, kind, seed, plans } of this.attachCoral(fields, rocks))
+      meshes.push(this.libraryLevels(mesh, kind, seed, 3, plans));
     if (!meshes.some((x) => x.material === m.rock))
       throw Error('Reef habitat lost its formations');
     this.addSection('Reef habitat', meshes, REEF_HABITAT.lodDistances, model);
@@ -947,6 +995,189 @@ export class AuthoredReef {
       algae: this.coralTissue(),
     };
     return this.sectionMaterials;
+  }
+  /**
+   * Pass 027C: the shared attachment context, built on first use: the visible section rock
+   * ('reef'), the tank's authored rock ('rock') and its sand ('sand'), and the protected habitat
+   * clearances registered first (the clownfish's anemone, the moray's den mouth, the seahorse's
+   * sea fan and the frogfish's perch), so no coral or plant grows into them.
+   */
+  private attachment(): { query: SurfaceQuery; index: OccupancyIndex } {
+    if (!this.surfaces) {
+      this.surfaces = new SurfaceQuery();
+      this.root.updateMatrixWorld(true);
+      this.rockSurfaces.forEach((mesh, i) =>
+        this.surfaces!.add({ mesh, kind: 'rock', id: `tank-rock-${i}` }),
+      );
+      if (this.q.sand instanceof THREE.Mesh)
+        this.surfaces.add({ mesh: this.q.sand, kind: 'sand', id: 'tank-sand' });
+      const life = this.q.anchoredLife,
+        host = life.anemone.host.position,
+        den = life.moray.den.mouth,
+        fan = life.hidden.seahorse.vegetation.position,
+        perch = life.hidden.frogfish.home.position;
+      this.occupancy.add(
+        protectedZone('anemone-host', host.x, host.y, host.z, 0.22),
+      );
+      this.occupancy.add(protectedZone('moray-den', den.x, den.y, den.z, 0.3));
+      this.occupancy.add(
+        protectedZone('seahorse-fan', fan.x, fan.y, fan.z, 0.12),
+      );
+      this.occupancy.add(
+        protectedZone('frogfish-perch', perch.x, perch.y, perch.z, 0.15),
+      );
+    }
+    return { query: this.surfaces, index: this.occupancy };
+  }
+  /** Plan a section's coral fields together, attached to its visible rock (Pass 027C). */
+  private attachCoral<
+    T extends { mesh: THREE.Mesh; kind: FieldKind; seed: number },
+  >(
+    fields: readonly T[],
+    rocks: readonly THREE.Mesh[],
+  ): (T & { plans: readonly ColonyPlan[] })[] {
+    const { query, index } = this.attachment();
+    for (const mesh of rocks) {
+      mesh.updateWorldMatrix(true, false);
+      query.add({ mesh, kind: 'reef', id: mesh.name });
+    }
+    const inputs: CoralFieldInput[] = fields.map((f) => {
+      f.mesh.updateWorldMatrix(true, false);
+      const scale = new THREE.Vector3();
+      f.mesh.matrixWorld.decompose(
+        new THREE.Vector3(),
+        new THREE.Quaternion(),
+        scale,
+      );
+      return {
+        name: f.mesh.name,
+        kind: f.kind,
+        colonies: fieldColonies(f.mesh.geometry),
+        seed: f.seed,
+        worldScale: Math.max(scale.x, scale.z),
+      };
+    });
+    const plans = planCoralSection(inputs, {
+      query,
+      index,
+      report: this.placementReport,
+    });
+    for (const list of plans.values())
+      for (const plan of list)
+        if (plan.record) this.attachments.push(plan.record);
+    return fields.map((f) => ({ ...f, plans: plans.get(f.mesh.name)! }));
+  }
+  /**
+   * Pass 027C: every plant shown with the sections (the sections' own plant spots and the
+   * aquarium's plants and soft corals) checked against the shared occupancy: one whose stems or
+   * roots would grow through a coral colony or a protected habitat is moved to the nearest free
+   * spot on the visible surface around it (a bounded ring), or withheld if there is none. Dense
+   * plant patches stay dense (plants only yield to solid life and habitats).
+   */
+  private attachPlants(): void {
+    if (!this.sectionSolids.length) return;
+    const { query, index } = this.attachment(),
+      report = this.placementReport,
+      m = new THREE.Matrix4(),
+      p = new THREE.Vector3(),
+      q = new THREE.Quaternion(),
+      s = new THREE.Vector3(),
+      up = new THREE.Vector3(0, 1, 0),
+      zero = new THREE.Matrix4().makeScale(0, 0, 0),
+      seahorse = this.q.anchoredLife.hidden.seahorse.vegetation.position,
+      solid = (o: { occupancy: string }) => o.occupancy !== 'plant';
+    const withheld = new Set(
+      this.withheld.map((w) => `${w.mesh.uuid}/${w.index}`),
+    );
+    const consider = (
+      mesh: THREE.InstancedMesh,
+      profile: AttachmentProfile,
+      section: boolean,
+    ) => {
+      mesh.geometry.computeBoundingBox();
+      const unit = mesh.geometry.boundingBox!.getSize(new THREE.Vector3());
+      for (let i = 0; i < mesh.count; i++) {
+        if (withheld.has(`${mesh.uuid}/${i}`)) continue;
+        const reseat = section
+          ? undefined
+          : this.reseated.find((r) => r.mesh === mesh && r.index === i);
+        (reseat ? m.copy(reseat.moved) : mesh.getMatrixAt(i, m)).decompose(
+          p,
+          q,
+          s,
+        );
+        if (s.y === 0) continue;
+        // The seahorse's sea fan is the seahorse's grip: it stays exactly where it is.
+        if (
+          p.distanceTo(new THREE.Vector3(seahorse.x, seahorse.y, seahorse.z)) <
+          0.05
+        )
+          continue;
+        const height = unit.y * s.y,
+          size = { span: Math.max(unit.x * s.x, unit.z * s.z), height },
+          id = `${mesh.name}#${i}`;
+        report.evaluated++;
+        // Authored plants keep their stems and roots out of coral bodies and habitats (the plant
+        // policy), whatever their own family's swept growth.
+        const check = { ...profile, occupancy: 'plant' as const };
+        let occupant = occupantOf(id, check, p, up, size);
+        let placed = !index.conflict(occupant, solid);
+        if (!placed) {
+          // A bounded ring of nearby spots, on the visible surface beneath each.
+          const reach = Math.max(0.15, size.span);
+          for (let k = 0; k < 12 && !placed; k++) {
+            const a = (k * Math.PI) / 4 + (k >= 8 ? Math.PI / 8 : 0),
+              r = reach * (k >= 8 ? 1.6 : 1),
+              hit = query.below(
+                p.x + Math.cos(a) * r,
+                p.z + Math.sin(a) * r,
+                p.y + 1.5,
+                3,
+              );
+            report.retries++;
+            if (!hit || !profile.surfaces.includes(hit.kind)) continue;
+            if (Math.acos(Math.min(1, hit.normal.y)) > profile.maxSlope)
+              continue;
+            const root = hit.point
+              .clone()
+              .addScaledVector(up, -profile.embed * height);
+            occupant = occupantOf(id, check, root, up, size);
+            if (index.conflict(occupant, solid)) continue;
+            p.copy(root);
+            placed = true;
+            report.repositioned++;
+          }
+          const moved = placed ? m.clone().compose(p, q, s) : zero.clone();
+          if (section) {
+            mesh.setMatrixAt(i, moved);
+            mesh.instanceMatrix.needsUpdate = true;
+          } else if (reseat) reseat.moved = moved;
+          else
+            this.reseated.push({ mesh, index: i, original: m.clone(), moved });
+        }
+        if (placed) {
+          index.add(occupant);
+          report.accepted++;
+        } else {
+          report.skipped++;
+          report.reject('occupied');
+        }
+        report.note(profile.family, placed);
+      }
+    };
+    for (const mesh of this.instanced)
+      if (/^Reef (habitat|benchmark) /.test(mesh.name))
+        consider(mesh, ATTACHMENT_PROFILES.algae, true);
+    for (const { species, mesh } of this.q.plants.batches)
+      consider(
+        mesh,
+        species.category === 'coral'
+          ? ATTACHMENT_PROFILES[species.id === 'sea-fan' ? 'fan' : 'soft']
+          : /grass/.test(species.id)
+            ? ATTACHMENT_PROFILES.seagrass
+            : ATTACHMENT_PROFILES.algae,
+        false,
+      );
   }
   /**
    * Add a composed section's meshes (each at full detail near the swimmer and its lower levels
@@ -1059,6 +1290,26 @@ export class AuthoredReef {
           this.withheld.push({ mesh, index: i, matrix: m.clone() });
       }
     }
+    // Pass 027C: plants yield to coral colonies and protected habitats.
+    this.attachPlants();
+    // The surface grids are only needed while building (the records and index stay).
+    this.surfaces?.dispose();
+    if (
+      typeof location !== 'undefined' &&
+      attachmentDebugRequested(location.search)
+    ) {
+      const zones = [
+        'anemone-host',
+        'moray-den',
+        'seahorse-fan',
+        'frogfish-perch',
+      ]
+        .map((id) => this.occupancy.get(id))
+        .filter((z) => !!z);
+      this.overlay = attachmentOverlay(this.attachments, zones);
+      this.root.add(this.overlay);
+      console.info('Cozy Diver attachment report', this.placementReport);
+    }
   }
   /**
    * V0.8 Pass 083: accepted plants and soft corals that grew on a replaced rock or colony are moved
@@ -1150,6 +1401,13 @@ export class AuthoredReef {
   private cleanup(): void {
     this.undrape();
     this.drifted = undefined;
+    // Pass 027C: attachment caches, records and the debug overlay.
+    this.overlay?.dispose();
+    this.overlay = undefined;
+    this.surfaces?.dispose();
+    this.surfaces = undefined;
+    this.occupancy.clear();
+    this.attachments.length = 0;
     this.root.removeFromParent();
     this.root.clear();
     this.instanced.forEach((m) => m.dispose());
