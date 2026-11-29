@@ -171,3 +171,31 @@ describe('Pass 025b object language', () => {
     expect(chamferIfBox(turned)).toBe(turned);
   });
 });
+
+describe('Pass 026 chest garden', () => {
+  it('frames the chest from behind and the sides, never across its front approach', async () => {
+    const { Aquarium } = await import('../src/environment/Aquarium');
+    const { CHEST_GARDEN } = await import('../src/environment/ChestGarden');
+    const aquarium = new Aquarium();
+    try {
+      const garden = aquarium.root.getObjectByName('Chest garden');
+      if (!garden) throw Error('no garden');
+      // Instanced, like every tank plant (the plant shader reads each instance's origin).
+      let tufts = 0;
+      garden.traverse((o) => {
+        if (o instanceof THREE.InstancedMesh) {
+          expect(o.geometry.getAttribute('plantMotion')).toBeDefined();
+          tufts += o.count;
+        }
+      });
+      expect(tufts).toBe(CHEST_GARDEN.length);
+      // Nothing in front of the chest: every tuft is behind it or well out to a side.
+      for (const t of CHEST_GARDEN)
+        expect(t.at[1] < 0 || Math.abs(t.at[0]) > 1.3).toBe(true);
+      // Plants only: the garden is not a collider (it is drawn, never solid).
+      expect(garden.userData.collider).toBeUndefined();
+    } finally {
+      aquarium.dispose();
+    }
+  }, 60_000);
+});
