@@ -178,8 +178,9 @@ describe('Pass B6b Blender moray', () => {
     for (let i = 0; i < t.count; i++)
       expect(t.getX(i)).toBeCloseTo(g.getAttribute('position').getZ(i), 5);
     // A giant moray: olive all over (a paler throat and belly), no pattern.
+    // Creature remake: charcoal and slate bands, a pale throat, each in three facet steps.
     expect(colours(g)).toBeGreaterThanOrEqual(2);
-    expect(colours(g)).toBeLessThanOrEqual(3);
+    expect(colours(g)).toBeLessThanOrEqual(9);
     g.dispose();
   });
 

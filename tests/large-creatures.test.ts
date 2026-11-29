@@ -1,4 +1,7 @@
-import { BLENDER_LARGE_CREATURES } from '../src/creatures/lowPoly/blenderAuthored';
+import {
+  BLENDER_AUTHORED_ASSETS,
+  BLENDER_LARGE_CREATURES,
+} from '../src/creatures/lowPoly/blenderAuthored';
 import { describe, expect, it } from 'vitest';
 import { ASSET_REGISTRY, type AssetId } from '../src/assets/AssetRegistry';
 import { ReefAsset } from '../validation/ReefAsset';
@@ -35,9 +38,11 @@ const CREATURES = [
 
 /** The creatures re-authored in Blender in the official faceted low-poly style. */
 const LOW_POLY = new Set<string>(
-  [...BLENDER_LARGE_CREATURES].map((id) =>
-    ASSET_REGISTRY[id].path.split('/').pop()!.replace('.glb', ''),
-  ),
+  [
+    ...BLENDER_LARGE_CREATURES,
+    // Creature remake: the gull is Blender-authored too.
+    ...(BLENDER_AUTHORED_ASSETS as ReadonlySet<AssetId>),
+  ].map((id) => ASSET_REGISTRY[id].path.split('/').pop()!.replace('.glb', '')),
 );
 
 const MAMMALS: readonly AssetId[] = [

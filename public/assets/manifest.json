@@ -1409,42 +1409,17 @@
   {
     "id": "western-gull",
     "file": "assets/models/creatures/western-gull.glb",
-    "sha256": "4a2fcf1cf35163c2d24bf4f947f67924852461c0ae5a36950f46aa886d9e96aa",
+    "sha256": "bf39fe8777ce082b8ec2c562cc26fcf092f0d6c0c39808557f1c47b9e8815764",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 585880,
+    "bytes": 10912,
     "visualPrimitives": 2,
-    "visualTriangles": 5394,
+    "visualTriangles": 432,
     "collisionTriangles": 0,
     "materials": 1,
-    "images": [
-      {
-        "name": "p068-western-gull-skin-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 324887
-      },
-      {
-        "name": "p068-western-gull-skin-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 37503
-      },
-      {
-        "name": "p068-western-gull-skin-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 73156
-      }
-    ],
-    "geometryAccessorBytes": 69480,
+    "images": [],
+    "geometryAccessorBytes": 0,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
@@ -1807,13 +1782,13 @@
   {
     "id": "polar-bear",
     "file": "assets/models/creatures/polar-bear.glb",
-    "sha256": "459cdfecd0b6eaf271212f5f2e2f7675ea20475be1030616d8d7b6ca7ed5f5a3",
+    "sha256": "00ca60d165a50cf6a926d41ef39513bc5f11aec647e29549743018beb44eaa30",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 20012,
+    "bytes": 23680,
     "visualPrimitives": 2,
-    "visualTriangles": 748,
+    "visualTriangles": 964,
     "collisionTriangles": 0,
     "materials": 1,
     "images": [],
@@ -2020,13 +1995,13 @@
   {
     "id": "reef-minis",
     "file": "assets/models/creatures/reef-minis.glb",
-    "sha256": "2862ef56b77e2a3319486a40b4148fe4f21d1f95553fae88242a17138b9e62b4",
+    "sha256": "8eef72651fe15ff01bc62d42784cfce390c2dd5ac9147a6cb6a608d9bf86abe0",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 139208,
+    "bytes": 154332,
     "visualPrimitives": 4,
-    "visualTriangles": 2118,
+    "visualTriangles": 2242,
     "collisionTriangles": 0,
     "materials": 4,
     "images": [],
@@ -2074,15 +2049,15 @@
   {
     "id": "cave-minis",
     "file": "assets/models/creatures/cave-minis.glb",
-    "sha256": "563ef75761b29a639b920c494e5400955f211835ec73d9f60b5579d677e9aad6",
+    "sha256": "90d02a990f47dfcca29ef36b41a2ccf6ee72a983b5918ad56ab06a163db95f3a",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 721620,
+    "bytes": 917468,
     "visualPrimitives": 4,
-    "visualTriangles": 23080,
+    "visualTriangles": 16558,
     "collisionTriangles": 0,
-    "materials": 4,
+    "materials": 5,
     "images": [
       {
         "name": "PsychedelicFrogfish-normal",
@@ -2109,7 +2084,7 @@
         "encodedBytes": 15205
       }
     ],
-    "geometryAccessorBytes": 253320,
+    "geometryAccessorBytes": 506700,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
@@ -2117,17 +2092,17 @@
   {
     "id": "ice-minis",
     "file": "assets/models/creatures/ice-minis.glb",
-    "sha256": "7353537916af1c333d447bb1f9997a5ca298ac41c5d6abf009d3062fb9df6c7b",
+    "sha256": "e37883b9f1fea76a94a9a349d35077b2cfb307fcea76213fe04b4dee71a23459",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 273404,
+    "bytes": 354640,
     "visualPrimitives": 3,
-    "visualTriangles": 19968,
+    "visualTriangles": 16938,
     "collisionTriangles": 0,
-    "materials": 3,
+    "materials": 4,
     "images": [],
-    "geometryAccessorBytes": 0,
+    "geometryAccessorBytes": 108032,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"

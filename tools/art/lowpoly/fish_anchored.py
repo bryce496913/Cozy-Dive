@@ -190,24 +190,40 @@ def horse_fin():
     return b, horse_colour
 
 
+# The frogfish (creature remake): a round white body with broad orange saddles, a spiky dorsal
+# crest, paddle-like feet and a fanned tail, after the owner's reference. Its parts keep the pivots
+# and frames the controller poses; the reef and cave frogfish are built from these same parts
+# (tools/art/lowpoly/frogfish_variants.py).
+FROG_WHITE, FROG_SHADE, FROG_ORANGE, FROG_DEEP = '#efebe4', '#d3cec4', '#c8772f', '#a85d22'
+
+
+def frog_saddle(c) -> bool:
+    """The broad orange saddles: one over the back of the head, one across the rear body, and a
+    band down the flank between them (low frequency, so they read as a few big patches)."""
+    head = math.exp(-(((c[2] - 0.12) / 0.09) ** 2)) * (c[1] > 0.38)
+    rear = math.exp(-(((c[2] + 0.2) / 0.08) ** 2)) * (c[1] > 0.3)
+    flank = math.exp(-(((c[2] + 0.02 - 0.6 * (c[1] - 0.3)) / 0.06) ** 2)) * (abs(c[0]) > 0.16)
+    return max(head, rear, flank) > 0.45
+
+
 def frog_colour(part, c, n):
     if part == 'eye':
-        return '#1b1d16'
+        return '#121212'
     if part == 'eye_ring':
-        return '#d9b36a'
+        return '#f6f3ee'
     if part == 'mouth':
-        return '#5a3a2e'  # the closed lip line
-    if part == 'wart':
-        return '#cdb98a'
-    if part == 'lure':
-        return '#e0a66a'
+        return FROG_DEEP
+    if part in ('lure', 'spike_o'):
+        return FROG_ORANGE
+    if part == 'spike':
+        return FROG_WHITE
+    if part == 'tail':
+        return FROG_ORANGE if c[2] < -0.48 else FROG_WHITE
     if part == 'web':
-        return '#8a7b55'
-    if c[1] < 0.2:
-        return '#737c59'
-    # Mottled, warty skin: blotches of ochre and olive over the sand-coloured body.
-    blotch = (c[0] * 23.0 + c[2] * 17.0 + c[1] * 11.0) % 1.0
-    return '#c9a46a' if blotch < 0.22 else '#8d8a5f' if blotch > 0.8 else '#b3a67d'
+        return FROG_WHITE if n[1] >= 0 else FROG_SHADE
+    if c[1] < 0.18:
+        return FROG_SHADE
+    return FROG_ORANGE if frog_saddle(c) else FROG_WHITE
 
 
 def frog_body():
@@ -219,7 +235,14 @@ def frog_body():
     # The closed lip line across the front.
     lp.loft(b, [S(0.33, 0.012, 0.012, 0.19, 0.25), S(0.4, 0.01, 0.01, 0.12, 0.26)], 6, 'mouth', nose=(0.415, 0.26))
     lp.fin(b, [(-0.28, 0.43, 0.0), (-0.16, 0.6, 0.0), (0.05, 0.55, 0.0), (0.19, 0.43, 0.0)], 0.03, 'body', root=1)
+    # A fanned tail: a broad paddle with an orange tip.
+    lp.fin(b, [(-0.36, 0.3, 0.0), (-0.47, 0.42, 0.0), (-0.55, 0.39, 0.0), (-0.58, 0.25, 0.0), (-0.54, 0.14, 0.0),
+               (-0.45, 0.14, 0.0), (-0.36, 0.2, 0.0)], 0.035, 'tail', root=1)
     transform(b, start, lambda p: (-p[2], p[1], p[0]))
+    # The spiky crest: a tall orange horn over the brow and two white spines behind it.
+    lp.cone(b, (0.0, 0.53, 0.12), (0.0, 0.7, 0.08), 0.05, 5, 'spike_o')
+    for x in (0.09, -0.09):
+        lp.cone(b, (x, 0.52, 0.02), (x * 1.7, 0.67, -0.03), 0.045, 5, 'spike')
     for side in (1, -1):
         eye(b, (side * 0.245, 0.415, 0.25), 0.034, side)
     return b, frog_colour
@@ -228,8 +251,8 @@ def frog_body():
 def frog_foot():
     b = lp.Builder()
     lp.tube(b, [(0.19, 0.25, 0.035), (0.27, 0.1, 0.15), (0.37, 0.028, 0.27)], [0.05, 0.04, 0.025], 6, 'body')
-    lp.fin(b, [(0.3, 0.023, 0.19), (0.4, 0.023, 0.21), (0.43, 0.023, 0.25), (0.42, 0.023, 0.34), (0.32, 0.023, 0.33)],
-           0.02, 'web', root=1)
+    lp.fin(b, [(0.29, 0.023, 0.18), (0.41, 0.023, 0.19), (0.46, 0.023, 0.25), (0.45, 0.023, 0.36), (0.31, 0.023, 0.35)],
+           0.03, 'web', root=1)
     return b, frog_colour
 
 
@@ -239,14 +262,14 @@ def frog_jaw():
     lp.loft(b, [S(0.15, 0.04, 0.04, 0.1, 0.23), S(0.32, 0.065, 0.065, 0.17, 0.225), S(0.41, 0.02, 0.02, 0.16, 0.25)], 10,
             'body', nose=(0.43, 0.245))
     transform(b, start, lambda p: (-p[2], p[1] - 0.31, p[0] - 0.16))
-    return b, lambda part, c, n: frog_colour(part, c + [0, 0.31, 0], n)
+    return b, lambda part, c, n: frog_colour(part, c + [0, 0.31, 0.16], n)
 
 
 def frog_lure():
     b = lp.Builder()
     lp.tube(b, [(0, 0, 0), (0, 0.12, 0.05), (0, 0.17, 0.11), (0, 0.15, 0.19)], [0.01, 0.009, 0.008, 0.008], 5, 'body')
     lp.gem(b, (0, 0.11, 0.22), (0.026, 0.024, 0.026), 'lure', 6, 3)
-    return b, lambda part, c, n: '#8a7b55' if part == 'body' else frog_colour(part, c, n)
+    return b, lambda part, c, n: FROG_ORANGE if part == 'body' else frog_colour(part, c, n)
 
 
 # ====================================================================== lionfish (cave, game space)
@@ -353,26 +376,39 @@ def moray_profile(u):
 
 
 def moray_skin(part, c, n, along):
-    """Giant-moray skin: one olive colour, the facets giving the form."""
-    if part in ('eye',):
-        return '#111613'
+    """Moray skin (creature remake, after the owner's reference): charcoal and slate grey in broad
+    bands around the body, a pale grey throat, each facet a touch lighter or darker so the planes
+    read, a golden eye and white teeth."""
+    if part == 'eye':
+        return '#0d0d0f'
     if part == 'iris':
-        return '#d8c47a'
+        return '#e0a91c'
     if part == 'tooth':
-        return '#e9e4d2'
+        return '#f2efe8'
     if part in ('lining', 'gill'):
-        return '#4a3934'
+        return '#1c1c20'
     if part == 'nostril':
-        return '#4f522a'
-    # A giant moray: olive all over, a touch paler on the throat and belly.
-    return '#5f6332' if c[1] > -0.02 else '#767a42'
+        return '#2a2b30'
+    if part == 'fin':
+        return '#26272c'
+    # Broad dark bands, irregular in width, around a slate body.
+    band = math.sin(along * 23.0 + 0.6 * math.sin(along * 7.0)) > 0.25
+    # Facet variation: a stable lighter or darker step per face, from its orientation.
+    step = (int((n[0] * 3.1 + n[1] * 5.3 + n[2] * 7.7) * 4) % 3) - 1
+    if c[1] < -0.03:
+        tones = ['#8e9096', '#9a9ca2', '#a7a9ae']  # the pale throat and belly
+    elif band:
+        tones = ['#1f2024', '#26272c', '#2e2f35']
+    else:
+        tones = ['#4d5057', '#585b62', '#64676e']
+    return tones[step + 1]
 
 
 def moray_tube():
     b = lp.Builder()
     us = [i / 18 for i in range(19)]
     # Built along +X (x = position along the body), turned so x becomes z below.
-    lp.loft(b, [S(u, moray_radius(u) * 0.85, moray_radius(u) * 0.85, moray_radius(u)) for u in reversed(us)], 8, 'skin')
+    lp.loft(b, [S(u, moray_radius(u) * 0.85, moray_radius(u) * 0.85, moray_radius(u)) for u in reversed(us)], 10, 'skin')
     b.verts = [np.array([-p[2], p[1], p[0]]) for p in b.verts]
     return b, lambda part, c, n: moray_skin(part, c, n, c[2])
 
@@ -383,7 +419,7 @@ def moray_dorsal():
     edge = [(0.0, moray_radius(u) * 0.82 + 0.085 * math.sin(math.pi * u), u) for u in us]
     root = [(0.0, moray_radius(u) * 0.8, u) for u in reversed(us)]
     lp.fin(b, edge + root, 0.012, 'fin', root=1)
-    return b, lambda part, c, n: '#565a2d'
+    return b, lambda part, c, n: moray_skin('fin', c, n, 0.0)
 
 
 def moray_head():

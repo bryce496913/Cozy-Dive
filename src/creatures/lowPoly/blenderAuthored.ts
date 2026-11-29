@@ -38,3 +38,11 @@ export const BLENDER_LARGE_CREATURES: ReadonlySet<LargeCreatureId> =
     'leopardSeal',
     'killerWhale',
   ]);
+
+/**
+ * Other GLB assets now authored in Blender in the faceted low-poly style (creature remake): their
+ * palette is their vertex colours, with no image maps, like the large creatures above.
+ */
+export const BLENDER_AUTHORED_ASSETS: ReadonlySet<string> = new Set([
+  'westernGull',
+]);
