@@ -44,6 +44,7 @@ import {
 import { fittedPlant, plantKindForNode } from './shared/VegetationLibrary';
 import {
   fieldColonies,
+  patchVariant,
   libraryField,
   type FieldKind,
 } from './shared/CoralColonies';
@@ -260,9 +261,18 @@ export class AuthoredReef {
     seed: number,
     levels: number,
   ): { levels: THREE.Mesh[]; material: THREE.Material } {
-    const colonies = fieldColonies(field.geometry),
-      near = this.own(libraryField(colonies, kind, seed, 1)),
-      far = this.own(libraryField(colonies, kind, seed, 0)),
+    // Pass 026b: the reef models are placed scaled; cap colonies in real metres.
+    field.updateWorldMatrix(true, false);
+    const scale = new THREE.Vector3();
+    field.matrixWorld.decompose(
+      new THREE.Vector3(),
+      new THREE.Quaternion(),
+      scale,
+    );
+    const worldScale = Math.max(scale.x, scale.z),
+      colonies = fieldColonies(field.geometry),
+      near = this.own(libraryField(colonies, kind, seed, 1, worldScale)),
+      far = this.own(libraryField(colonies, kind, seed, 0, worldScale)),
       named = (g: THREE.BufferGeometry) => {
         const mesh = new THREE.Mesh(g);
         mesh.name = `${field.name} library coral`;
@@ -469,9 +479,26 @@ export class AuthoredReef {
               : 'massive'
             : formation.kind,
         material = coralSurface,
-        near = this.own(coralGeometry({ family, seed: 2200 + variant * 71 })),
+        // Pass 026b: colonies in one area share a palette (a natural patch).
+        palette = patchVariant(
+          formation.position.x,
+          formation.position.z,
+          REEF_LAYOUT.seed,
+        ),
+        near = this.own(
+          coralGeometry({
+            family,
+            seed: 2200 + variant * 71,
+            variant: palette,
+          }),
+        ),
         far = this.own(
-          coralGeometry({ family, seed: 2200 + variant * 71, detail: 0 }),
+          coralGeometry({
+            family,
+            seed: 2200 + variant * 71,
+            detail: 0,
+            variant: palette,
+          }),
         ),
         lod = new THREE.LOD();
       lod.name = `${name} Pass 022 levels`;

@@ -16,6 +16,11 @@ export interface CoralBuild {
   readonly family: CoralFamily;
   readonly seed: number;
   readonly detail?: 0 | 1;
+  /**
+   * Pass 026b: pick the colour variant directly (so neighbouring colonies can share a palette, as
+   * one species patch); otherwise the seed picks it.
+   */
+  readonly variant?: number;
 }
 
 /** A well-mixed 32-bit hash of the seed (deterministic, platform-independent). */
@@ -179,8 +184,13 @@ export function coralGeometry({
   family,
   seed,
   detail = 1,
+  variant: chosen,
 }: CoralBuild): THREE.BufferGeometry {
-  const variant = Math.floor(hash(seed, 1) * CORAL_VARIANTS),
+  const variant =
+      chosen === undefined
+        ? Math.floor(hash(seed, 1) * CORAL_VARIANTS)
+        : ((Math.floor(chosen) % CORAL_VARIANTS) + CORAL_VARIANTS) %
+          CORAL_VARIANTS,
     mesh = CORAL_MESHES[`${family}_${variant}_${detail}`];
   if (!mesh) throw Error(`Missing coral ${family} ${variant} ${detail}`);
   const geometry = compactGeometry(mesh);

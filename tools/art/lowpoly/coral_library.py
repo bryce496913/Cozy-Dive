@@ -50,9 +50,9 @@ PALETTES = {
     ],
     'brain': [
         ('#4f7a4a', '#7fae66', '#f0a35a', '#4f7a4a'),  # green with orange ridges
-        ('#7a4a8a', '#a878c0', '#5fd0c0', '#7a4a8a'),  # purple with teal ridges
+        ('#6a5a3a', '#a8946a', '#ead8a0', '#6a5a3a'),  # tan with cream ridges
         ('#a85a3a', '#e08a5a', '#ffd89a', '#a85a3a'),  # rust with cream ridges
-        ('#3a6a8a', '#5a9ac0', '#c8f0f8', '#3a6a8a'),  # blue with ice ridges
+        ('#4a6a4a', '#7a9a6e', '#d8e8a0', '#4a6a4a'),  # sage with lime ridges
     ],
     'plate': [
         ('#b0603a', '#e8946a', '#ffd8bc', '#b0603a'),  # apricot table
@@ -215,7 +215,8 @@ def branching(variant, detail, pal):
     """Staghorn spikes: tapering branches that fork once, ending in contrasting pointed tips."""
     rnd, m = rng('branching', variant), Mesh()
     sides = 5 if detail else 4
-    foot(m, 0.34, 0.1, 9 if detail else 6, pal, rnd)
+    # Pass 026b: a small rounded foot that seats into the rock (a wide one read as a flat pad).
+    foot(m, 0.2, 0.12, 9 if detail else 6, pal, rnd)
     primaries = (7 if detail else 5) + variant % 2
     for i in range(primaries):
         a = i / primaries * math.tau + rnd.uniform(-0.3, 0.3)
@@ -355,7 +356,7 @@ def soft(variant, detail, pal):
     """Tube sponge: long tubes radiating up and out from a central foot, with open mouths."""
     rnd, m = rng('soft', variant), Mesh()
     sides = 8 if detail else 6
-    foot(m, 0.24, 0.1, 9 if detail else 6, pal, rnd)
+    foot(m, 0.16, 0.12, 9 if detail else 6, pal, rnd)
     count = 9 if detail else 6
     for i in range(count):
         a = i / count * math.tau + rnd.uniform(-0.3, 0.3)
