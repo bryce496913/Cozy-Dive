@@ -29,6 +29,9 @@ export interface FishEntity {
   phase: number;
   previousPhase: number;
   bank: number;
+  /** Pass 027: smoothed acceleration (-1 braking/gliding .. 1 accelerating), and last speed. */
+  thrust: number;
+  lastSpeed: number;
   previousBank: number;
   targetTime: number;
   randomState: number;

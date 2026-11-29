@@ -204,6 +204,8 @@ export function spawnFish(
         phase,
         previousPhase: phase,
         bank: 0,
+        thrust: 0,
+        lastSpeed: 0,
         previousBank: 0,
         targetTime,
         randomState: individualSeed,

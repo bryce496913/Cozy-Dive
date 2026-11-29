@@ -223,7 +223,12 @@ export class AuthoredSchool {
             Math.max(0, -effort);
         }
       for (const part of parts)
-        fishFinStroke(part, (source.leftPectoral.rotation.y - 0.45) / 0.14);
+        fishFinStroke(
+          part,
+          typeof source.root.userData.finEffort === 'number'
+            ? source.root.userData.finEffort
+            : (source.leftPectoral.rotation.y - 0.45) / 0.14,
+        );
       if (near) {
         const left = rig.getObjectByName('Pectoral_Left'),
           right = rig.getObjectByName('Pectoral_Right');

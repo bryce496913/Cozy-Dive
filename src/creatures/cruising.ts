@@ -170,6 +170,11 @@ export class Cruiser {
   bank = 0;
   /** Current stroke, -1..1: the runtime blends Stroke_Left (+) and Stroke_Right (-). */
   effort = 0;
+  /**
+   * Pass 027: actual speed over cruise speed, smoothed (1 cruising; above 1 when it hurries to give
+   * way, below while easing). The stroke's rate and strength follow it.
+   */
+  pace = 1;
   /** How far it has moved off its route to give the swimmer room (m). */
   get aside(): number {
     return Math.hypot(this.offset.x, this.offset.y, this.offset.z);
@@ -338,9 +343,17 @@ export class Cruiser {
       this.bank +=
         (bankTarget - this.bank) * approach(CRUISING.bankResponse, dt);
     }
+    // Pass 027: the stroke follows the actual speed (route plus any giving-way offset).
+    if (dt > 1e-6) {
+      const moving = Math.hypot(vx, vy, vz) / dt,
+        ratio = Math.min(1.6, Math.max(0.4, moving / Math.max(1e-6, s.speed)));
+      this.pace += (ratio - this.pace) * approach(CRUISING.turnResponse, dt);
+    }
     // Stroke, resting between bouts when it glides.
     this.time += dt;
-    this.phase = (this.phase + Math.PI * 2 * s.strokeHz * dt) % (Math.PI * 2);
+    this.phase =
+      (this.phase + Math.PI * 2 * s.strokeHz * (0.55 + 0.45 * this.pace) * dt) %
+      (Math.PI * 2);
     let envelope = 1;
     if (s.glide) {
       const c = (this.time / s.glide.period + this.placement.phase / 7) % 1,
@@ -350,6 +363,7 @@ export class Cruiser {
     }
     this.effort =
       s.stroke *
+      Math.min(1.25, 0.75 + 0.25 * this.pace) *
       envelope *
       Math.sin(this.phase) *
       (reducedMotion ? CRUISING.reducedStroke : 1);
