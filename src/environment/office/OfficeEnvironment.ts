@@ -1,3 +1,4 @@
+import { chamferIfBox } from '../shared/ObjectGeometry';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {
@@ -94,9 +95,12 @@ class Batcher {
     matrix: THREE.Matrix4,
     color: Color,
   ): void {
+    // Pass 025b: rectangular parts become chamfered boxes (same dimensions).
+    const shaped = chamferIfBox(source);
     const g = (
-      source.index ? source.toNonIndexed() : source.clone()
+      shaped.index ? shaped.toNonIndexed() : shaped.clone()
     ).applyMatrix4(matrix);
+    if (shaped !== source) shaped.dispose();
     if (source.index) source.dispose();
     g.deleteAttribute('uv1');
     boxUV(g, key === 'wall' ? 1 : 1.4);
@@ -1292,18 +1296,17 @@ export class OfficeEnvironment {
     wood: THREE.Texture,
     grasscloth: THREE.Texture,
   ): THREE.Material {
+    void wood;
+    void grasscloth;
     const vertexColors = true;
     const m =
       key === 'glow'
         ? new THREE.MeshBasicMaterial({ vertexColors })
         : new THREE.MeshStandardMaterial({
             vertexColors,
-            map:
-              key === 'wood' || key === 'darkWood'
-                ? wood
-                : key === 'wall'
-                  ? grasscloth
-                  : null,
+            // Pass 025b: simple colour regions, no photographic wood grain or grasscloth.
+            map: null,
+            flatShading: true,
             roughness:
               key === 'metal'
                 ? 0.3

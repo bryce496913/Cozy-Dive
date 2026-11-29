@@ -147,3 +147,27 @@ describe('Pass 024c shared rock language', () => {
     }
   });
 });
+
+describe('Pass 025b object language', () => {
+  it('chamfers a box without changing its size or centre', async () => {
+    const { chamferedBox, chamferIfBox } =
+      await import('../src/environment/shared/ObjectGeometry');
+    const g = chamferedBox(0.8, 0.4, 0.3);
+    g.computeBoundingBox();
+    const s = new THREE.Vector3();
+    g.boundingBox!.getSize(s);
+    expect(s.x).toBeCloseTo(0.8, 6);
+    expect(s.y).toBeCloseTo(0.4, 6);
+    expect(s.z).toBeCloseTo(0.3, 6);
+    // 6 faces, 12 edge chamfers and 8 corner facets.
+    expect(g.getAttribute('position').count / 3).toBeGreaterThanOrEqual(44);
+    const moved = new THREE.BoxGeometry(1, 2, 3).translate(0.5, 1, -2),
+      c = chamferIfBox(moved);
+    c.computeBoundingBox();
+    expect(c.boundingBox!.min.toArray()).toEqual(
+      [0, 0, -3.5].map((v) => expect.closeTo(v, 6)),
+    );
+    const turned = new THREE.BoxGeometry(1, 2, 3).rotateY(0.4);
+    expect(chamferIfBox(turned)).toBe(turned);
+  });
+});

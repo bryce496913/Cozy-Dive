@@ -221,6 +221,8 @@ export class TankDecoration {
       color: 0xc4b9a6,
       vertexColors: true,
       roughness: 0.95,
+      // Pass 025b: faceted like the rest of the stone.
+      flatShading: true,
     });
     this.ownedMaterials.add(m);
     return m;
