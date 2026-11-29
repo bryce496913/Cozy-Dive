@@ -1780,6 +1780,24 @@
     "usage": "Default aquarium hero asset"
   },
   {
+    "id": "bottlenose-dolphin",
+    "file": "assets/models/creatures/bottlenose-dolphin.glb",
+    "sha256": "54d346d8f65ddb51fcfb326699b6397e3c8d5807f45e4403aa6a8ff1711ffaad",
+    "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
+    "license": "CC0-1.0",
+    "attribution": "Not required; authoring source retained",
+    "bytes": 16192,
+    "visualPrimitives": 2,
+    "visualTriangles": 560,
+    "collisionTriangles": 0,
+    "materials": 1,
+    "images": [],
+    "geometryAccessorBytes": 0,
+    "animations": [],
+    "units": "aquarium world units; library gallery root offsets are normalized at runtime",
+    "usage": "Default aquarium hero asset"
+  },
+  {
     "id": "polar-bear",
     "file": "assets/models/creatures/polar-bear.glb",
     "sha256": "00ca60d165a50cf6a926d41ef39513bc5f11aec647e29549743018beb44eaa30",

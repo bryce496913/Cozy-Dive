@@ -900,6 +900,49 @@ def killer_whale():
     return b, colour, stroke
 
 
+def bottlenose_dolphin():
+    b = lp.Builder()
+    # Beak, the rounded melon above it, a deep chest and a long taper to the tail stock.
+    body = [S(0.5, 0.012, 0.012, 0.014, -0.02), S(0.45, 0.02, 0.018, 0.022, -0.02),
+            S(0.41, 0.045, 0.03, 0.04, 0.0), S(0.34, 0.075, 0.06, 0.065, 0.0),
+            S(0.22, 0.095, 0.085, 0.085, 0.0), S(0.06, 0.1, 0.09, 0.085, 0.0),
+            S(-0.1, 0.08, 0.07, 0.065, 0.0), S(-0.24, 0.05, 0.045, 0.038, 0.0),
+            S(-0.35, 0.03, 0.026, 0.02, 0.0), S(-0.41, 0.018, 0.015, 0.012, 0.0)]
+    lp.loft(b, body, 8, 'body', nose=(0.52, -0.02), tail=(-0.44, 0.0))
+    # The swept, falcate dorsal fin.
+    lp.fin(b, [(0.06, 0.09, 0.0), (0.0, 0.15, 0.0), (-0.07, 0.21, 0.0), (-0.1, 0.205, 0.0),
+               (-0.08, 0.14, 0.0), (-0.1, 0.075, 0.0)], 0.016, 'dorsal', root=1)
+    for side in (1, -1):
+        pec = [(0.22, -0.06, 0.07), (0.16, -0.1, 0.13), (0.09, -0.13, 0.17), (0.07, -0.12, 0.15),
+               (0.12, -0.08, 0.1), (0.17, -0.06, 0.07)]
+        lp.fin(b, pec if side > 0 else lp.mirror_z(pec), 0.014, 'flipper', root=1)
+        fluke = [(-0.4, 0.0, 0.01), (-0.45, 0.0, 0.07), (-0.52, 0.0, 0.15), (-0.55, 0.0, 0.14),
+                 (-0.51, 0.0, 0.06), (-0.49, 0.0, 0.005)]
+        lp.fin(b, fluke if side > 0 else lp.mirror_z(fluke), 0.014, 'fluke', root=1)
+    cap, flank, belly, eye = '#b9c3cb', '#dfe4e8', '#f4f3ef', '#1a1d21'
+
+    def colour(part, c, n):
+        if part in ('dorsal', 'fluke'):
+            return cap
+        if part == 'flipper':
+            return flank
+        if 0.33 < c[0] < 0.37 and -0.01 < c[1] < 0.03 and abs(c[2]) > 0.045:
+            return eye
+        if c[1] < -0.04 or n[1] < -0.55:
+            return belly
+        if c[1] > 0.05 or n[1] > 0.6:
+            return cap
+        return flank
+
+    def stroke(p, sign):
+        rear = clamp01((-p[:, 0] + 0.05) / 0.6)
+        out = p.copy()
+        out[:, 1] += sign * 0.12 * rear * rear
+        return out
+
+    return b, colour, stroke
+
+
 SPECIES = [
     # file, root node, target largest dimension (m), builder
     ('humpback-whale', 'Humpback_Root', 3.05, humpback),
@@ -929,6 +972,8 @@ SPECIES = [
     ('sea-lion', 'SeaLion_Root', 2.25, sea_lion),
     ('leopard-seal', 'LeopardSeal_Root', 3.1, leopard_seal),
     ('killer-whale', 'Orca_Root', 3.05, killer_whale),
+    # Wreck dolphin pod
+    ('bottlenose-dolphin', 'Dolphin_Root', 2.5, bottlenose_dolphin),
 ]
 
 
