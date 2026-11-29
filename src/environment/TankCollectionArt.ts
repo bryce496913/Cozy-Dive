@@ -226,8 +226,19 @@ export async function acquireCollectionArt(
       far,
       dispose,
       update(opacity, effort, time) {
-        for (let i = 0; i < materials.length; i++)
-          materials[i].opacity = opacity * alpha[i];
+        for (let i = 0; i < materials.length; i++) {
+          const m = materials[i],
+            a = opacity * alpha[i],
+            // Fully faded in, an opaque body draws opaque: blended without depth writes, its
+            // back faces showed through (the field guide's see-through sharks and seahorse).
+            blend = a < 1;
+          m.opacity = a;
+          if (m.transparent !== blend) {
+            m.transparent = blend;
+            m.depthWrite = !blend;
+            m.needsUpdate = true;
+          }
+        }
         if (jaw) jaw.rotation.x = jawRest + 0.08 * (1 + Math.sin(time * 1.2));
         for (const s of strokes)
           if (s.left !== undefined && s.right !== undefined)
