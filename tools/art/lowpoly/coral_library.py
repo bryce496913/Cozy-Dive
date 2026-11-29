@@ -1,4 +1,4 @@
-"""Pass 022 (Blender rebuild): the faceted low-poly coral library.
+"""Pass 022 (Blender rebuild), stylised in Pass 022b: the faceted low-poly coral library.
 
     python3 tools/art/lowpoly/coral_library.py
 
@@ -37,13 +37,45 @@ VARIANTS = 4
 HEIGHT = {'branching': 1.08, 'massive': 0.83, 'brain': 0.83, 'plate': 0.8, 'fan': 0.94, 'soft': 0.93}
 MAX_HALF_WIDTH = 0.85
 
-PALETTE = {
-    'branching': {'base': '#8f5a4a', 'branch': '#d9826d', 'tip': '#f1d3b8'},
-    'massive': {'low': '#a98a62', 'high': '#c9ab7f', 'top': '#d8c094'},
-    'brain': {'ridge': '#d9b77c', 'groove': '#8e7448', 'base': '#7f6a47'},
-    'plate': {'top': '#a07a98', 'rim': '#dcc2d2', 'under': '#7a5d72', 'foot': '#8a7466'},
-    'fan': {'trunk': '#7c3550', 'branch': '#b04f6c', 'twig': '#cf7590'},
-    'soft': {'stalk': '#c9b98e', 'finger': '#b8a774', 'tip': '#ddd09c'},
+# Pass 022b (stylised): each variant has its own clean three-tone palette, so a reef reads as
+# deliberate colour blocks with varied hues instead of one muted family colour everywhere.
+PALETTES = {
+    'branching': [
+        {'base': '#9a4a5a', 'branch': '#e8758a', 'tip': '#ffd6de'},
+        {'base': '#a3552e', 'branch': '#f08a4b', 'tip': '#ffe0b8'},
+        {'base': '#5f4a8a', 'branch': '#a98be0', 'tip': '#e6dcff'},
+        {'base': '#9a7a2a', 'branch': '#e8c34a', 'tip': '#fff3c0'},
+    ],
+    'massive': [
+        {'low': '#a88a4e', 'high': '#d1ac62', 'top': '#e8cf8a'},
+        {'low': '#5f8a52', 'high': '#86b06a', 'top': '#b2d48c'},
+        {'low': '#a8646a', 'high': '#cf8a8a', 'top': '#ebb4ac'},
+        {'low': '#5c7a8a', 'high': '#7fa0ac', 'top': '#acc8cc'},
+    ],
+    'brain': [
+        {'ridge': '#d8e27a', 'groove': '#5d8a4e', 'base': '#4e6a40'},
+        {'ridge': '#f0c27a', 'groove': '#a0603a', 'base': '#6e4a30'},
+        {'ridge': '#9fd8c8', 'groove': '#3f7f78', 'base': '#2f5a55'},
+        {'ridge': '#e8a0b4', 'groove': '#8a4a66', 'base': '#5e3448'},
+    ],
+    'plate': [
+        {'top': '#7fb0c8', 'rim': '#d6f0f8', 'under': '#4a7088', 'foot': '#6a7c80'},
+        {'top': '#b07ac8', 'rim': '#ecd6f6', 'under': '#6a4a80', 'foot': '#7a6a80'},
+        {'top': '#8ac07a', 'rim': '#e0f6d0', 'under': '#4e7a42', 'foot': '#6a7a60'},
+        {'top': '#d0a070', 'rim': '#f8e6c8', 'under': '#8a6040', 'foot': '#7a6a5a'},
+    ],
+    'fan': [
+        {'trunk': '#7a2a5a', 'branch': '#c0407a', 'twig': '#e870a0'},
+        {'trunk': '#8a3a20', 'branch': '#d0602a', 'twig': '#f8904a'},
+        {'trunk': '#4a2a7a', 'branch': '#7a4ac0', 'twig': '#a888f0'},
+        {'trunk': '#8a6a1a', 'branch': '#c8a030', 'twig': '#f0d060'},
+    ],
+    'soft': [
+        {'stalk': '#d8c8a0', 'finger': '#a8c890', 'tip': '#e0f0c0'},
+        {'stalk': '#e0c8b8', 'finger': '#d89ab0', 'tip': '#f8d0e0'},
+        {'stalk': '#c8d8d0', 'finger': '#7ec0b8', 'tip': '#c8f0e8'},
+        {'stalk': '#d8d0b0', 'finger': '#c8b070', 'tip': '#f0e0a0'},
+    ],
 }
 
 
@@ -127,8 +159,8 @@ def branch(b, start, direction, length, r0, r1, sides, part, rnd, bend=0.25, seg
 def branching(variant, detail):
     rnd = rng('branching', variant)
     b = lp.Builder()
-    sides = 6 if detail else 4
-    mound(b, 'base', 2, 9 if detail else 6, 0.42, 0.16, [(rnd.uniform(0, math.tau), 0.25)], rnd)
+    sides = 5 if detail else 4
+    mound(b, 'base', 2, 7 if detail else 5, 0.42, 0.16, [(rnd.uniform(0, math.tau), 0.25)], rnd)
     primaries = 5 + variant % 3
     for i in range(primaries):
         a = i / primaries * math.tau + rnd.uniform(-0.35, 0.35)
@@ -136,7 +168,7 @@ def branching(variant, detail):
         d = (math.cos(a) * out, 1.0, math.sin(a) * out)
         start = (math.cos(a) * 0.12, 0.1, math.sin(a) * 0.12)
         length = rnd.uniform(0.45, 0.62)
-        pts = branch(b, start, d, length, 0.085, 0.055, sides, 'branch', rnd)
+        pts = branch(b, start, d, length, 0.1, 0.07, sides, 'branch', rnd)
         tip = pts[-1]
         # Each primary divides into two or three tapering twigs, splayed upward and outward.
         twigs = 2
@@ -144,15 +176,17 @@ def branching(variant, detail):
             ta = a + (k - (twigs - 1) / 2) * rnd.uniform(0.55, 0.85)
             td = (math.cos(ta) * out * 0.9, 1.0 + rnd.uniform(-0.2, 0.25), math.sin(ta) * out * 0.9)
             tl = rnd.uniform(0.28, 0.42) * (1 if detail else 0.95)
-            tp = branch(b, tip - np.array([0, 0.03, 0]), td, tl, 0.052, 0.03, sides, 'branch', rnd, segments=2)
-            lp.gem(b, tp[-1], (0.034, 0.03, 0.034), 'tip', 5 if detail else 4, 2)
+            tp = branch(b, tip - np.array([0, 0.03, 0]), td, tl, 0.066, 0.042, sides, 'branch', rnd, segments=2)
+            lp.gem(b, tp[-1], (0.048, 0.042, 0.048), 'tip', 5 if detail else 4, 2)
+
+    pal = PALETTES['branching'][variant]
 
     def colour(part, c, n):
         if part.startswith('base'):
-            return PALETTE['branching']['base']
+            return pal['base']
         if part == 'tip':
-            return PALETTE['branching']['tip']
-        return PALETTE['branching']['branch'] if c[1] > 0.22 else PALETTE['branching']['base']
+            return pal['tip']
+        return pal['branch'] if c[1] > 0.22 else pal['base']
 
     return b, colour
 
@@ -162,7 +196,7 @@ def massive(variant, detail):
     b = lp.Builder()
     # A boulder colony: one broad mound with three or four smaller lobes fused round and over it,
     # so the silhouette is irregular and knobbly, never a single dome.
-    mound(b, 'mound', 4 if detail else 3, 11 if detail else 7, 0.6, 0.62,
+    mound(b, 'mound', 3 if detail else 2, 8 if detail else 6, 0.6, 0.62,
           [(rnd.uniform(0, math.tau), 0.18)], rnd)
     lobes = 3 + variant % 2
     for i in range(lobes):
@@ -171,10 +205,10 @@ def massive(variant, detail):
         h = rnd.uniform(0.45, 0.8)
         d = rnd.uniform(0.32, 0.5)
         start = len(b.verts)
-        mound(b, 'mound', 3 if detail else 2, 8 if detail else 6, r, h, [], rnd)
+        mound(b, 'mound', 2, 6 if detail else 5, r, h, [], rnd)
         for k in range(start, len(b.verts)):
             b.verts[k] = b.verts[k] + np.array([math.cos(a) * d, 0.0, math.sin(a) * d])
-    pal = PALETTE['massive']
+    pal = PALETTES['massive'][variant]
 
     def colour(part, c, n):
         if part.endswith('_base'):
@@ -191,11 +225,12 @@ def brain(variant, detail):
 
     def meander(a, t):
         # Winding ridges: bands that wind round the dome, each wandering up and down as it goes.
-        return 0.035 * math.sin(t * (13 + variant) + 0.9 * math.sin(a * k1 + ph) + 0.5 * math.sin(a * k2))
+        # Pass 022b: fewer, broader ridges (bold bands rather than fine stripes).
+        return 0.05 * math.sin(t * (7 + variant) + 0.9 * math.sin(a * k1 + ph) + 0.5 * math.sin(a * k2))
 
     lobes = [(rnd.uniform(0, math.tau), 0.12)]
-    mound(b, 'dome', 12 if detail else 7, 22 if detail else 14, 0.74, 0.78, lobes, rnd, ridge=meander, flat=0.2)
-    pal = PALETTE['brain']
+    mound(b, 'dome', 8 if detail else 6, 16 if detail else 12, 0.74, 0.78, lobes, rnd, ridge=meander, flat=0.2)
+    pal = PALETTES['brain'][variant]
 
     def colour(part, c, n):
         if part.endswith('_base'):
@@ -217,7 +252,7 @@ def plate(variant, detail):
     # plate is attached (no floating shelves) and the colony stands on a broad base, not a stalk.
     mound(b, 'foot', 3, 8 if detail else 6, 0.34, 0.2 + (tiers - 1) * 0.19 + 0.06,
           [(rnd.uniform(0, math.tau), 0.2), (rnd.uniform(0, math.tau), 0.15)], rnd, flat=0.4)
-    sides = 16 if detail else 10
+    sides = 11 if detail else 8
     for tier in range(tiers):
         reach = 0.75 - tier * rnd.uniform(0.08, 0.14)
         lift = 0.2 + tier * 0.19
@@ -243,7 +278,7 @@ def plate(variant, detail):
             b.f([mid_t[j], mid_t[k], edge[k], edge[j]], 'top_outer')
             b.f([centre_bot, mid_b[j], mid_b[k]], 'under')
             b.f([mid_b[k], mid_b[j], edge[j], edge[k]], 'under')
-    pal = PALETTE['plate']
+    pal = PALETTES['plate'][variant]
 
     def colour(part, c, n):
         if part.startswith('foot'):
@@ -282,15 +317,15 @@ def fan(variant, detail):
     mains = 4 + variant % 2
     for i in range(mains):
         ang = -1.15 + 2.3 * i / (mains - 1) + rnd.uniform(-0.1, 0.1)
-        grow(base, ang, 0.24, 0.026, 1)
+        grow(base, ang, 0.24, 0.034, 1)
     # Fused cross-links between neighbouring twig tips: the fan's net.
     tips.sort(key=lambda p: math.atan2(p[0], p[1]))
     for i in range(len(tips) - 1):
         p, q = tips[i], tips[i + 1]
         if np.linalg.norm(p - q) < 0.22:
             mid = (p + q) / 2 - np.array([0, 0.06, 0])
-            lp.tube(b, [p - np.array([0, 0.05, 0]), mid, q - np.array([0, 0.05, 0])], [0.007, 0.006, 0.007], 3, 'twig')
-    pal = PALETTE['fan']
+            lp.tube(b, [p - np.array([0, 0.05, 0]), mid, q - np.array([0, 0.05, 0])], [0.01, 0.009, 0.01], 3, 'twig')
+    pal = PALETTES['fan'][variant]
 
     def colour(part, c, n):
         if part.startswith('holdfast') or part == 'trunk':
@@ -303,18 +338,18 @@ def fan(variant, detail):
 def soft(variant, detail):
     rnd = rng('soft', variant)
     b = lp.Builder()
-    sides = 7 if detail else 5
+    sides = 6 if detail else 5
     # A short, thick stalk.
     lp.tube(b, [(0, 0.0, 0), (0.02, 0.1, 0.0), (0.0, 0.2, 0.02)], [0.24, 0.18, 0.22], sides + 1, 'stalk')
-    fingers = 9 + variant % 3 + (2 if detail else 0)
+    fingers = 7 + variant % 3 + (1 if detail else 0)
     for i in range(fingers):
         a = i / fingers * math.tau + rnd.uniform(-0.3, 0.3)
         out = rnd.uniform(0.35, 0.75)
         start = (math.cos(a) * rnd.uniform(0.04, 0.14), 0.18, math.sin(a) * rnd.uniform(0.04, 0.14))
         d = (math.cos(a) * out, 1.0, math.sin(a) * out)
-        pts = branch(b, start, d, rnd.uniform(0.3, 0.55), 0.07, 0.042, sides, 'finger', rnd, bend=0.35)
-        lp.gem(b, pts[-1], (0.044, 0.038, 0.044), 'tip', sides, 2)
-    pal = PALETTE['soft']
+        pts = branch(b, start, d, rnd.uniform(0.3, 0.55), 0.085, 0.055, sides, 'finger', rnd, bend=0.35)
+        lp.gem(b, pts[-1], (0.058, 0.05, 0.058), 'tip', sides, 2)
+    pal = PALETTES['soft'][variant]
 
     def colour(part, c, n):
         if part == 'stalk':
