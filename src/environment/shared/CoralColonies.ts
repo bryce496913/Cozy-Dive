@@ -6,6 +6,14 @@ import {
   scaleLibraryGeometry,
   type CoralFamily,
 } from './CoralLibrary';
+import {
+  ATTACHMENT_PROFILES,
+  attach,
+  type AttachmentRecord,
+  type OccupancyIndex,
+  type PlacementReport,
+  type SurfaceQuery,
+} from './SurfaceAttachment';
 
 /**
  * Pass 022: the composed reef sections (V0.8 Passes 082/083) baked their coral as one field mesh per
@@ -125,8 +133,210 @@ export function colonyFamily(
 }
 
 /**
- * One merged geometry redrawing a field's colonies with the library (`detail` 1 near, 0 far).
- * Soft colonies carry the shared anchored-base water motion. Caller-owned.
+ * Pass 027C: where one colony of a field grows: its library family, seed and palette variant,
+ * its scale, and its root position and growth orientation (the field's space). A colony that found
+ * no natural attachment is `skipped` (never drawn) and counted in the placement report.
+ */
+export interface ColonyPlan {
+  readonly index: number;
+  readonly family: CoralFamily;
+  readonly seed: number;
+  readonly variant: number;
+  readonly sxz: number;
+  readonly sy: number;
+  readonly position: THREE.Vector3;
+  readonly quaternion: THREE.Quaternion;
+  readonly record?: AttachmentRecord;
+  readonly skipped?: boolean;
+}
+
+/** A coral field of a composed section, ready to plan. */
+export interface CoralFieldInput {
+  readonly name: string;
+  readonly kind: FieldKind;
+  readonly colonies: readonly Colony[];
+  readonly seed: number;
+  readonly worldScale?: number;
+}
+
+/** The shared attachment context a section plans against (see SurfaceAttachment.ts). */
+export interface CoralAttachment {
+  readonly query: SurfaceQuery;
+  readonly index: OccupancyIndex;
+  readonly report?: PlacementReport;
+}
+
+/** The one permitted smaller size a colony may retry at (Pass 027C). */
+export const COLONY_RETRY_SCALE = 0.8;
+
+const ownSizes = new Map<string, THREE.Vector3>();
+/** A library colony's own (unscaled) size, cached. */
+function ownSize(
+  family: CoralFamily,
+  seed: number,
+  variant: number,
+): THREE.Vector3 {
+  const key = `${family}/${seed}/${variant}`;
+  let size = ownSizes.get(key);
+  if (!size) {
+    const g = coralGeometry({ family, seed, variant });
+    g.computeBoundingBox();
+    size = g.boundingBox!.getSize(new THREE.Vector3());
+    g.dispose();
+    ownSizes.set(key, size);
+  }
+  return size;
+}
+
+/**
+ * Plan every colony of a section's coral fields. Without an attachment context, each colony sits
+ * where Pass 026b put it (its old footprint's centre, base 6% into the rock). With one (Pass 027C),
+ * all colonies of all fields are attached together, largest hard colonies first, then smaller hard
+ * colonies, then soft coral: each on the visible rock surface by its own root, with multi-point
+ * footprint support, a family growth orientation, a bounded nearby search and the shared
+ * occupancy index, so neighbouring colonies never merge. Deterministic for the fields' seeds.
+ */
+export function planCoralSection(
+  fields: readonly CoralFieldInput[],
+  attachment?: CoralAttachment,
+): Map<string, ColonyPlan[]> {
+  type Item = {
+    field: CoralFieldInput;
+    index: number;
+    family: CoralFamily;
+    seed: number;
+    variant: number;
+    sxz: number;
+    sy: number;
+    box: THREE.Box3;
+    span: number;
+    height: number;
+  };
+  const items: Item[] = [],
+    size = new THREE.Vector3();
+  for (const field of fields)
+    field.colonies.forEach(({ box }, index) => {
+      const seed = field.seed + index * 37,
+        family = colonyFamily(field.kind, box, seed),
+        variant = patch(box, field.seed, 7) % 4,
+        own = ownSize(family, seed, variant);
+      box.getSize(size);
+      // Pass 026b: keep the colony's own proportions and cap its span in real metres.
+      const span = Math.min(
+          Math.max(size.x, size.z),
+          MAX_COLONY_SPAN / Math.max(1e-6, field.worldScale ?? 1),
+        ),
+        sxz = span / Math.max(own.x, own.z),
+        sy = sxz * THREE.MathUtils.clamp(size.y / (own.y * sxz), 0.85, 1.15);
+      items.push({
+        field,
+        index,
+        family,
+        seed,
+        variant,
+        sxz,
+        sy,
+        box,
+        span,
+        height: own.y * sy,
+      });
+    });
+  const plans = new Map<string, ColonyPlan[]>(fields.map((f) => [f.name, []]));
+  // Priority: hard colonies before soft coral, larger before smaller; stable ties.
+  const order = items
+    .map((item, k) => ({ item, k }))
+    .sort(
+      (a, b) =>
+        Number(a.item.field.kind === 'Soft') -
+          Number(b.item.field.kind === 'Soft') ||
+        b.item.span - a.item.span ||
+        a.k - b.k,
+    );
+  const centre = new THREE.Vector3();
+  for (const { item } of order) {
+    item.box.getCenter(centre);
+    const base: Omit<ColonyPlan, 'position' | 'quaternion'> = {
+      index: item.index,
+      family: item.family,
+      seed: item.seed,
+      variant: item.variant,
+      sxz: item.sxz,
+      sy: item.sy,
+    };
+    let plan: ColonyPlan;
+    if (!attachment)
+      plan = {
+        ...base,
+        position: new THREE.Vector3(
+          centre.x,
+          item.box.min.y - 0.06 * (item.box.max.y - item.box.min.y),
+          centre.z,
+        ),
+        quaternion: new THREE.Quaternion(),
+      };
+    else {
+      // The intended colony, then once more at a modestly smaller size (never stretched or
+      // forced): a smaller colony fits a narrower ledge or a gap between neighbours.
+      let record: AttachmentRecord | undefined,
+        shrink = 1;
+      for (const k of [1, COLONY_RETRY_SCALE]) {
+        shrink = k;
+        record = attach(
+          {
+            id: `${item.field.name}#${item.index}`,
+            profile: ATTACHMENT_PROFILES[item.family],
+            x: centre.x,
+            z: centre.z,
+            top: item.box.max.y + item.height + 0.5,
+            span: item.span * k,
+            height: item.height * k,
+            yaw: (((item.seed * 2654435761) >>> 0) / 4294967296) * Math.PI * 2,
+            // Nearby: within the colony's own old footprint and a little beyond.
+            reach: Math.max(0.12, 0.45 * item.span),
+            // Stay on the formation the colony grew on, never drop to the sand below it.
+            minY: item.box.min.y - 0.6 * item.height,
+          },
+          attachment.query,
+          attachment.index,
+          k === 1 ? undefined : attachment.report,
+        );
+        if (record) break;
+      }
+      if (record && shrink === 1 && attachment.report) {
+        // Count the first-try success too (the retry counts itself).
+        const r = attachment.report;
+        r.evaluated++;
+        r.accepted++;
+        if (record.attempt) r.repositioned++;
+        r.note(item.family, true);
+      }
+      plan = record
+        ? {
+            ...base,
+            sxz: base.sxz * shrink,
+            sy: base.sy * shrink,
+            position: record.position,
+            quaternion: record.quaternion,
+            record,
+          }
+        : {
+            ...base,
+            position: centre.clone(),
+            quaternion: new THREE.Quaternion(),
+            skipped: true,
+          };
+    }
+    plans.get(item.field.name)!.push(plan);
+  }
+  for (const list of plans.values()) list.sort((a, b) => a.index - b.index);
+  return plans;
+}
+
+/**
+ * One merged geometry redrawing a field's colonies with the library (`detail` 1 near, 0 far), from
+ * its plans (Pass 027C: the same plans for every detail level, so no tier moves, tilts or
+ * re-randomises a colony). Soft colonies carry the shared anchored-base water motion: the root
+ * stays fixed on its rock while the body sways. Caller-owned.
  */
 export function libraryField(
   colonies: readonly Colony[],
@@ -135,38 +345,42 @@ export function libraryField(
   detail: 0 | 1,
   /** The field mesh's world scale: the colony cap is a real size, not a model-unit size. */
   worldScale = 1,
+  plans?: readonly ColonyPlan[],
 ): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [],
-    size = new THREE.Vector3(),
-    centre = new THREE.Vector3();
-  colonies.forEach(({ box }, i) => {
-    const seed = seedBase + i * 37,
-      family = colonyFamily(kind, box, seed);
+  const planned =
+    plans ??
+    planCoralSection([
+      { name: 'field', kind, colonies, seed: seedBase, worldScale },
+    ]).get('field')!;
+  const parts: THREE.BufferGeometry[] = [];
+  for (const plan of planned) {
+    if (plan.skipped) continue;
     let g = coralGeometry({
-      family,
-      seed,
+      family: plan.family,
+      seed: plan.seed,
       detail,
-      variant: patch(box, seedBase, 7) % 4,
+      variant: plan.variant,
     });
-    if (kind === 'Soft') g = coralMotion(g, 0.05, 0.7, i * 1.3);
-    g.computeBoundingBox();
-    const own = g.boundingBox!.getSize(new THREE.Vector3());
-    box.getSize(size);
-    box.getCenter(centre);
-    // Pass 026b: keep the colony's own proportions (a stretched colony read as a fat, misshapen
-    // blob) and cap its span, so a wide old footprint gets a natural-sized colony at its centre.
-    const span = Math.min(
-        Math.max(size.x, size.z),
-        MAX_COLONY_SPAN / Math.max(1e-6, worldScale),
-      ),
-      sxz = span / Math.max(own.x, own.z),
-      sy = sxz * THREE.MathUtils.clamp(size.y / (own.y * sxz), 0.85, 1.15);
-    scaleLibraryGeometry(g, sxz, sy, sxz);
-    // Seat the base a little into the rock it grew on.
-    g.translate(centre.x, box.min.y - 0.06 * size.y, centre.z);
+    if (kind === 'Soft') g = coralMotion(g, 0.05, 0.7, plan.index * 1.3);
+    scaleLibraryGeometry(g, plan.sxz, plan.sy, plan.sxz);
+    g.applyQuaternion(plan.quaternion);
+    g.translate(plan.position.x, plan.position.y, plan.position.z);
     parts.push(g);
-  });
-  if (!parts.length) throw Error(`Empty ${kind} coral field`);
+  }
+  if (!planned.length) throw Error(`Empty ${kind} coral field`);
+  if (!parts.length) {
+    // Every colony of this field was skipped (reported): an empty, drawable field.
+    const empty = new THREE.BufferGeometry();
+    for (const [name, n] of [
+      ['position', 3],
+      ['normal', 3],
+      ['color', 3],
+    ] as const)
+      empty.setAttribute(name, new THREE.Float32BufferAttribute([], n));
+    empty.computeBoundingBox();
+    empty.computeBoundingSphere();
+    return empty;
+  }
   const merged = mergeGeometries(parts, false);
   parts.forEach((g) => g.dispose());
   if (!merged) throw Error(`Coral field ${kind} attributes differ`);
