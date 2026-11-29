@@ -13,6 +13,7 @@ After the stylised coral (#192), the tank's coral read as a mess. Three causes w
 Nothing moved: placements, colliders, perches, habitat anchors and customisation are unchanged.
 
 Validation:
+
 - Typecheck, ESLint and the build pass.
 - Tests: 1533 passed, 4 failed. The 4 failures are the same ones already failing on main.
 - A new test covers the size cap, proportions and shared patch palettes.

@@ -512,6 +512,12 @@ export function stepFish(
   fish.bank +=
     (clamp((-yawDelta / dt) * 0.14, -0.14, 0.14) - fish.bank) *
     -Math.expm1(-4 * dt);
+  // Pass 027: smoothed thrust (the stroke's effort follows acceleration, eases in a glide).
+  const accel = (actualSpeed - fish.lastSpeed) / Math.max(dt, 1e-4);
+  fish.lastSpeed = actualSpeed;
+  fish.thrust +=
+    (clamp(accel / Math.max(1e-4, s.acceleration), -1, 1) - fish.thrust) *
+    -Math.expm1(-6 * dt);
 }
 
 /** Fixed cadence simulation, independent of render FPS and player updates. */

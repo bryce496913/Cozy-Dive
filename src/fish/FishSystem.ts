@@ -1,3 +1,4 @@
+import { strokePose, swimStyle } from './SwimStyle';
 import { fishFinStroke } from './lowPoly/motion';
 import { FishRenderBatch } from './FishRenderBatch';
 import type { PlayerPresence } from './FishDiverReaction';
@@ -111,33 +112,29 @@ export class FishSystem {
         Math.hypot(fish.velocity.x, fish.velocity.y, fish.velocity.z) /
           (fish.species.speed * fish.speedFactor),
       );
-      visual.rear.rotation.y =
-        Math.sin(phase - 0.45) *
-        0.045 *
-        (0.3 + 0.7 * ratio) *
-        (reducedMotion ? 0.5 : 1);
-      visual.tail.rotation.y =
-        (Math.sin(phase) +
-          THREE.MathUtils.clamp(
-            angleDifference(fish.yaw, fish.previousYaw) * 4,
-            -0.18,
-            0.18,
-          )) *
-        fish.species.tailAngle *
-        (0.25 + 0.75 * ratio) *
-        (reducedMotion ? 0.5 : 1);
-      const effort = Math.max(
-        -1,
-        Math.min(1, visual.tail.rotation.y / fish.species.tailAngle),
+      // Pass 027: the stroke follows the species' locomotion family, its speed and its effort.
+      const pose = strokePose(
+        phase,
+        ratio,
+        fish.thrust,
+        angleDifference(fish.yaw, fish.previousYaw),
+        swimStyle(fish.species.id),
+        reducedMotion,
       );
+      visual.rear.rotation.y = pose.rear;
+      visual.tail.rotation.y = pose.tail * fish.species.tailAngle;
+      const effort = Math.max(-1, Math.min(1, pose.tail));
       if (visual.body.morphTargetInfluences) {
         visual.body.morphTargetInfluences[0] = Math.max(0, effort);
         visual.body.morphTargetInfluences[1] = Math.max(0, -effort);
       }
-      const finEffort = Math.sin(phase + 0.6) * (reducedMotion ? 0.5 : 1);
+      const finEffort = pose.pectoral;
       fishFinStroke(visual.body, finEffort);
-      visual.leftPectoral.rotation.y = 0.45 + finEffort * 0.14;
-      visual.rightPectoral.rotation.y = -0.45 - finEffort * 0.14;
+      visual.root.userData.finEffort = finEffort;
+      visual.leftPectoral.rotation.y =
+        0.45 + pose.pectoralSpread + finEffort * 0.14;
+      visual.rightPectoral.rotation.y =
+        -0.45 - pose.pectoralSpread - finEffort * 0.14;
     }
     for (const batch of this.batches) batch.update();
   }
