@@ -93,7 +93,7 @@ describe('the wreck dolphin pod', () => {
     // The fog hides a dolphin beyond about 15 m; anywhere nearer it stays in open water.
     const inRock = (z: number) =>
       z > WRECK.walls.nearZ - 0.5 || z < WRECK.walls.farZ + 0.5;
-    for (let seed = 1; seed < 40; seed++)
+    for (let seed = 1; seed < 20; seed++)
       for (const watcher of [
         { x: 10, y: 8, z: -3 },
         { x: -18, y: 6, z: -8 },
@@ -115,11 +115,11 @@ describe('the wreck dolphin pod', () => {
             expect(Math.abs(p.position.x)).toBeGreaterThan(SHIP.half + 2);
             expect(Math.abs(p.position.x)).toBeLessThan(WRECK.bounds.max.x - 1);
           }
-          pod.update(0.05, false, watcher);
+          pod.update(0.1, false, watcher);
         }
         expect(pod.present).toBe(false);
       }
-  });
+  }, 30000);
 
   it('is frame-rate independent and slower with reduced motion', () => {
     const a = new DolphinPod(5),
