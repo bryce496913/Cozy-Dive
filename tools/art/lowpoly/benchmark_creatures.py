@@ -420,6 +420,54 @@ def polar_bear():
     return b, colour, stroke
 
 
+def sea_otter():
+    """Creature remake (after the owner's references): a faceted otter: a long brown body, a round
+    head with a pale cream face, chin and chest, a black nose, small round ears and dark eyes,
+    short legs with broad paws tucked back for swimming, and a thick tail tapering to a point."""
+    b = lp.Builder()
+    body = [S(0.47, 0.018, 0.014, 0.02, -0.004, 0.2), S(0.44, 0.034, 0.03, 0.036, 0.0, 0.2),
+            S(0.39, 0.05, 0.045, 0.052, 0.005, 0.15), S(0.33, 0.055, 0.05, 0.056, 0.004),
+            S(0.27, 0.05, 0.05, 0.052, 0.0), S(0.18, 0.062, 0.066, 0.064, -0.004),
+            S(0.05, 0.07, 0.074, 0.07, -0.004), S(-0.08, 0.068, 0.072, 0.07, -0.002),
+            S(-0.18, 0.055, 0.058, 0.058, 0.0), S(-0.26, 0.032, 0.034, 0.036, 0.004),
+            S(-0.38, 0.018, 0.018, 0.02, 0.006)]
+    lp.loft(b, body, 9, 'body', nose=(0.49, -0.006), tail=(-0.53, 0.008))
+    lp.gem(b, (0.48, 0.0, 0.0), (0.014, 0.012, 0.014), 'nose', 5, 2)
+    for z in (0.034, -0.034):
+        lp.gem(b, (0.37, 0.052, z * 1.35), (0.01, 0.012, 0.008), 'ear', 5, 2)
+        lp.gem(b, (0.43, 0.026, z * 0.95), (0.007, 0.008, 0.006), 'eye', 4, 2)
+    # Short legs with broad paws, swept back while swimming.
+    for zs in (1, -1):
+        lp.tube(b, [(0.2, -0.04, zs * 0.045), (0.16, -0.075, zs * 0.06), (0.12, -0.09, zs * 0.064)], [0.02, 0.017, 0.015], 6, 'leg')
+        lp.gem(b, (0.105, -0.095, zs * 0.066), (0.026, 0.008, 0.02), 'paw', 6, 2)
+        lp.tube(b, [(-0.14, -0.04, zs * 0.045), (-0.2, -0.07, zs * 0.06), (-0.26, -0.078, zs * 0.064)], [0.022, 0.018, 0.016], 6, 'leg')
+        lp.gem(b, (-0.29, -0.08, zs * 0.066), (0.032, 0.008, 0.024), 'paw', 6, 2)
+    brown, dark, cream, black = '#6b5847', '#544537', '#d9cbb3', '#141414'
+
+    def colour(part, c, n):
+        if part in ('nose', 'eye'):
+            return black
+        if part in ('paw', 'leg'):
+            return dark
+        if part == 'ear':
+            return brown
+        # The pale face, chin, throat and chest; brown above and along the body and tail.
+        face = c[0] > 0.3 and (c[1] < 0.02 or (c[0] > 0.42 and c[1] < 0.035))
+        chest = 0.05 < c[0] <= 0.3 and n[1] < -0.2
+        if face or chest:
+            return cream
+        return dark if n[1] < -0.4 else brown
+
+    def stroke(p, sign):
+        # Swimming: the rear body and tail undulate up and down.
+        rear = np.clip((-p[:, 0] + 0.05) / 0.58, 0, 1)
+        out = p.copy()
+        out[:, 1] += sign * 0.13 * rear * rear
+        return out
+
+    return b, colour, stroke
+
+
 def western_gull():
     """Creature remake (after the owner's reference): a slim white gull with long, straight,
     tapered wings ending in black primaries, a short fanned tail, a yellow bill and a dark eye.
@@ -913,6 +961,7 @@ SPECIES = [
     ('polar-bear', 'PolarBear_Root', 2.65, polar_bear),
     # Creature remake
     ('western-gull', 'Gull_Root', 1.48, western_gull),
+    ('sea-otter', 'Otter_Root', 1.3, sea_otter),
     ('eagle-ray', 'Ray_Root', 4.35, eagle_ray),
     ('manta-ray', 'Manta_Root', 4.8, manta_ray),
     ('bat-ray', 'BatRay_Root', 3.7, bat_ray),
