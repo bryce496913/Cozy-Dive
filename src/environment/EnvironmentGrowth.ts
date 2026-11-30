@@ -1,0 +1,183 @@
+import * as THREE from 'three';
+import {
+  attachEnvironment,
+  environmentQuery,
+  type EnvironmentAttachment,
+  type InstancedAttachment,
+} from './shared/AttachmentPlacement';
+import {
+  ATTACHMENT_PROFILES,
+  type AttachmentProfile,
+  type SurfaceKind,
+} from './shared/SurfaceAttachment';
+import type { GrowthMode } from './wreck/WreckGrowth';
+
+/**
+ * Pass 027C.2: the shared attachment system's integration in the worlds beyond the aquarium and
+ * the outer reef (which plan their own growth through it). Each world's instanced surface growth
+ * is attached to that world's visible surfaces (classified here by the meshes' own names) in one
+ * occupancy context per world, through `attachEnvironment`, and its placement report is kept
+ * for diagnostics. The worlds' growth keeps its own designed distribution: its current transforms
+ * are the intended placements.
+ */
+
+/** A world's growth placement result, kept by its scene. */
+export type WorldAttachment = EnvironmentAttachment;
+
+const instanced = (root: THREE.Object3D, name: string): THREE.InstancedMesh => {
+  const o = root.getObjectByName(name);
+  if (!(o instanceof THREE.InstancedMesh)) throw Error(`Missing ${name}`);
+  return o;
+};
+const withSurfaces = (
+  p: AttachmentProfile,
+  extra: readonly SurfaceKind[],
+): AttachmentProfile => ({ ...p, surfaces: [...p.surfaces, ...extra] });
+
+/** The sea cave: crusts, tube sponges and sea squirts grow straight out of the walls and roof. */
+export function attachCaveGrowth(
+  environment: THREE.Object3D,
+  growth: THREE.Object3D,
+): WorldAttachment {
+  const query = environmentQuery([environment], (n) =>
+    n === 'Cave wall' || n === 'Cave chimney'
+      ? 'caveWall'
+      : n === 'Cave sand'
+        ? 'sand'
+        : n === 'Cave boulders'
+          ? 'rock'
+          : undefined,
+  );
+  const wall = (name: string): InstancedAttachment => ({
+    mesh: instanced(growth, name),
+    profile: ATTACHMENT_PROFILES.encrusting,
+    search: 'axis',
+    // The wall and its chimney are one rock face, drawn from inside (its winding faces the rock).
+    multiSupport: true,
+    requireFacing: false,
+  });
+  return attachEnvironment(query, [
+    wall('Encrusting sponges'),
+    wall('Tube sponges'),
+    wall('Sea squirts'),
+  ]);
+}
+
+/** The wreck: growth on the hull's plating, the decks and the cavern's rock. */
+export function attachWreckGrowth(
+  cavern: THREE.Object3D,
+  growth: readonly { mesh: THREE.InstancedMesh; mode: GrowthMode }[],
+): WorldAttachment {
+  const own = new Set<THREE.Object3D>(growth.map((g) => g.mesh)),
+    query = environmentQuery(
+      [cavern],
+      (n) =>
+        /sand|seabed/i.test(n)
+          ? 'sediment'
+          : /light|glow|beam|window|sky/i.test(n)
+            ? undefined
+            : /^Wreck (roof|far wall|near wall|west wall|east wall|shaft top|rocks)/.test(
+                  n,
+                )
+              ? 'rock'
+              : 'wreck',
+      own,
+    );
+  return attachEnvironment(
+    query,
+    growth.map(({ mesh, mode }) => ({
+      mesh,
+      profile:
+        mode === 'fan'
+          ? ATTACHMENT_PROFILES.fan
+          : ATTACHMENT_PROFILES.encrusting,
+      // Every kind is searched back along its own growth axis (decks: straight down).
+      search: 'axis',
+      // The plating's winding is not reliable (drawn double-sided): nearest hit along the axis.
+      requireFacing: false,
+      // The hull is one structure built of many plates: a crust may span their seams.
+      multiSupport: true,
+    })),
+  );
+}
+
+/** The Antarctic garden: sponges, soft corals, anemones and feather stars on mud and stone. */
+export function attachIceGrowth(
+  environment: THREE.Object3D,
+  garden: {
+    readonly attachable: Record<
+      'sponges' | 'corals' | 'columns' | 'crowns' | 'feathers',
+      THREE.InstancedMesh
+    >;
+    rebase(): void;
+  },
+): WorldAttachment {
+  const query = environmentQuery([environment], (n) =>
+      n === 'Ice seabed'
+        ? 'sediment'
+        : n === 'Dropstones' || n === 'Ice rock wall'
+          ? 'rock'
+          : n === 'Icebergs and sea ice'
+            ? 'ice'
+            : undefined,
+    ),
+    g = garden.attachable,
+    mud: SurfaceKind[] = ['sediment'];
+  const result = attachEnvironment(query, [
+    // Largest first: the glass sponges, then the soft corals, anemones and feather stars.
+    {
+      mesh: g.sponges,
+      profile: withSurfaces(ATTACHMENT_PROFILES.sponge, mud),
+      search: 'down',
+    },
+    {
+      mesh: g.corals,
+      profile: withSurfaces(ATTACHMENT_PROFILES.soft, mud),
+      search: 'down',
+    },
+    {
+      mesh: g.columns,
+      profile: ATTACHMENT_PROFILES.anemone,
+      search: 'down',
+      partners: [g.crowns],
+    },
+    {
+      mesh: g.feathers,
+      profile: withSurfaces(ATTACHMENT_PROFILES.fan, mud),
+      search: 'down',
+    },
+  ]);
+  garden.rebase();
+  return result;
+}
+
+/** The kelp forest: each stalk's holdfast on the seabed or a boulder, the stalk growing up. */
+export function attachKelpGrowth(
+  environment: THREE.Object3D,
+  stalks: THREE.Object3D,
+): WorldAttachment {
+  const query = environmentQuery([environment], (n) =>
+      n === 'Kelp seabed'
+        ? 'sand'
+        : /boulder|rock|geology/i.test(n) && n !== 'Kelp tank walls'
+          ? 'rock'
+          : n === 'Kelp wall'
+            ? 'rock'
+            : undefined,
+    ),
+    meshes: THREE.InstancedMesh[] = [];
+  stalks.traverse((o) => {
+    if (o instanceof THREE.InstancedMesh && /^Kelp stalks /.test(o.name))
+      meshes.push(o);
+  });
+  return attachEnvironment(
+    query,
+    meshes.map((mesh) => ({
+      mesh,
+      profile: ATTACHMENT_PROFILES.kelp,
+      search: 'down',
+      // A stalk stays in its own patch of the forest.
+      reach: 0.6,
+    })),
+  );
+}

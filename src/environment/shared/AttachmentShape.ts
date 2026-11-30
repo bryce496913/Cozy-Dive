@@ -38,6 +38,8 @@ export interface ShapeOptions {
   readonly cells?: number;
   /** Footprint points (default 12). */
   readonly footprintPoints?: number;
+  /** Most body samples kept (spread by farthest-point sampling; default all). */
+  readonly bodyPoints?: number;
 }
 
 const cache = new WeakMap<THREE.BufferGeometry, Map<string, AttachmentShape>>();
@@ -47,7 +49,7 @@ export function shapeOf(
   geometry: THREE.BufferGeometry,
   options: ShapeOptions = {},
 ): AttachmentShape {
-  const key = `${options.rootBand ?? 0.12}/${options.cells ?? 6}/${options.footprintPoints ?? 12}`;
+  const key = `${options.rootBand ?? 0.12}/${options.cells ?? 6}/${options.footprintPoints ?? 12}/${options.bodyPoints ?? 0}`;
   let byKey = cache.get(geometry);
   if (!byKey) cache.set(geometry, (byKey = new Map()));
   let shape = byKey.get(key);
@@ -79,8 +81,8 @@ function measure(
   const base: number[] = [];
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
-    if (v.y <= min.y + Math.max(band * 0.5, 0.04) * height)
-      base.push(v.x, v.y, v.z);
+    // The lowest 5% of the model only (the root band below is a separate, larger region).
+    if (v.y <= min.y + 0.05 * height) base.push(v.x, v.y, v.z);
   }
   const footprint = farthest(base, want);
   // Body samples and spheres: one per occupied cell of a coarse grid.
@@ -131,14 +133,45 @@ function measure(
     );
     if (cy > baseTop) body.push(cx, cy, cz);
   }
+  const kept =
+    options.bodyPoints && body.length / 3 > options.bodyPoints
+      ? spread3(body, options.bodyPoints)
+      : body;
   return {
     footprint: new Float32Array(footprint),
-    body: new Float32Array(body),
+    body: new Float32Array(kept),
     spheres: new Float32Array(spheres),
     min,
     max,
     rootHeight,
   };
+}
+
+/** Up to `n` points of `pts` (xyz triplets) spread by farthest-point sampling in 3D. */
+function spread3(pts: readonly number[], n: number): number[] {
+  const count = pts.length / 3,
+    chosen = [0],
+    dist = new Float64Array(count).fill(Infinity);
+  while (chosen.length < n) {
+    const last = chosen[chosen.length - 1];
+    let pick = -1,
+      far = -1;
+    for (let i = 0; i < count; i++) {
+      const d = Math.hypot(
+        pts[i * 3] - pts[last * 3],
+        pts[i * 3 + 1] - pts[last * 3 + 1],
+        pts[i * 3 + 2] - pts[last * 3 + 2],
+      );
+      if (d < dist[i]) dist[i] = d;
+      if (dist[i] > far) {
+        far = dist[i];
+        pick = i;
+      }
+    }
+    if (far <= 1e-9) break;
+    chosen.push(pick);
+  }
+  return chosen.flatMap((i) => [pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]]);
 }
 
 /** Up to `n` points of `pts` (xyz triplets) spread by farthest-point sampling in x/z. */

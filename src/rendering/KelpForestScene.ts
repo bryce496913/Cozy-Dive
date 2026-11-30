@@ -1,3 +1,7 @@
+import {
+  attachKelpGrowth,
+  type WorldAttachment,
+} from '../environment/EnvironmentGrowth';
 import * as THREE from 'three';
 import { Geology, acquireGeology } from '../environment/shared/Geology';
 import { WATER_PROFILES } from '../config/waterProfiles';
@@ -85,6 +89,8 @@ export class KelpForestScene implements WaterWorld {
   readonly grotto: TurnedCrevice;
   /** v0.6 Pass 046 review: how long each piece took to build (see `KelpForestScene.build`). */
   buildStats?: BuildStats;
+  /** Pass 027C.2: the world's growth placement (diagnostics). */
+  attachment?: WorldAttachment;
   schools?: OuterSchools;
   creatures?: OuterCreatures;
   /** v0.6 Pass 039: a playful sea lion that comes to circle the swimmer. */
@@ -133,6 +139,10 @@ export class KelpForestScene implements WaterWorld {
           () =>
             new KelpStalks([...environment.boulders, ...environment.wallRocks]),
         ),
+        // Pass 027C.2: each stalk's holdfast attached to the visible seabed or rock.
+        attachment = await stage.step('attachment', () =>
+          attachKelpGrowth(environment.root, stalks.root),
+        ),
         dressing = await stage.step(
           'dressing',
           () => new KelpDressing(environment.boulders),
@@ -154,6 +164,7 @@ export class KelpForestScene implements WaterWorld {
             }),
         );
       scene.buildStats = stage.stats;
+      scene.attachment = attachment;
       return scene;
     } catch (error) {
       if (error === Staging.cancelled) return undefined;

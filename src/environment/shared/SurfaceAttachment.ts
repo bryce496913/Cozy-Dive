@@ -53,7 +53,13 @@ export type AttachmentFamily =
   | 'encrusting';
 
 /** How a family interacts with its neighbours (see `allowedDistance`). */
-export type OccupancyClass = 'hard' | 'flexible' | 'plant' | 'protected';
+export type OccupancyClass =
+  | 'hard'
+  | 'flexible'
+  | 'plant'
+  | 'protected'
+  /** Pass 027C.2: crusts and mats, which grow over one another (never root on one spot). */
+  | 'crust';
 
 /**
  * A family's attachment profile. Lengths are fractions of the placed colony's span (`s`, across)
@@ -224,7 +230,7 @@ export const ATTACHMENT_PROFILES: Readonly<
   // surface whatever its angle (searched along the wall's own direction, see `direction`).
   encrusting: {
     family: 'encrusting',
-    occupancy: 'hard',
+    occupancy: 'crust',
     surfaces: ['rock', 'reef', 'caveWall', 'ledge', 'wreck', 'wood', 'ice'],
     maxSlope: 180 * DEG,
     footprint: 0.3,
@@ -267,11 +273,15 @@ interface TriangleGrid {
   readonly box: THREE.Box3;
   readonly tris: Float32Array;
   readonly cells: Map<number, number[]>;
-  /** Triangles spanning too many cells (large terrain faces): tested whenever the box is. */
-  readonly large: number[];
+  /** Triangles spanning too many cells (large terrain faces), in a coarse grid of their own. */
+  readonly large: Map<number, number[]>;
+  /** Per-triangle stamp of the last cast that tested it (no per-cast set to clear). */
+  readonly stamp: Uint32Array;
 }
-/** Triangles crossing more cells than this go in the grid's `large` list instead. */
+/** Triangles crossing more cells than this go in the coarse `large` grid instead. */
 const MAX_CELLS_PER_TRIANGLE = 64;
+/** The coarse grid's cell size (m), for large terrain and wall faces. */
+const LARGE_CELL = 2;
 
 /**
  * Pass 027C.2: an analytic surface (a terrain height function) for large worlds, where extracting
@@ -329,7 +339,7 @@ export class SurfaceQuery {
   private grids: TriangleGrid[] = [];
   private fields: HeightFieldSupport[] = [];
   private readonly probe = new THREE.Box3();
-  private readonly seen = new Set<number>();
+  private castId = 0;
   /** Number of ray queries made (diagnostics and performance reports). */
   queries = 0;
 
@@ -340,7 +350,7 @@ export class SurfaceQuery {
     const tris = worldTriangles(support.mesh),
       box = new THREE.Box3(),
       cells = new Map<number, number[]>(),
-      large: number[] = [],
+      large = new Map<number, number[]>(),
       t = new THREE.Box3(),
       v = new THREE.Vector3();
     for (let i = 0; i < tris.length; i += 9) {
@@ -356,7 +366,26 @@ export class SurfaceQuery {
           1) *
         (Math.floor(t.max.z / GRID_CELL) - Math.floor(t.min.z / GRID_CELL) + 1);
       if (span > MAX_CELLS_PER_TRIANGLE) {
-        large.push(i);
+        for (
+          let x = Math.floor(t.min.x / LARGE_CELL);
+          x <= Math.floor(t.max.x / LARGE_CELL);
+          x++
+        )
+          for (
+            let y = Math.floor(t.min.y / LARGE_CELL);
+            y <= Math.floor(t.max.y / LARGE_CELL);
+            y++
+          )
+            for (
+              let z = Math.floor(t.min.z / LARGE_CELL);
+              z <= Math.floor(t.max.z / LARGE_CELL);
+              z++
+            ) {
+              const k = cellKey(x, y, z);
+              let list = large.get(k);
+              if (!list) large.set(k, (list = []));
+              list.push(i);
+            }
         continue;
       }
       for (
@@ -380,7 +409,14 @@ export class SurfaceQuery {
             list.push(i);
           }
     }
-    this.grids.push({ support, box, tris, cells, large });
+    this.grids.push({
+      support,
+      box,
+      tris,
+      cells,
+      large,
+      stamp: new Uint32Array(tris.length / 9),
+    });
   }
   /** Add an analytic terrain (see `HeightFieldSupport`). */
   addHeightField(field: HeightFieldSupport): void {
@@ -413,7 +449,8 @@ export class SurfaceQuery {
       // Clip the segment's box to the support's box before walking its cells.
       const lo = this.probe.min.clone().max(grid.box.min),
         hi = this.probe.max.clone().min(grid.box.max);
-      this.seen.clear();
+      const stamp = grid.stamp,
+        id = (this.castId = (this.castId + 1) >>> 0 || 1);
       const x0 = Math.floor(lo.x / GRID_CELL),
         x1 = Math.floor(hi.x / GRID_CELL),
         y0 = Math.floor(lo.y / GRID_CELL),
@@ -428,18 +465,58 @@ export class SurfaceQuery {
           bestTri = i;
         }
       };
-      for (let x = x0; x <= x1; x++)
-        for (let y = y0; y <= y1; y++)
-          for (let z = z0; z <= z1; z++) {
-            const list = grid.cells.get(cellKey(x, y, z));
-            if (!list) continue;
-            for (const i of list) {
-              if (this.seen.has(i)) continue;
-              this.seen.add(i);
-              test(i);
-            }
+      const visit = (x: number, y: number, z: number) => {
+        const list = grid.cells.get(cellKey(x, y, z));
+        if (!list) return;
+        for (const i of list) {
+          const k = i / 9;
+          if (stamp[k] === id) continue;
+          stamp[k] = id;
+          test(i);
+        }
+      };
+      if ((x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) <= 64)
+        for (let x = x0; x <= x1; x++)
+          for (let y = y0; y <= y1; y++)
+            for (let z = z0; z <= z1; z++) visit(x, y, z);
+      else {
+        // Pass 027C.2: a long ray walks the cells along it at a fine step, not every cell of its
+        // bounding box (a 10 m diagonal box holds thousands of empty cells). A triangle is filed
+        // in every cell its bounds touch, so the cell the ray crosses it in is always visited.
+        const steps = Math.ceil(far / (GRID_CELL * 0.3));
+        let last = NaN;
+        for (let k = 0; k <= steps; k++) {
+          const t = (far * k) / steps,
+            cx = Math.floor((origin.x + d.x * t) / GRID_CELL),
+            cy = Math.floor((origin.y + d.y * t) / GRID_CELL),
+            cz = Math.floor((origin.z + d.z * t) / GRID_CELL),
+            key = cellKey(cx, cy, cz);
+          if (key === last) continue;
+          last = key;
+          visit(cx, cy, cz);
+        }
+      }
+      if (grid.large.size) {
+        // The coarse cells along the segment (few: they are large).
+        const steps = Math.ceil(far / (LARGE_CELL * 0.3));
+        let last = NaN;
+        for (let k = 0; k <= steps; k++) {
+          const t = (far * k) / steps,
+            key = cellKey(
+              Math.floor((origin.x + d.x * t) / LARGE_CELL),
+              Math.floor((origin.y + d.y * t) / LARGE_CELL),
+              Math.floor((origin.z + d.z * t) / LARGE_CELL),
+            );
+          if (key === last) continue;
+          last = key;
+          for (const i of grid.large.get(key) ?? []) {
+            const k2 = i / 9;
+            if (stamp[k2] === id) continue;
+            stamp[k2] = id;
+            test(i);
           }
-      for (const i of grid.large) test(i);
+        }
+      }
     }
     // Analytic terrains: march the segment, refine the first crossing by bisection.
     let bestField: HeightFieldSupport | undefined;
@@ -494,7 +571,6 @@ export class SurfaceQuery {
   dispose(): void {
     this.grids = [];
     this.fields = [];
-    this.seen.clear();
   }
 }
 
@@ -611,6 +687,12 @@ export function allowedDistance(a: Occupant, b: Occupant): number {
     const [prot, other] = a.occupancy === 'protected' ? [a, b] : [b, a];
     return prot.growth + Math.max(other.body, 0.6 * other.growth);
   }
+  if (a.occupancy === 'crust' || b.occupancy === 'crust') {
+    // Crusts and mats overgrow one another (and the feet of other life): only their roots and
+    // the other's solid body are kept apart.
+    if (pair('crust', 'crust')) return 0.6 * (a.root + b.root);
+    return 0.5 * (a.body + b.body);
+  }
   if (pair('plant', 'plant'))
     // Dense patches: roots apart (no duplicated stems), leaves free to mingle.
     return 0.9 * (a.root + b.root) + 0.15 * (a.body + b.body);
@@ -641,6 +723,10 @@ export const NARROW_OVERLAP: Readonly<Record<string, number>> = {
   'hard/plant': 0.1,
   'flexible/plant': 0.15,
   'plant/plant': 1,
+  'crust/crust': 1,
+  'crust/hard': 0.15,
+  'crust/flexible': 0.2,
+  'crust/plant': 0.3,
 };
 function narrowLimit(a: OccupancyClass, b: OccupancyClass): number {
   return NARROW_OVERLAP[`${a}/${b}`] ?? NARROW_OVERLAP[`${b}/${a}`] ?? 0.08;
@@ -718,10 +804,24 @@ export class OccupancyIndex {
         if (against && !against(other)) continue;
         if (other.y1 < o.y0 || o.y1 < other.y0) continue;
         const d = Math.hypot(other.x - o.x, other.z - o.z);
-        if (d >= allowedDistance(o, other)) continue;
-        // Roots never share a place, and habitats keep their whole clearance.
+        // Roots never share a place, whatever the broad phase says (a broad measured base can
+        // be wider than its family's body radius); plants' roots may touch, as holdfasts in a
+        // dense bed do, but not substantially overlap; crusts overgrow each other.
+        const rootGap =
+          o.occupancy === 'plant' && other.occupancy === 'plant'
+            ? 0.5
+            : o.occupancy === 'crust' || other.occupancy === 'crust'
+              ? 0.6
+              : 0.9;
         if (
-          d < 0.9 * (o.root + other.root) ||
+          o.occupancy !== 'protected' &&
+          other.occupancy !== 'protected' &&
+          d < rootGap * (o.root + other.root)
+        )
+          return other;
+        if (d >= allowedDistance(o, other)) continue;
+        // Habitats keep their whole clearance.
+        if (
           o.occupancy === 'protected' ||
           other.occupancy === 'protected' ||
           !o.spheres ||
@@ -795,6 +895,11 @@ export interface AttachmentRequest {
   readonly scale?: THREE.Vector3;
   /** Require the outward face of the support (walls and hulls; default for directional searches). */
   readonly requireFacing?: boolean;
+  /**
+   * Pass 027C.2: let the footprint rest on several supports (a hull built of many plates, a cave
+   * wall meeting its chimney). Off by default: an unrelated neighbouring rock is not support.
+   */
+  readonly multiSupport?: boolean;
 }
 
 /** Footprint validation of a final transform (Pass 027C.2). */
@@ -1086,6 +1191,8 @@ export function bodyPenetration(
   query: SurfaceQuery,
   shape: AttachmentShape,
   matrix: THREE.Matrix4,
+  /** Stop once this share is exceeded (the verdict is already known). */
+  limit = 1,
 ): number {
   const b = shape.body;
   if (!b.length) return 0;
@@ -1103,7 +1210,10 @@ export function bodyPenetration(
     dir.subVectors(sample, spine);
     const length = dir.length();
     if (length < 1e-6) continue;
-    if (query.cast(spine, dir, length)) blocked++;
+    if (query.cast(spine, dir, length)) {
+      blocked++;
+      if (blocked / (b.length / 3) > limit) break;
+    }
   }
   return blocked / (b.length / 3);
 }
@@ -1274,6 +1384,32 @@ function tryAttach(
       fail('slope');
       continue;
     }
+    // A cheap first look at the shared occupancy (before any further ray work).
+    {
+      const q0 = growthOrientation(hit.normal, p, request.yaw),
+        a0 = UP.clone().applyQuaternion(q0),
+        r0 = hit.point.clone().addScaledVector(a0, -p.embed * request.height);
+      if (
+        index.conflict(
+          occupantOf(
+            request.id,
+            p,
+            r0,
+            a0,
+            request,
+            request.shape,
+            new THREE.Matrix4().compose(
+              r0,
+              q0,
+              request.scale ?? new THREE.Vector3(1, 1, 1),
+            ),
+          ),
+        )
+      ) {
+        fail('occupied');
+        continue;
+      }
+    }
     // Conform: a broad base sits on the mean of the surface under its whole footprint, not the
     // single normal at its centre (a dome on a rounded rock no longer lifts at its rim).
     const surfaceNormal = request.shape
@@ -1289,11 +1425,31 @@ function tryAttach(
     // Wall growth grows straight out of its wall; everything else follows its profile's blend.
     const quaternion = growthOrientation(surfaceNormal, p, request.yaw),
       axis = UP.clone().applyQuaternion(quaternion),
+      scale = request.scale ?? new THREE.Vector3(1, 1, 1),
+      // The asset's real base (its lowest point, not its model origin) is seated on the surface:
+      // a foot modelled below the origin no longer sinks into the mud by that much.
       position = hit.point
         .clone()
-        .addScaledVector(axis, -p.embed * request.height),
-      scale = request.scale ?? new THREE.Vector3(1, 1, 1),
+        .addScaledVector(
+          axis,
+          -p.embed * request.height -
+            (request.shape ? request.shape.min.y * scale.y : 0),
+        ),
       matrix = new THREE.Matrix4().compose(position, quaternion, scale);
+    // Shared occupancy first: it is cheap, and a crowded spot needs no ray work.
+    const occupant = occupantOf(
+      request.id,
+      p,
+      position,
+      axis,
+      request,
+      request.shape,
+      matrix,
+    );
+    if (index.conflict(occupant)) {
+      fail('occupied');
+      continue;
+    }
     let footprint: FootprintResult | undefined,
       supported01: number,
       gap: number;
@@ -1306,6 +1462,7 @@ function tryAttach(
         tolerance,
         p.embed * request.height,
         hit.support,
+        request.multiSupport,
       );
       supported01 = footprint.fraction;
       gap = Math.max(footprint.largestGap, footprint.largestPenetration);
@@ -1325,7 +1482,7 @@ function tryAttach(
       continue;
     }
     const penetration = request.shape
-      ? bodyPenetration(query, request.shape, matrix)
+      ? bodyPenetration(query, request.shape, matrix, p.maxPenetration)
       : 0;
     if (penetration > p.maxPenetration) {
       fail('penetration');
@@ -1344,19 +1501,6 @@ function tryAttach(
         : 0;
     if (animation > 0.1) {
       fail('animation');
-      continue;
-    }
-    const occupant = occupantOf(
-      request.id,
-      p,
-      position,
-      axis,
-      request,
-      request.shape,
-      matrix,
-    );
-    if (index.conflict(occupant)) {
-      fail('occupied');
       continue;
     }
     report?.candidate();
@@ -1490,6 +1634,20 @@ export function occupantOf(
     cx = (root.x + top.x) / 2,
     cz = (root.z + top.z) / 2,
     lean = Math.hypot(top.x - root.x, top.z - root.z) / 2;
+  // Pass 027C.2: with a real shape, the root is the measured footprint (a kelp holdfast, a plate's
+  // stalk), not a share of the whole span (which for kelp includes its fronds).
+  let rootRadius = p.footprint * size.span;
+  if (shape && matrix) {
+    const f = shape.footprint,
+      k = Math.max(
+        new THREE.Vector3().setFromMatrixColumn(matrix, 0).length(),
+        new THREE.Vector3().setFromMatrixColumn(matrix, 2).length(),
+      );
+    let r0 = 0;
+    for (let i = 0; i < f.length; i += 3)
+      r0 = Math.max(r0, Math.hypot(f[i], f[i + 2]));
+    rootRadius = Math.max(0.02, r0 * k);
+  }
   return {
     id,
     occupancy: p.occupancy,
@@ -1498,7 +1656,7 @@ export function occupantOf(
     z: cz,
     y0: Math.min(root.y, top.y),
     y1: Math.max(root.y, top.y),
-    root: p.footprint * size.span + lean,
+    root: rootRadius + lean,
     body: p.body * size.span + lean,
     growth: p.growth * size.span + p.motion * size.height + lean,
     spheres:

@@ -20,6 +20,16 @@ import {
   coralMotion,
 } from '../shared/CoralLibrary';
 import { fittedPlant } from '../shared/VegetationLibrary';
+import { shapeOf } from '../shared/AttachmentShape';
+import {
+  ATTACHMENT_PROFILES,
+  OccupancyIndex,
+  PlacementReport,
+  SurfaceQuery,
+  placeAsset,
+  type AttachmentProfile,
+  type AttachmentRequest,
+} from '../shared/SurfaceAttachment';
 import { LevelInstances, type DetailLevel } from './LevelInstances';
 import { seabedHeight } from './OuterTerrain';
 import { ChristmasTreeWorms } from './ChristmasTreeWorms';
@@ -122,6 +132,32 @@ export function seatOnRocks(
     return { ...p, position: { ...p.position, y: top - 0.12 } };
   });
 }
+/**
+ * Pass 027C.2: the outer reef's own habitat overrides of the family profiles (its established
+ * layout, not the tank's): massive heads grow on the sand flats as well as the rock (bommies on
+ * the reef flat), and turtle grass roots in the sediment pockets on the reef tops too.
+ */
+const OUTER_PROFILES = {
+  massive: {
+    ...ATTACHMENT_PROFILES.massive,
+    surfaces: [...ATTACHMENT_PROFILES.massive.surfaces, 'sand'],
+  },
+  seagrass: {
+    ...ATTACHMENT_PROFILES.seagrass,
+    surfaces: [...ATTACHMENT_PROFILES.seagrass.surfaces, 'reef'],
+  },
+} as const satisfies Record<string, AttachmentProfile>;
+/** Pass 027C.2: families attached through the shared system (hard colonies first). */
+const HARD = new Set<ReefFamily>(['branching', 'massive', 'plate']);
+const ATTACHED = new Set<ReefFamily>([
+  'branching',
+  'massive',
+  'plate',
+  'soft',
+  'fan',
+  'grass',
+  'blade',
+]);
 const SEATED = new Set<ReefFamily>([
   'branching',
   'massive',
@@ -130,6 +166,8 @@ const SEATED = new Set<ReefFamily>([
   'fan',
 ]);
 export function placementMatrix(p: ReefPlacement): THREE.Matrix4 {
+  // Pass 027C.2: the validated attachment transform, once placed.
+  if (p.attached) return new THREE.Matrix4().fromArray(p.attached);
   return new THREE.Matrix4().compose(
     new THREE.Vector3(p.position.x, p.position.y, p.position.z),
     new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw),
@@ -361,7 +399,19 @@ export class OuterReef {
     // V0.8 Pass 085: the composed variants' own families (as in the tank): limestone reading its
     // painted weathering, colonies with relief maps of their kind and their painted colour.
     const composed = v ? this.composedMaterials() : undefined;
+    // Pass 027C.2: the visible rock each colony may grow on (one support per rock).
+    const rockSupports: {
+      geometry: THREE.BufferGeometry;
+      matrices: THREE.Matrix4[];
+    }[] = [];
     for (const [t, matrices] of this.groups('rock')) {
+      rockSupports.push({
+        geometry:
+          v && composed
+            ? this.variant(`OuterRock_${t}`).geometry
+            : this.part(`Rock_${t}_LOD1`).geometry,
+        matrices,
+      });
       if (v && composed) {
         this.add(
           `Outer rock ${t}`,
@@ -425,8 +475,9 @@ export class OuterReef {
       );
       this.collide(this.hulls(`Rock_${t}_Root`), matrices);
     }
-    // Seat colonies, soft corals and fans on the rocks now that their hulls exist.
-    this.seated = seatOnRocks(this.placements, this.colliders, seabedHeight);
+    // Pass 027C.2: attach colonies, soft corals, fans and seagrass to the visible rock and sand
+    // through the shared attachment system (was: collider hull tops, minus a fixed 12 cm).
+    this.seated = this.attachGrowth(rockSupports);
     // Corals: authored materials (the massive colonies triplanar, as in the tank).
     const massive = this.own(
       triplanarMaterial(this.standard('Coral_Massive_0'), {
@@ -445,15 +496,7 @@ export class OuterReef {
     const coralSurface = this.own(coralMaterial());
     for (const family of ['branching', 'massive', 'plate'] as const)
       for (const [t, matrices] of this.groups(family)) {
-        const coralFamily =
-            family === 'massive' ? (t === 0 ? 'brain' : 'massive') : family,
-          geometry = this.own(
-            coralGeometry({
-              family: coralFamily,
-              seed: 2290 + t * 83,
-              detail: 0,
-            }),
-          );
+        const geometry = this.coralFor(family, t);
         if (v && composed) {
           // V0.8 Pass 085: colonies that grow over the rock (encrusting fields with skirts that
           // drape over its edges, thickets and bush clusters, tables on short stalks).
@@ -494,33 +537,8 @@ export class OuterReef {
       algae = this.plantMaterial('Caulerpa_0', true);
     for (const family of ['soft', 'fan', 'grass', 'blade'] as const)
       for (const [t, matrices] of this.groups(family)) {
-        // V0.8 Pass 085: arching turtle-grass tufts instead of the straight library blades.
-        const organic =
-          v && (family === 'grass' || family === 'blade')
-            ? this.variant(`OuterPlant_${family}`)
-            : undefined;
-        const motion = PLANT_MOTION[family]!;
-        const geometry = this.own(
-          family === 'soft' || family === 'fan'
-            ? coralMotion(
-                coralGeometry({ family, seed: 2320 + t * 47 }),
-                motion.sway,
-                motion.frequency,
-                t * 1.3,
-              )
-            : authoredPlantGeometry(
-                // Pass 023: the plant library, fitted to the template it replaces.
-                this.own(
-                  fittedPlant(
-                    family === 'blade' ? 'meadowBlade' : 'seagrass',
-                    2400 + t * 53,
-                    (organic ?? this.part(`${PLANT_NODES[family]}_${t}`))
-                      .geometry,
-                  ),
-                ),
-                motion,
-              ),
-        );
+        // V0.8 Pass 085: arching turtle-grass tufts (built once in `plantFor`).
+        const geometry = this.plantFor(family, t);
         this.add(
           `Outer ${family} ${t}`,
           [
@@ -660,6 +678,179 @@ export class OuterReef {
       }
     }
   }
+
+  private readonly growthGeometry = new Map<string, THREE.BufferGeometry>();
+  /** A hard coral template's geometry (built once: measured for attachment, then drawn). */
+  private coralFor(
+    family: 'branching' | 'massive' | 'plate',
+    t: number,
+  ): THREE.BufferGeometry {
+    const key = `${family}/${t}`;
+    let g = this.growthGeometry.get(key);
+    if (!g)
+      this.growthGeometry.set(
+        key,
+        (g = this.own(
+          coralGeometry({
+            family:
+              family === 'massive' ? (t === 0 ? 'brain' : 'massive') : family,
+            seed: 2290 + t * 83,
+            detail: 0,
+          }),
+        )),
+      );
+    return g;
+  }
+  /** A soft coral, fan or seagrass template's geometry (built once, with its motion). */
+  private plantFor(
+    family: 'soft' | 'fan' | 'grass' | 'blade',
+    t: number,
+  ): THREE.BufferGeometry {
+    const key = `${family}/${t}`;
+    let g = this.growthGeometry.get(key);
+    if (g) return g;
+    const motion = PLANT_MOTION[family]!,
+      v = this.variants?.model,
+      organic =
+        v && (family === 'grass' || family === 'blade')
+          ? this.variant(`OuterPlant_${family}`)
+          : undefined;
+    g = this.own(
+      family === 'soft' || family === 'fan'
+        ? coralMotion(
+            coralGeometry({ family, seed: 2320 + t * 47 }),
+            motion.sway,
+            motion.frequency,
+            t * 1.3,
+          )
+        : authoredPlantGeometry(
+            // Pass 023: the plant library, fitted to the template it replaces.
+            this.own(
+              fittedPlant(
+                family === 'blade' ? 'meadowBlade' : 'seagrass',
+                2400 + t * 53,
+                (organic ?? this.part(`${PLANT_NODES[family]}_${t}`)).geometry,
+              ),
+            ),
+            motion,
+          ),
+    );
+    this.growthGeometry.set(key, g);
+    return g;
+  }
+  /** Pass 027C.2: the outer reef's growth placement report (diagnostics). */
+  readonly placementReport = new PlacementReport();
+  /**
+   * Pass 027C.2: attach the reef's growth to the visible rock (one support per rock) and the
+   * seabed (an analytic height field), through the shared attachment system, in one occupancy
+   * context: hard colonies first (largest first), then soft corals and fans, then seagrass.
+   * Each placement's real shape is validated at its final transform; a placement that finds no
+   * acceptable spot within its bounded search is left out (reported), never left floating.
+   */
+  private attachGrowth(
+    rocks: readonly {
+      geometry: THREE.BufferGeometry;
+      matrices: THREE.Matrix4[];
+    }[],
+  ): ReefPlacement[] {
+    const query = new SurfaceQuery(),
+      index = new OccupancyIndex(1),
+      report = this.placementReport,
+      basic = new THREE.MeshBasicMaterial();
+    let n = 0;
+    for (const { geometry, matrices } of rocks)
+      for (const m of matrices) {
+        const mesh = new THREE.Mesh(geometry, basic);
+        mesh.matrixAutoUpdate = false;
+        mesh.matrix.copy(m);
+        mesh.matrixWorld.copy(m);
+        query.add({ mesh, kind: 'reef', id: `outer-rock-${n++}` });
+      }
+    query.addHeightField({
+      id: 'outer-seabed',
+      kind: 'sand',
+      height: seabedHeight,
+    });
+    const profileFor = (f: ReefFamily) =>
+      f === 'grass' || f === 'blade'
+        ? OUTER_PROFILES.seagrass
+        : f === 'soft' || f === 'fan'
+          ? ATTACHMENT_PROFILES[f]
+          : f === 'massive'
+            ? OUTER_PROFILES.massive
+            : ATTACHMENT_PROFILES[f as 'branching' | 'plate'];
+    const geometryFor = (p: ReefPlacement) =>
+      p.family === 'branching' || p.family === 'massive' || p.family === 'plate'
+        ? this.coralFor(p.family, p.template)
+        : this.plantFor(
+            p.family as 'soft' | 'fan' | 'grass' | 'blade',
+            p.template,
+          );
+    const growth = this.placements
+        .map((p, k) => ({ p, k }))
+        .filter(({ p }) => ATTACHED.has(p.family)),
+      rank = (f: ReefFamily) =>
+        HARD.has(f) ? 0 : f === 'soft' || f === 'fan' ? 1 : 2,
+      size = (p: ReefPlacement) => Math.max(p.scale.x, p.scale.z);
+    growth.sort(
+      (a, b) =>
+        rank(a.p.family) - rank(b.p.family) ||
+        size(b.p) - size(a.p) ||
+        a.k - b.k,
+    );
+    const placed = new Map<number, ReefPlacement | null>();
+    for (const { p, k } of growth) {
+      const shape = shapeOf(geometryFor(p)),
+        extent = shape.max.clone().sub(shape.min),
+        scale = new THREE.Vector3(p.scale.x, p.scale.y, p.scale.z),
+        span = Math.max(extent.x * scale.x, extent.z * scale.z),
+        height = extent.y * scale.y,
+        ground = seabedHeight(p.position.x, p.position.z),
+        request = (f: number): AttachmentRequest => ({
+          id: `outer-${p.family}-${k}`,
+          profile: profileFor(p.family),
+          x: p.position.x,
+          z: p.position.z,
+          // From above the tallest rock here, down to the seabed.
+          top: Math.max(p.position.y, ground) + height + 3,
+          far: Math.max(p.position.y, ground) - ground + height + 4,
+          span: span * f,
+          height: height * f,
+          yaw: p.yaw,
+          reach: Math.max(0.2, 0.6 * span),
+          shape,
+          scale: scale.clone().multiplyScalar(f),
+        }),
+        result = placeAsset(
+          [request(1), request(0.85), request(0.7)],
+          query,
+          index,
+          report,
+        );
+      if (!result) {
+        placed.set(k, null);
+        continue;
+      }
+      const position = new THREE.Vector3().setFromMatrixPosition(
+        result.record.matrix,
+      );
+      placed.set(k, {
+        ...p,
+        position: { x: position.x, y: position.y, z: position.z },
+        attached: result.record.matrix.toArray(),
+      });
+    }
+    query.dispose();
+    basic.dispose();
+    this.occupancy = index;
+    return this.placements.flatMap((p, k) => {
+      if (!placed.has(k)) return [p];
+      const q = placed.get(k);
+      return q ? [q] : [];
+    });
+  }
+  /** Pass 027C.2: the reef's shared occupancy (accepted growth), for audits and habitats. */
+  occupancy?: OccupancyIndex;
 
   /** Placements as drawn: colonies seated on the rocks beneath them once ready (Pass 025). */
   get drawnPlacements(): readonly ReefPlacement[] {

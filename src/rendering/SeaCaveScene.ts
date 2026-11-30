@@ -1,3 +1,7 @@
+import {
+  attachCaveGrowth,
+  type WorldAttachment,
+} from '../environment/EnvironmentGrowth';
 import { CaveMinis } from '../environment/cave/CaveMinis';
 import * as THREE from 'three';
 import { Geology, acquireGeology } from '../environment/shared/Geology';
@@ -72,6 +76,8 @@ export class SeaCaveScene implements WaterWorld {
   readonly environment: CaveEnvironment;
   /** v0.6 Pass 046 review: how long each piece took to build (see `SeaCaveScene.build`). */
   buildStats?: BuildStats;
+  /** Pass 027C.2: the world's growth placement (diagnostics). */
+  attachment?: WorldAttachment;
   readonly lobsters: CaveLobsters;
   /** v0.6 Pass 041 */
   readonly crabs: CaveCrabs;
@@ -145,6 +151,10 @@ export class SeaCaveScene implements WaterWorld {
               environment.root.getObjectByName('Cave boulders'),
             ),
         ),
+        // Pass 027C.2: the walls' growth attached to the visible walls (shared system).
+        attachment = await stage.step('attachment', () =>
+          attachCaveGrowth(environment.root, dressing.root),
+        ),
         scene = await stage.step(
           'scene',
           () =>
@@ -156,6 +166,7 @@ export class SeaCaveScene implements WaterWorld {
             }),
         );
       scene.buildStats = stage.stats;
+      scene.attachment = attachment;
       return scene;
     } catch (error) {
       if (error === Staging.cancelled) return undefined;

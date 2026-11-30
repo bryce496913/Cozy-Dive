@@ -234,6 +234,8 @@ describe('v0.6 Pass 046 review: building a world a piece per frame', () => {
     expect(Object.keys(scene!.buildStats!.pieces)).toEqual([
       'ice and rock',
       'garden',
+      // Pass 027C.2: the garden attached to the visible mud and stone.
+      'attachment',
       // v0.6 Pass 052: the extra detail and drifting life.
       'detail',
       'scene',
