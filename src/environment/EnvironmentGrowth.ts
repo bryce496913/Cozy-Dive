@@ -11,6 +11,13 @@ import {
   type SurfaceKind,
 } from './shared/SurfaceAttachment';
 import type { GrowthMode } from './wreck/WreckGrowth';
+import { SHIP } from './wreck/WreckLayout';
+import {
+  buildCoralGardens,
+  areaGardens,
+  type CoralGardens,
+} from './shared/CoralGardens';
+import { CAVE_GARDENS, WRECK_GARDENS } from './shared/GardenConfig';
 
 /**
  * Pass 027C.2: the shared attachment system's integration in the worlds beyond the aquarium and
@@ -21,8 +28,37 @@ import type { GrowthMode } from './wreck/WreckGrowth';
  * are the intended placements.
  */
 
-/** A world's growth placement result, kept by its scene. */
-export type WorldAttachment = EnvironmentAttachment;
+/** A world's growth placement result, kept by its scene (and its coral gardens, if any). */
+export type WorldAttachment = EnvironmentAttachment & {
+  readonly gardens?: CoralGardens;
+};
+
+/** Visible meshes under `root` whose names match. */
+function meshesNamed(root: THREE.Object3D, name: RegExp): THREE.Mesh[] {
+  const out: THREE.Mesh[] = [];
+  root.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.visible && name.test(o.name)) out.push(o);
+  });
+  return out;
+}
+
+/** Attach a world's gardens to `parent`, releasing them with the world's attachment. */
+function withGardens(
+  result: EnvironmentAttachment,
+  gardens: CoralGardens | undefined,
+  parent: THREE.Object3D,
+): WorldAttachment {
+  if (!gardens) return result;
+  parent.add(gardens.root);
+  return {
+    ...result,
+    gardens,
+    dispose: () => {
+      result.dispose();
+      gardens.dispose();
+    },
+  };
+}
 
 const instanced = (root: THREE.Object3D, name: string): THREE.InstancedMesh => {
   const o = root.getObjectByName(name);
@@ -56,11 +92,30 @@ export function attachCaveGrowth(
     multiSupport: true,
     requireFacing: false,
   });
-  return attachEnvironment(query, [
-    wall('Encrusting sponges'),
-    wall('Tube sponges'),
-    wall('Sea squirts'),
-  ]);
+  let gardens: CoralGardens | undefined;
+  const result = attachEnvironment(
+    query,
+    [wall('Encrusting sponges'), wall('Tube sponges'), wall('Sea squirts')],
+    undefined,
+    // Pass 027D.2: localised sponge gardens on the boulders and the floor around them.
+    (q, index, report) => {
+      const boulders = meshesNamed(environment, /^Cave boulders$/);
+      if (!boulders.length) return;
+      gardens = buildCoralGardens(
+        areaGardens(boulders, CAVE_GARDENS.cell, CAVE_GARDENS.formations),
+        {
+          query: q,
+          index,
+          report,
+          supports: boulders,
+          palette: 'cave',
+          span: CAVE_GARDENS.span,
+          lodDistance: CAVE_GARDENS.lodDistance,
+        },
+      );
+    },
+  );
+  return withGardens(result, gardens, growth);
 }
 
 /** The wreck: growth on the hull's plating, the decks and the cavern's rock. */
@@ -83,7 +138,8 @@ export function attachWreckGrowth(
               : 'wreck',
       own,
     );
-  return attachEnvironment(
+  let gardens: CoralGardens | undefined;
+  const result = attachEnvironment(
     query,
     growth.map(({ mesh, mode }) => ({
       mesh,
@@ -98,7 +154,36 @@ export function attachWreckGrowth(
       // The hull is one structure built of many plates: a crust may span their seams.
       multiSupport: true,
     })),
+    undefined,
+    // Pass 027D.2: coral gardens on the cavern's rock and the seabed around it, clear of the
+    // hull (its sides, openings and the swim around it) and of the shaft down from the kelp.
+    (q, index, report) => {
+      const rocks = meshesNamed(
+        cavern,
+        /^Wreck (rocks|far wall|near wall|west wall|east wall)/,
+      );
+      if (!rocks.length) return;
+      const keepOut: { x: number; z: number; r: number }[] = [
+        { x: 0, z: -26.5, r: 3.5 },
+      ];
+      for (let z = SHIP.bowZ - 4; z <= SHIP.sternZ + 4; z += 4)
+        keepOut.push({ x: 0, z, r: SHIP.half + WRECK_GARDENS.hullClearance });
+      gardens = buildCoralGardens(
+        areaGardens(rocks, WRECK_GARDENS.cell, WRECK_GARDENS.formations),
+        {
+          query: q,
+          index,
+          report,
+          supports: rocks,
+          palette: 'wreck',
+          span: WRECK_GARDENS.span,
+          lodDistance: WRECK_GARDENS.lodDistance,
+          keepOut,
+        },
+      );
+    },
   );
+  return withGardens(result, gardens, cavern);
 }
 
 /** The Antarctic garden: sponges, soft corals, anemones and feather stars on mud and stone. */

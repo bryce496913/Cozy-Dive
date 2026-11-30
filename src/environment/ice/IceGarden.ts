@@ -8,6 +8,7 @@ import { ICE } from '../../config/passage';
 import type { Vec3 } from '../../config/world';
 import { seaStarShape } from '../kelp/KelpShapes';
 import { iceFloor } from './IceTerrain';
+import { ICE_GROWTH_MULTIPLIER } from '../shared/GardenConfig';
 import { coralGeometry } from '../shared/CoralLibrary';
 
 /**
@@ -20,11 +21,13 @@ import { coralGeometry } from '../shared/CoralLibrary';
 export const GARDEN = {
   seed: 46201,
   // v0.6 Pass 052 (playtest: "a lot more life ... more detail"): a far denser garden.
-  sponges: 110,
-  corals: 120,
-  anemones: 90,
+  // Pass 027D.2: the attached cold-water life again richer (`ICE_GROWTH_MULTIPLIER`); every
+  // piece is still attached and validated by the shared system (the lanes stay open).
+  sponges: Math.round(110 * ICE_GROWTH_MULTIPLIER),
+  corals: Math.round(120 * ICE_GROWTH_MULTIPLIER),
+  anemones: Math.round(90 * ICE_GROWTH_MULTIPLIER),
   stars: 110,
-  feathers: 50,
+  feathers: Math.round(50 * ICE_GROWTH_MULTIPLIER),
 } as const;
 
 /**

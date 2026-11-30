@@ -2,6 +2,12 @@ import { debrisMaterial, naturalMaterial } from './shared/NaturalMaterials';
 import { facetMaterial, SAND_TONE } from './shared/TerrainFacets';
 import { rockMaterial } from './shared/RockSurface';
 import * as THREE from 'three';
+import {
+  buildCoralGardens,
+  formationGardens,
+  type CoralGardens,
+} from './shared/CoralGardens';
+import { AQUARIUM_GARDENS } from './shared/GardenConfig';
 import { WATER_PROFILES } from '../config/waterProfiles';
 import { addCaustics } from '../rendering/atmosphere/Caustics';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
@@ -173,6 +179,8 @@ export class AuthoredReef {
   readonly root = new THREE.Group();
   /** Full-detail authored rock meshes, for settling perched animals onto the visible surface. */
   private readonly rockSurfaces: THREE.Mesh[] = [];
+  /** Pass 027D.2: the composed coral gardens around the habitat formations. */
+  gardens?: CoralGardens;
   private readonly ray = new THREE.Raycaster();
   /**
    * Pass 027C: the composed sections' shared surface attachment: one query over the visible
@@ -920,6 +928,9 @@ export class AuthoredReef {
     // Pass 027C: every colony of every field attached together to the visible formations.
     for (const { mesh, kind, seed, plans } of this.attachCoral(fields, rocks))
       meshes.push(this.libraryLevels(mesh, kind, seed, 3, plans));
+    // Pass 027D.2: coral gardens on and around the formations, in the same occupancy context
+    // (after the formations' own colonies, before the plants, which yield to them).
+    this.buildGardens(rocks);
     if (!meshes.some((x) => x.material === m.rock))
       throw Error('Reef habitat lost its formations');
     this.addSection('Reef habitat', meshes, REEF_HABITAT.lodDistances, model);
@@ -1032,6 +1043,46 @@ export class AuthoredReef {
       );
     }
     return { query: this.surfaces, index: this.occupancy };
+  }
+  /**
+   * Pass 027D.2: the aquarium's coral gardens: one per habitat formation (its rock tops and
+   * slopes, and small stone foundations on the sand at its base), kept clear of the ornaments
+   * (the chest, the filter and their reach), the hidden passage's crevice and the habitats.
+   */
+  private buildGardens(rocks: readonly THREE.Mesh[]): void {
+    const { query, index } = this.attachment(),
+      box = new THREE.Box3(),
+      keepOut = [
+        ...this.q.ornaments.anchors.map((a) => ({
+          x: a.position.x,
+          z: a.position.z,
+          r: AQUARIUM_GARDENS.ornamentClearance,
+        })),
+        ...this.q.crevice.rocks.map((mesh) => {
+          box.setFromObject(mesh);
+          return {
+            x: (box.min.x + box.max.x) / 2,
+            z: (box.min.z + box.max.z) / 2,
+            r:
+              Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2 +
+              AQUARIUM_GARDENS.passageClearance,
+          };
+        }),
+      ];
+    this.gardens = buildCoralGardens(
+      formationGardens(rocks, AQUARIUM_GARDENS.formations),
+      {
+        query,
+        index,
+        report: this.placementReport,
+        supports: [...rocks, ...this.rockSurfaces],
+        palette: 'tank',
+        span: AQUARIUM_GARDENS.span,
+        keepOut,
+        lodDistance: AQUARIUM_GARDENS.lodDistance,
+      },
+    );
+    this.root.add(this.gardens.root);
   }
   /** Plan a section's coral fields together, attached to its visible rock (Pass 027C). */
   private attachCoral<
@@ -1431,6 +1482,8 @@ export class AuthoredReef {
     this.lease = undefined;
     this.benchLease?.release();
     this.benchLease = undefined;
+    this.gardens?.dispose();
+    this.gardens = undefined;
     this.habitatLease?.release();
     this.habitatLease = undefined;
     this.sectionMaterials = undefined;

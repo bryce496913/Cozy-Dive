@@ -239,10 +239,17 @@ export function attachEnvironment(
   query: SurfaceQuery,
   specs: readonly InstancedAttachment[],
   index = new OccupancyIndex(),
+  /** Pass 027D.2: further placements in the same context (coral gardens), before release. */
+  after?: (
+    query: SurfaceQuery,
+    index: OccupancyIndex,
+    report: PlacementReport,
+  ) => void,
 ): EnvironmentAttachment {
   const report = new PlacementReport(),
     start = performance.now(),
     results = specs.map((spec) => attachInstances(spec, query, index, report));
+  after?.(query, index, report);
   query.dispose();
   return {
     report,
