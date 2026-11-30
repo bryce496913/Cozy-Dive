@@ -679,6 +679,14 @@ export const ASSET_REGISTRY = {
     maxDimension: 2.0,
     requireMorphs: true,
   },
+  bottlenoseDolphin: {
+    path: 'assets/models/creatures/bottlenose-dolphin.glb',
+    requiredNodes: ['Dolphin_Root', 'Body', 'Body_LOD1'],
+    // 2.5 m at rest; the fluke beat adds a little to its bounds.
+    minDimension: 2.1,
+    maxDimension: 3.0,
+    requireMorphs: true,
+  },
   westernGull: {
     path: 'assets/models/creatures/western-gull.glb',
     requiredNodes: ['Gull_Root', 'Body', 'Body_LOD1'],
