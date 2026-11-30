@@ -45,7 +45,11 @@ interface Preview {
  * Pass 027D: the bounds of what a preview really draws: visible meshes only (a hidden far level,
  * a hidden part or an empty helper no longer shrinks the creature in its card).
  */
-export function visibleBounds(model: THREE.Object3D): THREE.Box3 {
+export function visibleBounds(
+  model: THREE.Object3D,
+  /** Pass 028: the resting pose only (morph targets' reach left out). */
+  rest = false,
+): THREE.Box3 {
   model.updateMatrixWorld(true);
   const box = new THREE.Box3(),
     part = new THREE.Box3();
@@ -60,8 +64,15 @@ export function visibleBounds(model: THREE.Object3D): THREE.Box3 {
   };
   model.traverse((o) => {
     if (!(o instanceof THREE.Mesh) || !shown(o)) return;
-    o.geometry.computeBoundingBox();
-    part.copy(o.geometry.boundingBox!).applyMatrix4(o.matrixWorld);
+    if (rest)
+      part.setFromBufferAttribute(
+        o.geometry.getAttribute('position') as THREE.BufferAttribute,
+      );
+    else {
+      o.geometry.computeBoundingBox();
+      part.copy(o.geometry.boundingBox!);
+    }
+    part.applyMatrix4(o.matrixWorld);
     box.union(part);
   });
   return box.isEmpty() ? box.setFromObject(model) : box;
@@ -73,6 +84,16 @@ export function visibleBounds(model: THREE.Object3D): THREE.Box3 {
  */
 export const PREVIEW_TALL_MARGIN = 0.88;
 
+/** Pass 028: a model this flat (height / width) is tipped by `PREVIEW_FLAT_TILT` (radians). */
+export const PREVIEW_FLAT = 0.25;
+export const PREVIEW_FLAT_TILT = 0.55;
+/**
+ * Pass 028: a model whose second dimension is this small a share of its longest is drawn
+ * `PREVIEW_SLENDER_SCALE` larger (the card is wider than tall; it stays inside it at every turn).
+ */
+export const PREVIEW_SLENDER = 0.28;
+export const PREVIEW_SLENDER_SCALE = 1.4;
+
 /** Centre `model` and scale it to fit a unit box (tall models a little less); returns the holder. */
 function fitted(model: THREE.Object3D): THREE.Group {
   const box = visibleBounds(model),
@@ -81,8 +102,17 @@ function fitted(model: THREE.Object3D): THREE.Group {
     inner = new THREE.Group();
   inner.add(model);
   model.position.sub(box.getCenter(new THREE.Vector3()));
+  const [, second, longest] = [size.x, size.y, size.z].sort((a, b) => a - b);
+  // Pass 028: flat animals (rays, spread octopus arms, gliding wings) are tipped to show their
+  // backs rather than their edges, and very long, thin ones use the card's spare width.
+  // (Flatness of the resting body: a ray's wing-beat morphs widen its bounds, not its shape.)
+  const rest = visibleBounds(model, true).getSize(new THREE.Vector3());
+  if (rest.y < PREVIEW_FLAT * Math.max(rest.x, rest.z))
+    inner.rotation.x = PREVIEW_FLAT_TILT;
+  const stretch =
+    second < PREVIEW_SLENDER * longest ? PREVIEW_SLENDER_SCALE : 1;
   inner.scale.setScalar(
-    1 / Math.max(1e-6, size.x, size.y / PREVIEW_TALL_MARGIN, size.z),
+    stretch / Math.max(1e-6, size.x, size.y / PREVIEW_TALL_MARGIN, size.z),
   );
   holder.add(inner);
   return holder;
