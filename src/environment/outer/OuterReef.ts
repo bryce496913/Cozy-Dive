@@ -1,6 +1,13 @@
 import { debrisMaterial, naturalMaterial } from '../shared/NaturalMaterials';
 import { facetMaterial, SAND_TONE } from '../shared/TerrainFacets';
 import type { SightCandidate } from '../../discovery/journal';
+import {
+  buildCoralGardens,
+  areaGardens,
+  type CoralGardens,
+} from '../shared/CoralGardens';
+import { OUTER_GARDENS } from '../shared/GardenConfig';
+import { OUTER } from '../../config/passage';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../../config/waterProfiles';
 import { addCaustics } from '../../rendering/atmosphere/Caustics';
@@ -478,6 +485,7 @@ export class OuterReef {
     // Pass 027C.2: attach colonies, soft corals, fans and seagrass to the visible rock and sand
     // through the shared attachment system (was: collider hull tops, minus a fixed 12 cm).
     this.seated = this.attachGrowth(rockSupports);
+    if (this.gardens) this.root.add(this.gardens.root);
     // Corals: authored materials (the massive colonies triplanar, as in the tank).
     const massive = this.own(
       triplanarMaterial(this.standard('Coral_Massive_0'), {
@@ -758,6 +766,7 @@ export class OuterReef {
       report = this.placementReport,
       basic = new THREE.MeshBasicMaterial();
     let n = 0;
+    const rockMeshes: THREE.Mesh[] = [];
     for (const { geometry, matrices } of rocks)
       for (const m of matrices) {
         const mesh = new THREE.Mesh(geometry, basic);
@@ -765,6 +774,7 @@ export class OuterReef {
         mesh.matrix.copy(m);
         mesh.matrixWorld.copy(m);
         query.add({ mesh, kind: 'reef', id: `outer-rock-${n++}` });
+        rockMeshes.push(mesh);
       }
     query.addHeightField({
       id: 'outer-seabed',
@@ -840,6 +850,29 @@ export class OuterReef {
         attached: result.record.matrix.toArray(),
       });
     }
+    // Pass 027D.2: coral gardens across the reef, one per area of rock, after the reef's own
+    // growth (so they fill around it, never through it), through the same query and occupancy.
+    this.gardens = buildCoralGardens(
+      areaGardens(rockMeshes, OUTER_GARDENS.cell, OUTER_GARDENS.formations),
+      {
+        query,
+        index,
+        report,
+        supports: rockMeshes,
+        palette: 'tank',
+        span: OUTER_GARDENS.span,
+        lodDistance: OUTER_GARDENS.lodDistance,
+        keepOut: [
+          // The tunnel's mouth in the cliff, the octopus's den and its creeping ground.
+          {
+            x: OUTER.tunnel[OUTER.tunnel.length - 1].x,
+            z: OUTER.cliffZ - 3,
+            r: 4.5,
+          },
+          ...OUTER_GARDENS.keepOut,
+        ],
+      },
+    );
     query.dispose();
     basic.dispose();
     this.occupancy = index;
@@ -851,6 +884,8 @@ export class OuterReef {
   }
   /** Pass 027C.2: the reef's shared occupancy (accepted growth), for audits and habitats. */
   occupancy?: OccupancyIndex;
+  /** Pass 027D.2: the reef's composed coral gardens. */
+  gardens?: CoralGardens;
 
   /** Placements as drawn: colonies seated on the rocks beneath them once ready (Pass 025). */
   get drawnPlacements(): readonly ReefPlacement[] {
@@ -917,6 +952,8 @@ export class OuterReef {
     if (this.disposed) return;
     this.disposed = true;
     this.root.removeFromParent();
+    this.gardens?.dispose();
+    this.gardens = undefined;
     this.clear();
     this.release();
   }
