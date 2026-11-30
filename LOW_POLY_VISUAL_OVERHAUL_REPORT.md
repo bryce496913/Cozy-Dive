@@ -75,3 +75,91 @@ npm run build:benchmark && npm run preview
 ```
 
 Checklist (each world): office and tank glass; aquarium (chest garden, nudibranchs, coral, moray, clownfish, seahorse, frogfish); outer reef and its open-water visitors; kelp forest; sea cave; under the ice; wreck interior and exterior; every passage both ways; pause and resume; settings; tank customisation; save and reload.
+
+## Pass 028 — Stage 2 (final audit)
+
+**Readiness: B — ready with known limitations** (for the owner's local playthrough). No P0 is
+known. The one P1 found during this audit is fixed. Human visual acceptance and real-hardware
+performance are **pending**.
+
+### Revision and passes
+
+The audit is of main at 516d0fc, which includes:
+
+- 027A: coral redesign;
+- 027B: rock redesign;
+- 027C and 027C.2: surface attachment and clearance;
+- 027D: regression cleanup;
+- 027D.2: coral gardens;
+- 027E: lazy world loading.
+
+### Corrections made in this audit
+
+- **P1, fixed: outer reef freeze during the tunnel.** The 027D.2 coral gardens (569 colonies, 240
+  foundations, 48 gardens) were placed in one synchronous step: 7.35 s in this container, a
+  multi-second freeze on the way into the outer waters. They are now built a garden at a time
+  (`buildCoralGardensAsync`, about 150 ms per step here), before the reef reports ready. The
+  placements are identical: 569 / 240 / 48 re-measured.
+
+### Validation (automated / software-rendered)
+
+| Check                                      | Result                                                                                                |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| Typecheck, lint, build                     | Pass                                                                                                  |
+| `npm run test`                             | 1,691 / 1,691                                                                                         |
+| `npm run test:stress` (long session)       | 10 / 10                                                                                               |
+| `validation/visual-tour.mjs` (SwiftShader) | 23 / 23 views, 0 errors; office → tank → outer → kelp → wreck → cave → ice and back                   |
+| `validation/field-guide-sheet.mjs`         | 116 / 116 entries load with the real preview builder after 027E's lazy loading; none blank or clipped |
+| Attachment and clearance                   | 027C.2 / 027D regression suites pass; every 027D.2 garden colony goes through `placeAsset`            |
+| Startup JS (027E)                          | 3.53 MB (0.99 MB gzipped), down from 4.98 MB                                                          |
+
+### Density (measured)
+
+| World      | Measured                                                     |
+| ---------- | ------------------------------------------------------------ |
+| Aquarium   | 155 existing + 127 garden colonies (Node)                    |
+| Outer reef | 569 garden colonies on top of ~575 existing growth (browser) |
+
+The wreck, cave and Antarctic garden counts are not measured separately. Those worlds load with
+their growth in the tour.
+
+### Remaining defects
+
+- **P2 — D-04.** The West Massif's west-end crumple needs a Blender remesh.
+- **P2 — empty foundations.** Some outer reef foundation stones carry no colony: pale stones on the
+  sand. They are judged acceptable; the playthrough should confirm.
+- **P3 — D-11 / D-12.** Small field guide framing for thin creatures; the fringehead does not
+  move.
+
+### Pending
+
+- **Human acceptance** of every world.
+- **Real-GPU frame timing** on the MacBook Air (Settings → Show frame time).
+- **In-person checks:** the pufferfish inflation and the dolphin turn-back.
+
+### Local playthrough checklist
+
+1. **Office:** glass, walk to the tank, dive.
+2. **Aquarium:**
+   - coral gardens on both massifs and the stone foundations;
+   - chest, filter, moray den, clownfish anemone, seahorse fan, frogfish perch;
+   - customisation; save and reload.
+3. **Outer reef:**
+   - coral coverage and foundations;
+   - no hitch in the tunnel;
+   - pufferfish inflates when approached;
+   - octopus den, cleaning station, big visitors.
+4. **Kelp forest:** kelp identity, the sinkhole, the cleft.
+5. **Shipwreck:**
+   - rock gardens; the hull still readable;
+   - interior and the torch;
+   - dolphins turn before the far wall when you are near it.
+6. **Sea cave:** sponge gardens, light shaft, rare creatures.
+7. **Antarctic:** denser sponges, soft corals and anemones; open lanes; seals and penguins.
+8. **Field guide:** every card, animation, expanded view.
+9. **Every passage both ways:** pause and resume, quality settings, high-detail benchmark.
+
+Commands: as listed above. Also:
+
+- `npm run build:benchmark && npm run preview` for the high-detail benchmark;
+- `?attach=debug` on the game URL for the attachment diagnostics overlay.

@@ -2,9 +2,11 @@ import { debrisMaterial, naturalMaterial } from '../shared/NaturalMaterials';
 import { facetMaterial, SAND_TONE } from '../shared/TerrainFacets';
 import type { SightCandidate } from '../../discovery/journal';
 import {
-  buildCoralGardens,
   areaGardens,
+  buildCoralGardensAsync,
   type CoralGardens,
+  type GardenSpec,
+  type GardenWorld,
 } from '../shared/CoralGardens';
 import { OUTER_GARDENS } from '../shared/GardenConfig';
 import { OUTER } from '../../config/passage';
@@ -276,6 +278,25 @@ export class OuterReef {
     try {
       this.lease.model.updateMatrixWorld(true);
       this.build();
+      // Pass 028: the coral gardens (seconds of placement) a garden per frame, not in one hold.
+      const pending = this.pendingGardens;
+      this.pendingGardens = undefined;
+      if (pending) {
+        try {
+          const gardens = await buildCoralGardensAsync(
+            pending.specs,
+            pending.world,
+            () => new Promise((resolve) => setTimeout(resolve, 0)),
+          );
+          if (this.disposed) gardens.dispose();
+          else {
+            this.gardens = gardens;
+            this.root.add(gardens.root);
+          }
+        } finally {
+          pending.release();
+        }
+      }
       return true;
     } catch (error) {
       console.error('Cozy Diver: outer reef dressing unavailable.', error);
@@ -470,7 +491,6 @@ export class OuterReef {
     // Pass 027C.2: attach colonies, soft corals, fans and seagrass to the visible rock and sand
     // through the shared attachment system (was: collider hull tops, minus a fixed 12 cm).
     this.seated = this.attachGrowth(rockSupports);
-    if (this.gardens) this.root.add(this.gardens.root);
     // Corals: authored materials (the massive colonies triplanar, as in the tank).
     const massive = this.own(
       triplanarMaterial(this.standard('Coral_Massive_0'), {
@@ -837,9 +857,15 @@ export class OuterReef {
     }
     // Pass 027D.2: coral gardens across the reef, one per area of rock, after the reef's own
     // growth (so they fill around it, never through it), through the same query and occupancy.
-    this.gardens = buildCoralGardens(
-      areaGardens(rockMeshes, OUTER_GARDENS.cell, OUTER_GARDENS.formations),
-      {
+    // Pass 027D.2: coral gardens across the reef, after the reef's own growth, in the same query
+    // and occupancy. Pass 028: built a garden at a time by `load()` (see `pendingGardens`).
+    this.pendingGardens = {
+      specs: areaGardens(
+        rockMeshes,
+        OUTER_GARDENS.cell,
+        OUTER_GARDENS.formations,
+      ),
+      world: {
         query,
         index,
         report,
@@ -857,9 +883,11 @@ export class OuterReef {
           ...OUTER_GARDENS.keepOut,
         ],
       },
-    );
-    query.dispose();
-    basic.dispose();
+      release: () => {
+        query.dispose();
+        basic.dispose();
+      },
+    };
     this.occupancy = index;
     return this.placements.flatMap((p, k) => {
       if (!placed.has(k)) return [p];
@@ -871,6 +899,12 @@ export class OuterReef {
   occupancy?: OccupancyIndex;
   /** Pass 027D.2: the reef's composed coral gardens. */
   gardens?: CoralGardens;
+  /** Pass 028: gardens planned by `attachGrowth`, built across frames by `load()`. */
+  private pendingGardens?: {
+    readonly specs: readonly GardenSpec[];
+    readonly world: GardenWorld;
+    readonly release: () => void;
+  };
 
   /** Placements as drawn: colonies seated on the rocks beneath them once ready (Pass 025). */
   get drawnPlacements(): readonly ReefPlacement[] {

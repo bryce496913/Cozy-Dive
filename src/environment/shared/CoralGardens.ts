@@ -284,6 +284,34 @@ export function buildCoralGardens(
   specs: readonly GardenSpec[],
   world: GardenWorld,
 ): CoralGardens {
+  const steps = gardenSteps(specs, world);
+  for (;;) {
+    const next = steps.next();
+    if (next.done) return next.value;
+  }
+}
+
+/**
+ * Pass 028: the same gardens, built a garden at a time with `pause()` between them (a large
+ * world's placement no longer holds one long frame). Identical placements to `buildCoralGardens`.
+ */
+export async function buildCoralGardensAsync(
+  specs: readonly GardenSpec[],
+  world: GardenWorld,
+  pause: () => Promise<void>,
+): Promise<CoralGardens> {
+  const steps = gardenSteps(specs, world);
+  for (;;) {
+    const next = steps.next();
+    if (next.done) return next.value;
+    await pause();
+  }
+}
+
+function* gardenSteps(
+  specs: readonly GardenSpec[],
+  world: GardenWorld,
+): Generator<void, CoralGardens> {
   const start = performance.now(),
     root = new THREE.Group(),
     templates = new Templates(),
@@ -533,6 +561,7 @@ export function buildCoralGardens(
       }
     }
     root.add(group);
+    yield;
   }
   templates.dispose();
   stoneMesh.geometry = new THREE.BufferGeometry();
