@@ -440,6 +440,11 @@ export function coralMaterial(): THREE.MeshStandardMaterial {
     flatShading: false,
     roughness: 0.78,
     metalness: 0,
+    // Both faces draw: tube sponges and cauliflower colonies are open-mouthed single walls, and
+    // some plate and soft-coral shapes were authored inside-out (their faces and normals wind
+    // inwards). Single-sided, both looked hollow and see-through; double-sided, three.js flips
+    // the normal of a back face, so they shade correctly whichever way they wind.
+    side: THREE.DoubleSide,
   });
   material.name = 'Pass022_coral';
   return material;
