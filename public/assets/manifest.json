@@ -1934,11 +1934,11 @@
   {
     "id": "reef-habitat",
     "file": "assets/models/reef/reef-habitat.glb",
-    "sha256": "893d3cf8e422dfe8a55b930abdcf0ac9adbcf1a336c24f8dbbdc7a88405b0450",
+    "sha256": "85c186c7faf280f6a28fbb7ef91991189613b89e4c068f82d2367ed7fb2f79c2",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 3416452,
+    "bytes": 3426676,
     "visualPrimitives": 107,
     "visualTriangles": 502408,
     "collisionTriangles": 19768,

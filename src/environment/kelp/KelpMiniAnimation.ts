@@ -5,6 +5,10 @@ export function kelpMiniMouth(time: number): number {
   const phase = time % 31;
   return phase < 26 ? 0 : Math.sin(((phase - 26) / 5) * Math.PI) ** 2;
 }
+/** Pass 028: a slow, slight gill-and-jaw breath (0 at time zero: reduced motion stays still). */
+export function fringeheadBreath(time: number): number {
+  return 0.09 * (1 - Math.cos(time * 1.7));
+}
 /** Rest in shelter for 70 s, then make a gentle 20 s excursion and return. */
 export function kelpMiniExplore(time: number): number {
   const phase = time % 90;
@@ -18,7 +22,12 @@ export function animateKelpMini(mesh: THREE.Mesh, time: number): void {
   const stroke = 0.35 * Math.sin(time * rate);
   if (k.Stroke_Left !== undefined) w[k.Stroke_Left] = Math.max(0, stroke);
   if (k.Stroke_Right !== undefined) w[k.Stroke_Right] = Math.max(0, -stroke);
-  if (k.Mouth_Open !== undefined) w[k.Mouth_Open] = kelpMiniMouth(time);
+  if (k.Mouth_Open !== undefined)
+    w[k.Mouth_Open] = Math.max(
+      kelpMiniMouth(time),
+      // Pass 028: the fringehead breathes between its gapes (it was still for 26 s of every 31).
+      mesh.name === 'Sarcastic_Fringehead' ? fringeheadBreath(time) : 0,
+    );
   if (k.Camouflage !== undefined) {
     const camo = Math.sin(time * 0.09) ** 2;
     w[k.Camouflage] = camo;

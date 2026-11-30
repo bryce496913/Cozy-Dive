@@ -177,7 +177,7 @@ describe('B. rock geometry', () => {
     return folded / manifold;
   }
 
-  it('aquarium formations: no crumpled, folded surface (one known open defect, bounded)', () => {
+  it('aquarium formations: no crumpled, folded surface', () => {
     const a = new ReefAsset('public/assets/models/reef/reef-habitat.glb'),
       formations = [
         'EastChannel',
@@ -189,10 +189,10 @@ describe('B. rock geometry', () => {
       ];
     for (const f of formations)
       expect(foldedShare(a, `Habitat_Rock_${f}`), f).toBeLessThan(0.01);
-    // D-04 (open, P2): the West Massif's west end, where three composed rocks interpenetrate,
-    // folds 795 of its ~9,400 edges. It needs a local remesh in Blender (not available to this
-    // pass); this bound keeps it from growing until that repair lands.
-    expect(foldedShare(a, 'Habitat_Rock_WestMassif')).toBeLessThan(0.09);
+    // D-04 (fixed in Pass 028): the West Massif rebuilt in Blender (voxel remesh + decimation,
+    // tools/art/pass028) now meets the same bar (was 795 folded edges of ~9,400).
+    expect(foldedShare(a, 'Habitat_Rock_WestMassif')).toBeLessThan(0.01);
+    expect(foldedShare(a, 'Habitat_Rock_WestMassif_LOD2')).toBeLessThan(0.015);
   }, 120000);
 });
 

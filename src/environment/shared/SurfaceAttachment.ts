@@ -425,6 +425,10 @@ export class SurfaceQuery {
   addHeightField(field: HeightFieldSupport): void {
     this.fields.push(field);
   }
+  /** Pass 028: stop treating supports as surfaces (e.g. a foundation stone that was not kept). */
+  remove(ids: ReadonlySet<string>): void {
+    this.grids = this.grids.filter((g) => !ids.has(g.support.id));
+  }
   /** Re-read every support's transform and triangles (after a support moved). */
   refresh(): void {
     const supports = this.grids.map((g) => g.support);

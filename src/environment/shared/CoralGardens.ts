@@ -420,7 +420,8 @@ function* gardenSteps(
       laid.push({ x, z, r });
       i++;
     }
-    foundations += laid.length;
+    // Which foundations a colony actually took root on (Pass 028: the rest are taken away).
+    const used = new Set<string>();
     // 2. Candidate roots on the visible rock (and the new stones), area-weighted.
     const stoneMeshes = stones.map((g) => new THREE.Mesh(g)),
       surface = surfaceTriangles(
@@ -517,6 +518,7 @@ function* gardenSteps(
           g.applyMatrix4(m);
           list.push(g);
         }
+        used.add(placed.record.support);
         byFamily[family] = (byFamily[family] ?? 0) + 1;
         bySize[size.name] = (bySize[size.name] ?? 0) + 1;
         accepted++;
@@ -524,11 +526,27 @@ function* gardenSteps(
       }
     }
     stoneMeshes.length = 0;
+    // Pass 028: a foundation no colony grew on reads as a bare pale stone on the sand (it was laid
+    // only to carry coral): it leaves the surfaces and is not drawn.
+    const bare = new Set<string>(),
+      kept: THREE.BufferGeometry[] = [];
+    stones.forEach((g, i) => {
+      const id = `${spec.id}/stone${i}`;
+      if (used.has(id)) kept.push(g);
+      else {
+        bare.add(id);
+        g.dispose();
+      }
+    });
+    if (bare.size) world.query.remove(bare);
+    stones.length = 0;
+    stones.push(...kept);
+    foundations += kept.length;
     colonies += accepted;
     results.push({
       id: spec.id,
       colonies: accepted,
-      foundations: laid.length,
+      foundations: kept.length,
       candidates,
       byFamily,
       bySize,

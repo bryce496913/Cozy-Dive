@@ -163,3 +163,26 @@ Commands: as listed above. Also:
 
 - `npm run build:benchmark && npm run preview` for the high-detail benchmark;
 - `?attach=debug` on the game URL for the attachment diagnostics overlay.
+
+### Pass 028 polish — the three remaining items, resolved
+
+- **D-04, West Massif crumple: fixed.**
+  - **Rebuild.** The formation was rebuilt in Blender (bpy 5.3) with `tools/art/pass028/`: voxel
+    remesh (3.5 cm), the moray's den tunnel carved back along its axis, decimation to the
+    original budget, and the original colours (with the weathering alpha) and UVs transferred
+    back.
+  - **Result.** Folded edges went from 795 to 84 and open edges from 209 to 0; the bounds are
+    unchanged to within 3 cm.
+  - **Checks.** The den and habitat tests pass, and the guard test now holds the massif to the
+    same <1% bar as the other formations. Colonies and plants re-attach to it at load.
+- **Bare foundation stones: fixed.** A foundation that no colony took root on is now removed from
+  both the surfaces and the drawing (`SurfaceQuery.remove`). The outer reef keeps only the stones
+  under coral.
+- **Field guide: fixed.**
+  - **Flat animals** (rays, gull) are tipped to show their backs: eagle, manta and bat rays and
+    the gull now fill about 2× more of their cards.
+  - **Very long, thin animals** use more of the card: ribbon worm ×2.5, mysids ×2.6, juvenile wolf
+    eel ×1.7.
+  - None clip.
+  - **The fringehead** breathes between its gapes, so its card now moves.
+  - The octopuses with widely spread arms remain small (inherent to their shape).
