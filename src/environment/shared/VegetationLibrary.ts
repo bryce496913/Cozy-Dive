@@ -61,13 +61,39 @@ export function boundsOf(geometry: THREE.BufferGeometry): Bounds {
   return [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z];
 }
 
-/** A library plant fitted exactly to the bounds of the template it replaces. */
+/**
+ * Largest permitted ratio between a fitted plant's horizontal and vertical scale (Pass 027D).
+ * Exact box fitting crushed the meadow blades 20-44x flat and stretched halimeda and caulerpa
+ * tufts 2-3x wide; within this ratio a tuft keeps its authored proportions.
+ */
+export const PLANT_FIT_MAX_ANISOTROPY = 1.6;
+
+/**
+ * A library plant fitted to the template it replaces: its height and base centre exactly, its
+ * width and depth as close to the template's as `PLANT_FIT_MAX_ANISOTROPY` allows (so a plant is
+ * never visibly flattened or stretched to fill an old model's box).
+ */
 export function fittedPlant(
   kind: PlantKind,
   seed: number,
   template: THREE.BufferGeometry,
 ): THREE.BufferGeometry {
-  return withUv(fitToBox(plantGeometry(kind, seed), boundsOf(template)));
+  const g = plantGeometry(kind, seed),
+    [x0, y0, z0, x1, y1, z1] = boundsOf(template),
+    [a0, b0, c0, a1, b1, c1] = boundsOf(g),
+    sy = (y1 - y0) / Math.max(1e-6, b1 - b0),
+    clamp = (s: number) =>
+      Math.min(
+        sy * PLANT_FIT_MAX_ANISOTROPY,
+        Math.max(sy / PLANT_FIT_MAX_ANISOTROPY, s),
+      ),
+    sx = clamp((x1 - x0) / Math.max(1e-6, a1 - a0)),
+    sz = clamp((z1 - z0) / Math.max(1e-6, c1 - c0)),
+    hx = ((a1 - a0) * sx) / 2,
+    hz = ((c1 - c0) * sz) / 2,
+    cx = (x0 + x1) / 2,
+    cz = (z0 + z1) / 2;
+  return withUv(fitToBox(g, [cx - hx, y0, cz - hz, cx + hx, y1, cz + hz]));
 }
 
 /** The library plant kind that redraws a reef-library or composed-section plant template. */

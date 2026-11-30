@@ -176,6 +176,8 @@ export const COLONY_RETRY_SCALE = 0.8;
  * skipped.
  */
 export const COLONY_RETRY_SCALES = [COLONY_RETRY_SCALE, 0.66] as const;
+/** The aquarium's composed soft-coral colonies' current-driven sway (the shared plant contract). */
+export const COLONY_SOFT_MOTION = { sway: 0.05, frequency: 0.7 } as const;
 
 const ownSizes = new Map<string, THREE.Vector3>();
 /** A library colony's own (unscaled) size, cached. */
@@ -371,7 +373,13 @@ export function libraryField(
       detail,
       variant: plan.variant,
     });
-    if (kind === 'Soft') g = coralMotion(g, 0.05, 0.7, plan.index * 1.3);
+    if (kind === 'Soft')
+      g = coralMotion(
+        g,
+        COLONY_SOFT_MOTION.sway,
+        COLONY_SOFT_MOTION.frequency,
+        plan.index * 1.3,
+      );
     scaleLibraryGeometry(g, plan.sxz, plan.sy, plan.sxz);
     g.applyQuaternion(plan.quaternion);
     g.translate(plan.position.x, plan.position.y, plan.position.z);

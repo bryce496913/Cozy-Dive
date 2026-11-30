@@ -32,25 +32,6 @@ function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   if (!g) throw Error('Ice critter could not be built');
   return g;
 }
-function stick(
-  a: THREE.Vector3,
-  b: THREE.Vector3,
-  r: number,
-  c: RGB,
-  sides = 3,
-) {
-  const d = b.clone().sub(a),
-    g = new THREE.CylinderGeometry(r * 0.4, r, d.length(), sides, 1);
-  g.translate(0, d.length() / 2, 0);
-  g.applyQuaternion(
-    new THREE.Quaternion().setFromUnitVectors(
-      new THREE.Vector3(0, 1, 0),
-      d.normalize(),
-    ),
-  );
-  g.translate(a.x, a.y, a.z);
-  return paint(g, c);
-}
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 /** A krill facing +z, about 4 cm long. */
@@ -61,67 +42,6 @@ const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 export function krillShape(): THREE.BufferGeometry {
   return blenderSmall('krill');
 }
-/** The earlier code-built shape (superseded by the Blender model above; kept for reference). */
-export function krillShapeCoded(): THREE.BufferGeometry {
-  const pink: RGB = [0.95, 0.45, 0.4],
-    clear: RGB = [0.98, 0.7, 0.62],
-    parts: THREE.BufferGeometry[] = [];
-  // A continuous capped abdomen replaces the loose translucent-looking bead chain.
-  parts.push(
-    paint(
-      organicTube(
-        [
-          v(0, 0.001, 0.02),
-          v(0, 0.001, 0.01),
-          v(0, 0, -0.004),
-          v(0, -0.002, -0.017),
-          v(0, -0.006, -0.028),
-        ],
-        (u) => 0.0048 * (1 - 0.56 * u),
-        20,
-        6,
-      ),
-      pink,
-    ),
-  );
-  // A fanned tail.
-  for (const a of [-0.45, 0, 0.45]) {
-    const fin = new THREE.ConeGeometry(0.0022, 0.007, 3);
-    fin.rotateX(-Math.PI / 2);
-    fin.scale(1, 0.3, 1);
-    fin.rotateY(a);
-    fin.translate(0, -0.007, -0.029);
-    parts.push(paint(fin, clear));
-  }
-  for (const s of [-1, 1]) {
-    // Big stalked black eyes.
-    const eye = new THREE.SphereGeometry(0.0022, 4, 3);
-    eye.translate(s * 0.0035, 0.0022, 0.019);
-    parts.push(paint(eye, [0.03, 0.02, 0.02]));
-    // Long antennae.
-    parts.push(
-      stick(
-        v(s * 0.0015, 0.001, 0.02),
-        v(s * 0.007, 0.004, 0.045),
-        0.0005,
-        pink,
-      ),
-    );
-  }
-  // A fringe of swimming legs under the thorax.
-  for (let k = 0; k < 3; k++)
-    for (const s of [-1, 1])
-      parts.push(
-        stick(
-          v(s * 0.0015, -0.003, 0.012 - k * 0.0045),
-          v(s * 0.004, -0.008, 0.01 - k * 0.0045),
-          0.0006,
-          clear,
-        ),
-      );
-  return merge(parts);
-}
-
 /** A sea butterfly, about 1 cm, wings out to the sides (x). */
 /**
  * Low-poly pass B2: the Blender-authored faceted model (tools/art/lowpoly/), same orientation,
@@ -130,58 +50,6 @@ export function krillShapeCoded(): THREE.BufferGeometry {
 export function seaButterflyShape(): THREE.BufferGeometry {
   return blenderSmall('seaButterfly');
 }
-/** The earlier code-built shape (superseded by the Blender model above; kept for reference). */
-export function seaButterflyShapeCoded(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  const body = new THREE.SphereGeometry(1, 8, 6);
-  body.scale(0.0038, 0.006, 0.003);
-  body.translate(0, 0.001, 0);
-  parts.push(paint(body, [0.82, 0.48, 0.24]));
-  // V0.7 Pass 068: a small coiled shell as one tapering spiral, not a string of beads.
-  const coil: THREE.Vector3[] = [];
-  for (let k = 0; k <= 8; k++) {
-    const a = k * 0.9;
-    coil.push(
-      v(
-        Math.cos(a) * 0.0018 * (1 - k * 0.06),
-        -0.001 - k * 0.0007,
-        Math.sin(a) * 0.0018 * (1 - k * 0.06),
-      ),
-    );
-  }
-  parts.push(
-    paint(
-      organicTube(coil, (u) => 0.0029 * (1 - 0.7 * u), 28, 9),
-      [0.88, 0.9, 0.86],
-    ),
-  );
-  // Two broad wing-lobes, held up and out, cupped and frilled at the rim, with a darker midrib.
-  for (const s of [-1, 1]) {
-    // A thin fleshy lobe (both faces shade), tipped up and out, gently cupped.
-    const wing = new THREE.SphereGeometry(1, 16, 8),
-      wp = wing.getAttribute('position');
-    for (let i = 0; i < wp.count; i++) {
-      const x = wp.getX(i),
-        y = wp.getY(i),
-        z = wp.getZ(i);
-      wp.setXYZ(i, x * 0.0075, y * 0.0047, z * 0.0009 + 0.0015 * x * x);
-    }
-    wing.rotateZ(s * 0.35);
-    wing.translate(s * 0.0072, 0.0035, 0);
-    parts.push(paint(wing, [0.98, 0.62, 0.3]));
-    parts.push(
-      stick(
-        v(s * 0.001, 0.0035, 0),
-        v(s * 0.0085, 0.006, 0),
-        0.0004,
-        [0.85, 0.42, 0.18],
-        5,
-      ),
-    );
-  }
-  return merge(parts);
-}
-
 /** A comb jelly, about 5 cm tall. */
 /** Pass B7: authored in Blender (tools/art/lowpoly/small_b7.py) in the same bounds and frame. */
 export function combJellyShape(): THREE.BufferGeometry {

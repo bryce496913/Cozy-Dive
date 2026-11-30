@@ -152,7 +152,9 @@ export const ATTACHMENT_PROFILES: Readonly<
   soft: {
     ...hardCoral('soft', 0.15, 0.6, 0.04, 0.6, 60),
     occupancy: 'flexible',
-    motion: 0.08,
+    // Pass 027D: the swept envelope matches the shipped sway (peak plant flow × sway ÷ height:
+    // the aquarium's 0.05 and the outer reef's 0.06 on a 0.44-unit colony reach 0.17-0.20 h).
+    motion: 0.22,
   },
   fan: {
     ...hardCoral('fan', 0.08, 0.6, 0.03, 0.35, 75),
@@ -160,7 +162,8 @@ export const ATTACHMENT_PROFILES: Readonly<
     maxTilt: 60 * DEG,
     body: 0.1,
     growth: 0.42,
-    motion: 0.06,
+    // Pass 027D: the outer reef's fans (sway 0.035) bend up to 0.071 h at peak flow.
+    motion: 0.08,
   },
   seagrass: {
     family: 'seagrass',

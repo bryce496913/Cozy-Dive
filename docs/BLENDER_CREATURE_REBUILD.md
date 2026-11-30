@@ -9,13 +9,13 @@ Pass 109 creates current-version Blender source files under `tools/art/pass109/s
 shipping GLBs. Each source is preserved with the model's required root/node contract so exported
 replacements continue to work with existing encounter, collection, aquarium, and morph controllers.
 
-| Requested group | Blender export(s) |
-| --- | --- |
-| Firefish and bumphead parrotfish | `assets/models/fish/firefish.glb`, `parrotfish.glb` |
-| Seahorse, frogfish and moray | `assets/models/creatures/anchored-life.glb` |
-| Sharks, rays, turtle, sunfish and humpback | individual files in `assets/models/creatures/` |
-| Pinnipeds, penguins, killer whale and polar bear | individual files in `assets/models/creatures/` |
-| Spanish shawl, giant isopod and other rare miniatures | `kelp-minis.glb`, `ice-minis.glb` |
+| Requested group                                       | Blender export(s)                                   |
+| ----------------------------------------------------- | --------------------------------------------------- |
+| Firefish and bumphead parrotfish                      | `assets/models/fish/firefish.glb`, `parrotfish.glb` |
+| Seahorse, frogfish and moray                          | `assets/models/creatures/anchored-life.glb`         |
+| Sharks, rays, turtle, sunfish and humpback            | individual files in `assets/models/creatures/`      |
+| Pinnipeds, penguins, killer whale and polar bear      | individual files in `assets/models/creatures/`      |
+| Spanish shawl, giant isopod and other rare miniatures | `kelp-minis.glb`, `ice-minis.glb`                   |
 
 ## Draft small resident library
 
@@ -34,4 +34,3 @@ The draft contains closed, opaque low-poly meshes for:
 
 This draft is not registered or shipped at runtime. Its first visual review found proportion and
 assembly problems, so the existing residents remain active until redesigned exports are approved.
-

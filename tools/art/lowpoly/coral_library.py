@@ -26,9 +26,13 @@ from __future__ import annotations
 
 import json
 import math
+import sys
 from pathlib import Path
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mesh_orient import orient_faces  # noqa: E402  (Pass 027D: consistent winding)
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -703,6 +707,7 @@ def normalise(v, f, family):
 
 def compact_tone(v, f, tone) -> dict:
     """Positions in millimetres, triangles, and one tone (0..100) per triangle."""
+    f = orient_faces([list(map(float, p)) for p in v], [list(map(int, t)) for t in f])
     return {
         'v': [int(round(x * 1000)) for p in v for x in p],
         'f': [int(i) for t in f for i in t],
@@ -765,7 +770,8 @@ def sun_coral():
             q = tuple(round(float(x), 3) for x in linear(c))
             palette.setdefault(q, len(palette))
             vc.append(palette[q])
-        out.append({'v': [int(round(x * 1000)) for p in m['v'] for x in p], 'f': [i for t in m['f'] for i in t],
+        faces = orient_faces([list(map(float, p)) for p in m['v']], [list(t) for t in m['f']])
+        out.append({'v': [int(round(x * 1000)) for p in m['v'] for x in p], 'f': [i for t in faces for i in t],
                     'vc': vc, 'p': [x for c in palette for x in c]})
     return out
 
