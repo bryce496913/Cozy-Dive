@@ -108,23 +108,8 @@ export const OUTER_PLANT_MOTION: Partial<
 };
 
 /** A library mesh's material (library pieces are single-material). */
-/**
- * Top of a convex hull above (x, z), or -Infinity when (x, z) is outside it. Exact: the hull is
- * the intersection of its planes, so its top is the lowest upward-facing plane over the point.
- */
-export function hullTop(c: ConvexCollider, x: number, z: number): number {
-  if (x < c.min.x || x > c.max.x || z < c.min.z || z > c.max.z)
-    return -Infinity;
-  let top = Infinity,
-    bottom = -Infinity;
-  for (const p of c.planes) {
-    const rest = p.offset - p.x * x - p.z * z;
-    if (p.y > 1e-6) top = Math.min(top, rest / p.y);
-    else if (p.y < -1e-6) bottom = Math.max(bottom, rest / p.y);
-    else if (rest < 0) return -Infinity;
-  }
-  return top >= bottom ? top : -Infinity;
-}
+export { hullTop } from '../../player/collision';
+import { hullTop } from '../../player/collision';
 /** Colonies and soft corals seated on the rock (or sand) actually beneath them. */
 export function seatOnRocks(
   placements: readonly ReefPlacement[],

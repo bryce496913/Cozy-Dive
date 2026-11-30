@@ -1,4 +1,4 @@
-import { animateIceMini } from './ice/IceMiniAnimation';
+import { animateIceMini, RIBBON_WORM_COLOUR } from './ice/IceMiniAnimation';
 import * as THREE from 'three';
 import {
   GELATINOUS_PRESETS,
@@ -11,7 +11,6 @@ import { animateCaveMini } from './cave/CaveMiniAnimation';
 import { animateWreckMini } from './wreck/WreckMiniAnimation';
 import { animateKelpMini } from './kelp/KelpMiniAnimation';
 import { creatureStroke } from './creatureStroke';
-import { collectionShape } from './TankCollectionShapes';
 import { blenderGeometry } from '../creatures/lowPoly/blender/blenderGeometry';
 import type { BlenderMesh } from '../creatures/lowPoly/blender/smallMeshes';
 import { BLENDER_MORAY_MESHES } from '../fish/lowPoly/blender/fishMeshes';
@@ -36,7 +35,6 @@ import {
   type ShapeMotionKind,
 } from './ShapeMotion';
 import { smallAnimalSeatY } from '../creatures/babies/SmallAnimalHabitat';
-import { RIBBON_WORM_COLOUR } from './ice/IceCritters';
 
 /** V0.7 Pass 078: collection animals drawn with the shared gelatinous material. */
 const GELATINOUS_COLLECTION: Partial<Record<string, GelatinousOptions>> = {
@@ -167,6 +165,8 @@ export async function acquireCollectionArt(
         model.add(near, far);
       }
     } else {
+      // Pass 027E: the other worlds' creature shapes load when first placed or previewed.
+      const { collectionShape } = await import('./TankCollectionShapes');
       const shape = collectionShape(d.id);
       geometry.push(shape);
       if (d.motion === 'swim' || d.motion === 'crawl')
