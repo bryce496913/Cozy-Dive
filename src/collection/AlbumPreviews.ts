@@ -12,6 +12,7 @@ import type { AssetLease, AssetLoader } from '../assets/AssetLoader';
 import { babyDefinition } from '../config/babies';
 import { acquireCollectionArt } from '../environment/TankCollectionArt';
 import { creatureStroke } from '../environment/creatureStroke';
+import { addShapeMotion, driveShapeMotion } from '../environment/ShapeMotion';
 import type { CollectionEntry } from './registry';
 
 /**
@@ -133,11 +134,17 @@ export async function buildPreview(
         ? plantGeometry(plant, 7400)
         : undefined;
     if (geometry) {
+      // Soft corals, sea fans and plants lean with the current; hard corals stay put.
+      const sways = !!plant || family === 'soft' || family === 'fan';
+      if (sways) addShapeMotion(geometry, 'sway');
       const material = coralMaterial(),
-        object = fitted(new THREE.Mesh(geometry, material));
+        mesh = new THREE.Mesh(geometry, material),
+        object = fitted(mesh);
       return {
         object,
-        update: () => undefined,
+        update: (t) => {
+          if (sways) driveShapeMotion(mesh, 'sway', t);
+        },
         dispose: () => {
           geometry.dispose();
           material.dispose();
