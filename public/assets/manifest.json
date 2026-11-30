@@ -2006,13 +2006,13 @@
   {
     "id": "reef-minis",
     "file": "assets/models/creatures/reef-minis.glb",
-    "sha256": "8eef72651fe15ff01bc62d42784cfce390c2dd5ac9147a6cb6a608d9bf86abe0",
+    "sha256": "773a329c8f3de5c206a77a63d1fcdb6b22bfef7a42f08db6bf754b77ad1c58af",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 154332,
+    "bytes": 156264,
     "visualPrimitives": 4,
-    "visualTriangles": 2242,
+    "visualTriangles": 2312,
     "collisionTriangles": 0,
     "materials": 4,
     "images": [],
@@ -2060,42 +2060,17 @@
   {
     "id": "cave-minis",
     "file": "assets/models/creatures/cave-minis.glb",
-    "sha256": "90d02a990f47dfcca29ef36b41a2ccf6ee72a983b5918ad56ab06a163db95f3a",
+    "sha256": "9dd5fbac256e9d688edd80ab6bf50e2405ef04889a41988585f7bd691b0d9f1e",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 917468,
+    "bytes": 685180,
     "visualPrimitives": 4,
-    "visualTriangles": 16558,
+    "visualTriangles": 16628,
     "collisionTriangles": 0,
     "materials": 5,
-    "images": [
-      {
-        "name": "PsychedelicFrogfish-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 23113
-      },
-      {
-        "name": "PsychedelicFrogfish-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 30038
-      },
-      {
-        "name": "PsychedelicFrogfish-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 15205
-      }
-    ],
-    "geometryAccessorBytes": 506700,
+    "images": [],
+    "geometryAccessorBytes": 347280,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"

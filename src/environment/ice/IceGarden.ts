@@ -6,7 +6,6 @@ import { organicTube, smoothed } from '../shared/organicGeometry';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ICE } from '../../config/passage';
 import type { Vec3 } from '../../config/world';
-import { anemoneColumn, anemoneCrown } from '../kelp/KelpDressing';
 import { seaStarShape } from '../kelp/KelpShapes';
 import { iceFloor } from './IceTerrain';
 import { coralGeometry } from '../shared/CoralLibrary';
@@ -51,6 +50,14 @@ function only(g: THREE.BufferGeometry): THREE.BufferGeometry {
   const out = smoothed(g);
   return out;
 }
+/** Pass B8: the Antarctic anemone's warty column and its tentacle crown (Blender), one frame. */
+export function antarcticAnemoneColumn(): THREE.BufferGeometry {
+  return blenderGeometry(BLENDER_SMALL_MESHES_B8.antarcticAnemoneColumn);
+}
+export function antarcticAnemoneCrown(): THREE.BufferGeometry {
+  return blenderGeometry(BLENDER_SMALL_MESHES_B8.antarcticAnemoneCrown);
+}
+
 /**
  * A glass sponge (unit height): V0.8 Pass 092, a hexactinellid vase rising from a foot spread over
  * the mud, its wall lumpy and faintly ribbed with growth constrictions, leaning a little, its
@@ -80,6 +87,9 @@ export function spongeGeometry(): THREE.BufferGeometry {
 }
 /** A soft coral: a short trunk branching into lobes tipped with polyps (unit height). */
 export function softCoralGeometry(): THREE.BufferGeometry {
+  // Pass B8: one connected Antarctic colony authored in Blender (the shared library's soft
+  // shapes left lobes floating free of the trunk here).
+  return blenderGeometry(BLENDER_SMALL_MESHES_B8.antarcticSoftCoral);
   return coralGeometry({ family: 'soft', seed: 46211 });
   /* Historical implementation retained temporarily for migration comparison. */
   const rand = random(46211),
@@ -380,7 +390,7 @@ export class IceGarden {
     }
     // Anemones: white and pink, on the stones and the gravel.
     const columns = kind(
-      anemoneColumn(),
+      antarcticAnemoneColumn(),
       new THREE.MeshStandardMaterial({
         name: 'Anemone columns',
         color: 0xffffff,
@@ -390,7 +400,7 @@ export class IceGarden {
       'Anemone columns',
     );
     const crowns = kind(
-      anemoneCrown(),
+      antarcticAnemoneCrown(),
       new THREE.MeshStandardMaterial({
         name: 'Anemone crowns',
         color: 0xffffff,
