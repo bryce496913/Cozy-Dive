@@ -74,7 +74,51 @@ describe('the wreck dolphin pod', () => {
       pod.update(0.05, false, near);
       seconds += 0.05;
     }
-    expect(seconds).toBeCloseTo((pod.length + 4) / DOLPHIN_POD.speed, 0);
+    // Watched from near the exit wall, the pass turns back short of it: out, a U-turn and back.
+    expect(pod.turned).toBe(true);
+    expect(seconds).toBeCloseTo((pod.passLength + 4) / DOLPHIN_POD.speed, 0);
+    // Unwatched (the swimmer far from the exit), it is one straight crossing, as before.
+    const away = new DolphinPod(99);
+    away.begin(far);
+    let s2 = 0;
+    while (away.present) {
+      away.update(0.05, false, { x: 0, y: 8, z: -32 });
+      s2 += 0.05;
+    }
+    expect(away.turned).toBe(false);
+    expect(s2).toBeCloseTo((away.length + 4) / DOLPHIN_POD.speed, 0);
+  });
+
+  it('never swims into the rock where the swimmer can see it (Pass 027D)', () => {
+    // The fog hides a dolphin beyond about 15 m; anywhere nearer it stays in open water.
+    const inRock = (z: number) =>
+      z > WRECK.walls.nearZ - 0.5 || z < WRECK.walls.farZ + 0.5;
+    for (let seed = 1; seed < 40; seed++)
+      for (const watcher of [
+        { x: 10, y: 8, z: -3 },
+        { x: -18, y: 6, z: -8 },
+        { x: 0, y: 8, z: -60 },
+        { x: 20, y: 10, z: -56 },
+      ]) {
+        const pod = new DolphinPod(seed);
+        pod.begin(watcher);
+        let frames = 0;
+        while (pod.present && frames++ < 4000) {
+          for (const p of pod.poses) {
+            const d = Math.hypot(
+              p.position.x - watcher.x,
+              p.position.y - watcher.y,
+              p.position.z - watcher.z,
+            );
+            if (d < 18)
+              expect(inRock(p.position.z), `seed ${seed}`).toBe(false);
+            expect(Math.abs(p.position.x)).toBeGreaterThan(SHIP.half + 2);
+            expect(Math.abs(p.position.x)).toBeLessThan(WRECK.bounds.max.x - 1);
+          }
+          pod.update(0.05, false, watcher);
+        }
+        expect(pod.present).toBe(false);
+      }
   });
 
   it('is frame-rate independent and slower with reduced motion', () => {

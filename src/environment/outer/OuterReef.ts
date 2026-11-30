@@ -91,7 +91,7 @@ const PLANT_NODES: Partial<Record<ReefFamily, string>> = {
   grass: 'Turtle_Grass',
   blade: 'Meadow_Blade',
 };
-const PLANT_MOTION: Partial<
+export const OUTER_PLANT_MOTION: Partial<
   Record<ReefFamily, { sway: number; frequency: number }>
 > = {
   soft: { sway: 0.06, frequency: 0.55 },
@@ -709,7 +709,7 @@ export class OuterReef {
     const key = `${family}/${t}`;
     let g = this.growthGeometry.get(key);
     if (g) return g;
-    const motion = PLANT_MOTION[family]!,
+    const motion = OUTER_PLANT_MOTION[family]!,
       v = this.variants?.model,
       organic =
         v && (family === 'grass' || family === 'blade')

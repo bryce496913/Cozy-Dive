@@ -4,6 +4,7 @@ import {
   anemoneGeometry,
   boundsOf,
   fittedPlant,
+  PLANT_FIT_MAX_ANISOTROPY,
   plantGeometry,
   plantKindForNode,
   type PlantKind,
@@ -80,12 +81,36 @@ describe('Pass 023 plant library', () => {
     },
   );
 
-  it('fits a library plant exactly to the template it replaces', () => {
-    const template = new THREE.BoxGeometry(0.4, 0.9, 0.3);
+  it('fits a library plant to its template: height and base exactly, proportions kept', () => {
+    // Pass 027D: the old exact box fit crushed meadow blades 20-44x flat.
+    const flat = new THREE.BoxGeometry(0.03, 1, 0.01);
+    flat.translate(0.05, 0.5, -0.02);
+    for (const kind of ['meadowBlade', 'caulerpa', 'halimeda'] as const) {
+      const g = fittedPlant(kind, 3, flat),
+        [x0, y0, z0, x1, y1, z1] = boundsOf(g),
+        plain = boundsOf(plantGeometry(kind, 3)),
+        sy = (y1 - y0) / (plain[4] - plain[1]),
+        sx = (x1 - x0) / (plain[3] - plain[0]),
+        sz = (z1 - z0) / (plain[5] - plain[2]);
+      expect(y0).toBeCloseTo(0, 4);
+      expect(y1).toBeCloseTo(1, 4);
+      expect((x0 + x1) / 2).toBeCloseTo(0.05, 4);
+      expect((z0 + z1) / 2).toBeCloseTo(-0.02, 4);
+      for (const s of [sx, sz]) {
+        expect(s / sy).toBeLessThanOrEqual(PLANT_FIT_MAX_ANISOTROPY + 1e-6);
+        expect(sy / s).toBeLessThanOrEqual(PLANT_FIT_MAX_ANISOTROPY + 1e-6);
+      }
+    }
+    // A template with natural proportions is still matched exactly.
+    const plain = boundsOf(plantGeometry('caulerpa', 3)),
+      template = new THREE.BoxGeometry(
+        (plain[3] - plain[0]) * 1.2,
+        (plain[4] - plain[1]) * 1.1,
+        (plain[5] - plain[2]) * 0.9,
+      );
     template.translate(0.05, 0.45, -0.02);
-    const g = fittedPlant('caulerpa', 3, template),
-      want = boundsOf(template),
-      got = boundsOf(g);
+    const got = boundsOf(fittedPlant('caulerpa', 3, template)),
+      want = boundsOf(template);
     got.forEach((v, i) => expect(v).toBeCloseTo(want[i], 4));
   });
 

@@ -46,6 +46,34 @@ export class PlantClock {
     if (reducedMotion && this.rate < 1e-6) this.rate = 0;
   }
 }
+/**
+ * Pass 027D: a faithful CPU reference of `plantFlow()` below (same terms, same lag and gust), for
+ * validating that attachment motion envelopes cover the deformation the shader really draws. A
+ * vertex moves `plantFlow() × plantMotion.x` (flex = h² × sway) in the instance's local x/z.
+ */
+export function plantFlowAt(
+  time: number,
+  h: number,
+  phase: number,
+  frequency: number,
+  originX: number,
+  originZ: number,
+): number {
+  const t = time - h * 1.4,
+    gust =
+      0.78 + 0.22 * Math.sin(time * 0.061 + originX * 0.37 + originZ * 0.29),
+    x =
+      (Math.sin(t * 0.23 + originX * 0.09 + originZ * 0.06) * 0.7 +
+        Math.sin(t * 0.13 - originZ * 0.07) * 0.3) *
+        gust +
+      Math.sin(t * frequency + phase + originX * 1.7 + originZ * 2.1) * 0.22,
+    z =
+      Math.cos(t * 0.19 + originZ * 0.08 - originX * 0.05) * 0.65 * gust +
+      Math.cos(t * frequency * 0.83 + phase + originX * 1.7 + originZ * 2.1) *
+        0.18;
+  return Math.hypot(x, z);
+}
+
 export const PLANT_VERTEX_GLSL = `
 uniform float plantTime;
 attribute vec4 plantMotion;
