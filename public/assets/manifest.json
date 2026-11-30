@@ -1330,42 +1330,17 @@
   {
     "id": "sea-otter",
     "file": "assets/models/creatures/sea-otter.glb",
-    "sha256": "664a1e05e1298b31257077051739b26eb652ba4c04a8b3ed79913f3d9ad74f41",
+    "sha256": "0a1793fb2a320e8b7a5729fa7416640336654fff13d15a5a895bd5d6e94ca2ed",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 638656,
+    "bytes": 19640,
     "visualPrimitives": 2,
-    "visualTriangles": 9294,
+    "visualTriangles": 840,
     "collisionTriangles": 0,
     "materials": 1,
-    "images": [
-      {
-        "name": "p078-sea-otter-skin-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 321844
-      },
-      {
-        "name": "p078-sea-otter-skin-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 17214
-      },
-      {
-        "name": "p078-sea-otter-skin-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 18399
-      }
-    ],
-    "geometryAccessorBytes": 111720,
+    "images": [],
+    "geometryAccessorBytes": 0,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
@@ -1793,6 +1768,24 @@
     "materials": 1,
     "images": [],
     "geometryAccessorBytes": 16224,
+    "animations": [],
+    "units": "aquarium world units; library gallery root offsets are normalized at runtime",
+    "usage": "Default aquarium hero asset"
+  },
+  {
+    "id": "bottlenose-dolphin",
+    "file": "assets/models/creatures/bottlenose-dolphin.glb",
+    "sha256": "54d346d8f65ddb51fcfb326699b6397e3c8d5807f45e4403aa6a8ff1711ffaad",
+    "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
+    "license": "CC0-1.0",
+    "attribution": "Not required; authoring source retained",
+    "bytes": 16192,
+    "visualPrimitives": 2,
+    "visualTriangles": 560,
+    "collisionTriangles": 0,
+    "materials": 1,
+    "images": [],
+    "geometryAccessorBytes": 0,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"

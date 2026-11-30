@@ -128,7 +128,8 @@ export async function acquireCollectionArt(
         'ice-algae': 0x746038,
         'christmas-tree-worm': 0x5299dd,
         'kelp-crab': 0x879d4c,
-        octopus: 0xb87954,
+        // Creature remake: the reference's warm orange.
+        octopus: 0xe5823a,
         // V0.8 Pass 096: the wild worm's own colour (its geometry carries none).
         'ribbon-worm': RIBBON_WORM_COLOUR,
         'colossal-squid': 0x924d43,

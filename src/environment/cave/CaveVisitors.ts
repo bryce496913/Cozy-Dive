@@ -1,3 +1,4 @@
+import { BLENDER_SMALL_MESHES_B8 } from '../../creatures/lowPoly/blender/smallMeshesB8';
 import { BLENDER_SMALL_MESHES_B7 } from '../../creatures/lowPoly/blender/smallMeshesB7';
 import { CREATURE_LOOKS } from '../../config/creatureLooks';
 import * as THREE from 'three';
@@ -419,6 +420,9 @@ export function lionBodyCoded(): THREE.BufferGeometry {
 }
 /** One fin spine, its base at the origin, pointing up +y (1 unit long), its web trailing to -z. */
 export function rayGeometry(): THREE.BufferGeometry {
+  // Pass B8: authored in Blender (tools/art/lowpoly/small_b8.py) in the code shape's bounds;
+  // the code-built shape below is kept as the reference.
+  return blenderGeometry(BLENDER_SMALL_MESHES_B8.lionRay);
   const parts: THREE.BufferGeometry[] = [],
     bands = 9;
   // A slim, tapering spine, banded maroon and cream.

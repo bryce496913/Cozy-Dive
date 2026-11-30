@@ -421,6 +421,54 @@ def polar_bear():
     return b, colour, stroke
 
 
+def sea_otter():
+    """Creature remake (after the owner's references): a faceted otter: a long brown body, a round
+    head with a pale cream face, chin and chest, a black nose, small round ears and dark eyes,
+    short legs with broad paws tucked back for swimming, and a thick tail tapering to a point."""
+    b = lp.Builder()
+    body = [S(0.47, 0.018, 0.014, 0.02, -0.004, 0.2), S(0.44, 0.034, 0.03, 0.036, 0.0, 0.2),
+            S(0.39, 0.05, 0.045, 0.052, 0.005, 0.15), S(0.33, 0.055, 0.05, 0.056, 0.004),
+            S(0.27, 0.05, 0.05, 0.052, 0.0), S(0.18, 0.062, 0.066, 0.064, -0.004),
+            S(0.05, 0.07, 0.074, 0.07, -0.004), S(-0.08, 0.068, 0.072, 0.07, -0.002),
+            S(-0.18, 0.055, 0.058, 0.058, 0.0), S(-0.26, 0.032, 0.034, 0.036, 0.004),
+            S(-0.38, 0.018, 0.018, 0.02, 0.006)]
+    lp.loft(b, body, 9, 'body', nose=(0.49, -0.006), tail=(-0.53, 0.008))
+    lp.gem(b, (0.48, 0.0, 0.0), (0.014, 0.012, 0.014), 'nose', 5, 2)
+    for z in (0.034, -0.034):
+        lp.gem(b, (0.37, 0.052, z * 1.35), (0.01, 0.012, 0.008), 'ear', 5, 2)
+        lp.gem(b, (0.43, 0.026, z * 0.95), (0.007, 0.008, 0.006), 'eye', 4, 2)
+    # Short legs with broad paws, swept back while swimming.
+    for zs in (1, -1):
+        lp.tube(b, [(0.2, -0.04, zs * 0.045), (0.16, -0.075, zs * 0.06), (0.12, -0.09, zs * 0.064)], [0.02, 0.017, 0.015], 6, 'leg')
+        lp.gem(b, (0.105, -0.095, zs * 0.066), (0.026, 0.008, 0.02), 'paw', 6, 2)
+        lp.tube(b, [(-0.14, -0.04, zs * 0.045), (-0.2, -0.07, zs * 0.06), (-0.26, -0.078, zs * 0.064)], [0.022, 0.018, 0.016], 6, 'leg')
+        lp.gem(b, (-0.29, -0.08, zs * 0.066), (0.032, 0.008, 0.024), 'paw', 6, 2)
+    brown, dark, cream, black = '#6b5847', '#544537', '#d9cbb3', '#141414'
+
+    def colour(part, c, n):
+        if part in ('nose', 'eye'):
+            return black
+        if part in ('paw', 'leg'):
+            return dark
+        if part == 'ear':
+            return brown
+        # The pale face, chin, throat and chest; brown above and along the body and tail.
+        face = c[0] > 0.3 and (c[1] < 0.02 or (c[0] > 0.42 and c[1] < 0.035))
+        chest = 0.05 < c[0] <= 0.3 and n[1] < -0.2
+        if face or chest:
+            return cream
+        return dark if n[1] < -0.4 else brown
+
+    def stroke(p, sign):
+        # Swimming: the rear body and tail undulate up and down.
+        rear = np.clip((-p[:, 0] + 0.05) / 0.58, 0, 1)
+        out = p.copy()
+        out[:, 1] += sign * 0.13 * rear * rear
+        return out
+
+    return b, colour, stroke
+
+
 def western_gull():
     """Creature remake (after the owner's reference): a slim white gull with long, straight,
     tapered wings ending in black primaries, a short fanned tail, a yellow bill and a dark eye.
@@ -972,6 +1020,49 @@ def pufferfish():
     return b, colour, stroke, puff
 
 
+def bottlenose_dolphin():
+    b = lp.Builder()
+    # Beak, the rounded melon above it, a deep chest and a long taper to the tail stock.
+    body = [S(0.5, 0.012, 0.012, 0.014, -0.02), S(0.45, 0.02, 0.018, 0.022, -0.02),
+            S(0.41, 0.045, 0.03, 0.04, 0.0), S(0.34, 0.075, 0.06, 0.065, 0.0),
+            S(0.22, 0.095, 0.085, 0.085, 0.0), S(0.06, 0.1, 0.09, 0.085, 0.0),
+            S(-0.1, 0.08, 0.07, 0.065, 0.0), S(-0.24, 0.05, 0.045, 0.038, 0.0),
+            S(-0.35, 0.03, 0.026, 0.02, 0.0), S(-0.41, 0.018, 0.015, 0.012, 0.0)]
+    lp.loft(b, body, 8, 'body', nose=(0.52, -0.02), tail=(-0.44, 0.0))
+    # The swept, falcate dorsal fin.
+    lp.fin(b, [(0.06, 0.09, 0.0), (0.0, 0.15, 0.0), (-0.07, 0.21, 0.0), (-0.1, 0.205, 0.0),
+               (-0.08, 0.14, 0.0), (-0.1, 0.075, 0.0)], 0.016, 'dorsal', root=1)
+    for side in (1, -1):
+        pec = [(0.22, -0.06, 0.07), (0.16, -0.1, 0.13), (0.09, -0.13, 0.17), (0.07, -0.12, 0.15),
+               (0.12, -0.08, 0.1), (0.17, -0.06, 0.07)]
+        lp.fin(b, pec if side > 0 else lp.mirror_z(pec), 0.014, 'flipper', root=1)
+        fluke = [(-0.4, 0.0, 0.01), (-0.45, 0.0, 0.07), (-0.52, 0.0, 0.15), (-0.55, 0.0, 0.14),
+                 (-0.51, 0.0, 0.06), (-0.49, 0.0, 0.005)]
+        lp.fin(b, fluke if side > 0 else lp.mirror_z(fluke), 0.014, 'fluke', root=1)
+    cap, flank, belly, eye = '#b9c3cb', '#dfe4e8', '#f4f3ef', '#1a1d21'
+
+    def colour(part, c, n):
+        if part in ('dorsal', 'fluke'):
+            return cap
+        if part == 'flipper':
+            return flank
+        if 0.33 < c[0] < 0.37 and -0.01 < c[1] < 0.03 and abs(c[2]) > 0.045:
+            return eye
+        if c[1] < -0.04 or n[1] < -0.55:
+            return belly
+        if c[1] > 0.05 or n[1] > 0.6:
+            return cap
+        return flank
+
+    def stroke(p, sign):
+        rear = clamp01((-p[:, 0] + 0.05) / 0.6)
+        out = p.copy()
+        out[:, 1] += sign * 0.12 * rear * rear
+        return out
+
+    return b, colour, stroke
+
+
 SPECIES = [
     # file, root node, target largest dimension (m), builder
     ('humpback-whale', 'Humpback_Root', 3.05, humpback),
@@ -985,6 +1076,7 @@ SPECIES = [
     ('polar-bear', 'PolarBear_Root', 2.65, polar_bear),
     # Creature remake
     ('western-gull', 'Gull_Root', 1.48, western_gull),
+    ('sea-otter', 'Otter_Root', 1.3, sea_otter),
     ('eagle-ray', 'Ray_Root', 4.35, eagle_ray),
     ('manta-ray', 'Manta_Root', 4.8, manta_ray),
     ('bat-ray', 'BatRay_Root', 3.7, bat_ray),
@@ -1003,6 +1095,8 @@ SPECIES = [
     ('killer-whale', 'Orca_Root', 3.05, killer_whale),
     # The outer reef's pufferfish (its extra Puff morph inflates it)
     ('pufferfish', 'Puffer_Root', 0.45, pufferfish),
+    # Wreck dolphin pod
+    ('bottlenose-dolphin', 'Dolphin_Root', 2.5, bottlenose_dolphin),
 ]
 
 

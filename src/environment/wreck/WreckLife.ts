@@ -21,6 +21,7 @@ import {
 import { OuterSchools } from '../outer/OuterSchools';
 import { PosedFish, createPose, type FishPose } from '../outer/PosedFish';
 import { SoloCreature } from '../outer/SoloCreature';
+import { DOLPHIN_POD, DolphinPod } from './DolphinPod';
 import {
   DECK_TOP,
   SHIP,
@@ -39,6 +40,7 @@ import {
  *   - a **humphead Māori wrasse** cruising the length of the hull;
  *   - **green turtles**: one asleep on the forecastle, one swimming slow laps;
  *   - a **whitetip reef shark** circling wide and low;
+ *   - now and then a **pod of bottlenose dolphins** sweeping the cavern's length beside the hull;
  *   - clouds of **chromis** over the decks, **glassy sweepers** packed in the hold, and **Moorish
  *     idols**, **butterflyfish** and **blue tangs** round the superstructure.
  * The schooling fish steer round the ship (its solid parts are their rocks). Owns all it makes.
@@ -301,6 +303,9 @@ export class WreckLife {
   readonly turtle: LoopSwim;
   /** The turtle asleep on the forecastle. */
   readonly sleeper = createPose();
+  /** The dolphin pod that now and then sweeps past (hidden while it is away). */
+  readonly dolphins = new DolphinPod();
+  private readonly dolphinBodies: SoloCreature[] = [];
   private readonly posed: PosedFish[] = [];
   private readonly solos: SoloCreature[] = [];
   private readonly textures = new Map<string, THREE.Texture>();
@@ -392,7 +397,7 @@ export class WreckLife {
     }
   }
   /** A failed animal must not let its still-loading companions escape the warm-up. */
-  private async group(parts: Promise<void>[]): Promise<void> {
+  private async group(parts: readonly Promise<unknown>[]): Promise<void> {
     const results = await Promise.allSettled(parts);
     const failed = results.find((r) => r.status === 'rejected');
     if (failed?.status === 'rejected') throw failed.reason;
@@ -414,7 +419,7 @@ export class WreckLife {
     pose: FishPose,
     scale: number,
     name: string,
-  ): Promise<void> {
+  ): Promise<SoloCreature> {
     const body = new SoloCreature(this.loader, id, pose, scale, name, 16);
     this.solos.push(body);
     if (!(await body.ready) || this.disposed) {
@@ -424,6 +429,7 @@ export class WreckLife {
       throw Error(name);
     }
     this.root.add(body.root);
+    return body;
   }
   private sight(s: Sight, position: Vec3, radius: number): void {
     this.sightings.push({ ...s, position, radius });
@@ -466,6 +472,19 @@ export class WreckLife {
         );
         this.sight(OUTER_SIGHTS.barracuda, this.barracuda[0].position, 5);
       }, 'barracuda'),
+      this.part(async () => {
+        await this.group(
+          this.dolphins.poses.map(async (p, n) => {
+            const body = await this.solo(
+              'bottlenoseDolphin',
+              p,
+              DOLPHIN_POD.scale * (n === DOLPHIN_POD.count - 1 ? 0.6 : 1),
+              `Bottlenose dolphin ${n + 1}`,
+            );
+            this.dolphinBodies.push(body);
+          }),
+        );
+      }, 'dolphin pod'),
       this.part(async () => {
         await this.fish(
           'humpheadWrasse',
@@ -626,8 +645,10 @@ export class WreckLife {
         loop.update(dt, reducedMotion);
       this.shark.update(dt, reducedMotion);
       this.turtle.update(dt, reducedMotion);
+      this.dolphins.update(dt, reducedMotion, player.position);
       this.place(dt, reducedMotion);
     }
+    for (const d of this.dolphinBodies) d.root.visible = this.dolphins.present;
     for (const f of this.posed) f.update(camera);
     for (const s of this.solos) s.update(camera);
     this.schools.update(dt, active, reducedMotion, player, camera);
