@@ -75,13 +75,31 @@ describe('V0.7 Pass 069 reef library corals', () => {
 describe('V0.7 Pass 069 code-built growth', () => {
   // The ice soft coral is now the shared faceted coral library (Pass 022), checked below.
   const growth: [string, () => THREE.BufferGeometry][] = [
-    ['glass sponge', spongeGeometry],
     ['wreck soft coral', () => softCoral()],
     ['barrel sponge', barrelSponge],
+  ];
+  // Pass B8: these are Blender-authored in the official faceted style (superseding the V0.7
+  // smooth-shading rule): non-indexed, every face flat, finite.
+  it.each([
+    ['glass sponge', spongeGeometry],
     ['cave cushion', cushionGeometry],
     ['cave tubes', tubeClusterGeometry],
     ['sea squirts', squirtClusterGeometry],
-  ];
+  ] as const)('%s is faceted low-poly from Blender', (_n, build) => {
+    const g = build(),
+      p = g.getAttribute('position'),
+      n = g.getAttribute('normal');
+    expect(g.index).toBeNull();
+    expect((p.array as Float32Array).every(Number.isFinite)).toBe(true);
+    const a = new THREE.Vector3(),
+      b = new THREE.Vector3();
+    for (let i = 0; i + 2 < n.count; i += 3) {
+      a.fromBufferAttribute(n, i);
+      b.fromBufferAttribute(n, i + 1);
+      expect(a.dot(b)).toBeGreaterThan(0.9999);
+    }
+    g.dispose();
+  });
   it('ice soft coral is the stylised library colony: non-indexed, smooth unit normals, finite', () => {
     const g = softCoralGeometry(),
       p = g.getAttribute('position'),
