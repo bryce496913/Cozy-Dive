@@ -50,14 +50,14 @@ describe('Pass 107 acceptance inventory', () => {
         checked.add(r.file);
       }
     }
-    expect(COLLECTION).toHaveLength(115);
-    expect(new Set(COLLECTION.map((e) => e.id)).size).toBe(115);
+    expect(COLLECTION).toHaveLength(116);
+    expect(new Set(COLLECTION.map((e) => e.id)).size).toBe(116);
     const counts = Object.fromEntries(
       ALBUM_SECTIONS.map((s) => [s, sectionProgress(s, []).total]),
     );
     expect(counts).toEqual({
       aquarium: 12,
-      'outer-reef': 30,
+      'outer-reef': 31,
       'kelp-forest': 17,
       shipwreck: 5,
       'sea-cave': 18,

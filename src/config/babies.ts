@@ -5,6 +5,7 @@ import type { AssetId } from '../assets/AssetRegistry';
 export type TankCreatureId =
   | BigCreatureId
   | 'great-white-shark'
+  | 'pufferfish'
   | 'ocean-sunfish'
   | 'sea-otter'
   | 'harbour-seal'
@@ -203,6 +204,7 @@ export const MINIATURES_BEFORE_096: readonly BabyDefinition[] = [
     )
     .map((s) => littleAsset(s.id, `Little ${s.name.toLowerCase()}`, s.asset)),
   littleAsset('great-white-shark', 'Great white pup', 'greatWhite'),
+  littleAsset('pufferfish', 'Little pufferfish', 'pufferfish'),
   littleAsset('ocean-sunfish', 'Little ocean sunfish', 'sunfish'),
   littleAsset('sea-otter', 'Sea otter pup', 'seaOtter'),
   littleAsset('harbour-seal', 'Harbour seal pup', 'harbourSeal'),

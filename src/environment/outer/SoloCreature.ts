@@ -97,6 +97,14 @@ export class SoloCreature {
     creatureStroke(this.near, this.keys, p.effort);
     creatureStroke(this.far, this.keys, p.effort);
   }
+  /** Set one of the model's other morphs by name (e.g. the pufferfish's `Puff`), if it has it. */
+  setMorph(name: string, value: number): void {
+    for (const mesh of [this.near, this.far]) {
+      const i = mesh?.morphTargetDictionary?.[name],
+        w = mesh?.morphTargetInfluences;
+      if (i !== undefined && w) w[i] = value;
+    }
+  }
   private readonly tinted: THREE.Material[] = [];
   private release(): void {
     this.tinted.forEach((m) => m.dispose());

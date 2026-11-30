@@ -27,6 +27,7 @@ import { createPose, PosedFish, type FishPose } from './PosedFish';
 import { SandPuffs } from './SandPuffs';
 import { SoloCreature } from './SoloCreature';
 import { ReefCleaningStation } from '../../creatures/reefCleaners';
+import { Pufferfish } from '../../creatures/pufferfish';
 
 /**
  * v0.6 Pass 043: the outer reef's newer life, beyond its simulated schools:
@@ -35,7 +36,8 @@ import { ReefCleaningStation } from '../../creatures/reefCleaners';
  *   - a day octopus in its den, creeping between rocks and changing colour, hiding when approached;
  *   - now and then a tight ball of bigeye trevally circling out in the blue;
  *   - very rarely, bannerfish gathering beyond the glass and an ocean sunfish rising to be cleaned;
- *   - now and then a great white passing the length of the glass, close by it.
+ *   - now and then a great white passing the length of the glass, close by it;
+ *   - a pufferfish pottering over the reef, swelling into a spiny ball if the swimmer comes close.
  * Each part loads on its own and is simply left out if it cannot. Owns everything it creates.
  */
 export const TREVALLY: CirclingConfig = {
@@ -89,6 +91,8 @@ export class ReefLife {
   readonly greatWhite: RarePass;
   readonly octopus: Octopus;
   readonly station: ReefCleaningStation;
+  readonly puffer: Pufferfish;
+  private pufferBody?: SoloCreature;
   private cleanerFish?: PosedFish;
   private clientFish?: PosedFish;
   private readonly puffs = new SandPuffs();
@@ -204,6 +208,31 @@ export class ReefLife {
       y: top(sx, sz, 0.2),
       z: sz,
     });
+    // The pufferfish: its patch over the branching coral nearest a quiet spot, clear of the den
+    // and the cleaning station.
+    const quiet = { x: 6, z: midZ + 4 },
+      patch = placements
+        .filter(
+          (p) =>
+            p.family === 'branching' &&
+            inside(p.position.x, p.position.z) &&
+            Math.hypot(p.position.x - den.x, p.position.z - den.z) > 6 &&
+            Math.hypot(p.position.x - sx, p.position.z - sz) > 5,
+        )
+        .reduce<ReefPlacement | undefined>(
+          (best, p) =>
+            !best ||
+            Math.hypot(p.position.x - quiet.x, p.position.z - quiet.z) <
+              Math.hypot(best.position.x - quiet.x, best.position.z - quiet.z)
+              ? p
+              : best,
+          undefined,
+        ),
+      px = patch?.position.x ?? quiet.x,
+      pz = patch?.position.z ?? quiet.z;
+    this.puffer = new Pufferfish(createPose(), { x: px, y: 0, z: pz }, (x, z) =>
+      top(x, z, 0),
+    );
     this.root.add(this.puffs.root, this.octopus.root);
     this.sightings.push(...this.octopus.sightings);
     this.ready = this.load();
@@ -377,6 +406,24 @@ export class ReefLife {
           radius: 2.6,
         });
       }, 'great white'),
+      this.part(async () => {
+        const body = new SoloCreature(
+          this.loader,
+          'pufferfish',
+          this.puffer.pose,
+          1,
+          'Pufferfish',
+          10,
+        );
+        this.pufferBody = body;
+        if (!(await body.ready) || this.disposed) throw Error('pufferfish');
+        this.root.add(body.root);
+        this.sightings.push({
+          ...OUTER_SIGHTS.pufferfish,
+          position: this.puffer.pose.position,
+          radius: 1.4,
+        });
+      }, 'pufferfish'),
     ]);
     if (this.disposed) return false;
     this.place(undefined);
@@ -425,6 +472,10 @@ export class ReefLife {
       this.shark.root.visible = this.greatWhite.passing;
       this.shark.update(camera);
     }
+    if (this.pufferBody) {
+      this.pufferBody.update(camera);
+      this.pufferBody.setMorph('Puff', this.puffer.puff);
+    }
   }
   update(
     dt: number,
@@ -445,6 +496,7 @@ export class ReefLife {
       this.trevally.update(dt);
       this.cleaning.update(dt);
       this.greatWhite.update(dt);
+      this.puffer.update(dt, player, reducedMotion);
       this.puffs.update(dt);
     }
     this.octopus.update(dt, active, reducedMotion, player);
@@ -463,6 +515,7 @@ export class ReefLife {
     this.bannerFish?.dispose();
     this.sunfish?.dispose();
     this.shark?.dispose();
+    this.pufferBody?.dispose();
     this.octopus.dispose();
     this.puffs.dispose();
     this.root.clear();

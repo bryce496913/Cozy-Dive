@@ -115,6 +115,7 @@ const PAGES: Readonly<
     ['species:moorish-idol'],
     ['species:longfin-bannerfish'],
     ['species:cleaner-wrasse'],
+    ['species:pufferfish'],
     ['species:parrotfish'],
     ['species:humphead-wrasse'],
     ['species:bigeye-trevally'],

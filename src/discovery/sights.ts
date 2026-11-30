@@ -169,6 +169,7 @@ export const OUTER_SIGHTS = {
   bannerfish: { id: 'species:longfin-bannerfish', label: 'Longfin bannerfish' },
   sunfish: { id: 'species:ocean-sunfish', label: 'Ocean sunfish' },
   greatWhite: { id: 'species:great-white-shark', label: 'Great white shark' },
+  pufferfish: { id: 'species:pufferfish', label: 'Guineafowl pufferfish' },
   cleanerWrasse: { id: 'species:cleaner-wrasse', label: 'Cleaner wrasse' },
   christmasTreeWorm: {
     id: 'species:christmas-tree-worm',
