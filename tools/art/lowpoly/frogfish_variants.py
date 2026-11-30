@@ -47,7 +47,7 @@ def assembled() -> lp.Builder:
     for p in foot.verts:
         out.v(np.asarray(p, float) * [-1, 1, 1])
     for face, part in zip(foot.faces, foot.face_parts):
-        out.f(tuple(base + i for i in reversed(face)), 'foot' if part == 'body' else part)
+        out.f(tuple(base + i for i in reversed(face)), 'foot' if part in ('body', 'paddle') else part)
     # Tag the left foot's limb too (it was added as 'body').
     for k in range(len(out.faces)):
         idx = out.faces[k]
@@ -85,7 +85,7 @@ def frogfish_variant(species: str, pose: str, length: float):
     parts = vertex_parts(b)
     s = {'left': 1.0, 'right': -1.0}.get(pose, 0.0)
     for i, p in enumerate(pts):
-        foot = 'foot' in parts[i] or 'web' in parts[i]
+        foot = 'foot' in parts[i] or 'web' in parts[i] or 'paddle' in parts[i]
         if s:
             rear = max(0.0, min(1.0, (-p[2] - 0.05 * length) / (0.45 * length)))
             p[0] += s * 0.22 * length * rear * rear

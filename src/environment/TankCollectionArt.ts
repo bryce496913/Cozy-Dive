@@ -12,6 +12,23 @@ import { animateWreckMini } from './wreck/WreckMiniAnimation';
 import { animateKelpMini } from './kelp/KelpMiniAnimation';
 import { creatureStroke } from './creatureStroke';
 import { collectionShape } from './TankCollectionShapes';
+import { blenderGeometry } from '../creatures/lowPoly/blender/blenderGeometry';
+import type { BlenderMesh } from '../creatures/lowPoly/blender/smallMeshes';
+import { BLENDER_MORAY_MESHES } from '../fish/lowPoly/blender/fishMeshes';
+import { MORAY_JAW_HINGE } from '../creatures/MorayHead';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/** The collection moray's body (tube space stretched to this length, in its S-curve) and head. */
+const MORAY_CARD = { length: 1.2, bend: 0.36 } as const;
+
+/** Several Blender parts as one caller-owned geometry. */
+function combineBlender(meshes: readonly BlenderMesh[]): THREE.BufferGeometry {
+  const parts = meshes.map((m) => blenderGeometry(m)),
+    out = mergeGeometries(parts);
+  parts.forEach((g) => g.dispose());
+  if (!out) throw Error('Moray head parts');
+  return out;
+}
 import {
   addShapeMotion,
   driveShapeMotion,
@@ -83,12 +100,11 @@ export async function acquireCollectionArt(
             parent = parent.parent;
           }
           if (nested) continue;
+          // The moray's head and jaw are built below, in their own frames on the body's end.
+          if (node.name === 'MorayHead' || node.name === 'MorayJaw') continue;
           const matrix = node.matrixWorld.clone();
           node.removeFromParent();
           matrix.decompose(node.position, node.quaternion, node.scale);
-          // The library stores the head at its rig pivot; seat it at the extended body's end.
-          if (node.name === 'MorayHead' || node.name === 'MorayJaw')
-            node.position.z += 1.6;
           if (
             node instanceof THREE.Mesh &&
             ['MorayBody', 'MorayDorsal'].includes(node.name)
@@ -99,9 +115,11 @@ export async function acquireCollectionArt(
               const z = p.getZ(i);
               p.setXYZ(
                 i,
-                p.getX(i) + 0.08 * Math.sin(z * Math.PI * 2),
+                // An S-curve that straightens into the neck, so the head follows on smoothly.
+                p.getX(i) +
+                  MORAY_CARD.bend * Math.sin(z * Math.PI * 2) * (1 - z),
                 p.getY(i),
-                z * 1.6,
+                z * MORAY_CARD.length,
               );
             }
             own.computeVertexNormals();
@@ -109,6 +127,31 @@ export async function acquireCollectionArt(
             own.computeBoundingSphere();
             geometry.push(own);
             node.geometry = own;
+            if (node.name === 'MorayBody') {
+              // The Blender head (head frame: +z to the snout, its neck at the body's end) and
+              // its lower jaw on the aquarium moray's hinge, the mouth a little open. (They were
+              // squeezed into the old library nodes' boxes, which flattened the jaw away.)
+              const headGeometry = combineBlender([
+                  BLENDER_MORAY_MESHES.morayHead,
+                  BLENDER_MORAY_MESHES.morayHeadDetail,
+                ]),
+                jawGeometry = combineBlender([
+                  BLENDER_MORAY_MESHES.morayJaw,
+                  BLENDER_MORAY_MESHES.morayJawDetail,
+                ]);
+              geometry.push(headGeometry, jawGeometry);
+              headGeometry.computeBoundingBox();
+              const head = new THREE.Mesh(headGeometry, node.material),
+                jaw = new THREE.Mesh(jawGeometry, node.material);
+              head.name = 'MorayHead';
+              jaw.name = 'MorayJaw';
+              head.position.z =
+                MORAY_CARD.length - headGeometry.boundingBox!.min.z;
+              jaw.position.copy(MORAY_JAW_HINGE);
+              jaw.rotation.x = 0.32;
+              head.add(jaw);
+              node.add(head);
+            }
           }
           near.add(node);
           if (node.name === 'FrogFoot') {

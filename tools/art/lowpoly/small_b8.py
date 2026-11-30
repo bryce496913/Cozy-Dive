@@ -44,6 +44,7 @@ FIT = {
     'jellyArms': ((-0.345, -2.589, -0.306), (0.338, 0.05, 0.344)),
     'spiderBody': ((-0.035, -0.025, -0.067), (0.035, 0.025, 0.067)),
     'spiderLeg': ((-0.01, 0.0, -0.012), (0.01, 1.0, 0.012)),
+    'antarcticSoftCoral': ((-0.2295, 0.0, -0.1913), (0.2295, 0.8904, 0.1913)),
 }
 
 
@@ -430,10 +431,114 @@ def spider_leg():
     return b, colour
 
 
+def antarctic_soft_coral():
+    """Alcyonium antarcticum: one fleshy colony, a thick trunk dividing into upright lobed fingers
+    with clubbed, polyp-studded tips. Every finger grows out of the trunk: nothing floats."""
+    b = lp.Builder()
+    lp.tube(b, [(0, -0.02, 0), (0, 0.12, 0), (0.01, 0.26, 0)], [0.12, 0.1, 0.085], 8, 'trunk')
+    fingers = [(0.0, 0.9, 0.0, 0.065), (0.6, 0.72, 0.16, 0.055), (2.0, 0.66, 0.18, 0.05), (3.3, 0.78, 0.14, 0.058),
+               (4.4, 0.6, 0.2, 0.048), (5.4, 0.7, 0.15, 0.052)]
+    for a, top, out, r in fingers:
+        dx, dz = math.cos(a) * out, math.sin(a) * out
+        pts = [(0.0, 0.2, 0.0), (dx * 0.45, 0.2 + (top - 0.2) * 0.35, dz * 0.45),
+               (dx * 0.85, 0.2 + (top - 0.2) * 0.7, dz * 0.85), (dx, top - r, dz)]
+        lp.tube(b, pts, [r * 1.15, r, r * 0.95, r * 0.9], 7, 'finger')
+        # The clubbed tip, and polyps standing out round it.
+        lp.gem(b, (dx, top - r * 0.9, dz), (r * 1.45, r * 1.3, r * 1.45), 'club', sides=8, rings=4)
+        lp.gem(b, (dx * 0.85, top - r * 2.6, dz * 0.85), (r * 1.25, r * 1.1, r * 1.25), 'club', sides=7, rings=3)
+        for k in range(6):
+            t = k / 6 * 2 * math.pi + a
+            base = np.array([dx + math.cos(t) * r * 1.1, top - r * (0.6 + 0.5 * (k % 2)), dz + math.sin(t) * r * 1.1])
+            tip = base + np.array([math.cos(t), 0.6, math.sin(t)]) * r * 0.55
+            lp.cone(b, base, tip, r * 0.22, 4, 'polyp')
+
+    def colour(part, c, n):
+        if part == 'polyp':
+            return lin(1.0)
+        if part == 'trunk':
+            return lin(0.78 * step(c, n, 0.9, 1.05))
+        return lin(0.92 * step(c, n, 0.88, 1.05))
+
+    return b, colour
+
+
+ANEMONE_TOP = 0.065
+
+
+def antarctic_anemone_column():
+    """Urticinopsis antarctica's stout column: a broad foot, a waisted body flaring to the disc,
+    studded with rows of warts (verrucae). Authored in the crown's frame (y 0 at the seabed)."""
+    b = lp.Builder()
+    sides = 12
+    prof = [(0.0, 0.092), (0.01, 0.094), (0.03, 0.084), (0.05, 0.08), (ANEMONE_TOP - 0.008, 0.086), (ANEMONE_TOP, 0.084)]
+    rings = [[b.v((math.cos(a) * r, y, math.sin(a) * r)) for a in np.linspace(0, 2 * np.pi, sides, endpoint=False)]
+             for y, r in prof]
+    for q0, q1 in zip(rings, rings[1:]):
+        for j in range(sides):
+            jj = (j + 1) % sides
+            b.f((q0[j], q1[j], q1[jj], q0[jj]), 'column')
+    foot = b.v((0, 0, 0))
+    for j in range(sides):
+        b.f((rings[0][(j + 1) % sides], foot, rings[0][j]), 'column')
+    for row, (y, r) in enumerate(((0.03, 0.086), (0.052, 0.081))):
+        for k in range(9):
+            a = (k + 0.5 * (row % 2)) / 10 * 2 * math.pi
+            lp.gem(b, (math.cos(a) * r, y, math.sin(a) * r), (0.011, 0.01, 0.011), 'wart', sides=5, rings=2)
+
+    def colour(part, c, n):
+        return lin(0.95) if part == 'wart' else lin(0.82 * step(c, n, 0.9, 1.05))
+
+    return b, colour
+
+
+def antarctic_anemone_crown():
+    """The oral disc and its crown: three whorls of thick, tapering tentacles curling out and up
+    round a raised mouth. Same frame as the column (sitting on its top at y 0.09)."""
+    b = lp.Builder()
+    y0 = ANEMONE_TOP
+    sides = 12
+    rim = [b.v((math.cos(a) * 0.08, y0, math.sin(a) * 0.08)) for a in np.linspace(0, 2 * np.pi, sides, endpoint=False)]
+    mid = [b.v((math.cos(a) * 0.04, y0 + 0.006, math.sin(a) * 0.04)) for a in np.linspace(0, 2 * np.pi, sides, endpoint=False)]
+    top = b.v((0, y0 + 0.014, 0))
+    for j in range(sides):
+        jj = (j + 1) % sides
+        b.f((rim[j], mid[j], mid[jj], rim[jj]), 'disc')
+        b.f((mid[j], top, mid[jj]), 'disc')
+    under = b.v((0, y0 - 0.006, 0))
+    for j in range(sides):
+        b.f((rim[(j + 1) % sides], under, rim[j]), 'disc')
+    lp.gem(b, (0, y0 + 0.015, 0), (0.012, 0.006, 0.008), 'mouth', sides=6, rings=2)
+    for count, r, length, lean, thick in ((16, 0.072, 0.075, 0.5, 0.017), (12, 0.052, 0.072, 0.3, 0.016),
+                                          (8, 0.03, 0.06, 0.12, 0.014)):
+        for k in range(count):
+            a = (k + 0.5 * (count % 2)) / count * 2 * math.pi
+            out = np.array([math.cos(a), 0.0, math.sin(a)])
+            base = np.array([0.0, y0 + 0.004, 0.0]) + out * r
+            pts = [base]
+            for t in (0.35, 0.7, 1.0):
+                # Up first, then curling outwards (more for the outer whorl).
+                d = out * lean * t * t + np.array([0, 1.0 - 0.45 * lean * t, 0])
+                pts.append(base + d / np.linalg.norm(d) * length * t)
+            lp.tube(b, pts, [thick, thick * 0.85, thick * 0.6, thick * 0.3], 6, 'tentacle')
+
+    def colour(part, c, n):
+        if part == 'mouth':
+            return lin(0.35)
+        if part == 'disc':
+            return lin(0.8)
+        # Tentacles pale at their tips.
+        return lin(min(1.0, 0.85 + 2.0 * max(0.0, c[1] - ANEMONE_TOP - 0.03)))
+
+    return b, colour
+
+
 FITTED = [('encrustingSponge', encrusting_sponge), ('tubeSponges', tube_sponges), ('seaSquirts', sea_squirts),
           ('christmasTreeWorm', christmas_tree_worm), ('lionRay', lion_ray), ('glassSponge', glass_sponge),
           ('featherStar', feather_star), ('colossalSquid', colossal_squid), ('jellyBell', jelly_bell),
-          ('jellyArms', jelly_arms), ('spiderBody', spider_body), ('spiderLeg', spider_leg)]
+          ('jellyArms', jelly_arms), ('spiderBody', spider_body), ('spiderLeg', spider_leg),
+          ('antarcticSoftCoral', antarctic_soft_coral)]
+# Authored at size in a shared frame (the anemone's column and crown are drawn with one matrix).
+FRAMED = [('antarcticAnemoneColumn', antarctic_anemone_column), ('antarcticAnemoneCrown', antarctic_anemone_crown)]
 
 
 def extent(b: lp.Builder) -> float:
@@ -448,9 +553,10 @@ def build() -> None:
     root = bpy.data.objects.new('SmallB8_Root', None)
     bpy.context.collection.objects.link(root)
     out = {}
-    for i, (name, builder) in enumerate(FITTED):
+    for i, (name, builder) in enumerate(FITTED + FRAMED):
         b, colour = builder()
-        fit(b, name)
+        if name in FIT:
+            fit(b, name)
         obj, _ = lp.build_object(name, b, colour, extent(b), root, lp.material(f'{name}_LowPoly'))
         pos, rgb = lp.triangles(obj)
         out[name] = {'position': pos, 'color': rgb}
