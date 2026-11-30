@@ -59,7 +59,7 @@ describe('collection registry: identities', () => {
       // V0.8 Pass 100: + the Pikachu nudibranch, leaf sheep and candy crab.
       aquarium: 12,
       // V0.8 Pass 101: + the harlequin shrimp, ghost pipefish, hairy frogfish and mimic octopus.
-      'outer-reef': 30,
+      'outer-reef': 31,
       'kelp-forest': 17,
       shipwreck: 5,
       'sea-cave': 18,

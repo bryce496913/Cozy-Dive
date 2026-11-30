@@ -679,6 +679,14 @@ export const ASSET_REGISTRY = {
     maxDimension: 2.0,
     requireMorphs: true,
   },
+  pufferfish: {
+    path: 'assets/models/creatures/pufferfish.glb',
+    requiredNodes: ['Puffer_Root', 'Body', 'Body_LOD1'],
+    // 0.45 m at rest; its Puff morph swells it round with the spines out.
+    minDimension: 0.35,
+    maxDimension: 1.2,
+    requireMorphs: true,
+  },
   westernGull: {
     path: 'assets/models/creatures/western-gull.glb',
     requiredNodes: ['Gull_Root', 'Body', 'Body_LOD1'],

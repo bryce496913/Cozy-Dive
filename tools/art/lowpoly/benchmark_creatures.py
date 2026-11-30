@@ -12,6 +12,7 @@ the seal sculls with its paired hind flippers.
 """
 from __future__ import annotations
 
+import math
 import sys
 from pathlib import Path
 
@@ -900,6 +901,77 @@ def killer_whale():
     return b, colour, stroke
 
 
+def pufferfish():
+    """A guineafowl-style puffer: round body, beak, big eyes, small fins, spines lying flat. Its
+    extra `Puff` morph swells the body round and stands every spine out."""
+    b = lp.Builder()
+    body = [S(0.33, 0.03, 0.03, 0.035, -0.01), S(0.29, 0.08, 0.07, 0.085, 0.0), S(0.2, 0.13, 0.12, 0.13, 0.0),
+            S(0.08, 0.15, 0.14, 0.145, 0.0), S(-0.05, 0.14, 0.13, 0.13, 0.0), S(-0.17, 0.1, 0.09, 0.09, 0.0),
+            S(-0.26, 0.055, 0.05, 0.045, 0.0), S(-0.31, 0.035, 0.03, 0.025, 0.0)]
+    lp.loft(b, body, 10, 'body', nose=(0.35, -0.01), tail=(-0.32, 0.0))
+    # The beak: two small pale plates at the snout.
+    lp.gem(b, (0.34, -0.012, 0.0), (0.022, 0.016, 0.026), 'beak', sides=5, rings=2)
+    for side in (1, -1):
+        lp.gem(b, (0.21, 0.055, side * 0.1), (0.032, 0.032, 0.022), 'eyering', sides=6, rings=2)
+        lp.gem(b, (0.222, 0.058, side * 0.118), (0.018, 0.018, 0.01), 'eye', sides=5, rings=2)
+        pec = [(0.12, 0.0, side * 0.13), (0.09, 0.05, side * 0.2), (0.06, 0.03, side * 0.22),
+               (0.05, -0.04, side * 0.2), (0.09, -0.03, side * 0.13)]
+        lp.fin(b, pec, 0.008, 'fin', root=1)
+    # Dorsal and anal fins set far back, and a rounded tail.
+    lp.fin(b, [(-0.12, 0.09, 0), (-0.15, 0.17, 0), (-0.2, 0.17, 0), (-0.22, 0.07, 0)], 0.008, 'fin', root=1)
+    lp.fin(b, [(-0.12, -0.08, 0), (-0.15, -0.16, 0), (-0.2, -0.16, 0), (-0.22, -0.06, 0)], 0.008, 'fin', root=1)
+    lp.fin(b, [(-0.3, 0.02, 0), (-0.38, 0.09, 0), (-0.44, 0.07, 0), (-0.46, 0.0, 0), (-0.44, -0.07, 0),
+               (-0.38, -0.09, 0), (-0.3, -0.02, 0)], 0.008, 'tail', root=1)
+    # Spines: short cones lying back along the body (tips recorded for the Puff morph).
+    tips = []
+    for x in (0.18, 0.1, 0.02, -0.06, -0.14):
+        r = 0.135 if abs(x - 0.06) < 0.1 else 0.115
+        for k in range(10):
+            a = (k + 0.5 * (int(x * 50) % 2)) / 10 * 2 * math.pi
+            if abs(math.sin(a)) < 0.25 and x > 0.12:
+                continue
+            base = np.array([x, math.sin(a) * r * 0.95, math.cos(a) * r])
+            out = base - np.array([x, 0, 0])
+            out /= np.linalg.norm(out)
+            tip = base + out * 0.008 + np.array([-0.03, 0, 0])
+            lp.cone(b, base, tip, 0.011, 3, 'spine')
+            tips.append((len(b.verts) - 1, out))
+    spot, back, belly, beak, ring, eye, fin = '#3a3226', '#b99a52', '#efe6cf', '#e9dcc0', '#7fae84', '#121417', '#c8ae6a'
+
+    def colour(part, c, n):
+        if part == 'beak':
+            return beak
+        if part == 'eye':
+            return eye
+        if part == 'eyering':
+            return ring
+        if part in ('fin', 'tail'):
+            return fin
+        if part == 'spine':
+            return spot if c[1] > -0.02 else belly
+        if c[1] < -0.05:
+            return belly
+        # Dark spots scattered over the back, by facet.
+        if (int((c[0] + 1) * 37) + int((c[2] + 1) * 29) + int((c[1] + 1) * 23)) % 5 == 0:
+            return spot
+        return back
+
+    def stroke(p, sign):
+        rear = clamp01((-p[:, 0] - 0.12) / 0.34)
+        out = p.copy()
+        out[:, 2] += sign * 0.09 * rear * rear
+        return out
+
+    def puff(p):
+        centre = np.array([0.03, 0.0, 0.0])
+        out = centre + (p - centre) * np.array([0.95, 1.75, 1.75])
+        for i, d in tips:
+            out[i] += d * 0.1 + np.array([0.035, 0, 0])
+        return out
+
+    return b, colour, stroke, puff
+
+
 SPECIES = [
     # file, root node, target largest dimension (m), builder
     ('humpback-whale', 'Humpback_Root', 3.05, humpback),
@@ -929,6 +1001,8 @@ SPECIES = [
     ('sea-lion', 'SeaLion_Root', 2.25, sea_lion),
     ('leopard-seal', 'LeopardSeal_Root', 3.1, leopard_seal),
     ('killer-whale', 'Orca_Root', 3.05, killer_whale),
+    # The outer reef's pufferfish (its extra Puff morph inflates it)
+    ('pufferfish', 'Puffer_Root', 0.45, pufferfish),
 ]
 
 
@@ -941,13 +1015,16 @@ def build(only: list[str] | None = None) -> None:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         root = bpy.data.objects.new(root_name, None)
         bpy.context.collection.objects.link(root)
-        b, colour, stroke = builder()
+        built = builder()
+        b, colour, stroke = built[:3]
         mat = lp.material(f'{root_name.split("_")[0]}_LowPoly')
         body, game = lp.build_object('Body', b, colour, target, root, mat)
         pos = np.array(b.verts)
         k = target / float(np.max(pos.max(0) - pos.min(0)))
         lp.add_morph(body, 'Stroke_Left', stroke(pos, 1) * k)
         lp.add_morph(body, 'Stroke_Right', stroke(pos, -1) * k)
+        if len(built) > 3:
+            lp.add_morph(body, 'Puff', built[3](pos) * k)
         # The distance level is the same designed mesh (it is already light): same silhouette.
         lod = bpy.data.objects.new('Body_LOD1', body.data)
         bpy.context.collection.objects.link(lod)

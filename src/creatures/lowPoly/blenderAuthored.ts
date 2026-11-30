@@ -45,4 +45,6 @@ export const BLENDER_LARGE_CREATURES: ReadonlySet<LargeCreatureId> =
  */
 export const BLENDER_AUTHORED_ASSETS: ReadonlySet<string> = new Set([
   'westernGull',
+  // The outer reef's pufferfish.
+  'pufferfish',
 ]);

@@ -40,6 +40,7 @@ const LARGE = [
   'scalloped-hammerhead',
   'whitetip-reef-shark',
   'great-white-shark',
+  'pufferfish',
   'ocean-sunfish',
   'sea-otter',
   'harbour-seal',

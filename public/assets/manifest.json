@@ -1780,6 +1780,24 @@
     "usage": "Default aquarium hero asset"
   },
   {
+    "id": "pufferfish",
+    "file": "assets/models/creatures/pufferfish.glb",
+    "sha256": "15ea8f1acdcecdf13296dad3e1b6e22895c84fbff08e903567785cce171fc8ed",
+    "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
+    "license": "CC0-1.0",
+    "attribution": "Not required; authoring source retained",
+    "bytes": 39872,
+    "visualPrimitives": 2,
+    "visualTriangles": 1028,
+    "collisionTriangles": 0,
+    "materials": 1,
+    "images": [],
+    "geometryAccessorBytes": 16224,
+    "animations": [],
+    "units": "aquarium world units; library gallery root offsets are normalized at runtime",
+    "usage": "Default aquarium hero asset"
+  },
+  {
     "id": "polar-bear",
     "file": "assets/models/creatures/polar-bear.glb",
     "sha256": "00ca60d165a50cf6a926d41ef39513bc5f11aec647e29549743018beb44eaa30",
