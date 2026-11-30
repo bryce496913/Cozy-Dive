@@ -3,13 +3,15 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   coralGeometry,
   coralMotion,
+  coralPlacementShape,
   scaleLibraryGeometry,
   type CoralFamily,
 } from './CoralLibrary';
 import {
   ATTACHMENT_PROFILES,
-  attach,
+  placeAsset,
   type AttachmentRecord,
+  type AttachmentRequest,
   type OccupancyIndex,
   type PlacementReport,
   type SurfaceQuery,
@@ -168,6 +170,12 @@ export interface CoralAttachment {
 
 /** The one permitted smaller size a colony may retry at (Pass 027C). */
 export const COLONY_RETRY_SCALE = 0.8;
+/**
+ * Pass 027C.2: the bounded smaller sizes a colony may retry at, in order (modest steps, never
+ * stretched): a colony that cannot fit its intended spot at full size tries these before it is
+ * skipped.
+ */
+export const COLONY_RETRY_SCALES = [COLONY_RETRY_SCALE, 0.66] as const;
 
 const ownSizes = new Map<string, THREE.Vector3>();
 /** A library colony's own (unscaled) size, cached. */
@@ -276,40 +284,42 @@ export function planCoralSection(
       };
     else {
       // The intended colony, then once more at a modestly smaller size (never stretched or
-      // forced): a smaller colony fits a narrower ledge or a gap between neighbours.
-      let record: AttachmentRecord | undefined,
-        shrink = 1;
-      for (const k of [1, COLONY_RETRY_SCALE]) {
-        shrink = k;
-        record = attach(
-          {
-            id: `${item.field.name}#${item.index}`,
-            profile: ATTACHMENT_PROFILES[item.family],
-            x: centre.x,
-            z: centre.z,
-            top: item.box.max.y + item.height + 0.5,
-            span: item.span * k,
-            height: item.height * k,
-            yaw: (((item.seed * 2654435761) >>> 0) / 4294967296) * Math.PI * 2,
-            // Nearby: within the colony's own old footprint and a little beyond.
-            reach: Math.max(0.12, 0.45 * item.span),
-            // Stay on the formation the colony grew on, never drop to the sand below it.
-            minY: item.box.min.y - 0.6 * item.height,
-          },
+      // forced): a smaller colony fits a narrower ledge or a gap between neighbours. One logical
+      // placement (Pass 027C.2), validated with the colony's real shape at its final scale.
+      const { shape, scale: seedScale } = coralPlacementShape(
+          item.family,
+          item.seed,
+          1,
+          item.variant,
+        ),
+        request = (k: number): AttachmentRequest => ({
+          id: `${item.field.name}#${item.index}`,
+          profile: ATTACHMENT_PROFILES[item.family],
+          x: centre.x,
+          z: centre.z,
+          top: item.box.max.y + item.height + 0.5,
+          span: item.span * k,
+          height: item.height * k,
+          yaw: (((item.seed * 2654435761) >>> 0) / 4294967296) * Math.PI * 2,
+          // Nearby: within the colony's own old footprint and a little beyond (the true bound).
+          reach: Math.max(0.12, 0.6 * item.span),
+          // Stay on the formation the colony grew on, never drop to the sand below it.
+          minY: item.box.min.y - 0.6 * item.height,
+          shape,
+          scale: new THREE.Vector3(
+            item.sxz * k * seedScale.x,
+            item.sy * k * seedScale.y,
+            item.sxz * k * seedScale.z,
+          ),
+        });
+      const placed = placeAsset(
+          [1, ...COLONY_RETRY_SCALES].map(request),
           attachment.query,
           attachment.index,
-          k === 1 ? undefined : attachment.report,
-        );
-        if (record) break;
-      }
-      if (record && shrink === 1 && attachment.report) {
-        // Count the first-try success too (the retry counts itself).
-        const r = attachment.report;
-        r.evaluated++;
-        r.accepted++;
-        if (record.attempt) r.repositioned++;
-        r.note(item.family, true);
-      }
+          attachment.report,
+        ),
+        record = placed?.record,
+        shrink = placed?.variant ? COLONY_RETRY_SCALES[placed.variant - 1] : 1;
       plan = record
         ? {
             ...base,

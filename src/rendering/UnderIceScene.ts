@@ -1,3 +1,7 @@
+import {
+  attachIceGrowth,
+  type WorldAttachment,
+} from '../environment/EnvironmentGrowth';
 import { IceMinis } from '../environment/ice/IceMinis';
 import * as THREE from 'three';
 import { Geology, acquireGeology } from '../environment/shared/Geology';
@@ -55,6 +59,8 @@ export class UnderIceScene implements WaterWorld {
   readonly garden: IceGarden;
   /** v0.6 Pass 046 review: how long each piece took to build (see `UnderIceScene.build`). */
   buildStats?: BuildStats;
+  /** Pass 027C.2: the world's growth placement (diagnostics). */
+  attachment?: WorldAttachment;
   readonly snow = new MarineSnow({
     count: 380,
     reach: 11,
@@ -112,6 +118,10 @@ export class UnderIceScene implements WaterWorld {
           'garden',
           () => new IceGarden(environment.stones),
         ),
+        // Pass 027C.2: the garden attached to the visible mud and stone (shared system).
+        attachment = await stage.step('attachment', () =>
+          attachIceGrowth(environment.root, garden),
+        ),
         // v0.6 Pass 052: more detail and life (brinicles, seabed life, jellyfish, salps).
         extras = await stage.step(
           'detail',
@@ -127,6 +137,7 @@ export class UnderIceScene implements WaterWorld {
             }),
         );
       scene.buildStats = stage.stats;
+      scene.attachment = attachment;
       return scene;
     } catch (error) {
       if (error === Staging.cancelled) return undefined;

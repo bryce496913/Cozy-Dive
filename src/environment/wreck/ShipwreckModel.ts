@@ -1518,6 +1518,7 @@ export class ShipwreckModel {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       this.root.add(mesh);
+      this.growthMeshes.push({ mesh, mode });
     };
     // As on the Yongala: hardly a bare plate left (see `WRECK_GROWTH`).
     for (const kind of WRECK_GROWTH) {
@@ -1534,6 +1535,8 @@ export class ShipwreckModel {
       );
     }
   }
+  /** Pass 027C.2: the surface growth meshes and how each kind grows (for attachment). */
+  readonly growthMeshes: { mesh: THREE.InstancedMesh; mode: GrowthMode }[] = [];
   dispose(): void {
     this.root.removeFromParent();
     this.root.traverse((o) => {

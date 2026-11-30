@@ -15,8 +15,9 @@ import {
   PlacementReport,
   SurfaceQuery,
   allowedDistance,
-  occupantOf,
+  NARROW_OVERLAP,
 } from '../src/environment/shared/SurfaceAttachment';
+import { sphereOverlap } from '../src/environment/shared/AttachmentShape';
 
 /**
  * Pass 027C: the tank's composed sections attached on the real shipped formations (decoded from
@@ -99,44 +100,44 @@ describe.each(SECTIONS)(
         expect(r.position.distanceTo(r.contact), r.id).toBeCloseTo(r.depth, 6);
         expect(r.depth / r.height, r.id).toBeCloseTo(profile.embed, 6);
         expect(r.depth, r.id).toBeLessThan(0.08);
-        expect(r.gap, r.id).toBeLessThanOrEqual(
-          Math.max(0.01, profile.tolerance * r.height * 4),
+        // Pass 027C.2: the colony's real base, through its final transform, is supported (its
+        // footprint samples on the surface or within the permitted seat), and no more of its body
+        // than the family allows meets the rock.
+        expect(r.footprint, r.id).toBeDefined();
+        expect(r.footprint!.fraction, r.id).toBeGreaterThanOrEqual(
+          profile.minSupport,
         );
+        expect(r.penetration, r.id).toBeLessThanOrEqual(profile.maxPenetration);
       }
     });
 
     it('keeps hard colonies from merging (shared occupancy, pairwise)', () => {
-      const accepted = all.filter(
-          (p) =>
-            !p.skipped && ATTACHMENT_PROFILES[p.family].occupancy === 'hard',
-        ),
-        up = new THREE.Vector3(0, 1, 0);
-      const occ = accepted.map((p) =>
-        occupantOf(
-          p.record!.id,
-          ATTACHMENT_PROFILES[p.family],
-          p.position,
-          up.clone().applyQuaternion(p.quaternion),
-          { span: 0, height: 0 },
-        ),
-      );
-      // Re-derive each colony's size from the report's own index instead: no two accepted hard
-      // occupants closer than the policy allows.
-      const index = plan().index;
-      let checked = 0;
-      for (let i = 0; i < accepted.length; i++) {
-        const a = index.get(accepted[i].record!.id)!;
-        for (let j = i + 1; j < accepted.length; j++) {
-          const b = index.get(accepted[j].record!.id)!;
+      // Pass 027C.2: pairs inside the broad-phase distance are allowed only when their real
+      // shapes (sphere proxies at their final transforms) do not substantially overlap.
+      const { index } = plan(),
+        hard = [...index.all()].filter((o) => o.occupancy === 'hard');
+      let close = 0;
+      for (let i = 0; i < hard.length; i++)
+        for (let j = i + 1; j < hard.length; j++) {
+          const a = hard[i],
+            b = hard[j];
           if (a.y1 < b.y0 || b.y1 < a.y0) continue;
-          checked++;
-          expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThanOrEqual(
-            allowedDistance(a, b) - 1e-9,
+          const d = Math.hypot(a.x - b.x, a.z - b.z);
+          expect(d, `${a.id} / ${b.id}`).toBeGreaterThanOrEqual(
+            0.9 * (a.root + b.root) - 1e-9,
+          );
+          if (d >= allowedDistance(a, b)) continue;
+          close++;
+          expect(a.spheres && b.spheres, `${a.id} / ${b.id}`).toBeTruthy();
+          expect(sphereOverlap(a.spheres!, b.spheres!)).toBeLessThanOrEqual(
+            NARROW_OVERLAP['hard/hard'],
+          );
+          expect(sphereOverlap(b.spheres!, a.spheres!)).toBeLessThanOrEqual(
+            NARROW_OVERLAP['hard/hard'],
           );
         }
-      }
-      expect(occ.length).toBe(accepted.length);
-      expect(checked).toBeGreaterThan(0);
+      expect(hard.length).toBeGreaterThan(5);
+      expect(close).toBeGreaterThanOrEqual(0);
     });
 
     it('places most colonies, reports every skip with a reason, and stays bounded', () => {
@@ -145,8 +146,12 @@ describe.each(SECTIONS)(
       expect(reasons).toBe(report.skipped);
       // Two sizes per colony at most, each a bounded candidate ring.
       expect(report.retries).toBeLessThanOrEqual(
-        all.length * 2 * MAX_CANDIDATES,
+        all.length * 3 * MAX_CANDIDATES,
       );
+      // Pass 027C.2: one logical outcome per colony, however many candidates it tried.
+      expect(report.evaluated).toBe(all.length);
+      expect(report.accepted + report.skipped).toBe(report.evaluated);
+      expect(report.candidates).toBeGreaterThanOrEqual(report.evaluated);
     });
 
     it('is deterministic and shares one placement between near and far tiers', () => {

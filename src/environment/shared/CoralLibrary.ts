@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CORAL_MESHES, CORAL_SHAPES, type CompactMesh } from './coralMeshes';
+import { shapeOf, type AttachmentShape } from './AttachmentShape';
 
 /**
  * Pass 022 (Blender rebuild): the shared faceted low-poly coral library. Every family is authored
@@ -335,6 +336,41 @@ function toneGeometry(
   g.computeBoundingBox();
   g.computeBoundingSphere();
   return g;
+}
+
+/**
+ * Pass 027C.2: a colony's real attachment shape without rebuilding its geometry: the shape of
+ * its library silhouette (measured once per family, silhouette and detail, from the first colony
+ * built with it) and the per-seed scale that colony gets relative to that one (the library's
+ * "a few percent smaller" variation). Shape × scale is the colony as `coralGeometry` builds it.
+ */
+const shapeCache = new Map<
+  string,
+  { shape: AttachmentShape; k: THREE.Vector3 }
+>();
+const seedScale = (seed: number) => {
+  const k = 0.92 + hash(seed, 3) * 0.08;
+  return new THREE.Vector3(k, k * (0.97 + hash(seed, 4) * 0.03), k);
+};
+export function coralPlacementShape(
+  family: CoralFamily,
+  seed: number,
+  detail: 0 | 1 = 1,
+  variant?: number,
+): { shape: AttachmentShape; scale: THREE.Vector3 } {
+  const silhouette = Math.floor(hash(seed, 1) * CORAL_SHAPES),
+    key = `${family}/${silhouette}/${detail}`;
+  let entry = shapeCache.get(key);
+  if (!entry) {
+    const g = coralGeometry({ family, seed, detail, variant });
+    entry = { shape: shapeOf(g), k: seedScale(seed) };
+    g.dispose();
+    shapeCache.set(key, entry);
+  }
+  return {
+    shape: entry.shape,
+    scale: seedScale(seed).divide(entry.k),
+  };
 }
 
 export function coralGeometry({

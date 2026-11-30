@@ -1,3 +1,4 @@
+import { attachWreckGrowth, type WorldAttachment } from '../EnvironmentGrowth';
 import { terrainSurface } from '../shared/TerrainFacets';
 import * as THREE from 'three';
 import { WRECK } from '../../config/wreck';
@@ -58,6 +59,8 @@ export class WreckEnvironment {
   private readonly homeGlow: PassageGlow;
   readonly colliders: ConvexCollider[];
   readonly ship = new ShipwreckModel();
+  /** Pass 027C.2: the hull growth's placement (diagnostics). */
+  readonly attachment: WorldAttachment;
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
   private readonly stone = new HabitatSurface('limestone');
@@ -302,6 +305,8 @@ export class WreckEnvironment {
     }
     for (const form of forms) form.instanceMatrix.needsUpdate = true;
     this.root.add(...forms, this.ship.root);
+    // Pass 027C.2: the hull's growth attached to the visible plating, decks and rock.
+    this.attachment = attachWreckGrowth(this.root, this.ship.growthMeshes);
 
     // Solid: the ship, the roof (open at the shaft), the shaft's rock, and its cap.
     const R = SHAFT_RADIUS + 0.2,

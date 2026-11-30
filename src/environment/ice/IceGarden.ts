@@ -501,6 +501,31 @@ export class IceGarden {
       if (i % 7 === 0) this.spots.feather.push({ ...pos });
     }
   }
+  /**
+   * Pass 027C.2: the garden's attached growth (for the shared attachment system), and a re-read
+   * of the feather stars' resting transforms once they have been attached (their sway starts from
+   * these).
+   */
+  get attachable(): Record<
+    'sponges' | 'corals' | 'columns' | 'crowns' | 'feathers',
+    THREE.InstancedMesh
+  > {
+    const by = (name: string) => {
+      const o = this.root.getObjectByName(name);
+      if (!(o instanceof THREE.InstancedMesh)) throw Error(`Missing ${name}`);
+      return o;
+    };
+    return {
+      sponges: by('Glass sponges'),
+      corals: by('Soft corals'),
+      columns: by('Anemone columns'),
+      crowns: by('Anemone crowns'),
+      feathers: this.feathers,
+    };
+  }
+  rebase(): void {
+    this.featherBase.forEach((base, i) => this.feathers.getMatrixAt(i, base));
+  }
   /** The feather stars sway in the current, on simulation time only. */
   update(dt: number, active: boolean, reducedMotion: boolean): void {
     if (this.disposed || !active || reducedMotion || !(dt > 0)) return;

@@ -32,6 +32,11 @@ export interface ReefPlacement {
   readonly position: Vec3;
   readonly yaw: number;
   readonly scale: Vec3;
+  /**
+   * Pass 027C.2: the validated attachment transform (root on the visible rock or sand, growth
+   * orientation, yaw and scale), once the shared attachment system has placed it.
+   */
+  readonly attached?: readonly number[];
 }
 /** Library template counts per family. */
 export const REEF_TEMPLATES: Readonly<Record<ReefFamily, number>> = {
