@@ -986,6 +986,10 @@ export class AuthoredReef {
     facetMaterial(sponge);
     // Plating colonies are thin shells: both faces must shade.
     massive.side = THREE.DoubleSide;
+    // Tube sponges and soft colonies open at their mouths: looking in, the far wall's inner face
+    // must draw too, or the colony looks see-through.
+    soft.side = THREE.DoubleSide;
+    sponge.side = THREE.DoubleSide;
     this.sectionMaterials = {
       rock,
       branching,
