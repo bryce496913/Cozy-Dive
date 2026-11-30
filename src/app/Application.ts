@@ -23,13 +23,13 @@ import {
   type Pose,
 } from '../player/dive';
 import { OfficeScene } from '../rendering/OfficeScene';
-import { KelpForestScene } from '../rendering/KelpForestScene';
-import { SeaCaveScene } from '../rendering/SeaCaveScene';
-import { UnderIceScene } from '../rendering/UnderIceScene';
-import { ShipwreckScene } from '../rendering/ShipwreckScene';
+import type { KelpForestScene } from '../rendering/KelpForestScene';
+import type { SeaCaveScene } from '../rendering/SeaCaveScene';
+import type { UnderIceScene } from '../rendering/UnderIceScene';
+import type { ShipwreckScene } from '../rendering/ShipwreckScene';
 import { SINKHOLE } from '../config/wreck';
 import { nextFrame, type BuildStats } from '../rendering/StagedBuild';
-import { OuterWatersScene } from '../rendering/OuterWatersScene';
+import type { OuterWatersScene } from '../rendering/OuterWatersScene';
 import type { WaterWorld } from '../rendering/WaterWorld';
 import { CLEFT, GROTTO, PASSAGE } from '../config/passage';
 import {
@@ -118,6 +118,12 @@ export class Application {
   private office?: OfficeScene;
   /** v0.4 Pass 023: the outer waters, while they might be needed. */
   private outer?: OuterWatersScene;
+  /**
+   * Pass 027E: the outer waters' code (and the reef, wreck, cave and ice libraries only it uses)
+   * loads once the swimmer is in the tank, after start-up, not with the first page.
+   */
+  private outerModule?: typeof import('../rendering/OuterWatersScene');
+  private outerModuleLoading = false;
   /** v0.6 Pass 032: the kelp forest, while it might be needed (reached through the outer reef). */
   private kelp?: KelpForestScene;
   private kelpIdle = 0;
@@ -777,10 +783,26 @@ export class Application {
       distance = mouthDistance(this.state.position),
       inTank = this.waterWorld === 'aquarium';
     if (!this.outer) {
-      if (swimming && inTank && distance < PASSAGE.preload) {
+      if (swimming && !this.outerModule && !this.outerModuleLoading) {
+        this.outerModuleLoading = true;
+        import('../rendering/OuterWatersScene').then(
+          (module) => {
+            this.outerModule = module;
+          },
+          (error: unknown) => {
+            this.outerModuleLoading = false;
+            console.error(
+              'Cozy Diver: the outer waters could not load.',
+              error,
+            );
+          },
+        );
+      }
+      const module = this.outerModule;
+      if (module && swimming && inTank && distance < PASSAGE.preload) {
         // v0.6 Pass 046 review: measured (its reef dresses itself later, in the tunnel).
         const begun = performance.now();
-        this.outer = new OuterWatersScene(this.world!.renderer, {
+        this.outer = new module.OuterWatersScene(this.world!.renderer, {
           reef: this.world!.reefLoader,
           fish: this.world!.authored.loader,
           plants: this.world!.aquarium.plants.material,
@@ -819,8 +841,11 @@ export class Application {
       if (swimming && inOuter && distance < CLEFT.preload && this.outer)
         this.buildWorld(
           'kelp',
-          (wanted) =>
-            KelpForestScene.build(
+          // Pass 027E: the world's code loads only when the swimmer nears its passage.
+          async (wanted) =>
+            (
+              await import('../rendering/KelpForestScene')
+            ).KelpForestScene.build(
               this.world!.renderer,
               {
                 fish: this.world!.authored.loader,
@@ -864,8 +889,9 @@ export class Application {
       if (swimming && inKelp && distance < GROTTO.preload && this.kelp)
         this.buildWorld(
           'cave',
-          (wanted) =>
-            SeaCaveScene.build(
+          // Pass 027E: the world's code loads only when the swimmer nears its passage.
+          async (wanted) =>
+            (await import('../rendering/SeaCaveScene')).SeaCaveScene.build(
               this.world!.renderer,
               {
                 fish: this.world!.authored.loader,
@@ -940,8 +966,9 @@ export class Application {
       if (swimming && inCave && distance < GROTTO.preload && this.cave)
         this.buildWorld(
           'ice',
-          (wanted) =>
-            UnderIceScene.build(
+          // Pass 027E: the world's code loads only when the swimmer nears its passage.
+          async (wanted) =>
+            (await import('../rendering/UnderIceScene')).UnderIceScene.build(
               this.world!.renderer,
               {
                 fish: this.world!.authored.loader,
@@ -979,8 +1006,9 @@ export class Application {
       if (swimming && inKelp && distance < SINKHOLE.preload && this.kelp)
         this.buildWorld(
           'wreck',
-          (wanted) =>
-            ShipwreckScene.build(
+          // Pass 027E: the wreck's code loads only when the swimmer nears the sinkhole.
+          async (wanted) =>
+            (await import('../rendering/ShipwreckScene')).ShipwreckScene.build(
               this.world!.renderer,
               {
                 fish: this.world!.authored.loader,

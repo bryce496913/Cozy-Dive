@@ -8,7 +8,6 @@ import {
   type TankKind,
 } from '../catalog/catalog';
 import { authoredPlantGeometry } from './AuthoredReef';
-import { caveArchGeometry } from './cave/CaveEnvironment';
 import { kelpPatchGeometry } from './kelp/KelpStalks';
 import { LevelInstances } from './outer/LevelInstances';
 import {
@@ -100,6 +99,9 @@ export class TankDecoration {
           return false;
         }
         this.lease = lease;
+        // Pass 027E: the sea cave's code (and its creature tables) only for the arch, on demand.
+        const { caveArchGeometry } = await import('./cave/CaveEnvironment');
+        if (this.disposed) return false;
         for (const d of TANK_ITEMS) {
           const pieces: Piece[] = [],
             box = new THREE.Box3();

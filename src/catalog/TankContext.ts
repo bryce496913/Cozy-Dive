@@ -4,7 +4,7 @@ import { SPAWN } from '../config/world';
 import type { Aquarium } from '../environment/Aquarium';
 import type { PlacementContext, KeepOut } from './catalog';
 import { substrateHeight } from '../environment/HabitatRegions';
-import { hullTop } from '../environment/outer/OuterReef';
+import { hullTop } from '../player/collision';
 import { integrationRoutes } from '../environment/SwimRoutes';
 import { CREVICE } from '../config/passage';
 /** Snapshot protected homes/routes once the authored presentation has settled. */

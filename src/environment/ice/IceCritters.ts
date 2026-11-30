@@ -145,8 +145,8 @@ export function seaSpiderRestGeometry(): THREE.BufferGeometry {
   if (!merged) throw Error('Sea spider could not be built');
   return merged;
 }
-/** The ribbon worm's colour (wild and aquarium). */
-export const RIBBON_WORM_COLOUR = 0xf27a1a;
+export { RIBBON_WORM_COLOUR } from './IceMiniAnimation';
+import { RIBBON_WORM_COLOUR } from './IceMiniAnimation';
 /** A ribbon worm's tube mesh; its positions and normals are written by `poseRibbonWorm`. */
 export function ribbonWormGeometry(): {
   readonly geometry: THREE.BufferGeometry;
