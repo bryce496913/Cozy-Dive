@@ -7,7 +7,6 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import assert from 'node:assert/strict';
 const { chromium } = await import(process.env.COZY_PLAYWRIGHT || 'playwright');
 const output = process.env.COZY_OUTPUT || '/tmp/cozy027d-views';
 fs.mkdirSync(output, { recursive: true });
@@ -82,28 +81,6 @@ try {
         ),
       };
     }, count);
-  const state = () =>
-    page.evaluate(() => {
-      const a = window.__cozy;
-      return {
-        world: a.waterWorld,
-        outerReady: !!a.outer?.isReady,
-        reefReady: !!a.outer?.isReefReady,
-        kelpReady: !!a.kelp?.isReady,
-        caveReady: !!a.cave?.isReady,
-        iceReady: !!a.ice?.isReady,
-        wreckReady: !!a.wreck?.isReady,
-        shade: a.wreck?.shade ?? 0,
-      };
-    });
-  const until = async (test, max = 900) => {
-    let s = await state();
-    for (let i = 0; i < max && !test(s); i++) {
-      await step(2);
-      s = await state();
-    }
-    return s;
-  };
   const place = (p, yaw, pitch = 0) =>
     page.evaluate(
       ([p, yaw, pitch]) => {
@@ -117,16 +94,6 @@ try {
       },
       [p, yaw, pitch],
     );
-  const swimThrough = async (world) => {
-    await page.keyboard.down('w');
-    let s = await state();
-    for (let i = 0; i < 600 && s.world !== world; i++) {
-      await step(1);
-      s = await state();
-    }
-    await page.keyboard.up('w');
-    assert.equal(s.world, world, `through the passage into ${world}`);
-  };
   const log = (m) =>
     console.log(`[${new Date().toISOString().slice(11, 19)}] ${m}`);
   const shots = [
