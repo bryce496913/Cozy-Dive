@@ -685,7 +685,7 @@ export function allowedDistance(a: Occupant, b: Occupant): number {
     // Pass 027C.2: the habitat clearance holds against the other's whole swept growth, not only
     // its central body (a fan's branches or a plant's leaves would otherwise reach in).
     const [prot, other] = a.occupancy === 'protected' ? [a, b] : [b, a];
-    return prot.growth + Math.max(other.body, 0.6 * other.growth);
+    return prot.growth + other.growth;
   }
   if (a.occupancy === 'crust' || b.occupancy === 'crust') {
     // Crusts and mats overgrow one another (and the feet of other life): only their roots and
@@ -730,6 +730,21 @@ export const NARROW_OVERLAP: Readonly<Record<string, number>> = {
 };
 function narrowLimit(a: OccupancyClass, b: OccupancyClass): number {
   return NARROW_OVERLAP[`${a}/${b}`] ?? NARROW_OVERLAP[`${b}/${a}`] ?? 0.08;
+}
+
+/** Whether any sphere (x, y, z, r) enters a protected zone's cylinder. */
+function intrudes(zone: Occupant, spheres: Float32Array): boolean {
+  for (let i = 0; i < spheres.length; i += 4) {
+    const r = spheres[i + 3];
+    if (
+      Math.hypot(spheres[i] - zone.x, spheres[i + 2] - zone.z) <
+        zone.growth + r &&
+      spheres[i + 1] + r > zone.y0 &&
+      spheres[i + 1] - r < zone.y1
+    )
+      return true;
+  }
+  return false;
 }
 
 /**
@@ -820,14 +835,15 @@ export class OccupancyIndex {
         )
           return other;
         if (d >= allowedDistance(o, other)) continue;
-        // Habitats keep their whole clearance.
-        if (
-          o.occupancy === 'protected' ||
-          other.occupancy === 'protected' ||
-          !o.spheres ||
-          !other.spheres
-        )
-          return other;
+        // Habitats keep their whole clearance: with a real shape, none of its swept spheres may
+        // enter the habitat's cylinder; without one, its whole growth radius counts.
+        if (o.occupancy === 'protected' || other.occupancy === 'protected') {
+          const [zone, life] =
+            o.occupancy === 'protected' ? [o, other] : [other, o];
+          if (!life.spheres || intrudes(zone, life.spheres)) return other;
+          continue;
+        }
+        if (!o.spheres || !other.spheres) return other;
         this.narrowChecks++;
         const limit = narrowLimit(o.occupancy, other.occupancy);
         if (

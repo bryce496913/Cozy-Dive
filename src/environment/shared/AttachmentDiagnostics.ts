@@ -28,12 +28,21 @@ export interface RootAudit {
  * `offset` is how far the root floats above the surface (+) or sits inside it (-): a ray from 2 cm
  * above the root finds the surface just below it; if there is none within `far`, a second ray
  * from `deep` above finds how deep the root is buried. `Infinity` means no surface at all.
+ *
+ * Pass 027C.2 corrections: hidden meshes and distance levels (`_LOD`, `(detail n)` beyond the
+ * first) are not counted again as logical assets; withheld instances are skipped; and a surface
+ * found above the root only counts as burial when the root is really inside it (the ray from
+ * above meets that surface's outward face, and nothing else lies between it and the root along
+ * the axis). An unrelated overhang above a correctly attached colony is no longer "buried". With
+ * `rootOffset`, the instance's real base (its geometry's lowest point) is audited, not its model
+ * origin.
  */
 export function auditRoots(
   meshes: readonly THREE.InstancedMesh[],
   query: SurfaceQuery,
   far = 0.6,
   deep = 0.5,
+  rootOffset = false,
 ): RootAudit[] {
   const out: RootAudit[] = [],
     m = new THREE.Matrix4(),
@@ -44,12 +53,16 @@ export function auditRoots(
     down = new THREE.Vector3(),
     origin = new THREE.Vector3();
   for (const mesh of meshes) {
+    if (!mesh.visible || isDistanceLevel(mesh.name)) continue;
     mesh.updateWorldMatrix(true, false);
+    mesh.geometry.computeBoundingBox();
+    const base = rootOffset ? mesh.geometry.boundingBox!.min.y : 0;
     for (let i = 0; i < mesh.count; i++) {
       mesh.getMatrixAt(i, m);
       m.premultiply(mesh.matrixWorld).decompose(p, q, s);
       if (s.y === 0) continue; // withheld
       axis.set(0, 1, 0).applyQuaternion(q).normalize();
+      p.addScaledVector(axis, base * s.y);
       down.copy(axis).negate();
       let offset = Infinity;
       const near = query.cast(
@@ -63,8 +76,10 @@ export function auditRoots(
         down,
         deep - 0.02,
       );
-      // A surface above the root along its own axis, closer than the near hit: it is inside.
-      if (above) {
+      // A surface above the root along its own axis, met on its outward face (so the root is
+      // inside that solid), closer than the near hit: it is buried. An overhang's underside is
+      // met from behind and does not count.
+      if (above && above.facing) {
         const depth = deep - above.point.distanceTo(origin);
         if (depth > 0.02 && (!near || near.point.distanceTo(p) > 0.03))
           offset = -depth;
@@ -73,6 +88,11 @@ export function auditRoots(
     }
   }
   return out;
+}
+
+/** A distance level beyond the first (not a separate logical asset). */
+export function isDistanceLevel(name: string): boolean {
+  return /_LOD[1-9]/.test(name) || /\(detail [1-9]\d*\)/.test(name);
 }
 
 /** Counts from an audit: floating beyond `float`, sunk deeper than `bury`, unsupported. */
