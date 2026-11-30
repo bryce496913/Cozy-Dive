@@ -9,7 +9,18 @@ import * as THREE from 'three';
  * Every accepted placement is registered in one shared occupancy index, so coral knows where the
  * plants are and plants know where the coral is. Placement is deterministic and bounded: each
  * request tries a fixed ring of nearby candidates and is then accepted, or skipped with a reason.
+ *
+ * Pass 027C.2 completes it: a request may search in any direction (walls, hulls, ledges), the
+ * asset's real shape (`AttachmentShape`: its measured footprint, body samples and sphere proxy)
+ * is validated *after* its final transform (footprint support, body penetration of the rock,
+ * swept animation clearance and a narrow-phase neighbour check), and every candidate rejection is
+ * recorded separately from the logical outcome of the request.
  */
+import {
+  sphereOverlap,
+  worldSpheres,
+  type AttachmentShape,
+} from './AttachmentShape';
 
 /** What a supporting surface is made of. */
 export type SurfaceKind =
@@ -37,7 +48,9 @@ export type AttachmentFamily =
   | 'seagrass'
   | 'algae'
   | 'kelp'
-  | 'anemone';
+  | 'anemone'
+  /** Pass 027C.2: crusts, cushions and squirts growing flat on a wall, hull or roof. */
+  | 'encrusting';
 
 /** How a family interacts with its neighbours (see `allowedDistance`). */
 export type OccupancyClass = 'hard' | 'flexible' | 'plant' | 'protected';
@@ -73,6 +86,11 @@ export interface AttachmentProfile {
   readonly growth: number;
   /** Extra radius swept by flexible motion (× h). */
   readonly motion: number;
+  /**
+   * Pass 027C.2: largest share of the body's samples that may be blocked by rigid geometry
+   * (outside the permitted attachment region) before the placement counts as penetrating.
+   */
+  readonly maxPenetration: number;
 }
 
 const DEG = Math.PI / 180;
@@ -97,6 +115,7 @@ const hardCoral = (
   body: 0.32,
   growth: 0.48,
   motion: 0,
+  maxPenetration: 0.06,
 });
 
 /** Family-level attachment profiles (asset-specific overrides go through `{ ...profile }`). */
@@ -107,10 +126,22 @@ export const ATTACHMENT_PROFILES: Readonly<
   branching: hardCoral('branching', 0.18, 0.6, 0.04, 0.7, 50),
   cauliflower: hardCoral('cauliflower', 0.25, 0.65, 0.05, 0.6, 50),
   // Broad bases seat naturally and conform to the rock.
-  massive: hardCoral('massive', 0.3, 0.7, 0.07, 0.45, 48),
-  brain: hardCoral('brain', 0.3, 0.7, 0.07, 0.45, 48),
+  // (Their domes conform to the rock, so a little more of the lower body may meet it.)
+  // Pass 027C.2: encrusting domes follow the rock's slope (their real base was measured
+  // floating on one side and buried on the other when held near level on a slope).
+  massive: {
+    ...hardCoral('massive', 0.3, 0.7, 0.07, 0.15, 55),
+    maxTilt: 55 * DEG,
+    maxPenetration: 0.12,
+  },
+  brain: {
+    ...hardCoral('brain', 0.3, 0.7, 0.07, 0.15, 55),
+    maxTilt: 55 * DEG,
+    maxPenetration: 0.12,
+  },
   // A plate's supporting core attaches; its plates stay near horizontal on any slope.
-  plate: hardCoral('plate', 0.12, 0.75, 0.03, 0.9, 65),
+  // (Pass 027C.2: tables may lean a little with their rock rather than cut into it uphill.)
+  plate: hardCoral('plate', 0.12, 0.75, 0.03, 0.78, 65),
   sponge: { ...hardCoral('sponge', 0.22, 0.65, 0.05, 0.75, 55), body: 0.36 },
   soft: {
     ...hardCoral('soft', 0.15, 0.6, 0.04, 0.6, 60),
@@ -139,6 +170,7 @@ export const ATTACHMENT_PROFILES: Readonly<
     body: 0.12,
     growth: 0.4,
     motion: 0.12,
+    maxPenetration: 0.12,
   },
   algae: {
     family: 'algae',
@@ -154,6 +186,7 @@ export const ATTACHMENT_PROFILES: Readonly<
     body: 0.16,
     growth: 0.42,
     motion: 0.1,
+    maxPenetration: 0.12,
   },
   kelp: {
     family: 'kelp',
@@ -169,6 +202,7 @@ export const ATTACHMENT_PROFILES: Readonly<
     body: 0.1,
     growth: 0.5,
     motion: 0.15,
+    maxPenetration: 0.08,
   },
   anemone: {
     family: 'anemone',
@@ -184,6 +218,25 @@ export const ATTACHMENT_PROFILES: Readonly<
     body: 0.3,
     growth: 0.5,
     motion: 0.06,
+    maxPenetration: 0.1,
+  },
+  // Crusts, cushions, sponges and squirts on a wall, hull or roof: they grow straight out of the
+  // surface whatever its angle (searched along the wall's own direction, see `direction`).
+  encrusting: {
+    family: 'encrusting',
+    occupancy: 'hard',
+    surfaces: ['rock', 'reef', 'caveWall', 'ledge', 'wreck', 'wood', 'ice'],
+    maxSlope: 180 * DEG,
+    footprint: 0.3,
+    minSupport: 0.6,
+    embed: 0.06,
+    tolerance: 0.08,
+    growthUp: 0,
+    maxTilt: 180 * DEG,
+    body: 0.34,
+    growth: 0.46,
+    motion: 0,
+    maxPenetration: 0.12,
   },
 };
 
@@ -199,6 +252,11 @@ export interface SurfaceHit {
   readonly point: THREE.Vector3;
   /** Geometric (face) normal, facing the ray's origin. */
   readonly normal: THREE.Vector3;
+  /**
+   * Pass 027C.2: whether the ray met the surface's outward (front) face. Two-sided hits are a
+   * convenience; directional attachment and burial checks need the real side.
+   */
+  readonly facing: boolean;
   readonly kind: SurfaceKind;
   readonly support: string;
 }
@@ -209,6 +267,23 @@ interface TriangleGrid {
   readonly box: THREE.Box3;
   readonly tris: Float32Array;
   readonly cells: Map<number, number[]>;
+  /** Triangles spanning too many cells (large terrain faces): tested whenever the box is. */
+  readonly large: number[];
+}
+/** Triangles crossing more cells than this go in the grid's `large` list instead. */
+const MAX_CELLS_PER_TRIANGLE = 64;
+
+/**
+ * Pass 027C.2: an analytic surface (a terrain height function) for large worlds, where extracting
+ * and bucketing every terrain triangle would cost more than it saves. Rays march it and refine the
+ * crossing by bisection; its normal comes from the height function's slope.
+ */
+export interface HeightFieldSupport {
+  readonly id: string;
+  readonly kind: SurfaceKind;
+  readonly height: (x: number, z: number) => number;
+  /** Optional x/z bounds (outside them there is no surface). */
+  readonly bounds?: { minX: number; maxX: number; minZ: number; maxZ: number };
 }
 /** Grid cell size (m): a few triangles of the library rocks per cell. */
 const GRID_CELL = 0.25;
@@ -252,6 +327,7 @@ function worldTriangles(mesh: THREE.Mesh): Float32Array {
  */
 export class SurfaceQuery {
   private grids: TriangleGrid[] = [];
+  private fields: HeightFieldSupport[] = [];
   private readonly probe = new THREE.Box3();
   private readonly seen = new Set<number>();
   /** Number of ray queries made (diagnostics and performance reports). */
@@ -264,12 +340,25 @@ export class SurfaceQuery {
     const tris = worldTriangles(support.mesh),
       box = new THREE.Box3(),
       cells = new Map<number, number[]>(),
+      large: number[] = [],
       t = new THREE.Box3(),
       v = new THREE.Vector3();
     for (let i = 0; i < tris.length; i += 9) {
       t.makeEmpty();
       for (let j = 0; j < 9; j += 3) t.expandByPoint(v.fromArray(tris, i + j));
       box.union(t);
+      const span =
+        (Math.floor(t.max.x / GRID_CELL) -
+          Math.floor(t.min.x / GRID_CELL) +
+          1) *
+        (Math.floor(t.max.y / GRID_CELL) -
+          Math.floor(t.min.y / GRID_CELL) +
+          1) *
+        (Math.floor(t.max.z / GRID_CELL) - Math.floor(t.min.z / GRID_CELL) + 1);
+      if (span > MAX_CELLS_PER_TRIANGLE) {
+        large.push(i);
+        continue;
+      }
       for (
         let x = Math.floor(t.min.x / GRID_CELL);
         x <= Math.floor(t.max.x / GRID_CELL);
@@ -291,7 +380,11 @@ export class SurfaceQuery {
             list.push(i);
           }
     }
-    this.grids.push({ support, box, tris, cells });
+    this.grids.push({ support, box, tris, cells, large });
+  }
+  /** Add an analytic terrain (see `HeightFieldSupport`). */
+  addHeightField(field: HeightFieldSupport): void {
+    this.fields.push(field);
   }
   /** Re-read every support's transform and triangles (after a support moved). */
   refresh(): void {
@@ -300,7 +393,7 @@ export class SurfaceQuery {
     for (const s of supports) this.add(s);
   }
   get size(): number {
-    return this.grids.length;
+    return this.grids.length + this.fields.length;
   }
   /** The nearest visible surface along a ray (within `far`), or undefined. */
   cast(
@@ -327,6 +420,14 @@ export class SurfaceQuery {
         y1 = Math.floor(hi.y / GRID_CELL),
         z0 = Math.floor(lo.z / GRID_CELL),
         z1 = Math.floor(hi.z / GRID_CELL);
+      const test = (i: number) => {
+        const t = intersect(grid.tris, i, origin, d);
+        if (t > 0 && t < best) {
+          best = t;
+          bestGrid = grid;
+          bestTri = i;
+        }
+      };
       for (let x = x0; x <= x1; x++)
         for (let y = y0; y <= y1; y++)
           for (let z = z0; z <= z1; z++) {
@@ -335,27 +436,55 @@ export class SurfaceQuery {
             for (const i of list) {
               if (this.seen.has(i)) continue;
               this.seen.add(i);
-              const t = intersect(grid.tris, i, origin, d);
-              if (t > 0 && t < best) {
-                best = t;
-                bestGrid = grid;
-                bestTri = i;
-              }
+              test(i);
             }
           }
+      for (const i of grid.large) test(i);
+    }
+    // Analytic terrains: march the segment, refine the first crossing by bisection.
+    let bestField: HeightFieldSupport | undefined;
+    for (const field of this.fields) {
+      const t = marchField(field, origin, d, best);
+      if (t !== undefined && t < best) {
+        best = t;
+        bestField = field;
+        bestGrid = undefined;
+      }
+    }
+    if (bestField) {
+      const point = origin.clone().addScaledVector(d, best),
+        e = 0.05,
+        h = bestField.height,
+        normal = new THREE.Vector3(
+          h(point.x - e, point.z) - h(point.x + e, point.z),
+          2 * e,
+          h(point.x, point.z - e) - h(point.x, point.z + e),
+        ).normalize(),
+        facing = normal.dot(d) < 0;
+      if (!facing) normal.negate();
+      return {
+        point,
+        normal,
+        facing,
+        kind: bestField.kind,
+        support: bestField.id,
+      };
     }
     if (!bestGrid) return undefined;
-    const tr = bestGrid.tris,
+    const found = bestGrid as TriangleGrid,
+      tr = found.tris,
       a = new THREE.Vector3().fromArray(tr, bestTri),
       b = new THREE.Vector3().fromArray(tr, bestTri + 3).sub(a),
       c = new THREE.Vector3().fromArray(tr, bestTri + 6).sub(a),
-      normal = b.cross(c).normalize();
-    if (normal.dot(d) > 0) normal.negate();
+      normal = b.cross(c).normalize(),
+      facing = normal.dot(d) < 0;
+    if (!facing) normal.negate();
     return {
       point: origin.clone().addScaledVector(d, best),
       normal,
-      kind: bestGrid.support.kind,
-      support: bestGrid.support.id,
+      facing,
+      kind: found.support.kind,
+      support: found.support.id,
     };
   }
   /** The visible surface straight below (x, z), searching down from `top`. */
@@ -364,8 +493,46 @@ export class SurfaceQuery {
   }
   dispose(): void {
     this.grids = [];
+    this.fields = [];
     this.seen.clear();
   }
+}
+
+/** First crossing of a ray with a height field within `far` (march, then bisect), or undefined. */
+function marchField(
+  field: HeightFieldSupport,
+  o: THREE.Vector3,
+  d: THREE.Vector3,
+  far: number,
+): number | undefined {
+  const b = field.bounds,
+    at = (t: number) => {
+      const x = o.x + d.x * t,
+        z = o.z + d.z * t;
+      if (b && (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ))
+        return undefined;
+      return o.y + d.y * t - field.height(x, z);
+    };
+  const step = Math.max(0.05, Math.min(0.5, far / 64));
+  let t0 = 0,
+    f0 = at(0);
+  for (let t = step; t <= far + 1e-9; t += step) {
+    const f = at(Math.min(t, far));
+    if (f0 !== undefined && f !== undefined && f0 > 0 && f <= 0) {
+      let lo = t0,
+        hi = Math.min(t, far);
+      for (let k = 0; k < 24; k++) {
+        const mid = (lo + hi) / 2,
+          fm = at(mid);
+        if (fm !== undefined && fm > 0) lo = mid;
+        else hi = mid;
+      }
+      return hi;
+    }
+    t0 = Math.min(t, far);
+    f0 = f;
+  }
+  return undefined;
 }
 
 /** Möller–Trumbore: distance along the ray to triangle `i` of `t`, or -1 (two-sided). */
@@ -405,7 +572,11 @@ function intersect(
 const DOWN = new THREE.Vector3(0, -1, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 
-/** A cylinder of occupied space: root footprint, solid body and growth around a vertical axis. */
+/**
+ * A cylinder of occupied space: root footprint, solid body and growth around a vertical axis (the
+ * broad phase). Pass 027C.2: placements made from a real shape also carry its sphere proxy in
+ * world space (`spheres`, with the motion envelope folded in), used by the narrow phase.
+ */
 export interface Occupant {
   readonly id: string;
   readonly occupancy: OccupancyClass;
@@ -419,21 +590,26 @@ export interface Occupant {
   readonly body: number;
   /** Growth radius including the motion envelope. */
   readonly growth: number;
+  /** World-space sphere proxy (x, y, z, r), motion envelope included (narrow phase). */
+  readonly spheres?: Float32Array;
 }
 
 /**
- * How close two occupants' axes may be. Natural proximity is allowed (seagrass in dense patches,
- * leaves framing a colony, hard colonies touching at their growth), visible merging is not: no
- * root inside another body, no body through another body, no hard colony's growth deep in
- * another's, nothing inside a protected habitat's clearance.
+ * How close two occupants' axes may be (the broad-phase policy, used as is when either has no
+ * shape). Natural proximity is allowed (seagrass in dense patches, leaves framing a colony, hard
+ * colonies touching at their growth), visible merging is not: no root inside another body, no
+ * body through another body, no hard colony's growth deep in another's, nothing inside a
+ * protected habitat's clearance.
  */
 export function allowedDistance(a: Occupant, b: Occupant): number {
   const pair = (p: OccupancyClass, q: OccupancyClass) =>
     (a.occupancy === p && b.occupancy === q) ||
     (a.occupancy === q && b.occupancy === p);
   if (a.occupancy === 'protected' || b.occupancy === 'protected') {
+    // Pass 027C.2: the habitat clearance holds against the other's whole swept growth, not only
+    // its central body (a fan's branches or a plant's leaves would otherwise reach in).
     const [prot, other] = a.occupancy === 'protected' ? [a, b] : [b, a];
-    return prot.growth + other.body;
+    return prot.growth + Math.max(other.body, 0.6 * other.growth);
   }
   if (pair('plant', 'plant'))
     // Dense patches: roots apart (no duplicated stems), leaves free to mingle.
@@ -443,12 +619,31 @@ export function allowedDistance(a: Occupant, b: Occupant): number {
     return Math.max(a.body + b.body, 0.85 * (a.growth + b.growth));
   if (pair('hard', 'plant') || pair('flexible', 'plant')) {
     const [solid, plant] = a.occupancy === 'plant' ? [b, a] : [a, b];
-    // Leaves may frame a colony; the plant's stems and roots stay outside its body.
-    return solid.body + plant.body;
+    // Pass 027C.2: the plant's stems and roots stay outside the colony's body, and most of its
+    // swept leaves too (leaves may frame a colony, not grow through it). Was body + body only.
+    return Math.max(solid.body + plant.body, 0.7 * (solid.body + plant.growth));
   }
   // Flexible life against hard coral or other flexible life: its swept growth stays clear of
   // the other's body.
   return Math.max(a.body + b.body, 0.75 * (a.growth + b.growth));
+}
+
+/**
+ * Pass 027C.2: the narrow phase. Two occupants whose growth envelopes overlap are checked by
+ * their real shapes (sphere proxies): it is a conflict when more than this share of either's
+ * spheres sinks into the other. A branching colony's negative space, a plate over a smaller
+ * neighbour and leaves brushing a colony stay allowed; bodies through bodies do not.
+ */
+export const NARROW_OVERLAP: Readonly<Record<string, number>> = {
+  'hard/hard': 0.06,
+  'hard/flexible': 0.08,
+  'flexible/flexible': 0.12,
+  'hard/plant': 0.1,
+  'flexible/plant': 0.15,
+  'plant/plant': 1,
+};
+function narrowLimit(a: OccupancyClass, b: OccupancyClass): number {
+  return NARROW_OVERLAP[`${a}/${b}`] ?? NARROW_OVERLAP[`${b}/${a}`] ?? 0.08;
 }
 
 /**
@@ -458,6 +653,8 @@ export function allowedDistance(a: Occupant, b: Occupant): number {
 export class OccupancyIndex {
   private readonly cells = new Map<string, Occupant[]>();
   private readonly byId = new Map<string, Occupant>();
+  /** Narrow-phase checks made (diagnostics and performance reports). */
+  narrowChecks = 0;
   constructor(readonly cell = 0.5) {}
   private keys(o: { x: number; z: number; growth: number }): string[] {
     const r = o.growth,
@@ -499,7 +696,16 @@ export class OccupancyIndex {
   get(id: string): Occupant | undefined {
     return this.byId.get(id);
   }
-  /** The first occupant `o` would visibly merge with (optionally only those `against` accepts). */
+  /** Every registered occupant (diagnostics and audits). */
+  all(): IterableIterator<Occupant> {
+    return this.byId.values();
+  }
+  /**
+   * The first occupant `o` would visibly merge with (optionally only those `against` accepts).
+   * Broad phase by axis distance; where both have real shapes, a pair inside the broad-phase
+   * distance is only a conflict if their shapes really overlap (the narrow phase), except that
+   * roots and protected clearances are always kept.
+   */
   conflict(
     o: Occupant,
     against?: (other: Occupant) => boolean,
@@ -512,7 +718,23 @@ export class OccupancyIndex {
         if (against && !against(other)) continue;
         if (other.y1 < o.y0 || o.y1 < other.y0) continue;
         const d = Math.hypot(other.x - o.x, other.z - o.z);
-        if (d < allowedDistance(o, other)) return other;
+        if (d >= allowedDistance(o, other)) continue;
+        // Roots never share a place, and habitats keep their whole clearance.
+        if (
+          d < 0.9 * (o.root + other.root) ||
+          o.occupancy === 'protected' ||
+          other.occupancy === 'protected' ||
+          !o.spheres ||
+          !other.spheres
+        )
+          return other;
+        this.narrowChecks++;
+        const limit = narrowLimit(o.occupancy, other.occupancy);
+        if (
+          sphereOverlap(o.spheres, other.spheres) > limit ||
+          sphereOverlap(other.spheres, o.spheres) > limit
+        )
+          return other;
       }
     return undefined;
   }
@@ -527,27 +749,71 @@ export type Rejection =
   | 'noSurface'
   | 'substrate'
   | 'slope'
+  | 'facing'
   | 'unsupported'
   | 'penetration'
+  | 'animation'
   | 'occupied';
 
 /** A request to attach one asset near an intended point. */
 export interface AttachmentRequest {
   readonly id: string;
   readonly profile: AttachmentProfile;
-  /** Intended (x, z) and a height above every candidate surface to search down from. */
+  /**
+   * Intended (x, z) and a height above every candidate surface to search down from (the default
+   * downward search). With `origin` and `direction`, the search starts at `origin` instead and
+   * runs along `direction` (a wall, a hull side, a ledge's underside), its candidates spread in
+   * the plane across that direction.
+   */
   readonly x: number;
   readonly z: number;
   readonly top: number;
+  readonly origin?: THREE.Vector3;
+  readonly direction?: THREE.Vector3;
+  /** How far along the search direction a surface may be (default: down to `top` - 50 m). */
+  readonly far?: number;
   /** Placed size: span across and height (m). */
   readonly span: number;
   readonly height: number;
   /** Deterministic yaw (radians). */
   readonly yaw: number;
-  /** How far from the intended point candidates may move (m). */
+  /**
+   * How far from the intended point candidates may move (m). Pass 027C.2: this is the real
+   * bound: no candidate is tried beyond it.
+   */
   readonly reach: number;
   /** Optional lowest surface to accept (stay on the formation, not the sand below). */
   readonly minY?: number;
+  /** Only accept surfaces whose identity passes (the intended formation or patch). */
+  readonly supports?: (id: string) => boolean;
+  /**
+   * Pass 027C.2: the asset's real shape and model scale. With them the final transform is
+   * validated by the actual footprint, body and sphere proxy; without them the family profile's
+   * circular footprint and cylinder are used (as before).
+   */
+  readonly shape?: AttachmentShape;
+  readonly scale?: THREE.Vector3;
+  /** Require the outward face of the support (walls and hulls; default for directional searches). */
+  readonly requireFacing?: boolean;
+}
+
+/** Footprint validation of a final transform (Pass 027C.2). */
+export interface FootprintResult {
+  readonly samples: number;
+  readonly supported: number;
+  /** Permitted seating (into the surface within the controlled depth). */
+  readonly embedded: number;
+  /** Over an unsupported gap, with no surface, or sunk too deep. */
+  readonly gaps: number;
+  readonly missing: number;
+  readonly penetrating: number;
+  /** Supported share (supported + embedded) of all samples. */
+  readonly fraction: number;
+  /** Largest meaningful unsupported gap and largest excessive penetration (m). */
+  readonly largestGap: number;
+  readonly largestPenetration: number;
+  /** Spread of the support's normal under the footprint (radians). */
+  readonly slopeVariation: number;
 }
 
 /** An accepted attachment (world space). The asset's root goes at `position`. */
@@ -571,17 +837,53 @@ export interface AttachmentRecord {
   readonly height: number;
   /** Which candidate was accepted (0 = the intended point). */
   readonly attempt: number;
+  /** Pass 027C.2: the validated final transform (position, quaternion, model scale). */
+  readonly matrix: THREE.Matrix4;
+  /** The search direction used (support direction). */
+  readonly direction: THREE.Vector3;
+  /** Footprint, body and animation validation of the final transform. */
+  readonly footprint?: FootprintResult;
+  /** Share of body samples blocked by rigid geometry, and of swept samples. */
+  readonly penetration: number;
+  readonly animation: number;
+  /** Repositioning distance from the intended point (m). */
+  readonly moved: number;
 }
 
-/** Per-request outcome counts and rejection reasons, by family. */
+/** One logical request's outcome (bounded list in the report). */
+export interface PlacementOutcome {
+  readonly id: string;
+  readonly family: string;
+  readonly outcome: 'accepted' | 'repositioned' | 'resized' | 'skipped';
+  readonly attempts: number;
+  readonly requested: THREE.Vector3;
+  readonly final?: THREE.Vector3;
+  readonly scale: number;
+  readonly reasons: Readonly<Record<string, number>>;
+}
+
+/**
+ * Per-request outcome counts and rejection reasons, by family. Pass 027C.2: logical requests
+ * (`evaluated`, `accepted`, `repositioned`, `resized`, `skipped`, by `families`, and the final
+ * failure `reasons`) are counted once each, however many candidates were tried; every candidate
+ * attempt and its rejection reason is counted separately (`candidates`, `candidateReasons`).
+ */
 export class PlacementReport {
   evaluated = 0;
   accepted = 0;
   repositioned = 0;
+  resized = 0;
   skipped = 0;
+  /** Candidate attempts beyond each request's first (kept for continuity). */
   retries = 0;
+  /** Every candidate attempt. */
+  candidates = 0;
   readonly reasons: Record<string, number> = {};
+  readonly candidateReasons: Record<string, number> = {};
   readonly families: Record<string, { accepted: number; skipped: number }> = {};
+  /** The first outcomes in full (bounded, for inspection). */
+  readonly outcomes: PlacementOutcome[] = [];
+  static readonly MAX_OUTCOMES = 4000;
   note(family: string, accepted: boolean): void {
     const f = (this.families[family] ??= { accepted: 0, skipped: 0 });
     if (accepted) f.accepted++;
@@ -590,19 +892,33 @@ export class PlacementReport {
   reject(reason: Rejection): void {
     this.reasons[reason] = (this.reasons[reason] ?? 0) + 1;
   }
+  candidate(reason?: Rejection): void {
+    this.candidates++;
+    if (reason)
+      this.candidateReasons[reason] = (this.candidateReasons[reason] ?? 0) + 1;
+  }
+  record(o: PlacementOutcome): void {
+    if (this.outcomes.length < PlacementReport.MAX_OUTCOMES)
+      this.outcomes.push(o);
+  }
   merge(other: PlacementReport): void {
     this.evaluated += other.evaluated;
     this.accepted += other.accepted;
     this.repositioned += other.repositioned;
+    this.resized += other.resized;
     this.skipped += other.skipped;
     this.retries += other.retries;
+    this.candidates += other.candidates;
     for (const [k, v] of Object.entries(other.reasons))
       this.reasons[k] = (this.reasons[k] ?? 0) + v;
+    for (const [k, v] of Object.entries(other.candidateReasons))
+      this.candidateReasons[k] = (this.candidateReasons[k] ?? 0) + v;
     for (const [k, v] of Object.entries(other.families)) {
       const f = (this.families[k] ??= { accepted: 0, skipped: 0 });
       f.accepted += v.accepted;
       f.skipped += v.skipped;
     }
+    for (const o of other.outcomes) this.record(o);
   }
 }
 
@@ -643,10 +959,12 @@ const RING = Array.from({ length: 16 }, (_, i) => {
 });
 
 /**
- * Multi-point support under a root footprint centred on a contact. Each sample is cast along
- * the support's down direction (minus the surface normal) from just above the footprint plane;
- * a sample is supported if it meets the surface within `tolerance` of the plane (no unsupported
- * gap, no penetration beyond it).
+ * Multi-point support under a circular root footprint centred on a contact, in the surface's
+ * tangent plane (Pass 027C; kept for callers without a shape and for the root audit). Each
+ * sample is cast along minus the surface normal; a sample is supported if it meets the surface
+ * within `tolerance` of the plane. Pass 027C.2: `gap` is now the largest gap or penetration over
+ * *every* sample that found a surface (unsupported ones included), so a footprint half over a
+ * hollow reports how deep the hollow is.
  */
 export function footprintSupport(
   query: SurfaceQuery,
@@ -657,7 +975,6 @@ export function footprintSupport(
 ): { support: number; gap: number } {
   const t1 = new THREE.Vector3(),
     t2 = new THREE.Vector3();
-  // A tangent frame on the surface.
   t1.set(1, 0, 0);
   if (Math.abs(normal.x) > 0.9) t1.set(0, 0, 1);
   t1.addScaledVector(normal, -t1.dot(normal)).normalize();
@@ -673,23 +990,203 @@ export function footprintSupport(
       .addScaledVector(t2, v * radius)
       .addScaledVector(normal, tolerance * 3 + 0.05);
     const hit = query.cast(origin, down, tolerance * 6 + 0.1);
-    // Signed distance of the hit from the footprint plane (+ above it, - into the surface).
     const d = hit ? hit.point.clone().sub(contact).dot(normal) : -Infinity;
-    if (Number.isFinite(d) && Math.abs(d) <= tolerance) supported++;
-    // The largest gap or penetration among supported samples (misses count in `support`).
-    if (Number.isFinite(d) && Math.abs(d) <= tolerance)
+    if (Number.isFinite(d)) {
+      if (Math.abs(d) <= tolerance) supported++;
       gap = Math.max(gap, Math.abs(d));
+    }
   }
   return { support: supported / (RING.length + 1), gap };
 }
 
 /**
- * Candidate offsets around the intended point (× reach): the point itself, then four widening
- * rings of eight, each turned so the rings interleave.
+ * Pass 027C.2: validate an asset's *final* transformed footprint. Each of the shape's footprint
+ * points is carried through the proposed transform, then the support is sought along minus the
+ * growth axis from just above it. A sample is supported when the surface is within `tolerance`
+ * of it, embedded when the sample sits inside the surface by no more than `embed` (permitted
+ * seating), and otherwise a gap, a miss or an excessive penetration. Only the support the asset
+ * attached to counts, unless `anySupport`.
+ */
+export function transformedFootprint(
+  query: SurfaceQuery,
+  shape: AttachmentShape,
+  matrix: THREE.Matrix4,
+  axis: THREE.Vector3,
+  tolerance: number,
+  embed: number,
+  support: string,
+  anySupport = false,
+): FootprintResult {
+  const f = shape.footprint,
+    down = axis.clone().negate(),
+    point = new THREE.Vector3(),
+    origin = new THREE.Vector3(),
+    lift = tolerance * 3 + embed + 0.05,
+    normals: THREE.Vector3[] = [];
+  let supported = 0,
+    embedded = 0,
+    gaps = 0,
+    missing = 0,
+    penetrating = 0,
+    largestGap = 0,
+    largestPenetration = 0;
+  for (let i = 0; i < f.length; i += 3) {
+    point.set(f[i], f[i + 1], f[i + 2]).applyMatrix4(matrix);
+    origin.copy(point).addScaledVector(axis, lift);
+    const hit = query.cast(origin, down, lift + tolerance * 4 + 0.1);
+    if (!hit || (!anySupport && hit.support !== support)) {
+      missing++;
+      continue;
+    }
+    normals.push(hit.normal);
+    // Signed distance of the surface from the sample along the axis (+ the sample floats above,
+    // - the sample is inside the surface).
+    const d = point.clone().sub(hit.point).dot(axis);
+    if (Math.abs(d) <= tolerance) supported++;
+    else if (d < 0 && -d <= embed + tolerance) embedded++;
+    else if (d < 0) {
+      penetrating++;
+      largestPenetration = Math.max(largestPenetration, -d);
+    } else {
+      gaps++;
+      largestGap = Math.max(largestGap, d);
+    }
+  }
+  let slopeVariation = 0;
+  for (const a of normals)
+    for (const b of normals)
+      slopeVariation = Math.max(
+        slopeVariation,
+        Math.acos(THREE.MathUtils.clamp(a.dot(b), -1, 1)),
+      );
+  const samples = f.length / 3;
+  return {
+    samples,
+    supported,
+    embedded,
+    gaps,
+    missing,
+    penetrating,
+    fraction: (supported + embedded) / Math.max(1, samples),
+    largestGap,
+    largestPenetration,
+    slopeVariation,
+  };
+}
+
+/**
+ * Pass 027C.2: body penetration of the final transform. A spine point just above the permitted
+ * attachment region is joined to every body sample; a segment that meets any rigid surface on
+ * its way (the support itself included, so a dome sunk into its rock counts, as do branches
+ * through a neighbouring boulder) marks that sample blocked. Segment tests work on open and
+ * inconsistently wound meshes alike (no inside/outside parity is assumed). Returns the blocked
+ * share of the body.
+ */
+export function bodyPenetration(
+  query: SurfaceQuery,
+  shape: AttachmentShape,
+  matrix: THREE.Matrix4,
+): number {
+  const b = shape.body;
+  if (!b.length) return 0;
+  // The spine starts over the attachment origin (the root), just above the seated region.
+  const spine = new THREE.Vector3(
+      0,
+      shape.min.y + shape.rootHeight,
+      0,
+    ).applyMatrix4(matrix),
+    sample = new THREE.Vector3(),
+    dir = new THREE.Vector3();
+  let blocked = 0;
+  for (let i = 0; i < b.length; i += 3) {
+    sample.set(b[i], b[i + 1], b[i + 2]).applyMatrix4(matrix);
+    dir.subVectors(sample, spine);
+    const length = dir.length();
+    if (length < 1e-6) continue;
+    if (query.cast(spine, dir, length)) blocked++;
+  }
+  return blocked / (b.length / 3);
+}
+
+/**
+ * Pass 027C.2: swept animation clearance. Flexible life bends with the current, most at its top;
+ * each body sample above mid-height is swept across the growth axis in four directions by the
+ * profile's motion envelope at its height (`motion × h × (y/h)²`, the shaders' anchored-base
+ * bend), and any sweep that meets rigid geometry marks the sample. Returns the marked share.
+ */
+export function animationClearance(
+  query: SurfaceQuery,
+  shape: AttachmentShape,
+  matrix: THREE.Matrix4,
+  axis: THREE.Vector3,
+  motion: number,
+  height: number,
+): number {
+  const b = shape.body;
+  if (!b.length || motion <= 0) return 0;
+  const h = Math.max(1e-6, shape.max.y - shape.min.y),
+    t1 = new THREE.Vector3(1, 0, 0),
+    sample = new THREE.Vector3();
+  if (Math.abs(axis.x) > 0.9) t1.set(0, 0, 1);
+  t1.addScaledVector(axis, -t1.dot(axis)).normalize();
+  const t2 = new THREE.Vector3().crossVectors(axis, t1),
+    dirs = [t1, t2, t1.clone().negate(), t2.clone().negate()];
+  let considered = 0,
+    hit = 0;
+  for (let i = 0; i < b.length; i += 3) {
+    const u = (b[i + 1] - shape.min.y) / h;
+    if (u < 0.5) continue;
+    considered++;
+    const sweep = motion * height * u * u;
+    sample.set(b[i], b[i + 1], b[i + 2]).applyMatrix4(matrix);
+    if (dirs.some((d) => query.cast(sample, d, sweep))) hit++;
+  }
+  return considered ? hit / considered : 0;
+}
+
+/**
+ * The mean surface normal under an asset's footprint, laid flat on the hit (its scale and yaw
+ * applied): broad bases conform to the rock they sit on. Falls back to the hit's own normal.
+ */
+function conformedNormal(
+  query: SurfaceQuery,
+  shape: AttachmentShape,
+  hit: SurfaceHit,
+  scale: THREE.Vector3 | undefined,
+  yaw: number,
+  p: AttachmentProfile,
+): THREE.Vector3 {
+  const q = growthOrientation(hit.normal, p, yaw),
+    axis = UP.clone().applyQuaternion(q),
+    m = new THREE.Matrix4().compose(
+      hit.point,
+      q,
+      scale ?? new THREE.Vector3(1, 1, 1),
+    ),
+    sum = hit.normal.clone(),
+    point = new THREE.Vector3(),
+    down = axis.clone().negate(),
+    f = shape.footprint,
+    size = (shape.max.x - shape.min.x) * m.getMaxScaleOnAxis();
+  for (let i = 0; i < f.length; i += 3) {
+    point
+      .set(f[i], f[i + 1], f[i + 2])
+      .applyMatrix4(m)
+      .addScaledVector(axis, 0.3 * size + 0.05);
+    const h = query.cast(point, down, 0.6 * size + 0.1);
+    if (h && h.support === hit.support) sum.add(h.normal);
+  }
+  return sum.lengthSq() > 1e-8 ? sum.normalize() : hit.normal;
+}
+
+/**
+ * Candidate offsets around the intended point (× reach): the point itself, then three widening
+ * rings of eight, each turned so the rings interleave. Pass 027C.2: the outermost ring is the
+ * reach itself (it was 1.5 × reach), so `reach` is the true search bound.
  */
 const CANDIDATES: readonly (readonly [number, number])[] = [
   [0, 0],
-  ...[0.3, 0.6, 1, 1.5].flatMap((r) =>
+  ...[0.35, 0.7, 1].flatMap((r) =>
     Array.from({ length: 8 }, (_, i) => {
       const a = i * (Math.PI / 4) + r * 1.7;
       return [Math.cos(a) * r, Math.sin(a) * r] as const;
@@ -699,11 +1196,205 @@ const CANDIDATES: readonly (readonly [number, number])[] = [
 /** The bounded number of candidates tried per request. */
 export const MAX_CANDIDATES = CANDIDATES.length;
 
+/** A tangent basis across `direction`. */
+function across(direction: THREE.Vector3): [THREE.Vector3, THREE.Vector3] {
+  const t1 = new THREE.Vector3(1, 0, 0);
+  if (Math.abs(direction.x) > 0.9) t1.set(0, 0, 1);
+  t1.addScaledVector(direction, -t1.dot(direction)).normalize();
+  return [t1, new THREE.Vector3().crossVectors(direction, t1)];
+}
+
+/**
+ * Try one request's candidates (no logical accounting): the intended point, then the bounded
+ * ring. Each candidate meets the visible surface along the search direction, then its final
+ * transform (growth orientation, yaw and model scale) is validated: substrate, facing, slope,
+ * the transformed footprint (or the profile's circular footprint without a shape), body
+ * penetration, swept animation clearance and the shared occupancy (narrow phase included).
+ */
+function tryAttach(
+  request: AttachmentRequest,
+  query: SurfaceQuery,
+  index: OccupancyIndex,
+  report: PlacementReport | undefined,
+): {
+  record?: AttachmentRecord;
+  last: Rejection;
+  attempts: number;
+  reasons: Record<string, number>;
+} {
+  const p = request.profile,
+    tolerance = Math.max(0.01, p.tolerance * request.span),
+    radius = p.footprint * request.span,
+    direction = (request.direction ?? DOWN).clone().normalize(),
+    directional = request.direction !== undefined,
+    requireFacing = request.requireFacing ?? directional,
+    start =
+      request.origin ?? new THREE.Vector3(request.x, request.top, request.z),
+    far = request.far ?? (directional ? 4 : 50),
+    [t1, t2] = across(direction),
+    reasons: Record<string, number> = {};
+  let last: Rejection = 'noSurface',
+    attempts = 0;
+  const fail = (r: Rejection) => {
+    last = r;
+    reasons[r] = (reasons[r] ?? 0) + 1;
+    report?.candidate(r);
+  };
+  for (let attempt = 0; attempt < CANDIDATES.length; attempt++) {
+    attempts++;
+    if (attempt && report) report.retries++;
+    const [u, v] = CANDIDATES[attempt],
+      origin = start
+        .clone()
+        .addScaledVector(t1, u * request.reach)
+        .addScaledVector(t2, v * request.reach);
+    const hit = query.cast(origin, direction, far);
+    if (
+      !hit ||
+      (request.minY !== undefined && hit.point.y < request.minY) ||
+      (request.supports && !request.supports(hit.support))
+    ) {
+      fail('noSurface');
+      continue;
+    }
+    if (!p.surfaces.includes(hit.kind)) {
+      fail('substrate');
+      continue;
+    }
+    if (requireFacing && !hit.facing) {
+      fail('facing');
+      continue;
+    }
+    // The angle between the surface and the search: from horizontal for the usual downward
+    // search, from the wall's face for a directional one.
+    const facingAngle = Math.acos(
+      THREE.MathUtils.clamp(-hit.normal.dot(direction), -1, 1),
+    );
+    if (facingAngle > p.maxSlope) {
+      fail('slope');
+      continue;
+    }
+    // Conform: a broad base sits on the mean of the surface under its whole footprint, not the
+    // single normal at its centre (a dome on a rounded rock no longer lifts at its rim).
+    const surfaceNormal = request.shape
+      ? conformedNormal(
+          query,
+          request.shape,
+          hit,
+          request.scale,
+          request.yaw,
+          p,
+        )
+      : hit.normal;
+    // Wall growth grows straight out of its wall; everything else follows its profile's blend.
+    const quaternion = growthOrientation(surfaceNormal, p, request.yaw),
+      axis = UP.clone().applyQuaternion(quaternion),
+      position = hit.point
+        .clone()
+        .addScaledVector(axis, -p.embed * request.height),
+      scale = request.scale ?? new THREE.Vector3(1, 1, 1),
+      matrix = new THREE.Matrix4().compose(position, quaternion, scale);
+    let footprint: FootprintResult | undefined,
+      supported01: number,
+      gap: number;
+    if (request.shape) {
+      footprint = transformedFootprint(
+        query,
+        request.shape,
+        matrix,
+        axis,
+        tolerance,
+        p.embed * request.height,
+        hit.support,
+      );
+      supported01 = footprint.fraction;
+      gap = Math.max(footprint.largestGap, footprint.largestPenetration);
+    } else {
+      const f = footprintSupport(
+        query,
+        hit.point,
+        hit.normal,
+        radius,
+        tolerance,
+      );
+      supported01 = f.support;
+      gap = f.gap;
+    }
+    if (supported01 < p.minSupport) {
+      fail('unsupported');
+      continue;
+    }
+    const penetration = request.shape
+      ? bodyPenetration(query, request.shape, matrix)
+      : 0;
+    if (penetration > p.maxPenetration) {
+      fail('penetration');
+      continue;
+    }
+    const animation =
+      request.shape && p.motion > 0
+        ? animationClearance(
+            query,
+            request.shape,
+            matrix,
+            axis,
+            p.motion,
+            request.height,
+          )
+        : 0;
+    if (animation > 0.1) {
+      fail('animation');
+      continue;
+    }
+    const occupant = occupantOf(
+      request.id,
+      p,
+      position,
+      axis,
+      request,
+      request.shape,
+      matrix,
+    );
+    if (index.conflict(occupant)) {
+      fail('occupied');
+      continue;
+    }
+    report?.candidate();
+    index.add(occupant);
+    return {
+      attempts,
+      last,
+      reasons,
+      record: {
+        id: request.id,
+        family: p.family,
+        support: hit.support,
+        surface: hit.kind,
+        contact: hit.point,
+        position,
+        normal: hit.normal,
+        quaternion,
+        support01: supported01,
+        gap,
+        depth: p.embed * request.height,
+        height: request.height,
+        attempt,
+        matrix,
+        direction,
+        footprint,
+        penetration,
+        animation,
+        moved: Math.hypot(u * request.reach, v * request.reach),
+      },
+    };
+  }
+  return { last, attempts, reasons };
+}
+
 /**
  * Attach one asset: try the intended point, then a bounded ring of nearby candidates, until one
- * meets a suitable visible surface with enough support, a permitted slope, no excessive gap or
- * penetration, and free space in the shared index. Registers the accepted occupant. Returns the
- * record, or undefined (skipped; the reason is counted in `report`).
+ * passes every check (see `tryAttach`). Registers the accepted occupant. Returns the record, or
+ * undefined (skipped; the reason is counted in `report`). One logical request.
  */
 export function attach(
   request: AttachmentRequest,
@@ -711,87 +1402,89 @@ export function attach(
   index: OccupancyIndex,
   report?: PlacementReport,
 ): AttachmentRecord | undefined {
-  const p = request.profile,
-    tolerance = Math.max(0.01, p.tolerance * request.span),
-    radius = p.footprint * request.span;
+  return placeAsset([request], query, index, report)?.record;
+}
+
+/**
+ * Pass 027C.2: one logical placement with bounded fallbacks: each variant (the intended asset,
+ * then e.g. a modestly smaller one) is tried in turn over the same bounded candidates; the first
+ * that passes is accepted. Counted once in the report (accepted, repositioned, resized or
+ * skipped), with every candidate counted separately. Returns the record and the variant used.
+ */
+export function placeAsset(
+  variants: readonly AttachmentRequest[],
+  query: SurfaceQuery,
+  index: OccupancyIndex,
+  report?: PlacementReport,
+): { record: AttachmentRecord; variant: number } | undefined {
+  if (!variants.length) return undefined;
+  const first = variants[0],
+    reasons: Record<string, number> = {};
+  let attempts = 0,
+    last: Rejection = 'noSurface';
   if (report) report.evaluated++;
-  let last: Rejection = 'noSurface';
-  for (let attempt = 0; attempt < CANDIDATES.length; attempt++) {
-    if (attempt && report) report.retries++;
-    const [u, v] = CANDIDATES[attempt],
-      x = request.x + u * request.reach,
-      z = request.z + v * request.reach;
-    const hit = query.below(x, z, request.top);
-    if (!hit || (request.minY !== undefined && hit.point.y < request.minY)) {
-      last = 'noSurface';
-      continue;
-    }
-    if (!p.surfaces.includes(hit.kind)) {
-      last = 'substrate';
-      continue;
-    }
-    if (Math.acos(THREE.MathUtils.clamp(hit.normal.y, -1, 1)) > p.maxSlope) {
-      last = 'slope';
-      continue;
-    }
-    const { support, gap } = footprintSupport(
-      query,
-      hit.point,
-      hit.normal,
-      radius,
-      tolerance,
-    );
-    if (support < p.minSupport) {
-      last = 'unsupported';
-      continue;
-    }
-    const quaternion = growthOrientation(hit.normal, p, request.yaw),
-      axis = UP.clone().applyQuaternion(quaternion),
-      position = hit.point
-        .clone()
-        .addScaledVector(axis, -p.embed * request.height),
-      occupant = occupantOf(request.id, p, position, axis, request);
-    if (index.conflict(occupant)) {
-      last = 'occupied';
-      continue;
-    }
-    index.add(occupant);
+  for (let k = 0; k < variants.length; k++) {
+    const r = tryAttach(variants[k], query, index, report);
+    attempts += r.attempts;
+    last = r.last;
+    for (const [key, n] of Object.entries(r.reasons))
+      reasons[key] = (reasons[key] ?? 0) + n;
+    if (!r.record) continue;
+    const outcome =
+      k > 0 ? 'resized' : r.record.attempt ? 'repositioned' : 'accepted';
     if (report) {
       report.accepted++;
-      if (attempt) report.repositioned++;
-      report.note(p.family, true);
+      if (r.record.attempt) report.repositioned++;
+      if (k > 0) report.resized++;
+      report.note(first.profile.family, true);
+      report.record({
+        id: first.id,
+        family: first.profile.family,
+        outcome,
+        attempts,
+        requested: new THREE.Vector3(first.x, first.top, first.z),
+        final: r.record.position.clone(),
+        scale: variants[k].span / first.span,
+        reasons,
+      });
     }
-    return {
-      id: request.id,
-      family: p.family,
-      support: hit.support,
-      surface: hit.kind,
-      contact: hit.point,
-      position,
-      normal: hit.normal,
-      quaternion,
-      support01: support,
-      gap,
-      depth: p.embed * request.height,
-      height: request.height,
-      attempt,
-    };
+    return { record: r.record, variant: k };
   }
+  // The most informative reason: whatever stopped the candidates that did find a surface.
+  const informative = Object.entries(reasons)
+    .filter(([k]) => k !== 'noSurface')
+    .sort((x, y) => y[1] - x[1])[0];
+  if (informative) last = informative[0] as Rejection;
   if (report) {
     report.skipped++;
     report.reject(last);
-    report.note(p.family, false);
+    report.note(first.profile.family, false);
+    report.record({
+      id: first.id,
+      family: first.profile.family,
+      outcome: 'skipped',
+      attempts,
+      requested: new THREE.Vector3(first.x, first.top, first.z),
+      scale: 1,
+      reasons,
+    });
   }
   return undefined;
 }
 
-/** The occupant a placement takes (its growth axis may lean; the cylinder covers the lean). */
+/**
+ * The occupant a placement takes (its growth axis may lean; the cylinder covers the lean). With
+ * a shape and its final matrix, it also carries its world sphere proxy, the motion envelope
+ * folded in (more towards the top), for the narrow phase.
+ */
 export function occupantOf(
   id: string,
   p: AttachmentProfile,
   root: THREE.Vector3,
   axis: THREE.Vector3,
   size: { readonly span: number; readonly height: number },
+  shape?: AttachmentShape,
+  matrix?: THREE.Matrix4,
 ): Occupant {
   const top = root.clone().addScaledVector(axis, size.height),
     cx = (root.x + top.x) / 2,
@@ -808,6 +1501,10 @@ export function occupantOf(
     root: p.footprint * size.span + lean,
     body: p.body * size.span + lean,
     growth: p.growth * size.span + p.motion * size.height + lean,
+    spheres:
+      shape && matrix
+        ? worldSpheres(shape, matrix, (u) => p.motion * size.height * u * u)
+        : undefined,
   };
 }
 
