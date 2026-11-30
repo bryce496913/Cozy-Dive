@@ -12,6 +12,12 @@ import { animateWreckMini } from './wreck/WreckMiniAnimation';
 import { animateKelpMini } from './kelp/KelpMiniAnimation';
 import { creatureStroke } from './creatureStroke';
 import { collectionShape } from './TankCollectionShapes';
+import {
+  addShapeMotion,
+  driveShapeMotion,
+  shapeMotionKind,
+  type ShapeMotionKind,
+} from './ShapeMotion';
 import { smallAnimalSeatY } from '../creatures/babies/SmallAnimalHabitat';
 import { RIBBON_WORM_COLOUR } from './ice/IceCritters';
 
@@ -52,6 +58,8 @@ export async function acquireCollectionArt(
   };
   try {
     let model: THREE.Object3D;
+    // Code-assembled shapes get their own motion (a body wave, an arm ripple or a sway).
+    let motionKind: ShapeMotionKind = 'none';
     if (d.asset) {
       lease = await loader.acquire(d.asset);
       model = lease.model;
@@ -120,6 +128,8 @@ export async function acquireCollectionArt(
       geometry.push(shape);
       if (d.motion === 'swim' || d.motion === 'crawl')
         shape.rotateY(Math.PI / 2);
+      motionKind = shapeMotionKind(d.motion ?? 'still', shape);
+      addShapeMotion(shape, motionKind);
       const colors: Partial<Record<BabyDefinition['id'], number>> = {
         'encrusting-sponge': 0xef8c35,
         'tube-sponge': 0xdca84d,
@@ -220,7 +230,20 @@ export async function acquireCollectionArt(
     }
     const levels = [near, far];
     const jaw = model.getObjectByName('MorayJaw'),
-      jawRest = jaw?.rotation.x ?? 0;
+      jawRest = jaw?.rotation.x ?? 0,
+      // The frogfish gulps now and then and flicks its lure; the seahorse sways on its tail.
+      frogJaw = model.getObjectByName('FrogJaw'),
+      frogJawRest = frogJaw?.rotation.x ?? 0,
+      lure = model.getObjectByName('FrogLure'),
+      lureRest = lure?.rotation.z ?? 0,
+      // The seahorse and the kelp forest's hovering seadragon (whose own fin flutter is small at
+      // card size) sway gently on the spot.
+      horse =
+        model.getObjectByName('Seahorse') ||
+        model.getObjectByName('Weedy_Seadragon')
+          ? near
+          : undefined,
+      horseRest = near.rotation.z;
     return {
       model,
       near,
@@ -241,6 +264,14 @@ export async function acquireCollectionArt(
           }
         }
         if (jaw) jaw.rotation.x = jawRest + 0.08 * (1 + Math.sin(time * 1.2));
+        if (frogJaw)
+          frogJaw.rotation.x =
+            frogJawRest + 0.25 * Math.max(0, Math.sin(time * 0.8)) ** 4;
+        if (lure) lure.rotation.z = lureRest + 0.25 * Math.sin(time * 3.1);
+        if (horse) {
+          horse.rotation.z = horseRest + 0.07 * Math.sin(time * 0.9);
+          horse.position.y = 0.015 * Math.sin(time * 0.9 + 1.2);
+        }
         for (const s of strokes)
           if (s.left !== undefined && s.right !== undefined)
             creatureStroke(s.mesh, s, effort, Math.sin(time * 4));
@@ -258,10 +289,10 @@ export async function acquireCollectionArt(
           near.scale.set(1, pulse, 1);
           far.scale.copy(near.scale);
           for (const mesh of levels)
-            if (
-              mesh instanceof THREE.Mesh &&
-              mesh.morphTargetInfluences?.length
-            ) {
+            if (!(mesh instanceof THREE.Mesh)) continue;
+            else if (motionKind !== 'none')
+              driveShapeMotion(mesh, motionKind, time);
+            else if (mesh.morphTargetInfluences?.length) {
               mesh.morphTargetInfluences[0] = Math.max(0, -effort);
               mesh.morphTargetInfluences[1] = Math.max(0, effort);
             }
