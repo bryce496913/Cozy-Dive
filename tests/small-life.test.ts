@@ -66,6 +66,8 @@ const FACETED = new Set([
   'krill',
   'isopod',
   'spanish shawl',
+  // Pass B8: the feather star, authored in Blender in the faceted style.
+  'feather star',
   // Pass B7: the Blender faceted low-poly small creatures (the official style is faceted).
   'comb jelly',
   'scallop',

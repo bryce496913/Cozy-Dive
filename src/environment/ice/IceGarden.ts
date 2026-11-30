@@ -1,3 +1,5 @@
+import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
+import { BLENDER_SMALL_MESHES_B8 } from '../../creatures/lowPoly/blender/smallMeshesB8';
 import * as THREE from 'three';
 import { vaseSponge } from '../shared/GrowthForms';
 import { organicTube, smoothed } from '../shared/organicGeometry';
@@ -55,6 +57,9 @@ function only(g: THREE.BufferGeometry): THREE.BufferGeometry {
  * uneven rim rolled over a thick wall into a dark atrium (was a lathe of one profile).
  */
 export function spongeGeometry(): THREE.BufferGeometry {
+  // Pass B8: authored in Blender (tools/art/lowpoly/small_b8.py) in the code shape's bounds;
+  // the code-built shape below is kept as the reference.
+  return blenderGeometry(BLENDER_SMALL_MESHES_B8.glassSponge);
   return vaseSponge({
     seed: 9231,
     height: 1,
@@ -159,6 +164,9 @@ export function softCoralGeometry(): THREE.BufferGeometry {
 }
 /** A feather star: a small cup on short cirri, ten feathery arms held up and out (unit span). */
 export function featherStarGeometry(): THREE.BufferGeometry {
+  // Pass B8: authored in Blender (tools/art/lowpoly/small_b8.py) in the code shape's bounds;
+  // the code-built shape below is kept as the reference.
+  return blenderGeometry(BLENDER_SMALL_MESHES_B8.featherStar);
   const parts: THREE.BufferGeometry[] = [];
   const cup = new THREE.SphereGeometry(0.06, 10, 6);
   cup.translate(0, 0.05, 0);

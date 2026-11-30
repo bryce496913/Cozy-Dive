@@ -1,3 +1,4 @@
+import { BLENDER_SMALL_MESHES_B8 } from '../../creatures/lowPoly/blender/smallMeshesB8';
 import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
 import { BLENDER_SMALL_MESHES_B7 } from '../../creatures/lowPoly/blender/smallMeshesB7';
 import * as THREE from 'three';
@@ -693,6 +694,9 @@ export function salpGeometryCoded(): THREE.BufferGeometry {
  * material, the dark organs stay opaque inside the clear bell.
  */
 export function jellyBellGeometry(): THREE.BufferGeometry {
+  // Pass B8: authored in Blender (tools/art/lowpoly/small_b8.py) in the code shape's bounds;
+  // the code-built shape below is kept as the reference.
+  return blenderGeometry(BLENDER_SMALL_MESHES_B8.jellyBell);
   const g = new THREE.SphereGeometry(
       0.32,
       48,
@@ -784,6 +788,9 @@ function oralArm(
 /** V0.7 Pass 078: four ruffled oral-arm ribbons (were stacked boxes) and smooth, curling
  * tentacles (were three-sided cylinder chains), with the same reach as before. */
 export function jellyArmsGeometry(): THREE.BufferGeometry {
+  // Pass B8: authored in Blender (tools/art/lowpoly/small_b8.py) in the code shape's bounds;
+  // the code-built shape below is kept as the reference.
+  return blenderGeometry(BLENDER_SMALL_MESHES_B8.jellyArms);
   const parts: THREE.BufferGeometry[] = [],
     rand = random(911);
   for (let a = 0; a < 4; a++) {

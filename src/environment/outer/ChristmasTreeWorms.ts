@@ -1,3 +1,5 @@
+import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
+import { BLENDER_SMALL_MESHES_B8 } from '../../creatures/lowPoly/blender/smallMeshesB8';
 import { OUTER_SIGHTS } from '../../discovery/sights';
 import type { SightCandidate } from '../../discovery/journal';
 import * as THREE from 'three';
@@ -44,6 +46,9 @@ function random(seed: number): () => number {
 
 /** Two spiral plumes side by side on y 0 (about 4 cm tall), shaded darker at the base. */
 export function wormPlumes(): THREE.BufferGeometry {
+  // Pass B8: authored in Blender (tools/art/lowpoly/small_b8.py) in the code shape's bounds;
+  // the code-built shape below is kept as the reference.
+  return blenderGeometry(BLENDER_SMALL_MESHES_B8.christmasTreeWorm);
   const parts: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
     // A spiral staircase of tiny gill fans winding up a cone.
