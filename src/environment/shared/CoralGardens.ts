@@ -277,6 +277,20 @@ class Templates {
       for (const name of Object.keys(g.attributes))
         if (!['position', 'normal', 'color'].includes(name))
           g.deleteAttribute(name);
+      // Playtest: the far tier sits exactly where the near one does (its base and centre), so a
+      // colony seen from beyond the switch distance neither floats nor sinks.
+      if (detail === 0) {
+        const near = this.get(family, seed, variant, 1);
+        near.computeBoundingBox();
+        g.computeBoundingBox();
+        const a = near.boundingBox!,
+          b = g.boundingBox!;
+        g.translate(
+          (a.min.x + a.max.x - b.min.x - b.max.x) / 2,
+          a.min.y - b.min.y,
+          (a.min.z + a.max.z - b.min.z - b.max.z) / 2,
+        );
+      }
       this.cache.set(key, g);
     }
     return g;
