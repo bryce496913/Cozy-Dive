@@ -8,7 +8,7 @@ import {
   type GardenSpec,
   type GardenWorld,
 } from '../shared/CoralGardens';
-import { OUTER_GARDENS } from '../shared/GardenConfig';
+import { GARDEN_BOULDERS, OUTER_GARDENS } from '../shared/GardenConfig';
 import { OUTER } from '../../config/passage';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../../config/waterProfiles';
@@ -873,6 +873,7 @@ export class OuterReef {
         palette: 'tank',
         span: OUTER_GARDENS.span,
         lodDistance: OUTER_GARDENS.lodDistance,
+        boulders: GARDEN_BOULDERS.outer,
         keepOut: [
           // The tunnel's mouth in the cliff, the octopus's den and its creeping ground.
           {

@@ -7,7 +7,7 @@ import {
   formationGardens,
   type CoralGardens,
 } from './shared/CoralGardens';
-import { AQUARIUM_GARDENS } from './shared/GardenConfig';
+import { AQUARIUM_GARDENS, GARDEN_BOULDERS } from './shared/GardenConfig';
 import { WATER_PROFILES } from '../config/waterProfiles';
 import { addCaustics } from '../rendering/atmosphere/Caustics';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
@@ -1080,6 +1080,7 @@ export class AuthoredReef {
         span: AQUARIUM_GARDENS.span,
         keepOut,
         lodDistance: AQUARIUM_GARDENS.lodDistance,
+        boulders: GARDEN_BOULDERS.aquarium,
       },
     );
     this.root.add(this.gardens.root);

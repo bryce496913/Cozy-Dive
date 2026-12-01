@@ -17,7 +17,14 @@ import {
   areaGardens,
   type CoralGardens,
 } from './shared/CoralGardens';
-import { CAVE_GARDENS, WRECK_GARDENS } from './shared/GardenConfig';
+import {
+  CAVE_ARCHES,
+  CAVE_GARDENS,
+  GARDEN_BOULDERS,
+  ICE_ARCHES,
+  ICE_GARDENS,
+  WRECK_GARDENS,
+} from './shared/GardenConfig';
 
 /**
  * Pass 027C.2: the shared attachment system's integration in the worlds beyond the aquarium and
@@ -111,6 +118,8 @@ export function attachCaveGrowth(
           palette: 'cave',
           span: CAVE_GARDENS.span,
           lodDistance: CAVE_GARDENS.lodDistance,
+          boulders: GARDEN_BOULDERS.cave,
+          arches: CAVE_ARCHES,
         },
       );
     },
@@ -178,6 +187,7 @@ export function attachWreckGrowth(
           palette: 'wreck',
           span: WRECK_GARDENS.span,
           lodDistance: WRECK_GARDENS.lodDistance,
+          boulders: GARDEN_BOULDERS.wreck,
           keepOut,
         },
       );
@@ -208,32 +218,57 @@ export function attachIceGrowth(
     ),
     g = garden.attachable,
     mud: SurfaceKind[] = ['sediment'];
-  const result = attachEnvironment(query, [
-    // Largest first: the glass sponges, then the soft corals, anemones and feather stars.
-    {
-      mesh: g.sponges,
-      profile: withSurfaces(ATTACHMENT_PROFILES.sponge, mud),
-      search: 'down',
+  let gardens: CoralGardens | undefined;
+  const result = attachEnvironment(
+    query,
+    [
+      // Largest first: the glass sponges, then the soft corals, anemones and feather stars.
+      {
+        mesh: g.sponges,
+        profile: withSurfaces(ATTACHMENT_PROFILES.sponge, mud),
+        search: 'down',
+      },
+      {
+        mesh: g.corals,
+        profile: withSurfaces(ATTACHMENT_PROFILES.soft, mud),
+        search: 'down',
+      },
+      {
+        mesh: g.columns,
+        profile: ATTACHMENT_PROFILES.anemone,
+        search: 'down',
+        partners: [g.crowns],
+      },
+      {
+        mesh: g.feathers,
+        profile: withSurfaces(ATTACHMENT_PROFILES.fan, mud),
+        search: 'down',
+      },
+    ],
+    undefined,
+    // Playtest: cold-water gardens and boulders on the stones and the mud, and an arch to swim
+    // through over a sand lane (after the garden's own life, in the same occupancy).
+    (q, index, report) => {
+      const stones = meshesNamed(environment, /^(Dropstones|Ice rock wall)$/);
+      if (!stones.length) return;
+      gardens = buildCoralGardens(
+        areaGardens(stones, ICE_GARDENS.cell, ICE_GARDENS.formations),
+        {
+          query: q,
+          index,
+          report,
+          supports: stones,
+          palette: 'ice',
+          span: ICE_GARDENS.span,
+          lodDistance: ICE_GARDENS.lodDistance,
+          boulders: GARDEN_BOULDERS.ice,
+          arches: ICE_ARCHES,
+        },
+      );
     },
-    {
-      mesh: g.corals,
-      profile: withSurfaces(ATTACHMENT_PROFILES.soft, mud),
-      search: 'down',
-    },
-    {
-      mesh: g.columns,
-      profile: ATTACHMENT_PROFILES.anemone,
-      search: 'down',
-      partners: [g.crowns],
-    },
-    {
-      mesh: g.feathers,
-      profile: withSurfaces(ATTACHMENT_PROFILES.fan, mud),
-      search: 'down',
-    },
-  ]);
+  );
   garden.rebase();
-  return result;
+  return withGardens(result, gardens, environment);
 }
 
 /** The kelp forest: each stalk's holdfast on the seabed or a boulder, the stalk growing up. */

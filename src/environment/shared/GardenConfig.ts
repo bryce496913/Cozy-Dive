@@ -38,10 +38,10 @@ export const AQUARIUM_GARDENS = {
   formations: {
     prefix: 'aquarium',
     seed: 27402,
-    density: 0.55,
+    density: 1.6,
     reach: 1.1,
-    foundations: 7,
-    maxColonies: 34,
+    foundations: 22,
+    maxColonies: 95,
     mixes: REEF_MIXES,
     tones: TONES,
   },
@@ -60,10 +60,10 @@ export const OUTER_GARDENS = {
   formations: {
     prefix: 'outer',
     seed: 27411,
-    density: 0.42,
-    reach: 1.8,
-    foundations: 5,
-    maxColonies: 16,
+    density: 1.1,
+    reach: 3,
+    foundations: 16,
+    maxColonies: 42,
     mixes: REEF_MIXES,
     tones: TONES,
   },
@@ -78,10 +78,10 @@ export const WRECK_GARDENS = {
   formations: {
     prefix: 'wreck',
     seed: 27423,
-    density: 0.35,
+    density: 0.9,
     reach: 1.4,
-    foundations: 4,
-    maxColonies: 22,
+    foundations: 10,
+    maxColonies: 50,
     mixes: [
       { plate: 3, sponge: 2, branching: 1 },
       { sponge: 3, cauliflower: 1, massive: 1 },
@@ -99,11 +99,16 @@ export const CAVE_GARDENS = {
   formations: {
     prefix: 'cave',
     seed: 27437,
-    density: 0.5,
-    reach: 0.8,
-    foundations: 2,
-    maxColonies: 12,
-    mixes: [{ sponge: 1 }] as readonly Mix[],
+    density: 1.6,
+    reach: 2.5,
+    foundations: 12,
+    maxColonies: 40,
+    // Playtest: richer cave gardens (sponges first, with natural-toned hard coral).
+    mixes: [
+      { sponge: 3, massive: 1 },
+      { sponge: 2, brain: 1, cauliflower: 1 },
+      { sponge: 2, massive: 1, brain: 1 },
+    ] as readonly Mix[],
     tones: ['warm', 'natural'] as readonly GardenTone[],
   },
 } as const;
@@ -112,4 +117,38 @@ export const CAVE_GARDENS = {
  * The Antarctic garden's own cold-water organisms, multiplied (the garden lays out more of its
  * sponges, soft corals, anemones and feather stars, every one still attached and validated).
  */
-export const ICE_GROWTH_MULTIPLIER = 1.6;
+export const ICE_GROWTH_MULTIPLIER = 2.5;
+
+/**
+ * Playtest: share of each world's garden foundations laid as tall boulders (rock formations at
+ * different heights), and the swim-through arches in the cave and under the ice.
+ */
+export const GARDEN_BOULDERS = {
+  aquarium: 0.3,
+  outer: 0.4,
+  wreck: 0.35,
+  cave: 0.45,
+  ice: 0.45,
+};
+export const CAVE_ARCHES = [{ x: 4, z: -26, width: 5, yaw: 0.4 }];
+export const ICE_ARCHES = [{ x: 0.5, z: -36, width: 5.5, yaw: 0 }];
+
+/** Playtest: cold-water gardens under the ice (sponges and pale boulder corals, cool tones). */
+export const ICE_GARDENS = {
+  span: 0.45,
+  lodDistance: 22,
+  cell: 7,
+  formations: {
+    prefix: 'ice',
+    seed: 27449,
+    density: 1.2,
+    reach: 2.5,
+    foundations: 12,
+    maxColonies: 36,
+    mixes: [
+      { sponge: 3, massive: 1 },
+      { sponge: 2, brain: 2 },
+    ] as readonly Mix[],
+    tones: ['cool', 'natural'] as readonly GardenTone[],
+  },
+} as const;
