@@ -83,7 +83,9 @@ export function dressRockTops(
   const p = new THREE.Vector3(),
     q = new THREE.Quaternion(),
     up = new THREE.Vector3(0, 1, 0),
-    m = new THREE.Matrix4();
+    m = new THREE.Matrix4(),
+    skyRay = new THREE.Raycaster(),
+    skyFrom = new THREE.Vector3();
   for (const item of items) {
     const mesh = new THREE.InstancedMesh(
       item.geometry,
@@ -93,8 +95,18 @@ export function dressRockTops(
     item.geometry.computeBoundingBox();
     const minY = item.geometry.boundingBox!.min.y;
     let n = 0;
-    for (let i = 0; i < item.count; i++) {
+    for (
+      let i = 0, tries = 0;
+      i < item.count && tries < item.count * 8;
+      tries++
+    ) {
       if (!samplePoint(tops, random(), random(), random(), p)) break;
+      // Playtest: only the outside of a formation (open water straight above), never inside
+      // a tunnel through it.
+      skyRay.set(skyFrom.copy(p).addScaledVector(up, 0.05), up);
+      if (skyRay.intersectObjects(rocks as THREE.Mesh[], false).length)
+        continue;
+      i++;
       const k = item.size[0] + random() * (item.size[1] - item.size[0]);
       q.setFromAxisAngle(up, random() * Math.PI * 2);
       p.y -= minY * k + item.seat * k;

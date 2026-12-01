@@ -317,6 +317,7 @@ export class WreckEnvironment {
       y0 = ROOF_SOLID,
       y1 = WRECK.ceiling + 6;
     this.colliders = [
+      ...(this.attachment.gardens?.colliders ?? []),
       ...wreckColliders(),
       ...rockColliders,
       boxCollider([x0, y0, z0], [x1, y1, s.z - R]),

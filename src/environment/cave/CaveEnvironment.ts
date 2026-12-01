@@ -121,7 +121,7 @@ export class CaveEnvironment {
   readonly root = new THREE.Group();
   private readonly stoneSurface = new HabitatSurface('limestone');
   private readonly sandSurface = new HabitatSurface('sediment');
-  readonly colliders: readonly ConvexCollider[];
+  readonly colliders: ConvexCollider[];
   readonly rock: THREE.MeshStandardMaterial;
   /** Where the lobsters' cracks are: low against boulders and the wall (with their outward facing). */
   readonly cracks: readonly { x: number; y: number; z: number; yaw: number }[];

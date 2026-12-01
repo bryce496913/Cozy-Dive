@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import type { ConvexCollider } from '../../player/collision';
+import { rockCollider } from '../rockCollider';
+const IDENTITY = new THREE.Matrix4();
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   CORAL_PALETTES,
@@ -123,6 +126,8 @@ export interface GardenResult {
   readonly candidates: number;
   readonly byFamily: Readonly<Record<string, number>>;
   readonly bySize: Readonly<Record<string, number>>;
+  /** Root positions of the accepted colonies (diagnostics). */
+  readonly roots: readonly THREE.Vector3[];
 }
 
 export interface CoralGardens {
@@ -131,6 +136,8 @@ export interface CoralGardens {
   readonly colonies: number;
   readonly foundations: number;
   readonly ms: number;
+  /** Playtest: solid boulders (the swimmer and fish cannot pass through them). */
+  readonly colliders: readonly ConvexCollider[];
   dispose(): void;
 }
 
@@ -394,6 +401,7 @@ function* gardenSteps(
   }
   let colonies = 0,
     foundations = 0;
+  const colliders: ConvexCollider[] = [];
   for (const spec of specs) {
     const random = rand(spec.seed ^ salt(spec.id)),
       byFamily: Record<string, number> = {},
@@ -494,7 +502,8 @@ function* gardenSteps(
       i++;
     }
     // Which foundations a colony actually took root on (Pass 028: the rest are taken away).
-    const used = new Set<string>();
+    const used = new Set<string>(),
+      roots: THREE.Vector3[] = [];
     // 2. Candidate roots on the visible rock (and the new stones), area-weighted.
     const stoneMeshes = stones.map((g) => new THREE.Mesh(g)),
       surface = surfaceTriangles(
@@ -575,6 +584,10 @@ function* gardenSteps(
             world.report,
           );
         if (!placed || placed.record.position.y > maxY) continue;
+        if (
+          !grounded(placed.record.position, [...world.supports, ...stoneMeshes])
+        )
+          continue;
         // The rendered template already carries its seed's size: the placement scale's `k0` is
         // that size relative to the measured shape, so the drawn colony is `unit × retry size`.
         const kv = placed.variant ? GARDEN_RETRY_SCALES[placed.variant - 1] : 1,
@@ -592,6 +605,7 @@ function* gardenSteps(
           list.push(g);
         }
         used.add(placed.record.support);
+        roots.push(placed.record.position.clone());
         byFamily[family] = (byFamily[family] ?? 0) + 1;
         bySize[size.name] = (bySize[size.name] ?? 0) + 1;
         accepted++;
@@ -605,6 +619,7 @@ function* gardenSteps(
       kept: THREE.BufferGeometry[] = [];
     stones.forEach((g, i) => {
       const id = `${spec.id}/stone${i}`;
+      if (boulderIds.has(id)) colliders.push(rockCollider(g, IDENTITY));
       if (used.has(id) || boulderIds.has(id)) kept.push(g);
       else {
         bare.add(id);
@@ -623,6 +638,7 @@ function* gardenSteps(
       candidates,
       byFamily,
       bySize,
+      roots,
     });
     // 3. One merged mesh per tier (and one for the garden's stones).
     const group = new THREE.Group();
@@ -662,6 +678,7 @@ function* gardenSteps(
     colonies,
     foundations,
     ms: performance.now() - start,
+    colliders,
     dispose: () => {
       owned.forEach((g) => g.dispose());
       coral.dispose();
@@ -792,4 +809,20 @@ export function areaGardens(
       foundations: options.foundations,
       seed: options.seed + i * 977,
     }));
+}
+
+const groundRay = new THREE.Raycaster(),
+  groundFrom = new THREE.Vector3(),
+  DOWN = new THREE.Vector3(0, -1, 0);
+/** Playtest: a colony's root must sit on drawn rock (a short cast straight down finds it). */
+function grounded(
+  at: THREE.Vector3,
+  meshes: readonly THREE.Object3D[],
+): boolean {
+  groundFrom.set(at.x, at.y + 0.2, at.z);
+  groundRay.set(groundFrom, DOWN);
+  groundRay.far = 0.32;
+  return (
+    groundRay.intersectObjects(meshes as THREE.Object3D[], false).length > 0
+  );
 }
