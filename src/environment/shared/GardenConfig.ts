@@ -60,10 +60,11 @@ export const OUTER_GARDENS = {
   formations: {
     prefix: 'outer',
     seed: 27411,
-    density: 1.1,
-    reach: 3,
-    foundations: 16,
-    maxColonies: 42,
+    // Playtest: much denser (bounded by load time, not 10x).
+    density: 3.2,
+    reach: 4,
+    foundations: 42,
+    maxColonies: 150,
     mixes: REEF_MIXES,
     tones: TONES,
   },
@@ -99,10 +100,10 @@ export const CAVE_GARDENS = {
   formations: {
     prefix: 'cave',
     seed: 27437,
-    density: 1.6,
-    reach: 2.5,
-    foundations: 12,
-    maxColonies: 40,
+    density: 4,
+    reach: 3,
+    foundations: 32,
+    maxColonies: 130,
     // Playtest: richer cave gardens (sponges first, with natural-toned hard coral).
     mixes: [
       { sponge: 3, massive: 1 },

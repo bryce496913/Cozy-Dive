@@ -152,9 +152,12 @@ export class SeaCaveScene implements WaterWorld {
             ),
         ),
         // Pass 027C.2: the walls' growth attached to the visible walls (shared system).
-        attachment = await stage.step('attachment', () =>
-          attachCaveGrowth(environment.root, dressing.root),
-        ),
+        attachment = await stage.step('attachment', () => {
+          const a = attachCaveGrowth(environment.root, dressing.root);
+          // Playtest: the gardens' boulders are solid.
+          environment.colliders.push(...(a.gardens?.colliders ?? []));
+          return a;
+        }),
         scene = await stage.step(
           'scene',
           () =>

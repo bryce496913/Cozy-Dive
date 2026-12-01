@@ -453,7 +453,8 @@ export const MINIATURES_BEFORE_096: readonly BabyDefinition[] = [
  * stroke), and through them the turning and wall clearance, the floor and resting height, and the
  * avoidance of the swimmer, fish and each other.
  */
-export const MINIATURE_GROWTH = 2;
+// Playtest: doubled again (4x their pre-096 size).
+export const MINIATURE_GROWTH = 4;
 export function isLargeMiniature(d: BabyDefinition): boolean {
   return (
     (!!d.asset &&

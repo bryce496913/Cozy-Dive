@@ -4,7 +4,7 @@ import { rockLibraryGeometry } from '../shared/RockLibrary';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../../config/waterProfiles';
 import { beamGeometry, beamMaterial } from '../shared/LightBeam';
-import { OUTER, TUNNEL_FRAME } from '../../config/passage';
+import { CLEFT_FRAME, OUTER, TUNNEL_FRAME } from '../../config/passage';
 import type { ConvexCollider } from '../../player/collision';
 import { boxCollider } from '../passage/Crevice';
 import { rockCollider } from '../rockCollider';
@@ -31,6 +31,8 @@ export const OUTER_LAYOUT = {
 } as const;
 
 /** Deterministic value noise for the rock surfaces. */
+/** Playtest: the kelp cleft's mouth (west end of its opening in the cliff). */
+const CLEFT_MOUTH_X = -17.6;
 function hash(a: number, b: number, c: number): number {
   const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453;
   return v - Math.floor(v);
@@ -198,14 +200,23 @@ export class OuterEnvironment {
           x = this.exit.x + Math.cos(a) * r,
           y = this.exit.y + Math.sin(a) * r * 0.85;
         if (y < seabedHeight(x, OUTER.cliffZ) - 0.5) continue;
-        const size = 2 + ring * 0.8 + hash(k, 3, 1) * 1.8,
-          g = rockLibraryGeometry({
-            family: (['boulder', 'layered', 'chiselled', 'shelf'] as const)[
-              k % 4
-            ],
-            variant: k,
-            nonIndexed: true,
-          });
+        const size = 2 + ring * 0.8 + hash(k, 3, 1) * 1.8;
+        // Playtest: the kelp cleft's mouth stays open (the wall may hang over its top).
+        // (From its threshold west to its mouth, the outer gardens' keep-out at x -17.6.)
+        const cleft = CLEFT_FRAME.origin;
+        if (
+          x > CLEFT_MOUTH_X - 2.6 - size * 0.5 &&
+          x < cleft.x + 2.6 + size * 0.5 &&
+          y - size * 0.35 < cleft.y + 2.2
+        )
+          continue;
+        const g = rockLibraryGeometry({
+          family: (['boulder', 'layered', 'chiselled', 'shelf'] as const)[
+            k % 4
+          ],
+          variant: k,
+          nonIndexed: true,
+        });
         g.computeBoundingBox();
         const b = g.boundingBox!,
           s = size / Math.max(1e-6, b.max.x - b.min.x);

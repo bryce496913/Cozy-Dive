@@ -292,6 +292,7 @@ export class OuterReef {
           else {
             this.gardens = gardens;
             this.root.add(gardens.root);
+            this.colliders.push(...gardens.colliders);
           }
         } finally {
           pending.release();
