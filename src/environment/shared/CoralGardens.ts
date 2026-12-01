@@ -171,7 +171,7 @@ export function tonePalettes(family: CoralFamily, tone: GardenTone): number[] {
 }
 
 /** Up-facing visible triangles of `meshes` inside a circle, with cumulative areas. */
-function surfaceTriangles(
+export function surfaceTriangles(
   meshes: readonly THREE.Mesh[],
   x: number,
   z: number,
@@ -226,7 +226,7 @@ function surfaceTriangles(
 }
 
 /** A point on the sampled surface, area-weighted (deterministic for a given `u, v, w`). */
-function samplePoint(
+export function samplePoint(
   s: { tris: Float32Array; area: Float64Array },
   u: number,
   v: number,

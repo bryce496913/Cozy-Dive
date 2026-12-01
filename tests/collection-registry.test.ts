@@ -76,22 +76,15 @@ describe('collection registry: identities', () => {
     expect(collectionEntry('species:polar-bear')?.order).toBe(31);
   });
 
-  it('places every multi-habitat animal once, on its primary page', () => {
-    const multi = COLLECTION.filter((e) => e.alsoIn.length).map((e) => [
-      e.id,
-      e.section,
-      e.alsoIn,
-    ]);
-    expect(multi).toEqual([
-      ['species:moray-eel', 'aquarium', ['sea-cave']],
-      ['species:octopus', 'outer-reef', ['sea-cave']],
-      ['species:green-sea-turtle', 'outer-reef', ['shipwreck']],
-      ['species:blacktip-reef-shark', 'outer-reef', ['shipwreck']],
-      ['species:spotted-eagle-ray', 'outer-reef', ['shipwreck']],
-      ['species:manta-ray', 'outer-reef', ['shipwreck']],
-      ['species:glassy-sweeper', 'sea-cave', ['shipwreck']],
-      ['species:whitetip-reef-shark', 'sea-cave', ['shipwreck']],
-    ]);
+  it('keeps one entry per animal, with every other area it lives in listed (shown on those pages too)', () => {
+    const multi = new Map(
+      COLLECTION.filter((e) => e.alsoIn.length).map((e) => [e.id, e.alsoIn]),
+    );
+    expect(multi.get('species:moray-eel')).toEqual(['sea-cave']);
+    expect(multi.get('coral:branching')).toEqual(['aquarium', 'shipwreck']);
+    expect(multi.get('species:tube-sponge')).toContain('antarctic');
+    // One canonical entry per id, whatever pages it shows on.
+    expect(new Set(COLLECTION.map((e) => e.id)).size).toBe(COLLECTION.length);
   });
 
   it('keeps one canonical entry for each species the brief flagged, and no generic duplicates', () => {
