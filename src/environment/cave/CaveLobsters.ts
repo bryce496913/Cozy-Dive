@@ -1,4 +1,5 @@
 import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
+import { rockLibraryGeometry } from '../shared/RockLibrary';
 import { BLENDER_SMALL_MESHES_B7 } from '../../creatures/lowPoly/blender/smallMeshesB7';
 import { benthicGait } from './BenthicGait';
 import * as THREE from 'three';
@@ -276,7 +277,31 @@ export const DEN = { half: 0.32, high: 0.27, deep: 0.36, rim: 9 } as const;
  */
 /** Pass B7: authored in Blender (tools/art/lowpoly/small_b7.py) in the same bounds and frame. */
 export function lobsterDen(): THREE.BufferGeometry {
-  return blenderGeometry(BLENDER_SMALL_MESHES_B7.lobsterDen);
+  // Playtest: the authored den left gaps round the lobster. A soft library arch, fitted to the
+  // den's own bounds and a little larger (so it roofs and walls the whole body), replaces it.
+  const old = blenderGeometry(BLENDER_SMALL_MESHES_B7.lobsterDen);
+  old.computeBoundingBox();
+  const b = old.boundingBox!.clone();
+  old.dispose();
+  const size = b.getSize(new THREE.Vector3()).multiplyScalar(1.15),
+    centre = b.getCenter(new THREE.Vector3()),
+    g = rockLibraryGeometry({
+      family: 'arch',
+      variant: 2,
+      palette: 'cave',
+      nonIndexed: true,
+    });
+  g.computeBoundingBox();
+  const a = g.boundingBox!,
+    s = a.getSize(new THREE.Vector3());
+  g.translate(-(a.min.x + a.max.x) / 2, -a.min.y, -(a.min.z + a.max.z) / 2);
+  g.scale(size.x / s.x, size.y / s.y, size.z / s.z);
+  g.translate(centre.x, b.min.y - 0.02, centre.z);
+  for (const name of Object.keys(g.attributes))
+    if (!['position', 'normal', 'color'].includes(name))
+      g.deleteAttribute(name);
+  g.computeVertexNormals();
+  return g;
 }
 interface Lobster {
   readonly spot: LobsterSpot;
