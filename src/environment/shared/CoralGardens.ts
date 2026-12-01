@@ -584,10 +584,6 @@ function* gardenSteps(
             world.report,
           );
         if (!placed || placed.record.position.y > maxY) continue;
-        if (
-          !grounded(placed.record.position, [...world.supports, ...stoneMeshes])
-        )
-          continue;
         // The rendered template already carries its seed's size: the placement scale's `k0` is
         // that size relative to the measured shape, so the drawn colony is `unit × retry size`.
         const kv = placed.variant ? GARDEN_RETRY_SCALES[placed.variant - 1] : 1,
@@ -809,20 +805,4 @@ export function areaGardens(
       foundations: options.foundations,
       seed: options.seed + i * 977,
     }));
-}
-
-const groundRay = new THREE.Raycaster(),
-  groundFrom = new THREE.Vector3(),
-  DOWN = new THREE.Vector3(0, -1, 0);
-/** Playtest: a colony's root must sit on drawn rock (a short cast straight down finds it). */
-function grounded(
-  at: THREE.Vector3,
-  meshes: readonly THREE.Object3D[],
-): boolean {
-  groundFrom.set(at.x, at.y + 0.2, at.z);
-  groundRay.set(groundFrom, DOWN);
-  groundRay.far = 0.32;
-  return (
-    groundRay.intersectObjects(meshes as THREE.Object3D[], false).length > 0
-  );
 }
