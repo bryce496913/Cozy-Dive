@@ -1,4 +1,6 @@
 import { terrainSurface } from '../shared/TerrainFacets';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { rockLibraryGeometry } from '../shared/RockLibrary';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../../config/waterProfiles';
 import { beamGeometry, beamMaterial } from '../shared/LightBeam';
@@ -123,6 +125,7 @@ export class OuterEnvironment {
       this.add(this.tunnelMesh(curve, end), rock, 'Passage tunnel'),
       this.add(this.cliffMesh(), rock, 'Cliff face'),
       this.add(this.wallMesh(), rock, 'Outer wall'),
+      this.add(this.mouthRocks(), rock, 'Cliff boulders'),
     ];
     colliders.push(...this.tunnelColliders(curve, end));
     colliders.push(...this.cliffColliders());
@@ -175,6 +178,56 @@ export class OuterEnvironment {
     return mesh;
   }
 
+  /**
+   * Playtest: the cliff round the tunnel's mouth, broken up with boulders and ledges standing out
+   * of the face at different sizes and depths, so the mouth reads as a natural cave in a reef wall
+   * rather than a hole in a flat face. The tunnel's own opening stays clear.
+   */
+  private mouthRocks(): THREE.BufferGeometry {
+    const parts: THREE.BufferGeometry[] = [],
+      clear = OUTER.tunnelRadius + 0.6,
+      m = new THREE.Matrix4(),
+      q = new THREE.Quaternion(),
+      e = new THREE.Euler();
+    let k = 0;
+    for (let ring = 0; ring < 4; ring++)
+      for (let i = 0; i < 9 + ring * 4; i++, k++) {
+        const a = (i / (9 + ring * 4)) * Math.PI * 2 + ring * 0.37,
+          r = clear + 1.4 + ring * 2.6 + hash(k, 2, 7) * 1.2,
+          x = this.exit.x + Math.cos(a) * r,
+          y = this.exit.y + Math.sin(a) * r * 0.85;
+        if (y < seabedHeight(x, OUTER.cliffZ) - 0.5) continue;
+        const size = 1.6 + ring * 0.9 + hash(k, 3, 1) * 1.8,
+          g = rockLibraryGeometry({
+            family: (['boulder', 'layered', 'chiselled', 'shelf'] as const)[
+              k % 4
+            ],
+            variant: k,
+            nonIndexed: true,
+          });
+        g.computeBoundingBox();
+        const b = g.boundingBox!,
+          s = size / Math.max(1e-6, b.max.x - b.min.x);
+        e.set(
+          hash(k, 4, 2) * 0.6,
+          hash(k, 5, 3) * Math.PI * 2,
+          hash(k, 6, 4) * 0.6,
+        );
+        m.compose(
+          new THREE.Vector3(x, y, OUTER.cliffZ - 0.2 - hash(k, 7, 5) * 0.9 * s),
+          q.setFromEuler(e),
+          new THREE.Vector3(s, s * (0.6 + hash(k, 8, 6) * 0.5), s * 0.8),
+        );
+        g.applyMatrix4(m);
+        for (const name of Object.keys(g.attributes))
+          if (!['position', 'normal', 'color'].includes(name))
+            g.deleteAttribute(name);
+        parts.push(g);
+      }
+    const merged = mergeGeometries(parts)!;
+    parts.forEach((g) => g.dispose());
+    return merged;
+  }
   /** Inside-facing tube from just behind the origin to the cliff, darkest at its start. */
   private tunnelMesh(
     curve: THREE.CatmullRomCurve3,

@@ -89,6 +89,18 @@ export interface GardenWorld {
   readonly maxY?: number;
   /** Distance (m) beyond which the far tier draws. */
   readonly lodDistance: number;
+  /**
+   * Playtest: share of foundations laid as tall boulders (2.2-4x a stone, up to as tall as wide),
+   * so the gardens rise at different heights. Boulders stay even where no coral took.
+   */
+  readonly boulders?: number;
+  /** Playtest: rock arches to swim through (centre, width in metres, yaw). */
+  readonly arches?: readonly {
+    x: number;
+    z: number;
+    width: number;
+    yaw: number;
+  }[];
 }
 
 /** Composition guidance: the share of large, medium and small colonies. */
@@ -331,6 +343,41 @@ function* gardenSteps(
   coral.name = 'Pass027D2_coral_garden';
   const blocked = (x: number, z: number, r: number) =>
     keepOut.some((k) => Math.hypot(k.x - x, k.z - z) < k.r + r);
+  // Playtest: rock arches to swim through, laid first on open sediment (registered supports, so
+  // the gardens grow over them). Seated a third of their height into the floor.
+  for (const [k, arch] of (world.arches ?? []).entries()) {
+    from.set(arch.x, 60, arch.z);
+    const hit = world.query.cast(from, down, 120);
+    if (!hit || hit.point.y > maxY) continue;
+    const g = rockLibraryGeometry({
+      family: 'arch',
+      variant: k,
+      palette: world.palette,
+    });
+    g.computeBoundingBox();
+    const box = g.boundingBox!,
+      k0 = arch.width / Math.max(1e-6, box.max.x - box.min.x),
+      matrix = new THREE.Matrix4().compose(
+        new THREE.Vector3(
+          arch.x,
+          hit.point.y - box.min.y * k0 - 0.12 * (box.max.y - box.min.y) * k0,
+          arch.z,
+        ),
+        new THREE.Quaternion().setFromAxisAngle(
+          new THREE.Vector3(0, 1, 0),
+          arch.yaw,
+        ),
+        new THREE.Vector3(k0, k0, k0),
+      );
+    g.applyMatrix4(matrix);
+    stoneMesh.geometry = g;
+    stoneMesh.updateMatrixWorld(true);
+    world.query.add({ mesh: stoneMesh, kind: 'rock', id: `arch${k}` });
+    owned.push(g);
+    const mesh = new THREE.Mesh(g, stone);
+    mesh.name = `Rock arch ${k}`;
+    root.add(mesh);
+  }
   let colonies = 0,
     foundations = 0;
   for (const spec of specs) {
@@ -340,7 +387,8 @@ function* gardenSteps(
       near: THREE.BufferGeometry[] = [],
       far: THREE.BufferGeometry[] = [],
       stones: THREE.BufferGeometry[] = [],
-      laid: { x: number; z: number; r: number }[] = [];
+      laid: { x: number; z: number; r: number }[] = [],
+      boulderIds = new Set<string>();
     // 1. Foundations: small stones half-buried in the sand, so coral can spread off the rock.
     for (
       let i = 0, tries = 0;
@@ -351,7 +399,11 @@ function* gardenSteps(
         dist = Math.sqrt(random()) * spec.radius,
         x = spec.x + Math.cos(angle) * dist,
         z = spec.z + Math.sin(angle) * dist,
-        width = world.span * (0.55 + random() * 0.55),
+        big = random() < (world.boulders ?? 0),
+        width =
+          world.span *
+          (0.55 + random() * 0.55) *
+          (big ? 2.2 + random() * 1.8 : 1),
         r = width / 2;
       if (blocked(x, z, r)) continue;
       if (laid.some((l) => Math.hypot(l.x - x, l.z - z) < l.r + r + 0.08))
@@ -385,7 +437,13 @@ function* gardenSteps(
         growth: r,
       };
       if (world.index.conflict(probe)) continue;
-      const family = random() < 0.6 ? 'pebble' : 'rounded',
+      const family = big
+          ? random() < 0.5
+            ? 'boulder'
+            : 'mound'
+          : random() < 0.6
+            ? 'pebble'
+            : 'rounded',
         g = rockLibraryGeometry({
           family,
           variant: Math.floor(random() * ROCK_LIBRARY_VARIANTS),
@@ -394,11 +452,11 @@ function* gardenSteps(
       g.computeBoundingBox();
       const box = g.boundingBox!,
         sx = width / Math.max(1e-6, box.max.x - box.min.x),
-        sy = sx * (0.42 + random() * 0.2),
+        sy = sx * (big ? 0.6 + random() * 0.45 : 0.42 + random() * 0.2),
         sz = sx * (0.8 + random() * 0.35),
         height = (box.max.y - box.min.y) * sy,
         // Low and partly buried: about 55% of the stone below the sand.
-        y = hit.point.y + 0.45 * height - box.max.y * sy;
+        y = hit.point.y + (big ? 0.65 : 0.45) * height - box.max.y * sy;
       const matrix = new THREE.Matrix4().compose(
         new THREE.Vector3(x, y, z),
         new THREE.Quaternion().setFromAxisAngle(
@@ -416,6 +474,7 @@ function* gardenSteps(
         kind: 'rock',
         id: `${spec.id}/stone${i}`,
       });
+      if (big) boulderIds.add(`${spec.id}/stone${i}`);
       stones.push(g);
       laid.push({ x, z, r });
       i++;
@@ -532,7 +591,7 @@ function* gardenSteps(
       kept: THREE.BufferGeometry[] = [];
     stones.forEach((g, i) => {
       const id = `${spec.id}/stone${i}`;
-      if (used.has(id)) kept.push(g);
+      if (used.has(id) || boulderIds.has(id)) kept.push(g);
       else {
         bare.add(id);
         g.dispose();

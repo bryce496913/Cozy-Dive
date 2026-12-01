@@ -13,7 +13,7 @@ import * as THREE from 'three';
  */
 export const TERRAIN_COLOUR_STEPS = 0;
 /** Warm sand tone for sand that used to take its colour from a photographic map. */
-export const SAND_TONE = 0xb8aa8a;
+export const SAND_TONE = 0xe6dfcc;
 
 /** Flat-faceted, colour-blocked copy of a terrain geometry. Disposes the source. */
 export function facetTerrain(
