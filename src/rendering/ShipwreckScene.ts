@@ -71,7 +71,7 @@ export class ShipwreckScene implements WaterWorld {
   /** How dark it is around the swimmer now (0 in the cavern … 1 deep inside the ship). */
   shade = 0;
   private beam?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  private hold?: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>;
+  private hold?: THREE.Group;
   readonly torch = new THREE.SpotLight(
     0xfff1d8,
     0,
@@ -243,33 +243,50 @@ export class ShipwreckScene implements WaterWorld {
     // Playtest: the hold reads dark from outside (its openings and side cuts are inviting black),
     // and the darkness is lifted the moment the swimmer is inside, where the torch takes over.
     if (!this.hold) {
-      const h = new THREE.Mesh(
-        new THREE.BoxGeometry(
-          2 * (SHIP.half - 0.35),
-          SHIP.deck - SHIP.keel - 0.3,
-          SHIP.aftZ - SHIP.foreZ - 0.4,
-        ),
-        new THREE.MeshBasicMaterial({
+      // The hold's straight run, and narrower pieces towards the bow and stern (inside the hull's
+      // taper), so every opening along the ship looks into darkness.
+      const dark = new THREE.MeshBasicMaterial({
           color: 0x010406,
           side: THREE.BackSide,
           fog: false,
         }),
+        group = new THREE.Group(),
+        piece = (half: number, z0: number, z1: number, top: number) => {
+          const m = new THREE.Mesh(
+            new THREE.BoxGeometry(2 * half, top - SHIP.keel - 0.15, z1 - z0),
+            dark,
+          );
+          m.position.set(0, (top + SHIP.keel + 0.15) / 2, (z0 + z1) / 2);
+          group.add(m);
+        };
+      piece(
+        SHIP.half - 0.2,
+        SHIP.foreZ - 0.2,
+        SHIP.aftZ + 0.2,
+        SHIP.deck - 0.1,
       );
-      h.name = 'Wreck hold darkness';
-      h.position.set(
-        0,
-        (SHIP.deck + SHIP.keel) / 2,
-        (SHIP.aftZ + SHIP.foreZ) / 2,
+      piece(
+        (SHIP.half - 0.2) * 0.62,
+        SHIP.foreZ - 4.5,
+        SHIP.foreZ - 0.2,
+        SHIP.deck - 0.4,
       );
-      this.scene.add(h);
-      this.hold = h;
+      piece(
+        (SHIP.half - 0.2) * 0.78,
+        SHIP.aftZ + 0.2,
+        SHIP.aftZ + 3.5,
+        SHIP.deck - 0.3,
+      );
+      group.name = 'Wreck hold darkness';
+      this.scene.add(group);
+      this.hold = group;
     }
     const inside =
       Math.abs(eye.x) < SHIP.half + 0.6 &&
       eye.y > SHIP.keel - 0.5 &&
       eye.y < SHIP.deck + 0.6 &&
-      eye.z > SHIP.foreZ - 0.6 &&
-      eye.z < SHIP.aftZ + 0.6;
+      eye.z > SHIP.foreZ - 5 &&
+      eye.z < SHIP.aftZ + 4;
     this.hold.visible = !inside && want < 0.02;
     if (active)
       this.shade += Math.max(-step, Math.min(step, want - this.shade));
@@ -316,8 +333,12 @@ export class ShipwreckScene implements WaterWorld {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.hold?.geometry.dispose();
-    this.hold?.material.dispose();
+    this.hold?.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        o.geometry.dispose();
+        (o.material as THREE.Material).dispose();
+      }
+    });
     this.preparation.dispose();
     this.ready = false;
     this.life?.dispose();

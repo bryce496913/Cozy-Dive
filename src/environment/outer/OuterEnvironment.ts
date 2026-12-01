@@ -190,14 +190,15 @@ export class OuterEnvironment {
       q = new THREE.Quaternion(),
       e = new THREE.Euler();
     let k = 0;
-    for (let ring = 0; ring < 4; ring++)
-      for (let i = 0; i < 9 + ring * 4; i++, k++) {
-        const a = (i / (9 + ring * 4)) * Math.PI * 2 + ring * 0.37,
-          r = clear + 1.4 + ring * 2.6 + hash(k, 2, 7) * 1.2,
+    // Playtest: seven rings, closer together, so the face is covered rather than dotted.
+    for (let ring = 0; ring < 7; ring++)
+      for (let i = 0; i < 12 + ring * 6; i++, k++) {
+        const a = (i / (12 + ring * 6)) * Math.PI * 2 + ring * 0.37,
+          r = clear + 1.3 + ring * 2.1 + hash(k, 2, 7) * 1.2,
           x = this.exit.x + Math.cos(a) * r,
           y = this.exit.y + Math.sin(a) * r * 0.85;
         if (y < seabedHeight(x, OUTER.cliffZ) - 0.5) continue;
-        const size = 1.6 + ring * 0.9 + hash(k, 3, 1) * 1.8,
+        const size = 2 + ring * 0.8 + hash(k, 3, 1) * 1.8,
           g = rockLibraryGeometry({
             family: (['boulder', 'layered', 'chiselled', 'shelf'] as const)[
               k % 4

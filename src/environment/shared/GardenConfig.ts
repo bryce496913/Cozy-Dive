@@ -32,7 +32,7 @@ const TONES: readonly GardenTone[] = [
 
 export const AQUARIUM_GARDENS = {
   span: 0.42,
-  lodDistance: 14,
+  lodDistance: 22,
   ornamentClearance: 1.1,
   passageClearance: 0.9,
   formations: {

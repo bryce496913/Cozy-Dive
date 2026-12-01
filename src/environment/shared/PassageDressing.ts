@@ -31,10 +31,10 @@ export function coralOverRocks(
     formationGardens([rocks], {
       prefix,
       seed: 28100,
-      density: 3,
+      density: 6,
       reach: 0.5,
       foundations: 0,
-      maxColonies: 70,
+      maxColonies: 180,
       mixes: [{ branching: 3, cauliflower: 2, brain: 2, plate: 2, sponge: 1 }],
       tones: ['warm'],
     }),
@@ -43,7 +43,7 @@ export function coralOverRocks(
       index: new OccupancyIndex(),
       supports: rocks,
       palette,
-      span: 0.5,
+      span: 0.42,
       lodDistance: 20,
     },
   );
@@ -76,7 +76,7 @@ export function dressRockTops(
   for (const r of rocks) box.expandByObject(r);
   const c = box.getCenter(new THREE.Vector3()),
     radius = box.getSize(new THREE.Vector3()).length() / 2,
-    tops = surfaceTriangles(rocks, c.x, c.z, radius, 0.7, Infinity);
+    tops = surfaceTriangles(rocks, c.x, c.z, radius, 0.35, Infinity);
   let s = seed >>> 0 || 1;
   const random = () =>
     (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
