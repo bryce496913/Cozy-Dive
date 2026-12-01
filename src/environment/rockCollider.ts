@@ -45,6 +45,9 @@ export function rockCollider(
     c.fromBufferAttribute(vertices, index ? index.getX(i + 2) : i + 2);
     plane.setFromCoplanarPoints(a, b, c).applyMatrix4(transform);
     // Convex hull triangulation can contain coplanar faces; retain one support plane per face.
+    // A degenerate (zero-area) face has no plane.
+    if (!(plane.normal.lengthSq() > 0.5) || !Number.isFinite(plane.constant))
+      continue;
     if (
       !planes.some(
         (p) =>

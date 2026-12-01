@@ -222,7 +222,8 @@ export function surfaceTriangles(
         const area = n.length() / 2;
         if (area < 1e-5) continue;
         // Either winding: the hit decides the real side later.
-        if (Math.abs(n.y) / (2 * area) < minUp) continue;
+        // Upward-facing only (by winding): a face drawn one-sided from above, never an underside.
+        if (n.y / (2 * area) < minUp) continue;
         total += area;
         tris.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
         areas.push(total);
