@@ -116,6 +116,11 @@ export const GARDEN_SIZE_MIX = [
 export const GARDEN_RETRY_SCALES = [0.82, 0.66] as const;
 /** Candidate roots sampled per wanted colony (the bound on work per garden). */
 export const GARDEN_CANDIDATES_PER_COLONY = 7;
+/**
+ * Pass 029A: the async build yields after this long (ms) of work, so the page (its frames, input
+ * and menu) stays responsive while a world's gardens grow.
+ */
+export const GARDEN_SLICE_MS = 12;
 /** Template seeds per family: geometry is shared by every colony drawn from one template. */
 const TEMPLATE_SEEDS = [11, 29, 47, 83, 131, 197] as const;
 
@@ -222,7 +227,8 @@ export function surfaceTriangles(
         const area = n.length() / 2;
         if (area < 1e-5) continue;
         // Either winding: the hit decides the real side later.
-        if (Math.abs(n.y) / (2 * area) < minUp) continue;
+        // Upward-facing only (by winding): a face drawn one-sided from above, never an underside.
+        if (n.y / (2 * area) < minUp) continue;
         total += area;
         tris.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
         areas.push(total);
@@ -325,7 +331,7 @@ export function buildCoralGardens(
 }
 
 /**
- * Pass 028: the same gardens, built a garden at a time with `pause()` between them (a large
+ * Pass 028: the same gardens, built in short slices (Pass 029A) with `pause()` between them (a large
  * world's placement no longer holds one long frame). Identical placements to `buildCoralGardens`.
  */
 export async function buildCoralGardensAsync(
@@ -345,7 +351,8 @@ function* gardenSteps(
   specs: readonly GardenSpec[],
   world: GardenWorld,
 ): Generator<void, CoralGardens> {
-  const start = performance.now(),
+  let slice = performance.now();
+  const start = slice,
     root = new THREE.Group(),
     templates = new Templates(),
     coral = coralMaterial(),
@@ -417,6 +424,10 @@ function* gardenSteps(
       i < (spec.foundations ?? 0) && tries < 40 * (spec.foundations ?? 0);
       tries++
     ) {
+      if (performance.now() - slice > GARDEN_SLICE_MS) {
+        yield;
+        slice = performance.now();
+      }
       const angle = random() * Math.PI * 2,
         dist = Math.sqrt(random()) * spec.radius,
         x = spec.x + Math.cos(angle) * dist,
@@ -534,6 +545,10 @@ function* gardenSteps(
     const budget = spec.colonies * GARDEN_CANDIDATES_PER_COLONY;
     for (const { size } of plan) {
       if (candidates >= budget) break;
+      if (performance.now() - slice > GARDEN_SLICE_MS) {
+        yield;
+        slice = performance.now();
+      }
       // Each wanted colony gets a few candidate spots; the first valid one wins.
       for (
         let attempt = 0;
@@ -584,10 +599,6 @@ function* gardenSteps(
             world.report,
           );
         if (!placed || placed.record.position.y > maxY) continue;
-        if (
-          !grounded(placed.record.position, [...world.supports, ...stoneMeshes])
-        )
-          continue;
         // The rendered template already carries its seed's size: the placement scale's `k0` is
         // that size relative to the measured shape, so the drawn colony is `unit × retry size`.
         const kv = placed.variant ? GARDEN_RETRY_SCALES[placed.variant - 1] : 1,
@@ -809,20 +820,4 @@ export function areaGardens(
       foundations: options.foundations,
       seed: options.seed + i * 977,
     }));
-}
-
-const groundRay = new THREE.Raycaster(),
-  groundFrom = new THREE.Vector3(),
-  DOWN = new THREE.Vector3(0, -1, 0);
-/** Playtest: a colony's root must sit on drawn rock (a short cast straight down finds it). */
-function grounded(
-  at: THREE.Vector3,
-  meshes: readonly THREE.Object3D[],
-): boolean {
-  groundFrom.set(at.x, at.y + 0.2, at.z);
-  groundRay.set(groundFrom, DOWN);
-  groundRay.far = 0.32;
-  return (
-    groundRay.intersectObjects(meshes as THREE.Object3D[], false).length > 0
-  );
 }

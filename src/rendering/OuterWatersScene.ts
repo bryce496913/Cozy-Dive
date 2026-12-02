@@ -286,6 +286,15 @@ export class OuterWatersScene implements WaterWorld {
       ...this.cleft.colliders,
       ...this.reef.colliders,
     ]);
+    // Pass 029A: the coral gardens grow in after the reef opens; their boulders join the collision.
+    void this.reef.grown.then((added) => {
+      if (added && !this.disposed)
+        this.world = this.collisionFor([
+          ...this.environment.colliders,
+          ...this.cleft.colliders,
+          ...this.reef.colliders,
+        ]);
+    });
     // Pass 026: one map of the reef's tops places the schools and lifts the creatures' routes.
     const drawn = this.reef.drawnPlacements,
       obstacles = reefObstacles(drawn);
