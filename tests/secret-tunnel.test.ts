@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SECRET } from '../src/config/passage';
+import { SECRET, WRECK_CAVE } from '../src/config/passage';
 import { crossing } from '../src/player/passage';
 import { wreckMazeBoxes } from '../src/environment/wreck/WreckMaze';
 import { SHIP } from '../src/environment/wreck/WreckLayout';
@@ -16,6 +16,17 @@ describe('Playtest: the secret tunnel and the wreck maze', () => {
       crossing('ice', { ...inside, x: SECRET.ice.x + 1 }, ready),
     ).toBeNull();
     expect(crossing('ice', inside, { outer: false, kelp: false })).toBeNull();
+  });
+  it('the links are two-way, and only into a world that is ready', () => {
+    const all = { outer: true, kelp: true, cave: true, ice: true, wreck: true };
+    const intoCliff = { ...SECRET.outer, z: SECRET.outer.z + 1 };
+    expect(crossing('outer', intoCliff, all)?.target).toBe('ice');
+    expect(crossing('outer', intoCliff, { ...all, ice: false })).toBeNull();
+    const intoWreckWall = { ...WRECK_CAVE.wreck, x: WRECK_CAVE.wreck.x + 1 };
+    expect(crossing('wreck', intoWreckWall, all)?.target).toBe('cave');
+    const intoCaveWall = { ...WRECK_CAVE.cave, x: WRECK_CAVE.cave.x + 1 };
+    expect(crossing('cave', intoCaveWall, all)?.target).toBe('wreck');
+    expect(crossing('cave', intoCaveWall, { ...all, wreck: false })).toBeNull();
   });
   it('the maze stays inside the hold', () => {
     for (const [a, b] of wreckMazeBoxes()) {

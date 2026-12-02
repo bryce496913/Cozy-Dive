@@ -1,3 +1,5 @@
+import { secretMouth } from '../environment/passage/SecretTunnel';
+import { WRECK_LINK_FRAME } from '../config/passage';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../config/waterProfiles';
 import { createLightRig } from './atmosphere/lightRig';
@@ -82,6 +84,8 @@ export class ShipwreckScene implements WaterWorld {
   );
   private readonly world: TerrainCollisionWorld;
   private readonly lights: THREE.Light[] = [];
+  /** Playtest: the mouth of the tunnel between the shipwreck and the sea cave. */
+  private readonly link = secretMouth(WRECK_LINK_FRAME, 1, 'wreck', wreckFloor);
   private readonly base: number[] = [];
   private readonly water = new THREE.Color(WATER_PROFILES.wreck.water);
   private readonly black = new THREE.Color(0x020405);
@@ -130,7 +134,7 @@ export class ShipwreckScene implements WaterWorld {
       WATER_PROFILES.wreck.fogDensity,
     );
     this.scene.fog = this.fog;
-    this.scene.add(environment.root, this.snow.points);
+    this.scene.add(environment.root, this.link.root, this.snow.points);
     // Dim light from far above (through the kelp and the shaft), deep blue-green fill.
     const { sky, sun, fill } = createLightRig(WATER_PROFILES.wreck);
     this.lights.push(sky, sun, fill);
@@ -335,6 +339,7 @@ export class ShipwreckScene implements WaterWorld {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.link.dispose();
     this.hold?.traverse((o) => {
       if (o instanceof THREE.Mesh) {
         o.geometry.dispose();

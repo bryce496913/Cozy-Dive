@@ -402,3 +402,26 @@ export const SECRET_OUTER_FRAME: PassageFrame = {
   origin: SECRET.outer,
   forward: { x: 0, z: -1 },
 };
+
+/**
+ * Playtest: a two-way tunnel between the shipwreck's cavern (a mouth low in its east wall, entered
+ * heading +x) and the sea cave (a mouth low in the chamber's east side; `CAVE_LINK_FRAME` faces out
+ * of it, -x). Like the secret tunnel, crossing one way follows the frames' forward, the other way
+ * against it.
+ */
+export const WRECK_CAVE = {
+  // Short of the wall's easing (it slows swimming from 2.5 m out), so the way in is reachable.
+  wreck: { x: 22.4, y: 1.6, z: -46 },
+  cave: { x: 15.2, y: 1.6, z: -23 },
+  /** Load the far world within this distance of either mouth (m). */
+  preload: 14,
+  release: 20,
+} as const;
+export const WRECK_LINK_FRAME: PassageFrame = {
+  origin: WRECK_CAVE.wreck,
+  forward: { x: 1, z: 0 },
+};
+export const CAVE_LINK_FRAME: PassageFrame = {
+  origin: WRECK_CAVE.cave,
+  forward: { x: -1, z: 0 },
+};
