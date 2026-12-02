@@ -339,14 +339,27 @@ export async function buildCoralGardensAsync(
   specs: readonly GardenSpec[],
   world: GardenWorld,
   pause: () => Promise<void>,
-): Promise<CoralGardens> {
+  cancelled: () => boolean = () => false,
+): Promise<CoralGardens | undefined> {
   const steps = gardenSteps(specs, world);
   for (;;) {
     const next = steps.next();
     if (next.done) return next.value;
     await pause();
+    // Pass 029B: the world was released while its gardens grew: stop, freeing what was built.
+    if (cancelled()) {
+      try {
+        steps.throw(GARDEN_CANCELLED);
+      } catch (error) {
+        if (error !== GARDEN_CANCELLED) throw error;
+      }
+      return undefined;
+    }
   }
 }
+
+/** Pass 029B: thrown into a garden build to stop it (its `finally` frees what it made). */
+const GARDEN_CANCELLED = new Error('Coral garden build cancelled');
 
 function* gardenSteps(
   specs: readonly GardenSpec[],
@@ -370,337 +383,357 @@ function* gardenSteps(
   root.name = 'Coral gardens';
   stone.name = 'Pass027D2_foundation';
   coral.name = 'Pass027D2_coral_garden';
-  const blocked = (x: number, z: number, r: number) =>
-    keepOut.some((k) => Math.hypot(k.x - x, k.z - z) < k.r + r);
-  const colliders: ConvexCollider[] = [];
-  // Playtest: rock arches to swim through, laid first on open sediment (registered supports, so
-  // the gardens grow over them). Seated a third of their height into the floor.
-  for (const [k, arch] of (world.arches ?? []).entries()) {
-    from.set(arch.x, 60, arch.z);
-    const hit = world.query.cast(from, down, 120);
-    if (!hit || hit.point.y > maxY) continue;
-    const g = rockLibraryGeometry({
-      family: 'arch',
-      variant: k,
-      palette: world.palette,
-    });
-    g.computeBoundingBox();
-    const box = g.boundingBox!,
-      k0 = arch.width / Math.max(1e-6, box.max.x - box.min.x),
-      matrix = new THREE.Matrix4().compose(
-        new THREE.Vector3(
-          arch.x,
-          hit.point.y - box.min.y * k0 - 0.12 * (box.max.y - box.min.y) * k0,
-          arch.z,
-        ),
-        new THREE.Quaternion().setFromAxisAngle(
-          new THREE.Vector3(0, 1, 0),
-          arch.yaw,
-        ),
-        new THREE.Vector3(k0, k0, k0),
-      );
-    // Playtest: the arch is solid. Convex slabs across its width (legs and span), so the
-    // opening between them stays clear to swim through.
-    colliders.push(...archColliders(g, matrix));
-    g.applyMatrix4(matrix);
-    stoneMesh.geometry = g;
-    stoneMesh.updateMatrixWorld(true);
-    world.query.add({ mesh: stoneMesh, kind: 'rock', id: `arch${k}` });
-    owned.push(g);
-    const mesh = new THREE.Mesh(g, stone);
-    mesh.name = `Rock arch ${k}`;
-    root.add(mesh);
-  }
-  let colonies = 0,
-    foundations = 0;
-  for (const spec of specs) {
-    const random = rand(spec.seed ^ salt(spec.id)),
-      byFamily: Record<string, number> = {},
-      bySize: Record<string, number> = {},
-      near: THREE.BufferGeometry[] = [],
-      far: THREE.BufferGeometry[] = [],
-      stones: THREE.BufferGeometry[] = [],
-      laid: { x: number; z: number; r: number }[] = [],
-      boulderIds = new Set<string>();
-    // 1. Foundations: small stones half-buried in the sand, so coral can spread off the rock.
-    for (
-      let i = 0, tries = 0;
-      i < (spec.foundations ?? 0) && tries < 40 * (spec.foundations ?? 0);
-      tries++
-    ) {
-      if (performance.now() - slice > GARDEN_SLICE_MS) {
-        yield;
-        slice = performance.now();
-      }
-      const angle = random() * Math.PI * 2,
-        dist = Math.sqrt(random()) * spec.radius,
-        x = spec.x + Math.cos(angle) * dist,
-        z = spec.z + Math.sin(angle) * dist,
-        big = random() < (world.boulders ?? 0),
-        width =
-          world.span *
-          (0.55 + random() * 0.55) *
-          (big ? 2.2 + random() * 1.8 : 1),
-        r = width / 2;
-      if (blocked(x, z, r)) continue;
-      if (laid.some((l) => Math.hypot(l.x - x, l.z - z) < l.r + r + 0.08))
-        continue;
-      from.set(x, 60, z);
+  // Pass 029B: a build stopped part way (its world released) frees what it made so far.
+  let finished = false,
+    current: THREE.BufferGeometry[][] = [];
+  try {
+    const blocked = (x: number, z: number, r: number) =>
+      keepOut.some((k) => Math.hypot(k.x - x, k.z - z) < k.r + r);
+    const colliders: ConvexCollider[] = [];
+    // Playtest: rock arches to swim through, laid first on open sediment (registered supports, so
+    // the gardens grow over them). Seated a third of their height into the floor.
+    for (const [k, arch] of (world.arches ?? []).entries()) {
+      from.set(arch.x, 60, arch.z);
       const hit = world.query.cast(from, down, 120);
-      if (!hit || !sediment.includes(hit.kind) || hit.point.y > maxY) continue;
-      // The whole stone must rest on open sediment: no rock under any of its edge.
-      let open = true;
-      for (let k = 0; k < 6 && open; k++) {
-        const a = (k / 6) * Math.PI * 2;
-        from.set(x + Math.cos(a) * r, 60, z + Math.sin(a) * r);
-        const h = world.query.cast(from, down, 120);
-        open =
-          !!h &&
-          sediment.includes(h.kind) &&
-          Math.abs(h.point.y - hit.point.y) < 0.25 * width;
-      }
-      if (!open) continue;
-      // Clear of protected habitats and every placed colony.
-      const probe: Occupant = {
-        id: `${spec.id}/stone-probe`,
-        occupancy: 'hard',
-        family: 'massive',
-        x,
-        z,
-        y0: hit.point.y - 0.2,
-        y1: hit.point.y + width,
-        root: r,
-        body: r,
-        growth: r,
-      };
-      if (world.index.conflict(probe)) continue;
-      const family = big
-          ? random() < 0.5
-            ? 'boulder'
-            : 'mound'
-          : random() < 0.6
-            ? 'pebble'
-            : 'rounded',
-        g = rockLibraryGeometry({
-          family,
-          variant: Math.floor(random() * ROCK_LIBRARY_VARIANTS),
-          palette: world.palette,
-        });
+      if (!hit || hit.point.y > maxY) continue;
+      const g = rockLibraryGeometry({
+        family: 'arch',
+        variant: k,
+        palette: world.palette,
+      });
       g.computeBoundingBox();
       const box = g.boundingBox!,
-        sx = width / Math.max(1e-6, box.max.x - box.min.x),
-        sy = sx * (big ? 0.6 + random() * 0.45 : 0.42 + random() * 0.2),
-        sz = sx * (0.8 + random() * 0.35),
-        height = (box.max.y - box.min.y) * sy,
-        // Low and partly buried: about 55% of the stone below the sand.
-        y = hit.point.y + (big ? 0.65 : 0.45) * height - box.max.y * sy;
-      const matrix = new THREE.Matrix4().compose(
-        new THREE.Vector3(x, y, z),
-        new THREE.Quaternion().setFromAxisAngle(
-          new THREE.Vector3(0, 1, 0),
-          random() * Math.PI * 2,
-        ),
-        new THREE.Vector3(sx, sy, sz),
-      );
+        k0 = arch.width / Math.max(1e-6, box.max.x - box.min.x),
+        matrix = new THREE.Matrix4().compose(
+          new THREE.Vector3(
+            arch.x,
+            hit.point.y - box.min.y * k0 - 0.12 * (box.max.y - box.min.y) * k0,
+            arch.z,
+          ),
+          new THREE.Quaternion().setFromAxisAngle(
+            new THREE.Vector3(0, 1, 0),
+            arch.yaw,
+          ),
+          new THREE.Vector3(k0, k0, k0),
+        );
+      // Playtest: the arch is solid. Convex slabs across its width (legs and span), so the
+      // opening between them stays clear to swim through.
+      colliders.push(...archColliders(g, matrix));
       g.applyMatrix4(matrix);
-      // A registered visible support from now on (its exact triangles, nothing larger).
       stoneMesh.geometry = g;
       stoneMesh.updateMatrixWorld(true);
-      world.query.add({
-        mesh: stoneMesh,
-        kind: 'rock',
-        id: `${spec.id}/stone${i}`,
-      });
-      if (big) boulderIds.add(`${spec.id}/stone${i}`);
-      stones.push(g);
-      laid.push({ x, z, r });
-      i++;
+      world.query.add({ mesh: stoneMesh, kind: 'rock', id: `arch${k}` });
+      owned.push(g);
+      const mesh = new THREE.Mesh(g, stone);
+      mesh.name = `Rock arch ${k}`;
+      root.add(mesh);
     }
-    // Which foundations a colony actually took root on (Pass 028: the rest are taken away).
-    const used = new Set<string>(),
-      roots: THREE.Vector3[] = [];
-    // 2. Candidate roots on the visible rock (and the new stones), area-weighted.
-    const stoneMeshes = stones.map((g) => new THREE.Mesh(g)),
-      surface = surfaceTriangles(
-        [...world.supports, ...stoneMeshes],
-        spec.x,
-        spec.z,
-        spec.radius,
-        Math.cos((60 * Math.PI) / 180),
-        maxY,
-      ),
-      weights = Object.entries(spec.families) as [GardenFamily, number][],
-      total = weights.reduce((s, [, w]) => s + w, 0),
-      pick = (u: number): GardenFamily => {
-        let acc = 0;
-        for (const [f, w] of weights) {
-          acc += w / total;
-          if (u < acc) return f;
-        }
-        return weights[weights.length - 1][0];
-      };
-    // Largest first, then medium, then the small gap fillers.
-    const plan: { size: (typeof GARDEN_SIZE_MIX)[number] }[] = [];
-    for (const size of GARDEN_SIZE_MIX)
-      for (let k = 0; k < Math.round(size.share * spec.colonies); k++)
-        plan.push({ size });
-    let accepted = 0,
-      candidates = 0;
-    const budget = spec.colonies * GARDEN_CANDIDATES_PER_COLONY;
-    for (const { size } of plan) {
-      if (candidates >= budget) break;
-      if (performance.now() - slice > GARDEN_SLICE_MS) {
-        yield;
-        slice = performance.now();
-      }
-      // Each wanted colony gets a few candidate spots; the first valid one wins.
+    let colonies = 0,
+      foundations = 0;
+    for (const spec of specs) {
+      const random = rand(spec.seed ^ salt(spec.id)),
+        byFamily: Record<string, number> = {},
+        bySize: Record<string, number> = {},
+        near: THREE.BufferGeometry[] = [],
+        far: THREE.BufferGeometry[] = [],
+        stones: THREE.BufferGeometry[] = [],
+        laid: { x: number; z: number; r: number }[] = [],
+        boulderIds = new Set<string>();
+      current = [near, far, stones];
+      // 1. Foundations: small stones half-buried in the sand, so coral can spread off the rock.
       for (
-        let attempt = 0;
-        attempt < GARDEN_CANDIDATES_PER_COLONY && candidates < budget;
-        attempt++
+        let i = 0, tries = 0;
+        i < (spec.foundations ?? 0) && tries < 40 * (spec.foundations ?? 0);
+        tries++
       ) {
-        candidates++;
-        const at = samplePoint(surface, random(), random(), random(), point);
-        if (!at) break;
-        const family = pick(random()),
-          seed = TEMPLATE_SEEDS[Math.floor(random() * TEMPLATE_SEEDS.length)],
-          palettes = tonePalettes(family, spec.tone),
-          // Mostly the garden's tone, now and then a compatible accent from the family.
-          variant =
-            random() < 0.85
-              ? palettes[Math.floor(random() * palettes.length)]
-              : Math.floor(random() * CORAL_PALETTES[family].length),
-          span = world.span * size.span * (0.85 + random() * 0.3);
-        if (blocked(at.x, at.z, span / 2)) continue;
-        const { shape, scale: k0 } = coralPlacementShape(
-            family,
-            seed,
-            1,
-            variant,
-          ),
-          own = shape.max.clone().sub(shape.min),
-          unit = span / Math.max(1e-6, own.x * k0.x, own.z * k0.z),
-          profile = world.profiles?.[family] ?? ATTACHMENT_PROFILES[family],
-          request = (k: number): AttachmentRequest => ({
-            id: `${spec.id}#${accepted}.${attempt}`,
-            profile,
-            x: at.x,
-            z: at.z,
-            top: at.y + own.y * k0.y * unit * k + 0.4,
-            far: own.y * k0.y * unit * k + 1.2,
-            span: span * k,
-            height: own.y * k0.y * unit * k,
-            yaw: random() * Math.PI * 2,
-            reach: Math.max(0.1, 0.35 * span),
-            minY: at.y - 0.3,
-            shape,
-            scale: k0.clone().multiplyScalar(unit * k),
-          }),
-          placed = placeAsset(
-            [1, ...GARDEN_RETRY_SCALES].map(request),
-            world.query,
-            world.index,
-            world.report,
-          );
-        if (!placed || placed.record.position.y > maxY) continue;
-        // The rendered template already carries its seed's size: the placement scale's `k0` is
-        // that size relative to the measured shape, so the drawn colony is `unit × retry size`.
-        const kv = placed.variant ? GARDEN_RETRY_SCALES[placed.variant - 1] : 1,
-          m = new THREE.Matrix4().compose(
-            placed.record.position,
-            placed.record.quaternion,
-            new THREE.Vector3(1, 1, 1).multiplyScalar(unit * kv),
-          );
-        for (const [list, detail] of [
-          [near, 1],
-          [far, 0],
-        ] as const) {
-          const g = templates.get(family, seed, variant, detail).clone();
-          g.applyMatrix4(m);
-          list.push(g);
+        if (performance.now() - slice > GARDEN_SLICE_MS) {
+          yield;
+          slice = performance.now();
         }
-        used.add(placed.record.support);
-        roots.push(placed.record.position.clone());
-        byFamily[family] = (byFamily[family] ?? 0) + 1;
-        bySize[size.name] = (bySize[size.name] ?? 0) + 1;
-        accepted++;
-        break;
+        const angle = random() * Math.PI * 2,
+          dist = Math.sqrt(random()) * spec.radius,
+          x = spec.x + Math.cos(angle) * dist,
+          z = spec.z + Math.sin(angle) * dist,
+          big = random() < (world.boulders ?? 0),
+          width =
+            world.span *
+            (0.55 + random() * 0.55) *
+            (big ? 2.2 + random() * 1.8 : 1),
+          r = width / 2;
+        if (blocked(x, z, r)) continue;
+        if (laid.some((l) => Math.hypot(l.x - x, l.z - z) < l.r + r + 0.08))
+          continue;
+        from.set(x, 60, z);
+        const hit = world.query.cast(from, down, 120);
+        if (!hit || !sediment.includes(hit.kind) || hit.point.y > maxY)
+          continue;
+        // The whole stone must rest on open sediment: no rock under any of its edge.
+        let open = true;
+        for (let k = 0; k < 6 && open; k++) {
+          const a = (k / 6) * Math.PI * 2;
+          from.set(x + Math.cos(a) * r, 60, z + Math.sin(a) * r);
+          const h = world.query.cast(from, down, 120);
+          open =
+            !!h &&
+            sediment.includes(h.kind) &&
+            Math.abs(h.point.y - hit.point.y) < 0.25 * width;
+        }
+        if (!open) continue;
+        // Clear of protected habitats and every placed colony.
+        const probe: Occupant = {
+          id: `${spec.id}/stone-probe`,
+          occupancy: 'hard',
+          family: 'massive',
+          x,
+          z,
+          y0: hit.point.y - 0.2,
+          y1: hit.point.y + width,
+          root: r,
+          body: r,
+          growth: r,
+        };
+        if (world.index.conflict(probe)) continue;
+        const family = big
+            ? random() < 0.5
+              ? 'boulder'
+              : 'mound'
+            : random() < 0.6
+              ? 'pebble'
+              : 'rounded',
+          g = rockLibraryGeometry({
+            family,
+            variant: Math.floor(random() * ROCK_LIBRARY_VARIANTS),
+            palette: world.palette,
+          });
+        g.computeBoundingBox();
+        const box = g.boundingBox!,
+          sx = width / Math.max(1e-6, box.max.x - box.min.x),
+          sy = sx * (big ? 0.6 + random() * 0.45 : 0.42 + random() * 0.2),
+          sz = sx * (0.8 + random() * 0.35),
+          height = (box.max.y - box.min.y) * sy,
+          // Low and partly buried: about 55% of the stone below the sand.
+          y = hit.point.y + (big ? 0.65 : 0.45) * height - box.max.y * sy;
+        const matrix = new THREE.Matrix4().compose(
+          new THREE.Vector3(x, y, z),
+          new THREE.Quaternion().setFromAxisAngle(
+            new THREE.Vector3(0, 1, 0),
+            random() * Math.PI * 2,
+          ),
+          new THREE.Vector3(sx, sy, sz),
+        );
+        g.applyMatrix4(matrix);
+        // A registered visible support from now on (its exact triangles, nothing larger).
+        stoneMesh.geometry = g;
+        stoneMesh.updateMatrixWorld(true);
+        world.query.add({
+          mesh: stoneMesh,
+          kind: 'rock',
+          id: `${spec.id}/stone${i}`,
+        });
+        if (big) boulderIds.add(`${spec.id}/stone${i}`);
+        stones.push(g);
+        laid.push({ x, z, r });
+        i++;
       }
+      // Which foundations a colony actually took root on (Pass 028: the rest are taken away).
+      const used = new Set<string>(),
+        roots: THREE.Vector3[] = [];
+      // 2. Candidate roots on the visible rock (and the new stones), area-weighted.
+      const stoneMeshes = stones.map((g) => new THREE.Mesh(g)),
+        surface = surfaceTriangles(
+          [...world.supports, ...stoneMeshes],
+          spec.x,
+          spec.z,
+          spec.radius,
+          Math.cos((60 * Math.PI) / 180),
+          maxY,
+        ),
+        weights = Object.entries(spec.families) as [GardenFamily, number][],
+        total = weights.reduce((s, [, w]) => s + w, 0),
+        pick = (u: number): GardenFamily => {
+          let acc = 0;
+          for (const [f, w] of weights) {
+            acc += w / total;
+            if (u < acc) return f;
+          }
+          return weights[weights.length - 1][0];
+        };
+      // Largest first, then medium, then the small gap fillers.
+      const plan: { size: (typeof GARDEN_SIZE_MIX)[number] }[] = [];
+      for (const size of GARDEN_SIZE_MIX)
+        for (let k = 0; k < Math.round(size.share * spec.colonies); k++)
+          plan.push({ size });
+      let accepted = 0,
+        candidates = 0;
+      const budget = spec.colonies * GARDEN_CANDIDATES_PER_COLONY;
+      for (const { size } of plan) {
+        if (candidates >= budget) break;
+        if (performance.now() - slice > GARDEN_SLICE_MS) {
+          yield;
+          slice = performance.now();
+        }
+        // Each wanted colony gets a few candidate spots; the first valid one wins.
+        for (
+          let attempt = 0;
+          attempt < GARDEN_CANDIDATES_PER_COLONY && candidates < budget;
+          attempt++
+        ) {
+          candidates++;
+          const at = samplePoint(surface, random(), random(), random(), point);
+          if (!at) break;
+          const family = pick(random()),
+            seed = TEMPLATE_SEEDS[Math.floor(random() * TEMPLATE_SEEDS.length)],
+            palettes = tonePalettes(family, spec.tone),
+            // Mostly the garden's tone, now and then a compatible accent from the family.
+            variant =
+              random() < 0.85
+                ? palettes[Math.floor(random() * palettes.length)]
+                : Math.floor(random() * CORAL_PALETTES[family].length),
+            span = world.span * size.span * (0.85 + random() * 0.3);
+          if (blocked(at.x, at.z, span / 2)) continue;
+          const { shape, scale: k0 } = coralPlacementShape(
+              family,
+              seed,
+              1,
+              variant,
+            ),
+            own = shape.max.clone().sub(shape.min),
+            unit = span / Math.max(1e-6, own.x * k0.x, own.z * k0.z),
+            profile = world.profiles?.[family] ?? ATTACHMENT_PROFILES[family],
+            request = (k: number): AttachmentRequest => ({
+              id: `${spec.id}#${accepted}.${attempt}`,
+              profile,
+              x: at.x,
+              z: at.z,
+              top: at.y + own.y * k0.y * unit * k + 0.4,
+              far: own.y * k0.y * unit * k + 1.2,
+              span: span * k,
+              height: own.y * k0.y * unit * k,
+              yaw: random() * Math.PI * 2,
+              reach: Math.max(0.1, 0.35 * span),
+              minY: at.y - 0.3,
+              shape,
+              scale: k0.clone().multiplyScalar(unit * k),
+            }),
+            placed = placeAsset(
+              [1, ...GARDEN_RETRY_SCALES].map(request),
+              world.query,
+              world.index,
+              world.report,
+            );
+          if (!placed || placed.record.position.y > maxY) continue;
+          // The rendered template already carries its seed's size: the placement scale's `k0` is
+          // that size relative to the measured shape, so the drawn colony is `unit × retry size`.
+          const kv = placed.variant
+              ? GARDEN_RETRY_SCALES[placed.variant - 1]
+              : 1,
+            m = new THREE.Matrix4().compose(
+              placed.record.position,
+              placed.record.quaternion,
+              new THREE.Vector3(1, 1, 1).multiplyScalar(unit * kv),
+            );
+          for (const [list, detail] of [
+            [near, 1],
+            [far, 0],
+          ] as const) {
+            const g = templates.get(family, seed, variant, detail).clone();
+            g.applyMatrix4(m);
+            list.push(g);
+          }
+          used.add(placed.record.support);
+          roots.push(placed.record.position.clone());
+          byFamily[family] = (byFamily[family] ?? 0) + 1;
+          bySize[size.name] = (bySize[size.name] ?? 0) + 1;
+          accepted++;
+          break;
+        }
+      }
+      stoneMeshes.length = 0;
+      // Pass 028: a foundation no colony grew on reads as a bare pale stone on the sand (it was laid
+      // only to carry coral): it leaves the surfaces and is not drawn.
+      const bare = new Set<string>(),
+        kept: THREE.BufferGeometry[] = [];
+      stones.forEach((g, i) => {
+        const id = `${spec.id}/stone${i}`;
+        if (boulderIds.has(id)) colliders.push(rockCollider(g, IDENTITY));
+        if (used.has(id) || boulderIds.has(id)) kept.push(g);
+        else {
+          bare.add(id);
+          g.dispose();
+        }
+      });
+      if (bare.size) world.query.remove(bare);
+      stones.length = 0;
+      stones.push(...kept);
+      foundations += kept.length;
+      colonies += accepted;
+      results.push({
+        id: spec.id,
+        colonies: accepted,
+        foundations: kept.length,
+        candidates,
+        byFamily,
+        bySize,
+        roots,
+      });
+      // 3. One merged mesh per tier (and one for the garden's stones).
+      const group = new THREE.Group();
+      group.name = `Coral garden ${spec.id}`;
+      if (near.length) {
+        const lod = new THREE.LOD(),
+          nearG = mergeGeometries(near),
+          farG = mergeGeometries(far);
+        near.forEach((g) => g.dispose());
+        far.forEach((g) => g.dispose());
+        if (nearG && farG) {
+          owned.push(nearG, farG);
+          lod.addLevel(new THREE.Mesh(nearG, coral), 0);
+          lod.addLevel(new THREE.Mesh(farG, coral), world.lodDistance);
+          lod.name = `Coral garden ${spec.id} colonies`;
+          group.add(lod);
+        }
+      }
+      if (stones.length) {
+        const merged = mergeGeometries(stones);
+        stones.forEach((g) => g.dispose());
+        if (merged) {
+          owned.push(merged);
+          const mesh = new THREE.Mesh(merged, stone);
+          mesh.name = `Coral garden ${spec.id} foundations`;
+          group.add(mesh);
+        }
+      }
+      root.add(group);
+      yield;
     }
-    stoneMeshes.length = 0;
-    // Pass 028: a foundation no colony grew on reads as a bare pale stone on the sand (it was laid
-    // only to carry coral): it leaves the surfaces and is not drawn.
-    const bare = new Set<string>(),
-      kept: THREE.BufferGeometry[] = [];
-    stones.forEach((g, i) => {
-      const id = `${spec.id}/stone${i}`;
-      if (boulderIds.has(id)) colliders.push(rockCollider(g, IDENTITY));
-      if (used.has(id) || boulderIds.has(id)) kept.push(g);
-      else {
-        bare.add(id);
-        g.dispose();
-      }
-    });
-    if (bare.size) world.query.remove(bare);
-    stones.length = 0;
-    stones.push(...kept);
-    foundations += kept.length;
-    colonies += accepted;
-    results.push({
-      id: spec.id,
-      colonies: accepted,
-      foundations: kept.length,
-      candidates,
-      byFamily,
-      bySize,
-      roots,
-    });
-    // 3. One merged mesh per tier (and one for the garden's stones).
-    const group = new THREE.Group();
-    group.name = `Coral garden ${spec.id}`;
-    if (near.length) {
-      const lod = new THREE.LOD(),
-        nearG = mergeGeometries(near),
-        farG = mergeGeometries(far);
-      near.forEach((g) => g.dispose());
-      far.forEach((g) => g.dispose());
-      if (nearG && farG) {
-        owned.push(nearG, farG);
-        lod.addLevel(new THREE.Mesh(nearG, coral), 0);
-        lod.addLevel(new THREE.Mesh(farG, coral), world.lodDistance);
-        lod.name = `Coral garden ${spec.id} colonies`;
-        group.add(lod);
-      }
-    }
-    if (stones.length) {
-      const merged = mergeGeometries(stones);
-      stones.forEach((g) => g.dispose());
-      if (merged) {
-        owned.push(merged);
-        const mesh = new THREE.Mesh(merged, stone);
-        mesh.name = `Coral garden ${spec.id} foundations`;
-        group.add(mesh);
-      }
-    }
-    root.add(group);
-    yield;
-  }
-  templates.dispose();
-  stoneMesh.geometry = new THREE.BufferGeometry();
-  return {
-    root,
-    gardens: results,
-    colonies,
-    foundations,
-    ms: performance.now() - start,
-    colliders,
-    dispose: () => {
+    templates.dispose();
+    stoneMesh.geometry = new THREE.BufferGeometry();
+    finished = true;
+    return {
+      root,
+      gardens: results,
+      colonies,
+      foundations,
+      ms: performance.now() - start,
+      colliders,
+      dispose: () => {
+        owned.forEach((g) => g.dispose());
+        coral.dispose();
+        stone.dispose();
+        root.removeFromParent();
+      },
+    };
+  } finally {
+    if (!finished) {
+      for (const list of current) list.forEach((g) => g.dispose());
       owned.forEach((g) => g.dispose());
+      templates.dispose();
       coral.dispose();
       stone.dispose();
-      root.removeFromParent();
-    },
-  };
+      stoneMesh.geometry.dispose();
+      root.clear();
+    }
+  }
 }
 
 /**

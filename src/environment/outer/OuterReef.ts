@@ -291,8 +291,11 @@ export class OuterReef {
           pending.specs,
           pending.world,
           () => new Promise((resolve) => setTimeout(resolve, 0)),
+          // Pass 029B: released mid-growth, the build stops at its next slice.
+          () => this.disposed,
         )
           .then((gardens) => {
+            if (!gardens) return false;
             if (this.disposed) {
               gardens.dispose();
               return false;
