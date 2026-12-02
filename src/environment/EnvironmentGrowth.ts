@@ -19,9 +19,11 @@ import {
 } from './shared/CoralGardens';
 import {
   CAVE_ARCHES,
+  CAVE_CENTRE_GARDENS,
   CAVE_GARDENS,
   GARDEN_BOULDERS,
   ICE_ARCHES,
+  ICE_CENTRE_GARDENS,
   ICE_GARDENS,
   WRECK_GARDENS,
 } from './shared/GardenConfig';
@@ -109,7 +111,10 @@ export function attachCaveGrowth(
       const boulders = meshesNamed(environment, /^Cave boulders$/);
       if (!boulders.length) return;
       gardens = buildCoralGardens(
-        areaGardens(boulders, CAVE_GARDENS.cell, CAVE_GARDENS.formations),
+        [
+          ...areaGardens(boulders, CAVE_GARDENS.cell, CAVE_GARDENS.formations),
+          ...CAVE_CENTRE_GARDENS,
+        ],
         {
           query: q,
           index,
@@ -252,7 +257,10 @@ export function attachIceGrowth(
       const stones = meshesNamed(environment, /^(Dropstones|Ice rock wall)$/);
       if (!stones.length) return;
       gardens = buildCoralGardens(
-        areaGardens(stones, ICE_GARDENS.cell, ICE_GARDENS.formations),
+        [
+          ...areaGardens(stones, ICE_GARDENS.cell, ICE_GARDENS.formations),
+          ...ICE_CENTRE_GARDENS,
+        ],
         {
           query: q,
           index,
