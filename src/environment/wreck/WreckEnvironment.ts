@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { WRECK } from '../../config/wreck';
 import type { ConvexCollider } from '../../player/collision';
 import { boxCollider } from '../passage/Crevice';
+import { wreckMaze, type WreckMaze } from './WreckMaze';
 import { shaftColliders, shaftLining } from '../shared/Shaft';
 import { ShipwreckModel } from './ShipwreckModel';
 import { HabitatSurface } from '../shared/HabitatSurface';
@@ -58,6 +59,7 @@ export class WreckEnvironment {
    */
   private readonly homeGlow: PassageGlow;
   readonly colliders: ConvexCollider[];
+  private readonly maze: WreckMaze;
   readonly ship = new ShipwreckModel();
   /** Pass 027C.2: the hull growth's placement (diagnostics). */
   readonly attachment: WorldAttachment;
@@ -316,7 +318,11 @@ export class WreckEnvironment {
       z1 = w.nearZ + 4,
       y0 = ROOF_SOLID,
       y1 = WRECK.ceiling + 6;
+    // Playtest: the maze through the hold, from the cargo hatch to the breach.
+    this.maze = wreckMaze();
+    this.root.add(this.maze.mesh);
     this.colliders = [
+      ...this.maze.colliders,
       ...(this.attachment.gardens?.colliders ?? []),
       ...wreckColliders(),
       ...rockColliders,
@@ -335,6 +341,7 @@ export class WreckEnvironment {
   dispose(): void {
     this.root.removeFromParent();
     this.homeGlow.dispose();
+    this.maze.dispose();
     this.ship.dispose();
     this.root.traverse((o) => {
       if (o instanceof THREE.InstancedMesh) o.dispose();

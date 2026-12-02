@@ -4,7 +4,7 @@ import { rockLibraryGeometry } from '../shared/RockLibrary';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../../config/waterProfiles';
 import { beamGeometry, beamMaterial } from '../shared/LightBeam';
-import { CLEFT_FRAME, OUTER, TUNNEL_FRAME } from '../../config/passage';
+import { CLEFT_FRAME, OUTER, SECRET, TUNNEL_FRAME } from '../../config/passage';
 import type { ConvexCollider } from '../../player/collision';
 import { boxCollider } from '../passage/Crevice';
 import { rockCollider } from '../rockCollider';
@@ -203,6 +203,12 @@ export class OuterEnvironment {
         const size = 2 + ring * 0.8 + hash(k, 3, 1) * 1.8;
         // Playtest: the kelp cleft's mouth stays open (the wall may hang over its top).
         // (From its threshold west to its mouth, the outer gardens' keep-out at x -17.6.)
+        // Playtest: nor over the secret tunnel's hole, low in the cliff east of the tunnel.
+        if (
+          Math.hypot(x - SECRET.outer.x, y - SECRET.outer.y) <
+          2.6 + size * 0.5
+        )
+          continue;
         const cleft = CLEFT_FRAME.origin;
         if (
           x > CLEFT_MOUTH_X - 2.6 - size * 0.5 &&

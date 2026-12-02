@@ -379,3 +379,26 @@ export const CAVE_FRAME: PassageFrame = {
   origin: { x: 0, y: CAVE.tunnel.y, z: 0 },
   forward: { x: 0, z: -1 },
 };
+
+/**
+ * Playtest: the secret way round. A small dark tunnel mouth on the floor under the ice (`ice`,
+ * entered heading -x) comes out of a hidden hole low in the outer reef's cliff (`outer`, facing
+ * into the reef, east of the main tunnel), closing the loop back to the tank. One way only: the
+ * hole in the cliff is a dead end from the reef side.
+ */
+export const SECRET = {
+  ice: { x: -19, y: 1.6, z: -46 },
+  // Out from the cliff face (at z -30), so its dark tube shows rather than sitting in the rock.
+  outer: { x: 12, y: 1.6, z: -31.6 },
+  radius: 1.1,
+  /** Load the outer waters' way back within this distance of the ice mouth (m). */
+  reach: 2.4,
+} as const;
+export const SECRET_ICE_FRAME: PassageFrame = {
+  origin: SECRET.ice,
+  forward: { x: -1, z: 0 },
+};
+export const SECRET_OUTER_FRAME: PassageFrame = {
+  origin: SECRET.outer,
+  forward: { x: 0, z: -1 },
+};
