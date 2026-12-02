@@ -1,4 +1,4 @@
-import type { GardenFamily, GardenTone } from './CoralGardens';
+import type { GardenFamily, GardenSpec, GardenTone } from './CoralGardens';
 
 /**
  * Pass 027D.2: per-world coral-garden configuration. Tune abundance here, not in the placement
@@ -153,3 +153,55 @@ export const ICE_GARDENS = {
     tones: ['cool', 'natural'] as readonly GardenTone[],
   },
 } as const;
+
+/**
+ * Playtest: gardens laid on the open floor in the middle of a room (each brings its own stones and
+ * boulders for coral and sponges to grow on). A ring round `x, z` plus one at its middle, kept
+ * clear of the arches and routes by the shared occupancy and keep-out rules.
+ */
+function centreGardens(
+  prefix: string,
+  x: number,
+  z: number,
+  ring: number,
+  seed: number,
+  mixes: readonly Mix[],
+  tones: readonly GardenTone[],
+): GardenSpec[] {
+  const at = [
+    [0, 0],
+    ...Array.from({ length: 5 }, (_, k) => {
+      const a = (k / 5) * Math.PI * 2 + 0.4;
+      return [Math.cos(a) * ring, Math.sin(a) * ring];
+    }),
+  ];
+  return at.map(([dx, dz], k) => ({
+    id: `${prefix}-centre-${k}`,
+    x: x + dx,
+    z: z + dz,
+    radius: 3.6,
+    families: mixes[k % mixes.length],
+    tone: tones[k % tones.length],
+    colonies: 34,
+    foundations: 9,
+    seed: seed + k * 97,
+  }));
+}
+export const CAVE_CENTRE_GARDENS = centreGardens(
+  'cave',
+  0,
+  -23,
+  7.5,
+  27461,
+  CAVE_GARDENS.formations.mixes,
+  CAVE_GARDENS.formations.tones,
+);
+export const ICE_CENTRE_GARDENS = centreGardens(
+  'ice',
+  0,
+  -32,
+  8,
+  27473,
+  ICE_GARDENS.formations.mixes,
+  ICE_GARDENS.formations.tones,
+);
