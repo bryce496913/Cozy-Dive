@@ -173,6 +173,8 @@ export class OuterReef {
   readonly root = new THREE.Group();
   /** Resolves true once dressed from the library (false: procedural stand-ins). */
   readonly ready: Promise<boolean>;
+  /** Playtest: settles once the coral gardens stand (after `ready`; true if they were added). */
+  grown: Promise<boolean> = Promise.resolve(false);
   /** Exact collision for the swimmer. */
   readonly colliders: ConvexCollider[] = [];
   /** Coarse obstacles for fish (one box per rock or colony). */
@@ -278,26 +280,36 @@ export class OuterReef {
     try {
       this.lease.model.updateMatrixWorld(true);
       this.build();
-      // Pass 028: the coral gardens (seconds of placement) a garden per frame, not in one hold.
+      // Pass 028: the coral gardens (seconds of placement) in short slices. Playtest: the reef
+      // opens without waiting for them (the tunnel was dark for the whole placement); they grow
+      // in afterwards, out in the haze, and `grown` settles once they stand (with their boulders
+      // added to `colliders`).
       const pending = this.pendingGardens;
       this.pendingGardens = undefined;
-      if (pending) {
-        try {
-          const gardens = await buildCoralGardensAsync(
-            pending.specs,
-            pending.world,
-            () => new Promise((resolve) => setTimeout(resolve, 0)),
-          );
-          if (this.disposed) gardens.dispose();
-          else {
+      if (pending)
+        this.grown = buildCoralGardensAsync(
+          pending.specs,
+          pending.world,
+          () => new Promise((resolve) => setTimeout(resolve, 0)),
+        )
+          .then((gardens) => {
+            if (this.disposed) {
+              gardens.dispose();
+              return false;
+            }
             this.gardens = gardens;
             this.root.add(gardens.root);
             this.colliders.push(...gardens.colliders);
-          }
-        } finally {
-          pending.release();
-        }
-      }
+            return true;
+          })
+          .catch((error: unknown) => {
+            console.error(
+              'Cozy Diver: outer coral gardens unavailable.',
+              error,
+            );
+            return false;
+          })
+          .finally(() => pending.release());
       return true;
     } catch (error) {
       console.error('Cozy Diver: outer reef dressing unavailable.', error);
