@@ -1,3 +1,5 @@
+import { secretMouth } from '../environment/passage/SecretTunnel';
+import { CAVE_LINK_FRAME } from '../config/passage';
 import {
   attachCaveGrowth,
   type WorldAttachment,
@@ -107,6 +109,8 @@ export class SeaCaveScene implements WaterWorld {
   readonly prepared: Promise<boolean>;
   private readonly world: TerrainCollisionWorld;
   private readonly lights: THREE.Light[] = [];
+  /** Playtest: the mouth of the tunnel between the shipwreck and the sea cave. */
+  private readonly link = secretMouth(CAVE_LINK_FRAME, -1, 'cave', caveFloor);
   private readonly size = new THREE.Vector2();
   private ready = false;
   private disposed = false;
@@ -198,6 +202,7 @@ export class SeaCaveScene implements WaterWorld {
     this.dressing = parts.dressing;
     this.scene.add(
       this.environment.root,
+      this.link.root,
       this.lobsters.root,
       this.crabs.root,
       this.dressing.root,
@@ -391,6 +396,7 @@ export class SeaCaveScene implements WaterWorld {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.link.dispose();
     this.preparation.dispose();
     this.ready = false;
     this.schools?.dispose();

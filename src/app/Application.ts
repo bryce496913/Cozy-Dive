@@ -33,10 +33,7 @@ import type { OuterWatersScene } from '../rendering/OuterWatersScene';
 import type { WaterWorld } from '../rendering/WaterWorld';
 import { CLEFT, GROTTO, PASSAGE } from '../config/passage';
 import {
-  cleftDistance,
-  grottoDistance,
-  iceGateDistance,
-  sinkholeDistance,
+  entryDistance,
   crossing,
   frameTurn,
   mapPoint,
@@ -835,10 +832,9 @@ export class Application {
    */
   private manageKelp(dt: number): void {
     const swimming = this.mode === 'aquarium',
-      inOuter = this.waterWorld === 'outer',
-      distance = inOuter ? cleftDistance(this.state.position) : Infinity;
+      distance = entryDistance(this.waterWorld, 'kelp', this.state.position);
     if (!this.kelp) {
-      if (swimming && inOuter && distance < CLEFT.preload && this.outer)
+      if (swimming && distance < CLEFT.preload)
         this.buildWorld(
           'kelp',
           // Pass 027E: the world's code loads only when the swimmer nears its passage.
@@ -869,7 +865,7 @@ export class Application {
       this.waterWorld === 'ice' ||
       // And the shipwreck, down its sinkhole.
       this.waterWorld === 'wreck' ||
-      (swimming && inOuter && distance < CLEFT.release);
+      (swimming && distance < CLEFT.release);
     this.kelpIdle = keep ? 0 : this.kelpIdle + dt;
     if (this.kelpIdle > PASSAGE.releaseDelay) {
       this.kelp.dispose();
@@ -883,10 +879,9 @@ export class Application {
    */
   private manageCave(dt: number): void {
     const swimming = this.mode === 'aquarium',
-      inKelp = this.waterWorld === 'kelp',
-      distance = inKelp ? grottoDistance(this.state.position) : Infinity;
+      distance = entryDistance(this.waterWorld, 'cave', this.state.position);
     if (!this.cave) {
-      if (swimming && inKelp && distance < GROTTO.preload && this.kelp)
+      if (swimming && distance < GROTTO.preload)
         this.buildWorld(
           'cave',
           // Pass 027E: the world's code loads only when the swimmer nears its passage.
@@ -911,7 +906,7 @@ export class Application {
       this.waterWorld === 'cave' ||
       // v0.6 Pass 046: kept while under the ice beyond it, so the way back is seamless.
       this.waterWorld === 'ice' ||
-      (swimming && inKelp && distance < GROTTO.release);
+      (swimming && distance < GROTTO.release);
     this.caveIdle = keep ? 0 : this.caveIdle + dt;
     if (this.caveIdle > PASSAGE.releaseDelay) {
       this.cave.dispose();
@@ -960,10 +955,9 @@ export class Application {
    */
   private manageIce(dt: number): void {
     const swimming = this.mode === 'aquarium',
-      inCave = this.waterWorld === 'cave',
-      distance = inCave ? iceGateDistance(this.state.position) : Infinity;
+      distance = entryDistance(this.waterWorld, 'ice', this.state.position);
     if (!this.ice) {
-      if (swimming && inCave && distance < GROTTO.preload && this.cave)
+      if (swimming && distance < GROTTO.preload)
         this.buildWorld(
           'ice',
           // Pass 027E: the world's code loads only when the swimmer nears its passage.
@@ -985,8 +979,7 @@ export class Application {
       return;
     }
     const keep =
-      this.waterWorld === 'ice' ||
-      (swimming && inCave && distance < GROTTO.release);
+      this.waterWorld === 'ice' || (swimming && distance < GROTTO.release);
     this.iceIdle = keep ? 0 : this.iceIdle + dt;
     if (this.iceIdle > PASSAGE.releaseDelay) {
       this.ice.dispose();
@@ -1000,10 +993,9 @@ export class Application {
    */
   private manageWreck(dt: number): void {
     const swimming = this.mode === 'aquarium',
-      inKelp = this.waterWorld === 'kelp',
-      distance = inKelp ? sinkholeDistance(this.state.position) : Infinity;
+      distance = entryDistance(this.waterWorld, 'wreck', this.state.position);
     if (!this.wreck) {
-      if (swimming && inKelp && distance < SINKHOLE.preload && this.kelp)
+      if (swimming && distance < SINKHOLE.preload)
         this.buildWorld(
           'wreck',
           // Pass 027E: the wreck's code loads only when the swimmer nears the sinkhole.
@@ -1025,8 +1017,7 @@ export class Application {
       return;
     }
     const keep =
-      this.waterWorld === 'wreck' ||
-      (swimming && inKelp && distance < SINKHOLE.release);
+      this.waterWorld === 'wreck' || (swimming && distance < SINKHOLE.release);
     this.wreckIdle = keep ? 0 : this.wreckIdle + dt;
     if (this.wreckIdle > PASSAGE.releaseDelay) {
       this.wreck.dispose();
