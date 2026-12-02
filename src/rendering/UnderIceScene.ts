@@ -9,6 +9,7 @@ import type { Bounds, Vec3 } from '../config/world';
 import type { SightCandidate } from '../discovery/journal';
 import { ICE_SIGHTS } from '../discovery/sights';
 import { IceEnvironment } from '../environment/ice/IceEnvironment';
+import { prepareIceForms } from '../environment/ice/IceForms';
 import { IceGarden } from '../environment/ice/IceGarden';
 import { IceLife } from '../environment/ice/IceLife';
 import { IceRare } from '../environment/ice/IceRare';
@@ -101,6 +102,9 @@ export class UnderIceScene implements WaterWorld {
       libraries.geologyWaitMs,
     );
     try {
+      if (!(await prepareIceForms(frame, wanted))) {
+        return undefined;
+      }
       const environment = await stage.step(
           'ice and rock',
           () =>

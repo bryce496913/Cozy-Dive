@@ -102,12 +102,22 @@ function drawPart(
 ): void {
   const masks = objects.map((o) => o.layers.mask),
     culled = objects.map((o) => o.frustumCulled),
+    // Rendering every instance into the 1x1 warm-up pixel makes software and
+    // integrated GPUs rasterise entire coral colonies just to initialise one
+    // geometry/program. The instance buffer is still uploaded in full; one
+    // drawn instance is enough to initialise the GPU state. Restore the
+    // authored population before the next visible frame.
+    instanceCounts: [THREE.InstancedMesh, number][] = [],
     lights: [THREE.Light, number][] = [],
     lods: THREE.LOD[] = [],
     cameraMask = camera.layers.mask;
   for (const o of objects) {
     o.layers.enable(WARM_LAYER);
     o.frustumCulled = false;
+    if (o instanceof THREE.InstancedMesh && o.count > 1) {
+      instanceCounts.push([o, o.count]);
+      o.count = 1;
+    }
   }
   // Lights must be seen by the warm-up camera, or the programs would be built for no lights.
   scene.traverse((o) => {
@@ -146,6 +156,7 @@ function drawPart(
     });
     for (const [light, mask] of lights) light.layers.mask = mask;
     for (const lod of lods) lod.autoUpdate = true;
+    for (const [mesh, count] of instanceCounts) mesh.count = count;
   }
 }
 

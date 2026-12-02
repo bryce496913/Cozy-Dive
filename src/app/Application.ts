@@ -205,7 +205,11 @@ export class Application {
   private elapsed = 0;
   private disposed = false;
   /** v0.6 Pass 046 review: worlds being built, and how long each build took (for measurement). */
-  private readonly building = new Set<WaterWorldId>();
+  /** Identity and demand state per in-flight build, so cancellation cannot race a later visit. */
+  private readonly building = new Map<
+    WaterWorldId,
+    { readonly token: symbol; wanted: boolean }
+  >();
   readonly buildTimes: Partial<
     Record<
       WaterWorldId,
@@ -816,7 +820,9 @@ export class Application {
       inOuter = this.waterWorld === 'outer',
       distance = inOuter ? cleftDistance(this.state.position) : Infinity;
     if (!this.kelp) {
-      if (swimming && inOuter && distance < CLEFT.preload && this.outer)
+      const wanted =
+        swimming && inOuter && distance < CLEFT.preload && !!this.outer;
+      if (wanted)
         this.buildWorld(
           'kelp',
           (wanted) =>
@@ -833,6 +839,7 @@ export class Application {
             this.kelp = scene;
           },
         );
+      else this.cancelWorldBuild('kelp');
       this.kelpIdle = 0;
       return;
     }
@@ -861,7 +868,9 @@ export class Application {
       inKelp = this.waterWorld === 'kelp',
       distance = inKelp ? grottoDistance(this.state.position) : Infinity;
     if (!this.cave) {
-      if (swimming && inKelp && distance < GROTTO.preload && this.kelp)
+      const wanted =
+        swimming && inKelp && distance < GROTTO.preload && !!this.kelp;
+      if (wanted)
         this.buildWorld(
           'cave',
           (wanted) =>
@@ -878,6 +887,7 @@ export class Application {
             this.cave = scene;
           },
         );
+      else this.cancelWorldBuild('cave');
       this.caveIdle = 0;
       return;
     }
@@ -904,13 +914,18 @@ export class Application {
     take: (scene: T) => void,
   ): void {
     if (this.building.has(id)) return;
-    this.building.add(id);
+    const state = { token: Symbol(id), wanted: true };
+    this.building.set(id, state);
     const begun = performance.now();
-    build(() => !this.disposed && this.building.has(id)).then(
+    build(
+      () => !this.disposed && this.building.get(id) === state && state.wanted,
+    ).then(
       (scene) => {
-        this.building.delete(id);
+        const current = this.building.get(id) === state;
+        const accepted = current && state.wanted;
+        if (current) this.building.delete(id);
         if (!scene) return;
-        if (this.disposed) {
+        if (this.disposed || !accepted) {
           scene.dispose();
           return;
         }
@@ -923,10 +938,14 @@ export class Application {
         take(scene);
       },
       (error: unknown) => {
-        this.building.delete(id);
+        if (this.building.get(id) === state) this.building.delete(id);
         console.error(`Cozy Diver: the ${id} world could not be built.`, error);
       },
     );
+  }
+  private cancelWorldBuild(id: WaterWorldId): void {
+    const state = this.building.get(id);
+    if (state) state.wanted = false;
   }
   /**
    * v0.6 Pass 046: load the waters under the ice as the swimmer nears the cave's back tunnel, and
@@ -937,7 +956,9 @@ export class Application {
       inCave = this.waterWorld === 'cave',
       distance = inCave ? iceGateDistance(this.state.position) : Infinity;
     if (!this.ice) {
-      if (swimming && inCave && distance < GROTTO.preload && this.cave)
+      const wanted =
+        swimming && inCave && distance < GROTTO.preload && !!this.cave;
+      if (wanted)
         this.buildWorld(
           'ice',
           (wanted) =>
@@ -954,6 +975,7 @@ export class Application {
             this.ice = scene;
           },
         );
+      else this.cancelWorldBuild('ice');
       this.iceIdle = 0;
       return;
     }
@@ -976,7 +998,9 @@ export class Application {
       inKelp = this.waterWorld === 'kelp',
       distance = inKelp ? sinkholeDistance(this.state.position) : Infinity;
     if (!this.wreck) {
-      if (swimming && inKelp && distance < SINKHOLE.preload && this.kelp)
+      const wanted =
+        swimming && inKelp && distance < SINKHOLE.preload && !!this.kelp;
+      if (wanted)
         this.buildWorld(
           'wreck',
           (wanted) =>
@@ -993,6 +1017,7 @@ export class Application {
             this.wreck = scene;
           },
         );
+      else this.cancelWorldBuild('wreck');
       this.wreckIdle = 0;
       return;
     }

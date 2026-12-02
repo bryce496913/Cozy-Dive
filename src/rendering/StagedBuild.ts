@@ -30,6 +30,12 @@ export class Staging {
     private readonly frame: FrameWait,
     private readonly wanted: () => boolean,
   ) {}
+  /** Record work performed by an async sub-builder between its own frame yields. */
+  record(name: string, milliseconds: number): void {
+    this.stats.pieces[name] = milliseconds;
+    this.stats.longest = Math.max(this.stats.longest, milliseconds);
+    this.stats.total += milliseconds;
+  }
   /**
    * Wait a frame, then build one piece and time it. Throws `Staging.cancelled` (disposing every
    * piece built so far) if the world is no longer wanted.
@@ -44,9 +50,7 @@ export class Staging {
       piece = make(),
       ms = performance.now() - t0;
     this.built.push(piece);
-    this.stats.pieces[name] = ms;
-    this.stats.longest = Math.max(this.stats.longest, ms);
-    this.stats.total += ms;
+    this.record(name, ms);
     return piece;
   }
   /** Built synchronously (for a plain value without disposal). */
@@ -56,9 +60,7 @@ export class Staging {
     const t0 = performance.now(),
       v = make(),
       ms = performance.now() - t0;
-    this.stats.pieces[name] = ms;
-    this.stats.longest = Math.max(this.stats.longest, ms);
-    this.stats.total += ms;
+    this.record(name, ms);
     return v;
   }
   private cancel(): never {

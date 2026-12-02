@@ -1318,16 +1318,50 @@ export const RUDDER = { z: SHIP.sternZ - 0.15, chord: 1.2, stockTop: 5.6 };
 /** The screw: its hub's centre (z), and the blades' reach from the shaft. */
 export const SCREW = { z: SHIP.sternZ - 1.35, y: 1.7, reach: 1.7 };
 
+interface PreparedShipwreck {
+  readonly rand: () => number;
+  readonly parts: readonly THREE.BufferGeometry[];
+}
+
 export class ShipwreckModel {
   readonly root = new THREE.Group();
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
+  private disposed = false;
 
-  constructor(seed = 5101) {
+  /** Build independent geometry groups on separate frames without changing their random stream. */
+  static async build(
+    frame: () => Promise<void>,
+    wanted: () => boolean,
+    seed = 5101,
+    measure?: (name: string, milliseconds: number) => void,
+  ): Promise<ShipwreckModel | undefined> {
+    const rand = random(seed),
+      parts: THREE.BufferGeometry[] = [],
+      builders = [() => hullShell(rand), decks, hold, superstructure, fittings];
+    const names = ['hull', 'decks', 'hold', 'superstructure', 'fittings'];
+    for (const [index, build] of builders.entries()) {
+      await frame();
+      if (!wanted()) {
+        parts.forEach((geometry) => geometry.dispose());
+        return undefined;
+      }
+      const begun = performance.now();
+      parts.push(build());
+      measure?.(names[index], performance.now() - begun);
+    }
+    return new ShipwreckModel(seed, undefined, { rand, parts });
+  }
+
+  constructor(
+    seed = 5101,
+    measure?: (name: string, milliseconds: number) => void,
+    prepared?: PreparedShipwreck,
+  ) {
     this.root.name = 'Shipwreck';
     this.root.matrixAutoUpdate = false;
     this.root.matrix.copy(SHIP_POSE);
-    const rand = random(seed),
+    const rand = prepared?.rand ?? random(seed),
       shell = new THREE.MeshStandardMaterial({
         vertexColors: true,
         roughness: 0.9,
@@ -1368,12 +1402,24 @@ export class ShipwreckModel {
       mesh.matrixAutoUpdate = false;
       this.root.add(mesh);
     };
-    add(hullShell(rand), shell, 'Wreck hull');
-    add(decks(), shell, 'Wreck decks');
-    add(hold(), steel, 'Wreck hold');
-    add(superstructure(), steel, 'Wreck superstructure');
-    add(fittings(), steel, 'Wreck fittings');
-    this.growth(rand, surfaces);
+    const timed = (name: string, build: () => void) => {
+      const begun = performance.now();
+      build();
+      measure?.(name, performance.now() - begun);
+    };
+    const parts = prepared?.parts;
+    timed('hull', () =>
+      add(parts?.[0] ?? hullShell(rand), shell, 'Wreck hull'),
+    );
+    timed('decks', () => add(parts?.[1] ?? decks(), shell, 'Wreck decks'));
+    timed('hold', () => add(parts?.[2] ?? hold(), steel, 'Wreck hold'));
+    timed('superstructure', () =>
+      add(parts?.[3] ?? superstructure(), steel, 'Wreck superstructure'),
+    );
+    timed('fittings', () =>
+      add(parts?.[4] ?? fittings(), steel, 'Wreck fittings'),
+    );
+    timed('growth', () => this.growth(rand, surfaces));
     this.root.updateMatrixWorld(true);
   }
   /** Sponges and soft corals over the decks and the upper hull, sea fans on the sides. */
@@ -1529,6 +1575,8 @@ export class ShipwreckModel {
     }
   }
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     this.root.removeFromParent();
     this.root.traverse((o) => {
       if (o instanceof THREE.InstancedMesh) o.dispose();
