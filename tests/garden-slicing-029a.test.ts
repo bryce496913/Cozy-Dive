@@ -68,10 +68,31 @@ describe('Pass 029A: coral gardens never hold the page in one block', () => {
       pauses++;
     });
     expect(pauses).toBeGreaterThan(specs.length * 4);
+    if (!sliced) throw Error('not cancelled, so built');
     expect(sliced.colonies).toBe(sync.colonies);
     expect(sliced.foundations).toBe(sync.foundations);
     sync.dispose();
     sliced.dispose();
+  });
+
+  it('Pass 029B: a build released part way stops, returns nothing and frees what it made', async () => {
+    let t = 0;
+    vi.spyOn(performance, 'now').mockImplementation(
+      () => (t += GARDEN_SLICE_MS + 1),
+    );
+    const disposed = vi.spyOn(THREE.BufferGeometry.prototype, 'dispose');
+    let pauses = 0;
+    const result = await buildCoralGardensAsync(
+      specs,
+      world(),
+      async () => {
+        pauses++;
+      },
+      () => pauses >= 3,
+    );
+    expect(result).toBeUndefined();
+    expect(pauses).toBe(3);
+    expect(disposed).toHaveBeenCalled();
   });
 
   it('samples coral roots only from upward faces (no colony on a culled underside)', () => {
