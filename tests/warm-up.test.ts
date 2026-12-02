@@ -8,6 +8,7 @@ import { WARM_UP, renderGradually } from '../src/rendering/warmUp';
  */
 class RecordingRenderer {
   draws: THREE.Object3D[][] = [];
+  instanceCounts: number[][] = [];
   lightsSeen: number[] = [];
   targets: (THREE.WebGLRenderTarget | null)[] = [];
   private target: THREE.WebGLRenderTarget | null = null;
@@ -42,6 +43,13 @@ class RecordingRenderer {
       else if (o instanceof THREE.Mesh) drawn.push(o);
     });
     this.draws.push(drawn);
+    this.instanceCounts.push(
+      drawn
+        .filter(
+          (o): o is THREE.InstancedMesh => o instanceof THREE.InstancedMesh,
+        )
+        .map((o) => o.count),
+    );
     this.lightsSeen.push(lights);
     this.targets.push(this.target);
     // Pretend each object costs some time, so the chunk size adapts.
@@ -98,6 +106,20 @@ describe('gradual warm-up (Pass 059)', () => {
     expect(meshes.map((m) => m.layers.mask)).toEqual(masks);
     expect(meshes.filter((m) => !m.frustumCulled)).toEqual([meshes[3]]);
     expect(camera.layers.mask).toBe(cameraMask);
+  });
+  it('warms one representative instance and restores the full population', async () => {
+    const r = new RecordingRenderer(),
+      scene = new THREE.Scene(),
+      camera = new THREE.PerspectiveCamera(),
+      mesh = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(),
+        new THREE.MeshBasicMaterial(),
+        400,
+      );
+    scene.add(mesh);
+    await renderGradually(asRenderer(r), scene, camera, () => true, noWait);
+    expect(r.instanceCounts.flat()).toEqual([1]);
+    expect(mesh.count).toBe(400);
   });
   it('stops as soon as the world is no longer wanted', async () => {
     const r = new RecordingRenderer(0.2),

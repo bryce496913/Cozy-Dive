@@ -305,6 +305,27 @@ function attachHull(g: THREE.BufferGeometry, spec: IceFormSpec): void {
  * step, and every form of a kind shares the same sphere).
  */
 const spheres = new Map<number, THREE.BufferGeometry>();
+/**
+ * Populate the welded sculpt bases cooperatively. The bases are immutable templates already kept
+ * for the application's lifetime; doing one detail level per frame removes their first-use cost
+ * from `IceEnvironment` without changing any generated vertex.
+ */
+export async function prepareIceForms(
+  frame: () => Promise<void>,
+  wanted: () => boolean,
+): Promise<boolean> {
+  for (const detail of [
+    ...new Set([...Object.values(ICE_DETAIL), HULL.detail]),
+  ]) {
+    if (spheres.has(detail)) continue;
+    await frame();
+    if (!wanted()) return false;
+    const copy = unitSphere(detail);
+    copy.dispose();
+  }
+  return wanted();
+}
+
 function unitSphere(detail: number): THREE.BufferGeometry {
   let s = spheres.get(detail);
   if (!s) {

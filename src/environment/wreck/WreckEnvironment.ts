@@ -60,7 +60,7 @@ export class WreckEnvironment {
   private readonly homeGlow: PassageGlow;
   readonly colliders: ConvexCollider[];
   private readonly maze: WreckMaze;
-  readonly ship = new ShipwreckModel();
+  readonly ship: ShipwreckModel;
   /** Pass 027C.2: the hull growth's placement (diagnostics). */
   readonly attachment: WorldAttachment;
   private readonly geometries: THREE.BufferGeometry[] = [];
@@ -68,7 +68,8 @@ export class WreckEnvironment {
   private readonly stone = new HabitatSurface('limestone');
   private readonly sediment = new HabitatSurface('sediment');
 
-  constructor() {
+  constructor(ship = new ShipwreckModel()) {
+    this.ship = ship;
     this.root.name = 'Wreck cavern';
     // V0.7 Pass 081: the cavern's sand, walls, roof and fallen rock were plain vertex colour, the
     // last unmapped rock and seabed in the game (Pass 080 rule: every rock wears a mapped

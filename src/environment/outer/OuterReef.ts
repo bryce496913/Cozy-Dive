@@ -11,6 +11,7 @@ import {
 import { GARDEN_BOULDERS, OUTER_GARDENS } from '../shared/GardenConfig';
 import { OUTER } from '../../config/passage';
 import * as THREE from 'three';
+import { nextFrame, type FrameWait } from '../../rendering/StagedBuild';
 import { WATER_PROFILES } from '../../config/waterProfiles';
 import { addCaustics } from '../../rendering/atmosphere/Caustics';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
@@ -211,6 +212,7 @@ export class OuterReef {
   constructor(
     loader: AssetLoader,
     private readonly plantSource: THREE.MeshStandardMaterial,
+    private readonly frame: FrameWait = nextFrame,
   ) {
     this.root.name = 'Outer reef';
     const layout = outerReefLayout();
@@ -279,7 +281,7 @@ export class OuterReef {
     }
     try {
       this.lease.model.updateMatrixWorld(true);
-      this.build();
+      await this.build();
       // Pass 028: the coral gardens (seconds of placement). Pass 029A: the reef opens without
       // waiting for them (the tunnel stayed black for the whole placement, which held the page in
       // multi-second blocks); they grow in afterwards in short slices, out in the haze, and
@@ -315,6 +317,10 @@ export class OuterReef {
           .finally(() => pending.release());
       return true;
     } catch (error) {
+      if (this.disposed) {
+        this.release();
+        return false;
+      }
       console.error('Cozy Diver: outer reef dressing unavailable.', error);
       this.clear();
       this.buildFallback();
@@ -419,7 +425,11 @@ export class OuterReef {
     return m;
   }
 
-  private build(): void {
+  private async build(): Promise<void> {
+    const yieldBuild = async () => {
+      await this.frame();
+      if (this.disposed) throw Error('Outer reef build cancelled');
+    };
     const D = OUTER_DETAIL;
     // Rocks: three detail levels, the reef's tinted limestone.
     // Pass 024: the faceted rock surface (tinted a little, as the reef's limestone was).
@@ -434,6 +444,7 @@ export class OuterReef {
       matrices: THREE.Matrix4[];
     }[] = [];
     for (const [t, matrices] of this.groups('rock')) {
+      await yieldBuild();
       rockSupports.push({
         geometry:
           v && composed
@@ -476,6 +487,7 @@ export class OuterReef {
     backdrop.customProgramCacheKey = this.rock.customProgramCacheKey;
     backdrop.color.setHex(0xc6ceca);
     for (const [t, matrices] of this.groups('backdrop')) {
+      await yieldBuild();
       if (v && composed) {
         // Distant silhouettes: the same composed forms, a little cooler (one level, as before).
         this.add(
@@ -525,6 +537,7 @@ export class OuterReef {
     const coralSurface = this.own(coralMaterial());
     for (const family of ['branching', 'massive', 'plate'] as const)
       for (const [t, matrices] of this.groups(family)) {
+        await yieldBuild();
         const geometry = this.coralFor(family, t);
         if (v && composed) {
           // V0.8 Pass 085: colonies that grow over the rock (encrusting fields with skirts that
@@ -566,6 +579,7 @@ export class OuterReef {
       algae = this.plantMaterial('Caulerpa_0', true);
     for (const family of ['soft', 'fan', 'grass', 'blade'] as const)
       for (const [t, matrices] of this.groups(family)) {
+        await yieldBuild();
         // V0.8 Pass 085: arching turtle-grass tufts (built once in `plantFor`).
         const geometry = this.plantFor(family, t);
         this.add(
@@ -581,6 +595,7 @@ export class OuterReef {
     // Shells and rubble, only near the eye.
     for (const family of ['shell', 'rubble'] as const)
       for (const [t, matrices] of this.groups(family)) {
+        await yieldBuild();
         const node = this.part(
           `${family === 'shell' ? 'Shell' : 'Rubble'}_${t}`,
         );

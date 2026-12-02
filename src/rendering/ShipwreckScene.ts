@@ -12,6 +12,7 @@ import type { Bounds, Vec3 } from '../config/world';
 import type { SightCandidate } from '../discovery/journal';
 import { WRECK_SIGHTS } from '../discovery/sights';
 import { WreckEnvironment } from '../environment/wreck/WreckEnvironment';
+import { ShipwreckModel } from '../environment/wreck/ShipwreckModel';
 import {
   DECK_TOP,
   easeInWreck,
@@ -105,10 +106,15 @@ export class ShipwreckScene implements WaterWorld {
     wanted: () => boolean = () => true,
   ): Promise<ShipwreckScene | undefined> {
     const stage = new Staging(frame, wanted);
+    let ship: ShipwreckModel | undefined;
     try {
+      ship = await ShipwreckModel.build(frame, wanted, 5101, (name, ms) =>
+        stage.record(`wreck ${name}`, ms),
+      );
+      if (!ship) return undefined;
       const environment = await stage.step(
-          'cavern and wreck',
-          () => new WreckEnvironment(),
+          'cavern',
+          () => new WreckEnvironment(ship),
         ),
         scene = await stage.step(
           'scene',
@@ -117,6 +123,7 @@ export class ShipwreckScene implements WaterWorld {
       scene.buildStats = stage.stats;
       return scene;
     } catch (error) {
+      ship?.dispose();
       if (error === Staging.cancelled) return undefined;
       throw error;
     }
