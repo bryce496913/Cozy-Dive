@@ -8,7 +8,8 @@ import { Geology, acquireGeology } from '../environment/shared/Geology';
 import { WATER_PROFILES } from '../config/waterProfiles';
 import { createLightRig } from './atmosphere/lightRig';
 import type { AssetLoader } from '../assets/AssetLoader';
-import { ICE, ICE_FRAME } from '../config/passage';
+import { ICE, ICE_FRAME, SECRET_ICE_FRAME } from '../config/passage';
+import { secretMouth } from '../environment/passage/SecretTunnel';
 import type { Bounds, Vec3 } from '../config/world';
 import type { SightCandidate } from '../discovery/journal';
 import { ICE_SIGHTS } from '../discovery/sights';
@@ -78,6 +79,8 @@ export class UnderIceScene implements WaterWorld {
   readonly prepared: Promise<boolean>;
   private readonly world: TerrainCollisionWorld;
   private readonly lights: THREE.Light[] = [];
+  /** Playtest: the secret tunnel's mouth, the way round to the outer reef. */
+  private readonly secret = secretMouth(SECRET_ICE_FRAME, 1, 'ice', iceFloor);
   private readonly size = new THREE.Vector2();
   private ready = false;
   /** v0.6 Pass 047: its everyday life. */
@@ -166,6 +169,7 @@ export class UnderIceScene implements WaterWorld {
     this.scene.fog = new THREE.FogExp2(profile.water, profile.fogDensity);
     this.garden = parts.garden;
     this.scene.add(
+      this.secret.root,
       this.environment.root,
       this.garden.root,
       this.extras.root,
@@ -325,6 +329,7 @@ export class UnderIceScene implements WaterWorld {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.secret.dispose();
     this.preparation.dispose();
     this.ready = false;
     this.minis?.dispose();

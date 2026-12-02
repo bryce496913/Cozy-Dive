@@ -5,7 +5,8 @@ import { WATER_PROFILES } from '../config/waterProfiles';
 import { createLightRig } from './atmosphere/lightRig';
 import { advanceCaustics } from './atmosphere/Caustics';
 import type { AssetLoader } from '../assets/AssetLoader';
-import { OUTER } from '../config/passage';
+import { OUTER, SECRET_OUTER_FRAME } from '../config/passage';
+import { secretMouth } from '../environment/passage/SecretTunnel';
 import type { Bounds, Vec3 } from '../config/world';
 import type { SightCandidate } from '../discovery/journal';
 import { boxCollider } from '../environment/passage/Crevice';
@@ -147,6 +148,13 @@ export class OuterWatersScene implements WaterWorld {
   private readonly size = new THREE.Vector2();
   private ready = false;
   private reefReady = false;
+  /** Playtest: the hidden hole in the cliff where the secret tunnel from the ice comes out. */
+  private readonly secret = secretMouth(
+    SECRET_OUTER_FRAME,
+    -1,
+    'tank',
+    seabedHeight,
+  );
   /** Pass 026: how far the light has opened at the tunnel's exit (0 dark, 1 open). */
   private reveal = 0;
   private begun = false;
@@ -172,6 +180,7 @@ export class OuterWatersScene implements WaterWorld {
       this.dome.mesh,
       this.environment.root,
       this.cleft.root,
+      this.secret.root,
       this.glass.root,
       this.horizon.root,
     );
@@ -515,6 +524,7 @@ export class OuterWatersScene implements WaterWorld {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.secret.dispose();
     this.preparation.dispose();
     this.ready = false;
     this.environment.undress();

@@ -3,6 +3,9 @@ import {
   CAVE_FRAME,
   ICE,
   ICE_FRAME,
+  SECRET,
+  SECRET_ICE_FRAME,
+  SECRET_OUTER_FRAME,
   ICE_GATE_FRAME,
   GROTTO,
   GROTTO_FRAME,
@@ -314,6 +317,12 @@ const TANK_TO_OUTER: Crossing = {
     from: SINKHOLE_FRAME,
     to: WRECK_FRAME,
   },
+  /** Playtest: the secret tunnel from under the ice to the outer reef's cliff (one way). */
+  ICE_TO_OUTER: Crossing = {
+    target: 'outer',
+    from: SECRET_ICE_FRAME,
+    to: SECRET_OUTER_FRAME,
+  },
   WRECK_TO_KELP: Crossing = {
     target: 'kelp',
     from: WRECK_FRAME,
@@ -344,11 +353,23 @@ export function crossing(
         SINKHOLE.radius + 0.4
       ? WRECK_TO_KELP
       : null;
-  if (world === 'ice')
+  if (world === 'ice') {
+    if (
+      ready.outer &&
+      depthPast(SECRET_ICE_FRAME, p) > PASSAGE.hysteresis &&
+      Math.hypot(
+        p.y - SECRET.ice.y,
+        (p.x - SECRET.ice.x) * SECRET_ICE_FRAME.forward.z -
+          (p.z - SECRET.ice.z) * SECRET_ICE_FRAME.forward.x,
+      ) < SECRET.radius &&
+      depthPast(SECRET_ICE_FRAME, p) < SECRET.reach
+    )
+      return ICE_TO_OUTER;
     return depthPast(ICE_FRAME, p) < -PASSAGE.hysteresis &&
       Math.abs(p.y - ICE_FRAME.origin.y) < 3
       ? ICE_TO_CAVE
       : null;
+  }
   if (world === 'aquarium')
     return passageTarget('aquarium', p, ready.outer) === 'outer'
       ? TANK_TO_OUTER

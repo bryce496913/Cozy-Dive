@@ -247,7 +247,9 @@ export class ShipwreckScene implements WaterWorld {
       // taper), so every opening along the ship looks into darkness.
       const dark = new THREE.MeshBasicMaterial({
           color: 0x010406,
-          side: THREE.BackSide,
+          // Playtest: solid from outside (front faces), so every opening reads as darkness and
+          // nothing inside shows until the swimmer enters and the torch comes on.
+          side: THREE.FrontSide,
           fog: false,
         }),
         group = new THREE.Group(),
