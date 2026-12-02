@@ -1,6 +1,17 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PlantSpecies } from './PlantSpecies';
+import { coralGeometry } from './shared/CoralLibrary';
+import { fittedPlant, type PlantKind } from './shared/VegetationLibrary';
+
+/** Pass 023: the library plant that redraws each seagrass and macroalgae species. */
+const PLANT_KIND: Partial<Record<PlantSpecies['id'], PlantKind>> = {
+  'turtle-grass': 'seagrass',
+  'turtle-grass-meadow': 'meadowBlade',
+  caulerpa: 'caulerpa',
+  'red-macroalgae': 'redAlga',
+  halimeda: 'halimeda',
+};
 
 /** Species-specific marine forms share one merged, current-deformed template per variant. */
 export function createPlantGeometry(
@@ -14,7 +25,7 @@ export function createPlantGeometry(
   };
   const parts: THREE.BufferGeometry[] = [],
     tint = new THREE.Color(species.color);
-  const add = (g: THREE.BufferGeometry, phase: number) => {
+  const add = (g: THREE.BufferGeometry, phase: number, library = false) => {
     if (!g.attributes.normal) g.computeVertexNormals();
     if (g.index) {
       const expanded = g.toNonIndexed();
@@ -23,13 +34,20 @@ export function createPlantGeometry(
     }
     g.deleteAttribute('uv');
     const p = g.attributes.position,
+      // Pass 022: library coral keeps its authored colour blocks; plants take the species tint.
+      authored =
+        species.category === 'coral' || library
+          ? g.getAttribute('color')
+          : undefined,
       colors: number[] = [],
       motion: number[] = [];
     for (let i = 0; i < p.count; i++) {
       if (species.category === 'coral' && p.getY(i) < 0) p.setY(i, 0);
       const t = Math.max(0, Math.min(1, p.getY(i))),
         shade = 0.8 + t * 0.18 + Math.sin(phase) * 0.025;
-      colors.push(tint.r * shade, tint.g * shade, tint.b * shade);
+      if (authored)
+        colors.push(authored.getX(i), authored.getY(i), authored.getZ(i));
+      else colors.push(tint.r * shade, tint.g * shade, tint.b * shade);
       motion.push(
         t * t * species.sway,
         phase,
@@ -58,13 +76,25 @@ export function createPlantGeometry(
     const g = new THREE.TubeGeometry(curve, 4, radius, 6, false);
     add(g, phase);
   };
+  if (species.category === 'coral')
+    add(
+      coralGeometry({
+        family: species.id === 'sea-fan' ? 'fan' : 'soft',
+        seed,
+        // Pass 027A: the finger leather coral's own designed form (not the mushroom or lobes).
+        shape: species.id === 'sea-fan' ? undefined : 1,
+      }),
+      random() * Math.PI * 2,
+    );
   const count =
-    species.id === 'sea-fan'
-      ? 1
-      : Math.round(
-          species.leaves[0] +
-            random() * (species.leaves[1] - species.leaves[0]),
-        );
+    species.category === 'coral'
+      ? 0
+      : species.id === 'sea-fan'
+        ? 1
+        : Math.round(
+            species.leaves[0] +
+              random() * (species.leaves[1] - species.leaves[0]),
+          );
   for (let stem = 0; stem < count; stem++) {
     const angle = stem * 2.39996 + random() * 0.5,
       phase = random() * Math.PI * 2,
@@ -210,6 +240,16 @@ export function createPlantGeometry(
         }
       }
     }
+  }
+  const kind = PLANT_KIND[species.id];
+  if (kind) {
+    // Pass 023: the plant library, fitted to the bounds of the plant this generator grew, so the
+    // species' footprint, height and fish interests stay; it keeps its own colour blocks.
+    const grown = mergeGeometries(parts, false)!;
+    parts.forEach((g) => g.dispose());
+    parts.length = 0;
+    add(fittedPlant(kind, seed, grown), 0, true);
+    grown.dispose();
   }
   const result = mergeGeometries(parts, false)!;
   parts.forEach((g) => g.dispose());

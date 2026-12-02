@@ -179,6 +179,7 @@ describe('Pass 017 canonical core fish', () => {
 
 import {
   ANCHORED_FISH_PARTS,
+  MORAY_ASSET_PARTS,
   anchoredFishGeometry,
   rebuildAnchoredFish,
 } from '../src/fish/lowPoly/anchored';
@@ -196,12 +197,19 @@ describe('original anchored fish migration', () => {
       g.dispose();
     },
   );
-  it('replaces only fish parts while preserving shared moray resources and all rig names', () => {
+  // Pass B6b / Pass 023: the moray and host-anemone nodes are replaced with the Blender library too;
+  // any other library mesh keeps the shared resources it still uses.
+  it('replaces the fish, moray and anemone parts while preserving shared resources still in use and all rig names', () => {
     const scene = new THREE.Group(),
       geometry = new THREE.BoxGeometry(),
       texture = new THREE.DataTexture(new Uint8Array(4), 1, 1),
       material = new THREE.MeshStandardMaterial({ map: texture });
-    for (const name of [...ANCHORED_FISH_PARTS, 'MorayBody', 'AnemoneTissue']) {
+    for (const name of [
+      ...ANCHORED_FISH_PARTS,
+      ...MORAY_ASSET_PARTS,
+      'AnemoneTissue',
+      'OtherLibraryPart',
+    ]) {
       const m = new THREE.Mesh(geometry, material);
       m.name = name;
       scene.add(m);
@@ -217,11 +225,12 @@ describe('original anchored fish migration', () => {
       td = vi.spyOn(texture, 'dispose');
     const asset = { scene, scenes: [scene], animations: [] };
     rebuildAnchoredFish(asset);
-    expect(mesh(scene, 'MorayBody').geometry).toBe(geometry);
+    expect(mesh(scene, 'OtherLibraryPart').geometry).toBe(geometry);
+    expect(mesh(scene, 'AnemoneTissue').geometry).not.toBe(geometry);
     expect(gd).not.toHaveBeenCalled();
     expect(md).not.toHaveBeenCalled();
     expect(td).not.toHaveBeenCalled();
-    for (const name of ANCHORED_FISH_PARTS) {
+    for (const name of [...ANCHORED_FISH_PARTS, ...MORAY_ASSET_PARTS]) {
       const part = mesh(scene, name);
       expect(part.geometry).not.toBe(geometry);
       expect((part.material as THREE.MeshStandardMaterial).map).toBeNull();

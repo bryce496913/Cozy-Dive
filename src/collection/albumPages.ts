@@ -29,7 +29,14 @@ export type Spread =
 function build(): readonly Spread[] {
   const spreads: Spread[] = [{ kind: 'contents' }];
   for (const section of ALBUM_SECTIONS) {
-    const entries = COLLECTION.filter((e) => e.section === section),
+    const entries = // Playtest: every animal, coral and plant met in an area is on its page (its own entries
+        // first, then those whose home page is elsewhere but that also live here); "seen" is shared
+        // by id, so each copy shows the same seen / not-yet state.
+        COLLECTION.filter((e) => e.section === section).concat(
+          COLLECTION.filter(
+            (e) => e.section !== section && e.alsoIn.includes(section),
+          ),
+        ),
       parts = Math.max(1, Math.ceil(entries.length / CARDS_PER_SPREAD));
     for (let part = 0; part < parts; part++) {
       const at = part * CARDS_PER_SPREAD;

@@ -1,7 +1,10 @@
+import { attachWreckGrowth, type WorldAttachment } from '../EnvironmentGrowth';
+import { terrainSurface } from '../shared/TerrainFacets';
 import * as THREE from 'three';
 import { WRECK } from '../../config/wreck';
 import type { ConvexCollider } from '../../player/collision';
 import { boxCollider } from '../passage/Crevice';
+import { wreckMaze, type WreckMaze } from './WreckMaze';
 import { shaftColliders, shaftLining } from '../shared/Shaft';
 import { ShipwreckModel } from './ShipwreckModel';
 import { HabitatSurface } from '../shared/HabitatSurface';
@@ -56,7 +59,10 @@ export class WreckEnvironment {
    */
   private readonly homeGlow: PassageGlow;
   readonly colliders: ConvexCollider[];
+  private readonly maze: WreckMaze;
   readonly ship: ShipwreckModel;
+  /** Pass 027C.2: the hull growth's placement (diagnostics). */
+  readonly attachment: WorldAttachment;
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
   private readonly stone = new HabitatSurface('limestone');
@@ -86,6 +92,8 @@ export class WreckEnvironment {
       });
     this.materials.push(rock, inside, sand);
     const add = (g: THREE.BufferGeometry, m: THREE.Material, name: string) => {
+      // Pass 027B: soft low-poly natural surfaces (ice keeps its facets).
+      g = terrainSurface(g, m);
       this.geometries.push(g);
       const mesh = new THREE.Mesh(g, m);
       mesh.name = name;
@@ -99,7 +107,7 @@ export class WreckEnvironment {
       midZ = (w.nearZ + w.farZ) / 2;
 
     // The sandy floor, pale where it is open, greyer where the scour runs along the hull.
-    const floor = new THREE.PlaneGeometry(width, depth, 120, 140);
+    const floor = new THREE.PlaneGeometry(width, depth, 60, 70);
     floor.rotateX(-Math.PI / 2);
     floor.translate(0, 0, midZ);
     const fp = floor.getAttribute('position');
@@ -118,7 +126,7 @@ export class WreckEnvironment {
     add(floor, sand, 'Wreck sand');
 
     // The roof: rumpled rock seen from below, open at the shaft.
-    const roof = new THREE.PlaneGeometry(width, depth, 100, 110);
+    const roof = new THREE.PlaneGeometry(width, depth, 50, 55);
     roof.rotateX(Math.PI / 2);
     roof.translate(0, 0, midZ);
     const rp = roof.getAttribute('position');
@@ -300,6 +308,8 @@ export class WreckEnvironment {
     }
     for (const form of forms) form.instanceMatrix.needsUpdate = true;
     this.root.add(...forms, this.ship.root);
+    // Pass 027C.2: the hull's growth attached to the visible plating, decks and rock.
+    this.attachment = attachWreckGrowth(this.root, this.ship.growthMeshes);
 
     // Solid: the ship, the roof (open at the shaft), the shaft's rock, and its cap.
     const R = SHAFT_RADIUS + 0.2,
@@ -309,7 +319,12 @@ export class WreckEnvironment {
       z1 = w.nearZ + 4,
       y0 = ROOF_SOLID,
       y1 = WRECK.ceiling + 6;
+    // Playtest: the maze through the hold, from the cargo hatch to the breach.
+    this.maze = wreckMaze();
+    this.root.add(this.maze.mesh);
     this.colliders = [
+      ...this.maze.colliders,
+      ...(this.attachment.gardens?.colliders ?? []),
       ...wreckColliders(),
       ...rockColliders,
       boxCollider([x0, y0, z0], [x1, y1, s.z - R]),
@@ -327,6 +342,7 @@ export class WreckEnvironment {
   dispose(): void {
     this.root.removeFromParent();
     this.homeGlow.dispose();
+    this.maze.dispose();
     this.ship.dispose();
     this.root.traverse((o) => {
       if (o instanceof THREE.InstancedMesh) o.dispose();

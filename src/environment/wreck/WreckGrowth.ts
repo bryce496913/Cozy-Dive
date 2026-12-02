@@ -1,10 +1,20 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import {
-  encrustingSponge,
-  foliosePlate,
-  vaseSponge,
-} from '../shared/GrowthForms';
+import { encrustingSponge, vaseSponge } from '../shared/GrowthForms';
+import { coralGeometry, fitToBox } from '../shared/CoralLibrary';
+
+type Bounds = readonly [number, number, number, number, number, number];
+/**
+ * Pass 022: the exact bounds of the growth these library colonies replace. The wreck's rare
+ * miniatures choose their perches, envelopes and views against the growth's bounding boxes, so the
+ * redrawn colonies keep them exactly.
+ */
+const WRECK_GROWTH_BOUNDS: Record<string, Bounds> = {
+  fan3: [-0.5283, -0.0198, -0.128, 0.5134, 0.9407, 0.128],
+  fan11: [-0.5279, -0.0198, -0.128, 0.4479, 0.9411, 0.128],
+  black7: [-0.3881, 0.0043, -0.349, 0.4626, 1.2947, 0.4154],
+  plate9203: [-0.6268, -0.048, -0.8564, 0.7391, 0.81, 0.6867],
+};
 
 /**
  * Playtest (higher-quality coral on the wreck): the growth that covers it, as on the SS Yongala,
@@ -164,56 +174,9 @@ function curve(
  * see-through and lacy, not a solid sheet.
  */
 export function seaFan(seed = 3): THREE.BufferGeometry {
-  const rand = random(seed),
-    parts: THREE.BufferGeometry[] = [],
-    levels: { p: THREE.Vector3; a: number }[][] = [];
-  const grow = (
-    from: THREE.Vector3,
-    angle: number,
-    length: number,
-    radius: number,
-    depth: number,
-    level: number,
-  ) => {
-    const dir = new THREE.Vector3(Math.sin(angle), Math.cos(angle), 0),
-      bend = new THREE.Vector3((rand() - 0.5) * 0.3, 0, (rand() - 0.5) * 0.04),
-      path = curve(from, dir, length, bend, level < 2 ? 3 : 1);
-    parts.push(
-      taperedTube(path, radius, radius * 0.75, level < 3 ? 4 : 3, () => 0.95),
-    );
-    const tip = path[path.length - 1];
-    (levels[level] ??= []).push({ p: tip, a: angle });
-    if (depth === 0) return;
-    const spread = 0.26 + rand() * 0.16;
-    grow(
-      tip,
-      angle - spread,
-      length * 0.8,
-      radius * 0.75,
-      depth - 1,
-      level + 1,
-    );
-    grow(
-      tip,
-      angle + spread,
-      length * 0.78,
-      radius * 0.75,
-      depth - 1,
-      level + 1,
-    );
-  };
-  grow(new THREE.Vector3(), 0, 0.14, 0.02, 6, 0);
-  // Cross-links between neighbours across the fan, in its outer levels: the net.
-  for (let l = 3; l < levels.length; l++) {
-    const row = [...levels[l]].sort((x, y) => x.a - y.a);
-    for (let i = 0; i + 1 < row.length; i++) {
-      const a = row[i].p,
-        b = row[i + 1].p;
-      if (a.distanceTo(b) > 0.14) continue;
-      parts.push(taperedTube([a, b], 0.004, 0.004, 3, () => 0.85));
-    }
-  }
-  return merge(parts);
+  const g = coralGeometry({ family: 'fan', seed }),
+    bounds = WRECK_GROWTH_BOUNDS[`fan${seed}`];
+  return bounds ? fitToBox(g, bounds) : g;
 }
 
 /** A Dendronephthya soft coral: a pale trunk, branching, its twigs tipped with polyp bunches. */
@@ -280,29 +243,10 @@ export function softCoral(seed = 5): THREE.BufferGeometry {
 
 /** A black coral tree: a slender curving stem with feathery side branchlets all the way up. */
 export function blackCoral(seed = 7): THREE.BufferGeometry {
-  const rand = random(seed),
-    parts: THREE.BufferGeometry[] = [];
-  const stem = curve(
-    new THREE.Vector3(),
-    new THREE.Vector3(0, 1, 0),
-    1,
-    new THREE.Vector3(0.25, 0, 0.1),
-    10,
-  );
-  parts.push(taperedTube(stem, 0.03, 0.008, 5, (t) => 0.6 + 0.3 * t));
-  for (let i = 2; i < stem.length; i++) {
-    const t = i / (stem.length - 1),
-      count = 3;
-    for (let k = 0; k < count; k++) {
-      const a = i * 2.4 + (k / count) * Math.PI * 2,
-        dir = new THREE.Vector3(Math.cos(a), 0.6, Math.sin(a)),
-        length = (0.22 + rand() * 0.08) * (1 - 0.6 * t),
-        branch = curve(stem[i], dir, length, new THREE.Vector3(0, -0.3, 0), 3);
-      // Paler towards their tips, where the polyps are.
-      parts.push(taperedTube(branch, 0.008, 0.003, 3, (s) => 0.65 + 0.35 * s));
-    }
-  }
-  return merge(parts);
+  const geometry = coralGeometry({ family: 'branching', seed, detail: 0 });
+  geometry.scale(0.55, 1.15, 0.55);
+  const bounds = WRECK_GROWTH_BOUNDS[`black${seed}`];
+  return bounds ? fitToBox(geometry, bounds) : geometry;
 }
 /** Wire coral: a single long, slender stem curling in a loose spiral. */
 export function wireCoral(): THREE.BufferGeometry {
@@ -408,15 +352,12 @@ export function encrustingMat(): THREE.BufferGeometry {
  * discs, a mirrored underside and a cylinder foot).
  */
 export function plateCoral(): THREE.BufferGeometry {
-  return foliosePlate({
-    seed: 9203,
-    laminae: 7,
-    reach: 0.5,
-    rise: 0.08,
-    thickness: 0.055,
-    cup: 0.08,
-    base: 0.16,
-  });
+  return fitToBox(
+    // Pass 027A: the layered-shelf form (a broad core, not the stalked table coral): the
+    // perch contract needs a broad base.
+    coralGeometry({ family: 'plate', seed: 9203, shape: 1 }),
+    WRECK_GROWTH_BOUNDS.plate9203,
+  );
 }
 
 /** A feather star: ten curling, feathery arms from a small central disc. */

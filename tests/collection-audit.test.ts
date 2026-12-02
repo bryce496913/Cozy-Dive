@@ -44,7 +44,7 @@ describe('collection audit: identities', () => {
       coral: prefix('coral:'),
       plant: prefix('plant:'),
       place: prefix('place:'),
-    }).toEqual({ species: 102, coral: 5, plant: 3, place: 5 }); // Pass 103: +4 rare wreck creatures; existing identities remain stable.
+    }).toEqual({ species: 103, coral: 5, plant: 3, place: 5 }); // Pass 103: +4 rare wreck creatures; +1 the reef's pufferfish; existing identities remain stable.
   });
 
   it('lets every species, coral and plant sighting unlock something in the tank', () => {
@@ -78,11 +78,15 @@ describe('collection audit: shared models (type A, to be replaced by species mod
   it('still draws these identities from another species model', () => {
     const cruise = (id: keyof typeof CRUISE_SPECIES) =>
       CRUISE_SPECIES[id].asset;
-    expect(cruise('bat-ray')).toBe(cruise('spotted-eagle-ray'));
-    expect(cruise('great-hammerhead')).toBe(cruise('scalloped-hammerhead'));
+    // The owner's redesign (1777a37) gave the bat ray, the scalloped hammerhead and the Weddell
+    // seal pup their own species models; the swell shark still borrows the nurse shark's.
+    expect(cruise('bat-ray')).toBe('batRay');
+    expect(cruise('bat-ray')).not.toBe(cruise('spotted-eagle-ray'));
+    expect(cruise('scalloped-hammerhead')).toBe('scallopedHammerhead');
+    expect(cruise('great-hammerhead')).not.toBe(cruise('scalloped-hammerhead'));
     const baby = (id: string) => TANK_BABIES.find((b) => b.id === id)!;
     expect(baby('swell-shark').asset).toBe(baby('nurse-shark').asset);
-    expect(baby('weddell-seal-pup').asset).toBe(baby('harbour-seal').asset);
+    expect(baby('weddell-seal-pup').asset).toBe('weddellSealPup');
     const fish = (id: string) => TANK_FISH.find((f) => f.species === id)!;
     expect(fish('queensland-grouper').asset).not.toBe(
       fish('giant-sea-bass').asset,

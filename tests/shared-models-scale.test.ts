@@ -40,6 +40,7 @@ const LARGE = [
   'scalloped-hammerhead',
   'whitetip-reef-shark',
   'great-white-shark',
+  'pufferfish',
   'ocean-sunfish',
   'sea-otter',
   'harbour-seal',
@@ -93,9 +94,13 @@ describe('V0.8 Pass 096 shared models', () => {
       'cleanerWrasse',
     );
     const baby = (id: string) => TANK_BABIES.find((b) => b.id === id)!;
-    expect(baby('bat-ray').tint).toBe(CREATURE_LOOKS.batRayTint);
+    // The owner's redesign (1777a37) gave the bat ray and the Weddell seal pup their own models
+    // (no tint over a borrowed one); the swell shark still wears the nurse shark's, tinted.
+    expect(baby('bat-ray').asset).toBe('batRay');
+    expect(baby('bat-ray').tint).toBeUndefined();
+    expect(baby('weddell-seal-pup').asset).toBe('weddellSealPup');
+    expect(baby('weddell-seal-pup').tint).toBeUndefined();
     expect(baby('swell-shark').tint).toBe(CREATURE_LOOKS.swellSharkTint);
-    expect(baby('weddell-seal-pup').tint).toBe(CREATURE_LOOKS.weddellPup.tint);
   });
 
   it('places every large wild animal in the tank on its own wild model', () => {

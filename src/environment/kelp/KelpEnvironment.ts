@@ -1,3 +1,5 @@
+import { naturalMaterial } from '../shared/NaturalMaterials';
+import { terrainSurface } from '../shared/TerrainFacets';
 import * as THREE from 'three';
 import { HabitatSurface } from '../shared/HabitatSurface';
 import { WATER_PROFILES } from '../../config/waterProfiles';
@@ -10,7 +12,8 @@ import { rockShape } from '../RockGeometry';
 import { type Geology, placeGeology } from '../shared/Geology';
 import { BoulderSurface } from './BoulderSurface';
 import { rockCollider } from '../rockCollider';
-import { STALKS } from './KelpStalks';
+import { kelpPatchGeometry, STALKS } from './KelpStalks';
+import { rockLibraryGeometry } from '../shared/RockLibrary';
 import {
   inGrottoClear,
   kelpFloor,
@@ -235,6 +238,10 @@ export class KelpEnvironment {
     if (caustics) addCaustics(sand, caustics);
     this.add(this.seabed(), sand, 'Kelp seabed');
     this.add(this.wallMesh(), this.rock, 'Kelp wall');
+    // Playtest: the tunnel's wall dressed like the forest's other walls: boulders and ledges
+    // standing out of it at different sizes and heights, fronted by a band of kelp.
+    this.add(this.tunnelWallRocks(), this.rock, 'Kelp wall boulders');
+    this.root.add(this.wallKelp());
     this.add(this.tunnelMesh(), tunnel, 'Kelp tunnel');
     // The sinkhole down to the shipwreck: a rock-lined shaft, darkening to black below.
     // Its lining starts under the funnel's lip, so the sand overlaps its top edge.
@@ -447,7 +454,9 @@ export class KelpEnvironment {
     }
     const merged = mergeGeometries(rocks, false);
     rocks.forEach((g) => g.dispose());
-    if (merged) this.add(merged, this.rock, 'Kelp boulders');
+    // Pass 024: the boulders are faceted Blender rock in clean colour blocks.
+    if (merged)
+      this.add(merged, this.own(naturalMaterial('volcanic')), 'Kelp boulders');
     this.add(this.tankWalls(), this.rock, 'Kelp tank walls');
     colliders.push(...this.tankWallColliders());
     const sky = new THREE.PlaneGeometry(260, 260);
@@ -467,6 +476,8 @@ export class KelpEnvironment {
     material: THREE.Material,
     name: string,
   ): THREE.Mesh {
+    // Pass 027B: soft low-poly natural surfaces (ice keeps its facets).
+    geometry = terrainSurface(geometry, material);
     this.geometries.push(geometry);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;
@@ -480,7 +491,7 @@ export class KelpEnvironment {
     const b = KELP.bounds,
       w = b.max.x - b.min.x + 40,
       d = KELP.tunnel.wallZ + 4 - (b.min.z - 10),
-      g = new THREE.PlaneGeometry(w, d, 120, 140);
+      g = new THREE.PlaneGeometry(w, d, 60, 70);
     g.rotateX(-Math.PI / 2);
     g.translate(0, 0, KELP.tunnel.wallZ + 4 - d / 2);
     const pos = g.getAttribute('position'),
@@ -564,6 +575,88 @@ export class KelpEnvironment {
     return out;
   }
   /** A rough rock wall across the forest's north side, open only at the tunnel's exit. */
+  /** Playtest: boulders over the tunnel's wall, its opening left clear. */
+  private tunnelWallRocks(): THREE.BufferGeometry {
+    const parts: THREE.BufferGeometry[] = [],
+      t = KELP.tunnel,
+      clear = t.radius + 1.6,
+      m = new THREE.Matrix4(),
+      q = new THREE.Quaternion(),
+      e = new THREE.Euler(),
+      h = (k: number, a: number) => {
+        const v = Math.sin(k * 127.1 + a * 311.7) * 43758.5453;
+        return v - Math.floor(v);
+      };
+    let k = 0;
+    for (let gx = -KELP.walls.x + 1; gx <= KELP.walls.x - 1; gx += 2.6)
+      for (let gy = 0; gy < 17; gy += 2.4, k++) {
+        const x = gx + (h(k, 1) - 0.5) * 1.6,
+          ground = kelpSeabed(x, t.wallZ - 1),
+          y = ground + gy + (h(k, 2) - 0.5) * 1.2;
+        if (Math.hypot(x, y - t.y) < clear) continue;
+        // Thinner towards the top: the wall shows through between the higher ledges.
+        if (h(k, 3) < gy / 26) continue;
+        const size = 1.6 + h(k, 4) * 2.4 * (1 - gy / 30),
+          g = rockLibraryGeometry({
+            family: (['boulder', 'layered', 'rounded', 'shelf'] as const)[
+              k % 4
+            ],
+            variant: k,
+            nonIndexed: true,
+          });
+        g.computeBoundingBox();
+        const b = g.boundingBox!,
+          sc = size / Math.max(1e-6, b.max.x - b.min.x);
+        e.set(
+          (h(k, 5) - 0.5) * 0.6,
+          h(k, 6) * Math.PI * 2,
+          (h(k, 7) - 0.5) * 0.6,
+        );
+        m.compose(
+          new THREE.Vector3(x, y, t.wallZ - 0.3 - h(k, 8) * 1.2),
+          q.setFromEuler(e),
+          new THREE.Vector3(sc, sc * (0.6 + h(k, 9) * 0.5), sc * 0.85),
+        );
+        g.applyMatrix4(m);
+        for (const name of Object.keys(g.attributes))
+          if (!['position', 'normal', 'color'].includes(name))
+            g.deleteAttribute(name);
+        parts.push(g);
+      }
+    const merged = mergeGeometries(parts)!;
+    parts.forEach((g) => g.dispose());
+    return merged;
+  }
+  /** Playtest: a band of kelp along the foot of the tunnel's wall (clear of the opening). */
+  private wallKelp(): THREE.InstancedMesh {
+    const g = kelpPatchGeometry(),
+      material = this.own(
+        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }),
+      ),
+      t = KELP.tunnel,
+      spots: THREE.Matrix4[] = [];
+    this.geometries.push(g);
+    for (let x = -KELP.walls.x + 1.5; x <= KELP.walls.x - 1.5; x += 1.7) {
+      if (Math.abs(x) < t.radius + 1.2) continue;
+      const z = t.wallZ - 1.4 - (Math.sin(x * 3.1) * 0.5 + 0.5) * 1.6,
+        s = 0.55 + (Math.sin(x * 7.3) * 0.5 + 0.5) * 0.45;
+      spots.push(
+        new THREE.Matrix4().compose(
+          new THREE.Vector3(x, kelpSeabed(x, z) - 0.1, z),
+          new THREE.Quaternion().setFromAxisAngle(
+            new THREE.Vector3(0, 1, 0),
+            x * 1.7,
+          ),
+          new THREE.Vector3(s, s, s),
+        ),
+      );
+    }
+    const mesh = new THREE.InstancedMesh(g, material, spots.length);
+    spots.forEach((m, i) => mesh.setMatrixAt(i, m));
+    mesh.name = 'Kelp wall kelp';
+    mesh.computeBoundingSphere();
+    return mesh;
+  }
   private wallMesh(): THREE.BufferGeometry {
     const R = KELP.tunnel.radius + 0.12,
       g = new THREE.RingGeometry(R, 90, 48, 26),

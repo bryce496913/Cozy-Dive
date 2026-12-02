@@ -1,6 +1,6 @@
 import * as THREE from 'three';
+import { anemoneGeometry } from '../shared/VegetationLibrary';
 import { seaStarShape, urchinShape } from './KelpShapes';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KELP } from '../../config/passage';
 import { createRockGeometry } from '../RockGeometry';
 import { HabitatSurface } from '../shared/HabitatSurface';
@@ -38,66 +38,20 @@ function random(seed: number): () => number {
     return s / 4294967296;
   };
 }
-/** Positions, normals and a flat vertex colour only, so parts merge. */
-function solid(g: THREE.BufferGeometry, r: number, gr: number, b: number) {
-  const out = g.index ? g.toNonIndexed() : g;
-  if (out !== g) g.dispose();
-  for (const name of Object.keys(out.attributes))
-    if (name !== 'position' && name !== 'normal') out.deleteAttribute(name);
-  const n = out.getAttribute('position').count,
-    c = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    c[i * 3] = r;
-    c[i * 3 + 1] = gr;
-    c[i * 3 + 2] = b;
-  }
-  out.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-  return out;
-}
-function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const m = mergeGeometries(parts, false);
-  parts.forEach((g) => g.dispose());
-  if (!m) throw Error('Kelp dressing could not be built');
-  m.computeVertexNormals();
-  return m;
-}
 
-/** An anemone: a short column and a crown of tentacles (tentacles are drawn by `anemoneCrown`). */
+/**
+ * Pass 023: an anemone's organic column with its oral disc (Blender, tools/art/lowpoly/
+ * vegetation_library.py), in the code-built column's bounds; tentacles are drawn by `anemoneCrown`.
+ */
 export function anemoneColumn(): THREE.BufferGeometry {
-  const col = new THREE.CylinderGeometry(0.07, 0.09, 0.09, 12, 1, false);
-  col.translate(0, 0.045, 0);
-  const disc = new THREE.CircleGeometry(0.07, 12);
-  disc.rotateX(-Math.PI / 2);
-  disc.translate(0, 0.091, 0);
-  return merge([solid(col, 0.8, 0.8, 0.8), solid(disc, 1, 1, 1)]);
+  return anemoneGeometry('anemoneColumn', [-0.09, 0, -0.09, 0.09, 0.091, 0.09]);
 }
-/** The tentacle crown, pivoting at the column's top (origin). */
+/** The crown of short, tapered, curving tentacles, pivoting at the column's top (origin). */
 export function anemoneCrown(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [],
-    q = new THREE.Quaternion(),
-    up = new THREE.Vector3(0, 1, 0),
-    d = new THREE.Vector3();
-  for (let ring = 0; ring < 2; ring++)
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2 + ring * 0.2,
-        lean = 0.5 + ring * 0.45,
-        t = new THREE.ConeGeometry(0.011, 0.09 - ring * 0.02, 4);
-      t.translate(0, 0.045, 0);
-      d.set(
-        Math.cos(a) * Math.sin(lean),
-        Math.cos(lean),
-        Math.sin(a) * Math.sin(lean),
-      );
-      q.setFromUnitVectors(up, d);
-      t.applyQuaternion(q);
-      t.translate(
-        Math.cos(a) * (0.05 - ring * 0.02),
-        0,
-        Math.sin(a) * (0.05 - ring * 0.02),
-      );
-      parts.push(solid(t, 1, 1, 1));
-    }
-  return merge(parts);
+  return anemoneGeometry(
+    'anemoneCrown',
+    [-0.0933, -0.0053, -0.0933, 0.0933, 0.079, 0.0933],
+  );
 }
 
 export type { Seat } from './BoulderSurface';

@@ -1,3 +1,5 @@
+import { naturalMaterial } from '../shared/NaturalMaterials';
+import { terrainSurface } from '../shared/TerrainFacets';
 import { HabitatSurface } from '../shared/HabitatSurface';
 import * as THREE from 'three';
 import {
@@ -326,6 +328,8 @@ export class IceEnvironment {
     );
     // The ice relief (melt dimples and veins, see `HabitatSurface`) at a readable strength.
     ice.normalScale.setScalar(0.6);
+    // Pass 027B: ice keeps its own crisp faceted identity (only stone and sediment soften).
+    ice.userData.hardFacets = true;
     const rock = this.own(
       this.rockSurface.material({
         name: 'Ice rock',
@@ -355,7 +359,7 @@ export class IceEnvironment {
     );
 
     // The seabed.
-    const bed = new THREE.PlaneGeometry(60, 74, 150, 180);
+    const bed = new THREE.PlaneGeometry(60, 74, 75, 90);
     bed.rotateX(-Math.PI / 2);
     bed.translate(0, 0, -33);
     const bp = bed.getAttribute('position'),
@@ -389,7 +393,7 @@ export class IceEnvironment {
     this.add(bed, seabed, 'Ice seabed');
 
     // The rock wall at the near end, with the tunnel's hole through it.
-    const wall = new THREE.PlaneGeometry(60, top + 6, 120, 44);
+    const wall = new THREE.PlaneGeometry(60, top + 6, 60, 22);
     wall.translate(0, (top + 6) / 2 - 2, t.wallZ);
     const wp = wall.getAttribute('position'),
       wc: number[] = [];
@@ -644,7 +648,8 @@ export class IceEnvironment {
     const rocks = mergeGeometries(stones, false);
     stones.forEach((g) => g.dispose());
     if (rocks) {
-      this.add(rocks, rock, 'Dropstones');
+      // Pass 024: faceted Blender rock in clean colour blocks.
+      this.add(rocks, this.own(naturalMaterial('glacialStone')), 'Dropstones');
     }
     this.plantAlgae();
     // The geology is only needed while building (pieces are copied out).
@@ -888,6 +893,8 @@ export class IceEnvironment {
     m: THREE.Material,
     name: string,
   ): THREE.Mesh {
+    // Pass 027B: soft low-poly natural surfaces (ice keeps its facets).
+    g = terrainSurface(g, m);
     this.geometries.push(g);
     const mesh = new THREE.Mesh(g, m);
     mesh.name = name;

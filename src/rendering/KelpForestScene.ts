@@ -1,3 +1,14 @@
+import {
+  attachKelpGrowth,
+  type WorldAttachment,
+} from '../environment/EnvironmentGrowth';
+import {
+  dressRockTops,
+  type TopDressing,
+} from '../environment/shared/PassageDressing';
+import { kelpPatchGeometry } from '../environment/kelp/KelpStalks';
+import { seaStarShape } from '../environment/kelp/KelpShapes';
+import { anemoneGeometry } from '../environment/shared/VegetationLibrary';
 import * as THREE from 'three';
 import { Geology, acquireGeology } from '../environment/shared/Geology';
 import { WATER_PROFILES } from '../config/waterProfiles';
@@ -83,8 +94,11 @@ export class KelpForestScene implements WaterWorld {
   });
   /** v0.6 Pass 034: the grotto against the wall, east of the tunnel: the way on to the sea cave. */
   readonly grotto: TurnedCrevice;
+  private grottoLife?: TopDressing;
   /** v0.6 Pass 046 review: how long each piece took to build (see `KelpForestScene.build`). */
   buildStats?: BuildStats;
+  /** Pass 027C.2: the world's growth placement (diagnostics). */
+  attachment?: WorldAttachment;
   schools?: OuterSchools;
   creatures?: OuterCreatures;
   /** v0.6 Pass 039: a playful sea lion that comes to circle the swimmer. */
@@ -133,6 +147,10 @@ export class KelpForestScene implements WaterWorld {
           () =>
             new KelpStalks([...environment.boulders, ...environment.wallRocks]),
         ),
+        // Pass 027C.2: each stalk's holdfast attached to the visible seabed or rock.
+        attachment = await stage.step('attachment', () =>
+          attachKelpGrowth(environment.root, stalks.root),
+        ),
         dressing = await stage.step(
           'dressing',
           () => new KelpDressing(environment.boulders),
@@ -154,6 +172,7 @@ export class KelpForestScene implements WaterWorld {
             }),
         );
       scene.buildStats = stage.stats;
+      scene.attachment = attachment;
       return scene;
     } catch (error) {
       if (error === Staging.cancelled) return undefined;
@@ -179,6 +198,42 @@ export class KelpForestScene implements WaterWorld {
     this.light = parts.light;
     this.grotto = parts.grotto;
     this.scene.name = 'Kelp forest';
+    // Playtest: kelp, sea stars and anemones on the grotto's rocks (the forest's own life).
+    this.grotto.root.updateMatrixWorld(true);
+    const plant = (color: number) =>
+      new THREE.MeshStandardMaterial({
+        color,
+        vertexColors: true,
+        roughness: 0.85,
+      });
+    this.grottoLife = dressRockTops(
+      [...this.grotto.rocks],
+      [
+        {
+          geometry: kelpPatchGeometry(),
+          material: plant(0xffffff),
+          count: 34,
+          size: [0.35, 0.6],
+          seat: 0.02,
+        },
+        {
+          geometry: seaStarShape(),
+          material: plant(0xffffff),
+          count: 36,
+          size: [1.4, 2.4],
+          seat: 0.01,
+        },
+        {
+          geometry: anemoneGeometry('hostAnemone'),
+          material: plant(0xf0c0c8),
+          count: 30,
+          size: [0.6, 1.1],
+          seat: 0.02,
+        },
+      ],
+      51203,
+    );
+    this.scene.add(this.grottoLife.root);
     const profile = WATER_PROFILES.kelp;
     this.scene.background = new THREE.Color(profile.water);
     this.scene.fog = new THREE.FogExp2(profile.water, profile.fogDensity);
@@ -390,6 +445,7 @@ export class KelpForestScene implements WaterWorld {
   }
   dispose(): void {
     if (this.disposed) return;
+    this.grottoLife?.dispose();
     this.disposed = true;
     this.preparation.dispose();
     this.ready = false;

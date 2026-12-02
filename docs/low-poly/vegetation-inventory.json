@@ -1,0 +1,58 @@
+{
+  "pass": 23,
+  "library": "src/environment/shared/VegetationLibrary.ts",
+  "authoring": "tools/art/lowpoly/vegetation_library.py (source tools/art/lowpoly/sources/vegetation-library.blend; data src/environment/shared/vegetationMeshes.ts)",
+  "families": {
+    "seagrass": [
+      "aquarium turtle grass",
+      "habitat and benchmark grass beds",
+      "outer reef grass tufts",
+      "tank decoration",
+      "album card",
+      "procedural fallback"
+    ],
+    "seagrassShort": ["habitat short grass"],
+    "meadowBlade": ["aquarium meadow and understory", "outer reef blades"],
+    "caulerpa": [
+      "aquarium",
+      "habitat beds",
+      "tank decoration",
+      "album card",
+      "procedural fallback"
+    ],
+    "redAlga": [
+      "aquarium",
+      "habitat and benchmark beds",
+      "tank decoration",
+      "album card",
+      "procedural fallback"
+    ],
+    "halimeda": [
+      "aquarium",
+      "habitat and benchmark beds",
+      "tank decoration",
+      "album card",
+      "procedural fallback"
+    ],
+    "strapAlga": ["sea cave", "Antarctic"],
+    "bushyAlga": ["Antarctic"],
+    "hostAnemone": [
+      "aquarium clownfish host (procedural and anchored library)"
+    ],
+    "anemoneColumn/anemoneCrown": [
+      "kelp forest",
+      "Antarctic garden",
+      "tank collection preview"
+    ]
+  },
+  "kept": {
+    "giant kelp (KelpStalks)": "reviewed: meets the brief's form; parametric templates tied to the forest sway shader and swimmer push"
+  },
+  "preservedContracts": [
+    "placements, footprints and fish interests (exact fit to each replaced template)",
+    "plantMotion, anemoneMotion and sway attributes (anchored bases)",
+    "clownfish host anchor and escape directions",
+    "anemone column and crown frames",
+    "quality tiers and instancing"
+  ]
+}

@@ -1,3 +1,5 @@
+import { BLENDER_SMALL_MESHES_B8 } from '../../creatures/lowPoly/blender/smallMeshesB8';
+import { BLENDER_SMALL_MESHES_B7 } from '../../creatures/lowPoly/blender/smallMeshesB7';
 import { CREATURE_LOOKS } from '../../config/creatureLooks';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -18,6 +20,8 @@ import { SoloCreature } from '../outer/SoloCreature';
 import { createRockGeometry } from '../RockGeometry';
 import { Octopus } from '../shared/Octopus';
 import { limb, merged, tinted } from './CaveLobsters';
+import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
+import { BLENDER_LION_MESHES } from '../../fish/lowPoly/blender/fishMeshes';
 import { OCTOPUS_DEN, octopusDenGeometry } from '../shared/OctopusDen';
 import { organicTube } from '../shared/organicGeometry';
 import { CAVE_LIFE, caveHabitat, caveObstacles } from './CaveLife';
@@ -63,7 +67,12 @@ export const LION_RAYS = LION.rays;
  * body (carapace with a pointed rostrum, six tail segments curving down to a fanned tail), red
  * flanks with the white stripe down its back, stalked black eyes, three pairs of long white
  * antennae, and five pairs of jointed legs, the front two ending in little claws. */
+/** Pass B7: authored in Blender (tools/art/lowpoly/small_b7.py) in the same bounds and frame. */
 export function shrimpGeometry(): THREE.BufferGeometry {
+  return blenderGeometry(BLENDER_SMALL_MESHES_B7.shrimp);
+}
+/** The earlier code-built shape, kept for reference. */
+export function shrimpGeometryCoded(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [],
     v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z),
     red: [number, number, number] = [0.85, 0.12, 0.1],
@@ -203,208 +212,17 @@ export function lionProfile(z: number): [number, number, number] {
   const l = P[P.length - 1];
   return [l[1], l[2], l[3]];
 }
-/** Lionfish bars: broad maroon bars with fine ones between, on cream; forward-slanting on the head. */
-function lionStripe(x: number, y: number, z: number): [number, number, number] {
-  const head = Math.max(0, Math.min(1, (z - 0.02) / 0.06)),
-    t =
-      z * 92 +
-      (y - 0.06) * (6 + 22 * head) +
-      Math.sin(y * 40 + z * 30) * 0.35 +
-      Math.abs(x) * 12,
-    broad = Math.sin(t) > 0.25,
-    fine = Math.abs(Math.sin(t * 2 + 1.6)) > 0.94,
-    [, belly] = lionProfile(z),
-    throat = y < belly + 0.012 && z > 0.0;
-  if (throat) return [0.95, 0.88, 0.8];
-  if (broad) return [0.52, 0.12, 0.08];
-  if (fine) return [0.4, 0.1, 0.07];
-  return [0.96, 0.89, 0.79];
-}
-/** A thin, spotted, ray-lined fin: a fan from `base` to `tips`, both faces (see-through in the material). */
-function finFan(
-  base: THREE.Vector3,
-  tips: readonly THREE.Vector3[],
-): THREE.BufferGeometry {
-  const pos: number[] = [],
-    col: number[] = [],
-    rings = 6,
-    at = (i: number, k: number, out: THREE.Vector3) =>
-      out.lerpVectors(base, tips[i], k / rings),
-    a = new THREE.Vector3(),
-    b = new THREE.Vector3(),
-    c = new THREE.Vector3(),
-    d = new THREE.Vector3();
-  for (let i = 0; i < tips.length - 1; i++)
-    for (let k = 0; k < rings; k++) {
-      at(i, k, a);
-      at(i + 1, k, b);
-      at(i + 1, k + 1, c);
-      at(i, k + 1, d);
-      // Rows of dark spots on the rays, clear membrane between.
-      // Clear, pale membrane with a dark spot on every other ray in alternate rows.
-      const spot = k > 0 && i % 2 === 0 && k % 2 === 1,
-        tone: [number, number, number] = spot
-          ? [0.5, 0.18, 0.12]
-          : [0.88, 0.8, 0.72];
-      for (const [p, q, r] of [
-        [a, b, c],
-        [a, c, d],
-        [a, c, b],
-        [a, d, c],
-      ]) {
-        pos.push(p.x, p.y, p.z, q.x, q.y, q.z, r.x, r.y, r.z);
-        for (let n = 0; n < 3; n++) col.push(tone[0], tone[1], tone[2]);
-      }
-    }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  return g;
-}
-/** The lofted body (non-indexed, with normals and the bar colours), belly near y 0, snout +z. */
-function lionTrunk(): THREE.BufferGeometry {
-  const P = LION_PROFILE,
-    z0 = P[0][0],
-    z1 = P[P.length - 1][0],
-    stations = 72,
-    around = 36,
-    grid: THREE.Vector3[] = [];
-  for (let i = 0; i <= stations; i++) {
-    const z = z0 + ((z1 - z0) * i) / stations,
-      [top, bottom, half] = lionProfile(z),
-      cy = (top + bottom) / 2,
-      ry = (top - bottom) / 2;
-    for (let j = 0; j < around; j++) {
-      const a = (j / around) * Math.PI * 2,
-        cs = Math.cos(a),
-        sn = Math.sin(a),
-        // A flattened oval: full flanks, a narrow keel along the back and belly.
-        e = 2.4,
-        x = Math.sign(cs) * Math.pow(Math.abs(cs), 2 / e) * half,
-        y = Math.sign(sn) * Math.pow(Math.abs(sn), 2 / e) * ry;
-      grid.push(new THREE.Vector3(x, cy + y, z));
-    }
-  }
-  const idx: number[] = [];
-  for (let i = 0; i < stations; i++)
-    for (let j = 0; j < around; j++) {
-      const a = i * around + j,
-        b = i * around + ((j + 1) % around),
-        c = (i + 1) * around + ((j + 1) % around),
-        d = (i + 1) * around + j;
-      idx.push(a, c, b, a, d, c);
-    }
-  // Caps: the tail stalk's end and the snout's tip.
-  const tail = grid.length,
-    nose = tail + 1,
-    [t0, b0] = lionProfile(z0),
-    [t1, b1] = lionProfile(z1);
-  grid.push(
-    new THREE.Vector3(0, (t0 + b0) / 2, z0 - 0.002),
-    new THREE.Vector3(0, (t1 + b1) / 2, z1 + 0.004),
-  );
-  for (let j = 0; j < around; j++) {
-    const jn = (j + 1) % around;
-    idx.push(tail, j, jn);
-    idx.push(nose, stations * around + jn, stations * around + j);
-  }
-  const indexed = new THREE.BufferGeometry().setFromPoints(grid);
-  indexed.setIndex(idx);
-  indexed.computeVertexNormals();
-  const g = indexed.toNonIndexed();
-  indexed.dispose();
-  const pos = g.getAttribute('position'),
-    col = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i++)
-    col.set(lionStripe(pos.getX(i), pos.getY(i), pos.getZ(i)), i * 3);
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  return g;
-}
 /** A lionfish body facing +z, its belly at y 0 (about 30 cm before scaling), with head tentacles. */
 export function lionBody(): THREE.BufferGeometry {
-  const parts = [lionTrunk()],
-    v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-  // Soft dorsal behind the spines, anal fin and the rounded tail: spotted, ray-lined fans.
-  parts.push(
-    finFan(v(0, 0.098, -0.075), [
-      v(0, 0.115, -0.035),
-      v(0, 0.16, -0.06),
-      v(0, 0.17, -0.095),
-      v(0, 0.152, -0.125),
-      v(0, 0.095, -0.14),
-    ]),
-    finFan(v(0, 0.024, -0.09), [
-      v(0, 0.012, -0.05),
-      v(0, -0.035, -0.075),
-      v(0, -0.045, -0.105),
-      v(0, -0.02, -0.13),
-      v(0, 0.03, -0.14),
-    ]),
-    finFan(v(0, 0.055, -0.162), [
-      v(0, 0.09, -0.17),
-      v(0, 0.118, -0.2),
-      v(0, 0.118, -0.235),
-      v(0, 0.09, -0.262),
-      v(0, 0.055, -0.27),
-      v(0, 0.02, -0.262),
-      v(0, -0.008, -0.235),
-      v(0, -0.008, -0.2),
-      v(0, 0.02, -0.17),
-    ]),
-  );
-  // Upturned lips at the snout.
-  const lips = new THREE.TorusGeometry(0.009, 0.003, 5, 12);
-  lips.scale(1.2, 0.75, 1);
-  lips.rotateX(-0.5);
-  lips.translate(0, 0.056, 0.139);
-  parts.push(tinted(lips, [0.62, 0.22, 0.16]));
-  for (const s of [-1, 1]) {
-    // Eyes high on the head, in a red ring, the bar running through.
-    const [, , half] = lionProfile(0.095),
-      ring = new THREE.SphereGeometry(0.0105, 12, 8);
-    ring.scale(0.6, 1, 1);
-    ring.translate(s * (half - 0.002), 0.088, 0.095);
-    parts.push(tinted(ring, [0.5, 0.12, 0.08]));
-    const eye = new THREE.SphereGeometry(0.0075, 12, 8);
-    eye.translate(s * (half + 0.001), 0.089, 0.096);
-    parts.push(tinted(eye, [0.05, 0.04, 0.035]));
-    // Long, banded brow tentacles, leaning out and back.
-    for (let k = 0; k < 4; k++) {
-      const seg = new THREE.CylinderGeometry(
-        0.0022 - k * 0.0004,
-        0.0028 - k * 0.0004,
-        0.011,
-        5,
-      );
-      seg.rotateZ(-s * 0.25);
-      seg.rotateX(-0.35);
-      seg.translate(
-        s * (half - 0.006 + k * 0.0026),
-        0.103 + k * 0.0098,
-        0.09 - k * 0.0038,
-      );
-      parts.push(tinted(seg, k % 2 ? [0.95, 0.88, 0.8] : [0.6, 0.16, 0.1]));
-    }
-    // Small fleshy tabs under the jaw.
-    const tab = new THREE.ConeGeometry(0.0028, 0.012, 4);
-    tab.rotateX(Math.PI);
-    tab.translate(s * 0.01, 0.04, 0.12);
-    parts.push(tinted(tab, [0.9, 0.8, 0.72]));
-    // Pelvic fins below the pectorals, spotted.
-    parts.push(
-      finFan(v(s * 0.012, 0.012, 0.045), [
-        v(s * 0.022, -0.02, 0.04),
-        v(s * 0.034, -0.042, 0.0),
-        v(s * 0.03, -0.04, -0.035),
-        v(s * 0.016, -0.012, -0.05),
-      ]),
-    );
-  }
-  return merged(parts);
+  // Pass B6: the body, soft fins, eyes and tentacles are authored in Blender (tools/art/lowpoly/
+  // fish_anchored.py) through LION_PROFILE, so the spines and fans stay seated on it.
+  return blenderGeometry(BLENDER_LION_MESHES.lionfish);
 }
 /** One fin spine, its base at the origin, pointing up +y (1 unit long), its web trailing to -z. */
 export function rayGeometry(): THREE.BufferGeometry {
+  // Pass B8: authored in Blender (tools/art/lowpoly/small_b8.py) in the code shape's bounds;
+  // the code-built shape below is kept as the reference.
+  return blenderGeometry(BLENDER_SMALL_MESHES_B8.lionRay);
   const parts: THREE.BufferGeometry[] = [],
     bands = 9;
   // A slim, tapering spine, banded maroon and cream.

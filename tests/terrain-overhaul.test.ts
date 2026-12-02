@@ -15,10 +15,11 @@ const SEEDS: [number, number, number][] = [
 
 const inside = (c: ReturnType<typeof rockCollider>, p: THREE.Vector3) =>
   c.planes.every(
-    (pl) => pl.x * p.x + pl.y * p.y + pl.z * p.z - pl.offset < 1e-6,
+    // 0.5 mm: the convex hull builder's float tolerance on metre-scale stone.
+    (pl) => pl.x * p.x + pl.y * p.y + pl.z * p.z - pl.offset < 5e-4,
   );
 
-describe('V0.7 Pass 070 carved rocks', () => {
+describe('V0.7 Pass 070 / Pass 027B library rocks', () => {
   it.each(SEEDS)(
     'rock %i/%i/%i renders inside its convex envelope with exactly the envelope bounds',
     (seed, family, detail) => {
@@ -47,19 +48,26 @@ describe('V0.7 Pass 070 carved rocks', () => {
       expect(collider.max).toEqual(plain.max);
       const p = g.getAttribute('position'),
         v = new THREE.Vector3();
-      let carved = 0;
       for (let i = 0; i < p.count; i++) {
         v.fromBufferAttribute(p, i);
         expect(inside(collider, v)).toBe(true);
-        // Measurably carved: many vertices sit well inside the envelope.
-        const depth = Math.min(
-          ...collider.planes.map(
-            (pl) => pl.offset - (pl.x * v.x + pl.y * v.y + pl.z * v.z),
-          ),
-        );
-        if (depth > 0.02) carved++;
       }
-      expect(carved / p.count).toBeGreaterThan(0.3);
+      // Pass 027B: drawn as a designed library stone (smooth, welded, in its family's budget) whose
+      // collider is its own convex hull: every hull plane touches the drawn stone.
+      expect(g.userData.softRock).toBe(true);
+      expect(p.count / 3).toBeGreaterThanOrEqual(24);
+      expect(p.count / 3).toBeLessThanOrEqual(1200);
+      for (const pl of collider.planes) {
+        let nearest = Infinity;
+        for (let i = 0; i < p.count; i++) {
+          v.fromBufferAttribute(p, i);
+          nearest = Math.min(
+            nearest,
+            Math.abs(pl.offset - (pl.x * v.x + pl.y * v.y + pl.z * v.z)),
+          );
+        }
+        expect(nearest).toBeLessThan(5e-4);
+      }
       hullGeometry.dispose();
       g.dispose();
     },

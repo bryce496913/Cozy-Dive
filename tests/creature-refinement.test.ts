@@ -27,7 +27,9 @@ function profile(id: string): number[] {
     hi[k] = Math.max(hi[k], y);
     width[k] = Math.max(width[k], Math.abs(z) / L);
   }
-  for (let k = 0; k < bins; k++) depth[k] = (hi[k] - lo[k]) / L;
+  // A faceted low-poly mesh can leave a station without vertices: it adds no depth.
+  for (let k = 0; k < bins; k++)
+    depth[k] = hi[k] >= lo[k] ? (hi[k] - lo[k]) / L : 0;
   return [...depth, ...width];
 }
 

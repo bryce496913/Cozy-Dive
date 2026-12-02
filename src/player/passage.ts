@@ -3,6 +3,11 @@ import {
   CAVE_FRAME,
   ICE,
   ICE_FRAME,
+  SECRET,
+  SECRET_ICE_FRAME,
+  SECRET_OUTER_FRAME,
+  WRECK_LINK_FRAME,
+  CAVE_LINK_FRAME,
   ICE_GATE_FRAME,
   GROTTO,
   GROTTO_FRAME,
@@ -261,6 +266,26 @@ export function cleftDistance(p: Vec3): number {
   );
 }
 
+/** Playtest: within a small tunnel mouth's bore (sideways and vertically from its axis). */
+function inBore(frame: PassageFrame, p: Vec3, radius: number): boolean {
+  return (
+    Math.hypot(
+      p.y - frame.origin.y,
+      (p.x - frame.origin.x) * frame.forward.z -
+        (p.z - frame.origin.z) * frame.forward.x,
+    ) < radius
+  );
+}
+/** Playtest: a little way along a small tunnel, in (+1) or against (-1) its frame's forward. */
+function through(frame: PassageFrame, p: Vec3, way: 1 | -1): boolean {
+  const d = depthPast(frame, p) * way;
+  return (
+    d > PASSAGE.hysteresis &&
+    d < SECRET.reach &&
+    inBore(frame, p, SECRET.radius)
+  );
+}
+
 /** A change of world: the target, and the frames to map position, velocity and look between. */
 export interface Crossing {
   readonly target: WaterWorldId;
@@ -314,6 +339,29 @@ const TANK_TO_OUTER: Crossing = {
     from: SINKHOLE_FRAME,
     to: WRECK_FRAME,
   },
+  /** Playtest: the secret tunnel from under the ice to the outer reef's cliff (one way). */
+  ICE_TO_OUTER: Crossing = {
+    target: 'outer',
+    from: SECRET_ICE_FRAME,
+    to: SECRET_OUTER_FRAME,
+  },
+  /** Playtest: the secret tunnel the other way, from the outer reef's cliff to the ice. */
+  OUTER_TO_ICE: Crossing = {
+    target: 'ice',
+    from: SECRET_OUTER_FRAME,
+    to: SECRET_ICE_FRAME,
+  },
+  /** Playtest: the tunnel between the shipwreck's cavern and the sea cave (both ways). */
+  WRECK_TO_CAVE: Crossing = {
+    target: 'cave',
+    from: WRECK_LINK_FRAME,
+    to: CAVE_LINK_FRAME,
+  },
+  CAVE_TO_WRECK: Crossing = {
+    target: 'wreck',
+    from: CAVE_LINK_FRAME,
+    to: WRECK_LINK_FRAME,
+  },
   WRECK_TO_KELP: Crossing = {
     target: 'kelp',
     from: WRECK_FRAME,
@@ -338,23 +386,30 @@ export function crossing(
     readonly wreck?: boolean;
   },
 ): Crossing | null {
-  if (world === 'wreck')
-    return p.y > WRECK_FRAME.origin.y + PASSAGE.hysteresis &&
+  if (world === 'wreck') {
+    if (ready.cave && through(WRECK_LINK_FRAME, p, 1)) return WRECK_TO_CAVE;
+    return ready.kelp &&
+      p.y > WRECK_FRAME.origin.y + PASSAGE.hysteresis &&
       Math.hypot(p.x - WRECK_FRAME.origin.x, p.z - WRECK_FRAME.origin.z) <
         SINKHOLE.radius + 0.4
       ? WRECK_TO_KELP
       : null;
-  if (world === 'ice')
-    return depthPast(ICE_FRAME, p) < -PASSAGE.hysteresis &&
+  }
+  if (world === 'ice') {
+    if (ready.outer && through(SECRET_ICE_FRAME, p, 1)) return ICE_TO_OUTER;
+    return ready.cave &&
+      depthPast(ICE_FRAME, p) < -PASSAGE.hysteresis &&
       Math.abs(p.y - ICE_FRAME.origin.y) < 3
       ? ICE_TO_CAVE
       : null;
+  }
   if (world === 'aquarium')
     return passageTarget('aquarium', p, ready.outer) === 'outer'
       ? TANK_TO_OUTER
       : null;
   if (world === 'outer') {
     if (passageTarget('outer', p, true) === 'aquarium') return OUTER_TO_TANK;
+    if (ready.ice && through(SECRET_OUTER_FRAME, p, -1)) return OUTER_TO_ICE;
     return ready.kelp &&
       inCleft(p) &&
       depthPast(CLEFT_FRAME, p) > PASSAGE.hysteresis
@@ -368,12 +423,15 @@ export function crossing(
       depthPast(ICE_GATE_FRAME, p) > PASSAGE.hysteresis
     )
       return CAVE_TO_ICE;
-    return depthPast(CAVE_FRAME, p) < -PASSAGE.hysteresis &&
+    if (ready.wreck && through(CAVE_LINK_FRAME, p, -1)) return CAVE_TO_WRECK;
+    return ready.kelp &&
+      depthPast(CAVE_FRAME, p) < -PASSAGE.hysteresis &&
       Math.abs(p.y - CAVE_FRAME.origin.y) < 3
       ? CAVE_TO_KELP
       : null;
   }
   if (
+    ready.outer &&
     depthPast(KELP_FRAME, p) < -PASSAGE.hysteresis &&
     Math.abs(p.y - KELP_FRAME.origin.y) < 3
   )
@@ -419,4 +477,41 @@ export function mouthDistance(p: Vec3): number {
     p.y - CREVICE.centre.y,
     p.z - CREVICE.centre.z,
   );
+}
+
+const dist = (p: Vec3, o: Vec3) => Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z);
+/**
+ * Playtest: how far the swimmer, in world `from`, is from a way into world `to` (Infinity when
+ * there is none). With two-way links a world can be reached from several neighbours, so each is
+ * loaded as the swimmer nears any of its entrances.
+ */
+export function entryDistance(
+  from: WaterWorldId,
+  to: WaterWorldId,
+  p: Vec3,
+): number {
+  switch (`${from}>${to}`) {
+    case 'outer>kelp':
+      return cleftDistance(p);
+    case 'cave>kelp':
+      return dist(p, CAVE_FRAME.origin);
+    case 'wreck>kelp':
+      return Math.hypot(p.x - WRECK_FRAME.origin.x, p.z - WRECK_FRAME.origin.z);
+    case 'kelp>cave':
+      return grottoDistance(p);
+    case 'ice>cave':
+      return dist(p, ICE_FRAME.origin);
+    case 'wreck>cave':
+      return dist(p, WRECK_LINK_FRAME.origin);
+    case 'cave>ice':
+      return iceGateDistance(p);
+    case 'outer>ice':
+      return dist(p, SECRET_OUTER_FRAME.origin);
+    case 'kelp>wreck':
+      return sinkholeDistance(p);
+    case 'cave>wreck':
+      return dist(p, CAVE_LINK_FRAME.origin);
+    default:
+      return Infinity;
+  }
 }

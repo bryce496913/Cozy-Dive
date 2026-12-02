@@ -23,20 +23,17 @@ import {
   type Pose,
 } from '../player/dive';
 import { OfficeScene } from '../rendering/OfficeScene';
-import { KelpForestScene } from '../rendering/KelpForestScene';
-import { SeaCaveScene } from '../rendering/SeaCaveScene';
-import { UnderIceScene } from '../rendering/UnderIceScene';
-import { ShipwreckScene } from '../rendering/ShipwreckScene';
+import type { KelpForestScene } from '../rendering/KelpForestScene';
+import type { SeaCaveScene } from '../rendering/SeaCaveScene';
+import type { UnderIceScene } from '../rendering/UnderIceScene';
+import type { ShipwreckScene } from '../rendering/ShipwreckScene';
 import { SINKHOLE } from '../config/wreck';
 import { nextFrame, type BuildStats } from '../rendering/StagedBuild';
-import { OuterWatersScene } from '../rendering/OuterWatersScene';
+import type { OuterWatersScene } from '../rendering/OuterWatersScene';
 import type { WaterWorld } from '../rendering/WaterWorld';
 import { CLEFT, GROTTO, PASSAGE } from '../config/passage';
 import {
-  cleftDistance,
-  grottoDistance,
-  iceGateDistance,
-  sinkholeDistance,
+  entryDistance,
   crossing,
   frameTurn,
   mapPoint,
@@ -118,6 +115,12 @@ export class Application {
   private office?: OfficeScene;
   /** v0.4 Pass 023: the outer waters, while they might be needed. */
   private outer?: OuterWatersScene;
+  /**
+   * Pass 027E: the outer waters' code (and the reef, wreck, cave and ice libraries only it uses)
+   * loads once the swimmer is in the tank, after start-up, not with the first page.
+   */
+  private outerModule?: typeof import('../rendering/OuterWatersScene');
+  private outerModuleLoading = false;
   /** v0.6 Pass 032: the kelp forest, while it might be needed (reached through the outer reef). */
   private kelp?: KelpForestScene;
   private kelpIdle = 0;
@@ -206,10 +209,7 @@ export class Application {
   private disposed = false;
   /** v0.6 Pass 046 review: worlds being built, and how long each build took (for measurement). */
   /** Identity and demand state per in-flight build, so cancellation cannot race a later visit. */
-  private readonly building = new Map<
-    WaterWorldId,
-    { readonly token: symbol; wanted: boolean }
-  >();
+  private readonly building = new Map<WaterWorldId, { wanted: boolean }>();
   readonly buildTimes: Partial<
     Record<
       WaterWorldId,
@@ -781,10 +781,26 @@ export class Application {
       distance = mouthDistance(this.state.position),
       inTank = this.waterWorld === 'aquarium';
     if (!this.outer) {
-      if (swimming && inTank && distance < PASSAGE.preload) {
+      if (swimming && !this.outerModule && !this.outerModuleLoading) {
+        this.outerModuleLoading = true;
+        import('../rendering/OuterWatersScene').then(
+          (module) => {
+            this.outerModule = module;
+          },
+          (error: unknown) => {
+            this.outerModuleLoading = false;
+            console.error(
+              'Cozy Diver: the outer waters could not load.',
+              error,
+            );
+          },
+        );
+      }
+      const module = this.outerModule;
+      if (module && swimming && inTank && distance < PASSAGE.preload) {
         // v0.6 Pass 046 review: measured (its reef dresses itself later, in the tunnel).
         const begun = performance.now();
-        this.outer = new OuterWatersScene(this.world!.renderer, {
+        this.outer = new module.OuterWatersScene(this.world!.renderer, {
           reef: this.world!.reefLoader,
           fish: this.world!.authored.loader,
           plants: this.world!.aquarium.plants.material,
@@ -817,16 +833,16 @@ export class Application {
    */
   private manageKelp(dt: number): void {
     const swimming = this.mode === 'aquarium',
-      inOuter = this.waterWorld === 'outer',
-      distance = inOuter ? cleftDistance(this.state.position) : Infinity;
+      distance = entryDistance(this.waterWorld, 'kelp', this.state.position);
     if (!this.kelp) {
-      const wanted =
-        swimming && inOuter && distance < CLEFT.preload && !!this.outer;
-      if (wanted)
+      if (swimming && distance < CLEFT.preload)
         this.buildWorld(
           'kelp',
-          (wanted) =>
-            KelpForestScene.build(
+          // Pass 027E: the world's code loads only when the swimmer nears its passage.
+          async (wanted) =>
+            (
+              await import('../rendering/KelpForestScene')
+            ).KelpForestScene.build(
               this.world!.renderer,
               {
                 fish: this.world!.authored.loader,
@@ -851,7 +867,7 @@ export class Application {
       this.waterWorld === 'ice' ||
       // And the shipwreck, down its sinkhole.
       this.waterWorld === 'wreck' ||
-      (swimming && inOuter && distance < CLEFT.release);
+      (swimming && distance < CLEFT.release);
     this.kelpIdle = keep ? 0 : this.kelpIdle + dt;
     if (this.kelpIdle > PASSAGE.releaseDelay) {
       this.kelp.dispose();
@@ -865,16 +881,14 @@ export class Application {
    */
   private manageCave(dt: number): void {
     const swimming = this.mode === 'aquarium',
-      inKelp = this.waterWorld === 'kelp',
-      distance = inKelp ? grottoDistance(this.state.position) : Infinity;
+      distance = entryDistance(this.waterWorld, 'cave', this.state.position);
     if (!this.cave) {
-      const wanted =
-        swimming && inKelp && distance < GROTTO.preload && !!this.kelp;
-      if (wanted)
+      if (swimming && distance < GROTTO.preload)
         this.buildWorld(
           'cave',
-          (wanted) =>
-            SeaCaveScene.build(
+          // Pass 027E: the world's code loads only when the swimmer nears its passage.
+          async (wanted) =>
+            (await import('../rendering/SeaCaveScene')).SeaCaveScene.build(
               this.world!.renderer,
               {
                 fish: this.world!.authored.loader,
@@ -895,7 +909,7 @@ export class Application {
       this.waterWorld === 'cave' ||
       // v0.6 Pass 046: kept while under the ice beyond it, so the way back is seamless.
       this.waterWorld === 'ice' ||
-      (swimming && inKelp && distance < GROTTO.release);
+      (swimming && distance < GROTTO.release);
     this.caveIdle = keep ? 0 : this.caveIdle + dt;
     if (this.caveIdle > PASSAGE.releaseDelay) {
       this.cave.dispose();
@@ -914,7 +928,7 @@ export class Application {
     take: (scene: T) => void,
   ): void {
     if (this.building.has(id)) return;
-    const state = { token: Symbol(id), wanted: true };
+    const state = { wanted: true };
     this.building.set(id, state);
     const begun = performance.now();
     build(
@@ -953,16 +967,14 @@ export class Application {
    */
   private manageIce(dt: number): void {
     const swimming = this.mode === 'aquarium',
-      inCave = this.waterWorld === 'cave',
-      distance = inCave ? iceGateDistance(this.state.position) : Infinity;
+      distance = entryDistance(this.waterWorld, 'ice', this.state.position);
     if (!this.ice) {
-      const wanted =
-        swimming && inCave && distance < GROTTO.preload && !!this.cave;
-      if (wanted)
+      if (swimming && distance < GROTTO.preload)
         this.buildWorld(
           'ice',
-          (wanted) =>
-            UnderIceScene.build(
+          // Pass 027E: the world's code loads only when the swimmer nears its passage.
+          async (wanted) =>
+            (await import('../rendering/UnderIceScene')).UnderIceScene.build(
               this.world!.renderer,
               {
                 fish: this.world!.authored.loader,
@@ -980,8 +992,7 @@ export class Application {
       return;
     }
     const keep =
-      this.waterWorld === 'ice' ||
-      (swimming && inCave && distance < GROTTO.release);
+      this.waterWorld === 'ice' || (swimming && distance < GROTTO.release);
     this.iceIdle = keep ? 0 : this.iceIdle + dt;
     if (this.iceIdle > PASSAGE.releaseDelay) {
       this.ice.dispose();
@@ -995,16 +1006,14 @@ export class Application {
    */
   private manageWreck(dt: number): void {
     const swimming = this.mode === 'aquarium',
-      inKelp = this.waterWorld === 'kelp',
-      distance = inKelp ? sinkholeDistance(this.state.position) : Infinity;
+      distance = entryDistance(this.waterWorld, 'wreck', this.state.position);
     if (!this.wreck) {
-      const wanted =
-        swimming && inKelp && distance < SINKHOLE.preload && !!this.kelp;
-      if (wanted)
+      if (swimming && distance < SINKHOLE.preload)
         this.buildWorld(
           'wreck',
-          (wanted) =>
-            ShipwreckScene.build(
+          // Pass 027E: the wreck's code loads only when the swimmer nears the sinkhole.
+          async (wanted) =>
+            (await import('../rendering/ShipwreckScene')).ShipwreckScene.build(
               this.world!.renderer,
               {
                 fish: this.world!.authored.loader,
@@ -1022,8 +1031,7 @@ export class Application {
       return;
     }
     const keep =
-      this.waterWorld === 'wreck' ||
-      (swimming && inKelp && distance < SINKHOLE.release);
+      this.waterWorld === 'wreck' || (swimming && distance < SINKHOLE.release);
     this.wreckIdle = keep ? 0 : this.wreckIdle + dt;
     if (this.wreckIdle > PASSAGE.releaseDelay) {
       this.wreck.dispose();

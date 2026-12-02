@@ -1,10 +1,15 @@
+import {
+  attachIceGrowth,
+  type WorldAttachment,
+} from '../environment/EnvironmentGrowth';
 import { IceMinis } from '../environment/ice/IceMinis';
 import * as THREE from 'three';
 import { Geology, acquireGeology } from '../environment/shared/Geology';
 import { WATER_PROFILES } from '../config/waterProfiles';
 import { createLightRig } from './atmosphere/lightRig';
 import type { AssetLoader } from '../assets/AssetLoader';
-import { ICE, ICE_FRAME } from '../config/passage';
+import { ICE, ICE_FRAME, SECRET_ICE_FRAME } from '../config/passage';
+import { secretMouth } from '../environment/passage/SecretTunnel';
 import type { Bounds, Vec3 } from '../config/world';
 import type { SightCandidate } from '../discovery/journal';
 import { ICE_SIGHTS } from '../discovery/sights';
@@ -56,6 +61,8 @@ export class UnderIceScene implements WaterWorld {
   readonly garden: IceGarden;
   /** v0.6 Pass 046 review: how long each piece took to build (see `UnderIceScene.build`). */
   buildStats?: BuildStats;
+  /** Pass 027C.2: the world's growth placement (diagnostics). */
+  attachment?: WorldAttachment;
   readonly snow = new MarineSnow({
     count: 380,
     reach: 11,
@@ -73,6 +80,8 @@ export class UnderIceScene implements WaterWorld {
   readonly prepared: Promise<boolean>;
   private readonly world: TerrainCollisionWorld;
   private readonly lights: THREE.Light[] = [];
+  /** Playtest: the secret tunnel's mouth, the way round to the outer reef. */
+  private readonly secret = secretMouth(SECRET_ICE_FRAME, 1, 'ice', iceFloor);
   private readonly size = new THREE.Vector2();
   private ready = false;
   /** v0.6 Pass 047: its everyday life. */
@@ -116,6 +125,13 @@ export class UnderIceScene implements WaterWorld {
           'garden',
           () => new IceGarden(environment.stones),
         ),
+        // Pass 027C.2: the garden attached to the visible mud and stone (shared system).
+        attachment = await stage.step('attachment', () => {
+          const a = attachIceGrowth(environment.root, garden);
+          // Playtest: the gardens' boulders are solid.
+          environment.colliders.push(...(a.gardens?.colliders ?? []));
+          return a;
+        }),
         // v0.6 Pass 052: more detail and life (brinicles, seabed life, jellyfish, salps).
         extras = await stage.step(
           'detail',
@@ -131,6 +147,7 @@ export class UnderIceScene implements WaterWorld {
             }),
         );
       scene.buildStats = stage.stats;
+      scene.attachment = attachment;
       return scene;
     } catch (error) {
       if (error === Staging.cancelled) return undefined;
@@ -156,6 +173,7 @@ export class UnderIceScene implements WaterWorld {
     this.scene.fog = new THREE.FogExp2(profile.water, profile.fogDensity);
     this.garden = parts.garden;
     this.scene.add(
+      this.secret.root,
       this.environment.root,
       this.garden.root,
       this.extras.root,
@@ -315,6 +333,7 @@ export class UnderIceScene implements WaterWorld {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.secret.dispose();
     this.preparation.dispose();
     this.ready = false;
     this.minis?.dispose();

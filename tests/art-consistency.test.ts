@@ -32,21 +32,28 @@ describe('V0.7 Pass 080 rock surfaces', () => {
     const kelp = new KelpEnvironment(testGeology()),
       cave = new CaveEnvironment(testGeology());
     try {
-      for (const name of ['Kelp boulders', 'Kelp wall', 'Kelp tunnel']) {
+      // Pass 027B: the boulders are soft low-poly rock (smoothly shaded vertex colour).
+      const boulder = meshNamed(kelp.root, 'Kelp boulders').material;
+      if (!(boulder instanceof THREE.MeshStandardMaterial))
+        throw Error('boulders: not PBR');
+      expect(boulder.name).toMatch(/^Pass024_/);
+      expect(boulder.flatShading).toBe(false);
+      expect(boulder.vertexColors).toBe(true);
+      for (const name of ['Kelp wall', 'Kelp tunnel']) {
         const m = meshNamed(kelp.root, name).material;
         if (!(m instanceof THREE.MeshStandardMaterial))
           throw Error(`${name}: not PBR`);
-        // Relief and roughness maps (they were a plain colour), at the limestone template's
-        // roughness (0.82 to 0.92), like the cave's carved stone.
-        expect(m.normalMap, name).toBeTruthy();
-        expect(m.roughnessMap, name).toBeTruthy();
+        // Pass 027B: soft stone (no photographic maps, smooth shading), at the limestone
+        // template's roughness (0.82 to 0.92), like the cave's carved stone.
+        expect(m.flatShading, name).toBe(false);
+        expect(m.normalMap, name).toBeNull();
         expect(m.roughness).toBeGreaterThanOrEqual(0.82);
         expect(m.roughness).toBeLessThanOrEqual(0.92);
       }
       const caveRock = meshNamed(cave.root, 'Cave tunnel').material;
       if (!(caveRock instanceof THREE.MeshStandardMaterial))
         throw Error('cave rock: not PBR');
-      expect(caveRock.normalMap).toBeTruthy();
+      expect(caveRock.flatShading).toBe(false);
     } finally {
       kelp.dispose();
       cave.dispose();
@@ -138,8 +145,9 @@ describe('V0.7 Pass 081 remaining plain surfaces', () => {
     if (!(found instanceof THREE.Mesh)) throw Error(`no mesh ${name}`);
     const m = found.material;
     if (!(m instanceof THREE.MeshStandardMaterial)) throw Error(name);
-    expect(m.normalMap, name).toBeTruthy();
-    expect(m.roughnessMap, name).toBeTruthy();
+    // Pass 027B: every natural surface here is soft (smoothly shaded) and map-free.
+    expect(m.flatShading, name).toBe(false);
+    expect(m.normalMap, name).toBeNull();
   };
 
   it('maps the wreck cavern sand, walls, roof and its carved fallen rocks', () => {

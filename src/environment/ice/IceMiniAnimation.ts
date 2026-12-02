@@ -14,3 +14,6 @@ export function animateIceMini(mesh: Mesh, time: number): void {
   if (k.Stroke_Left !== undefined) w[k.Stroke_Left] = Math.max(0, stroke);
   if (k.Stroke_Right !== undefined) w[k.Stroke_Right] = Math.max(0, -stroke);
 }
+
+/** The ribbon worm's colour (wild and aquarium). */
+export const RIBBON_WORM_COLOUR = 0xf27a1a;

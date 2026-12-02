@@ -104,17 +104,19 @@ const PAGES: Readonly<
     ['species:candy-crab'],
   ],
   'outer-reef': [
-    ['coral:branching'],
-    ['coral:boulder'],
-    ['coral:plate'],
-    ['coral:soft'],
-    ['coral:sea-fan'],
+    // Playtest: the coral gardens grow them in the tank and round the wreck too.
+    ['coral:branching', ['aquarium', 'shipwreck']],
+    ['coral:boulder', ['aquarium', 'shipwreck', 'sea-cave']],
+    ['coral:plate', ['aquarium', 'shipwreck']],
+    ['coral:soft', ['aquarium']],
+    ['coral:sea-fan', ['aquarium', 'shipwreck']],
     ['species:christmas-tree-worm'],
     ['species:blue-tang'],
     ['species:threadfin-butterflyfish'],
     ['species:moorish-idol'],
     ['species:longfin-bannerfish'],
     ['species:cleaner-wrasse'],
+    ['species:pufferfish'],
     ['species:parrotfish'],
     ['species:humphead-wrasse'],
     ['species:bigeye-trevally'],
@@ -164,7 +166,11 @@ const PAGES: Readonly<
   ],
   'sea-cave': [
     ['species:encrusting-sponge'],
-    ['species:tube-sponge'],
+    // Playtest: the gardens grow tube sponges in every coral world and under the ice.
+    [
+      'species:tube-sponge',
+      ['aquarium', 'outer-reef', 'shipwreck', 'antarctic'],
+    ],
     ['species:sea-squirt'],
     ['species:mysid'],
     ['species:cleaner-shrimp'],
@@ -214,7 +220,6 @@ const PAGES: Readonly<
     ['species:leopard-seal'],
     ['species:killer-whale'],
     ['species:minke-whale'],
-    ['species:polar-bear'],
     ['species:tritoniella-belli'],
   ],
 };

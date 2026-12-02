@@ -8,6 +8,17 @@ Build crafted, intentionally faceted forms with recognizable anatomy. Use delibe
 
 Use flat shading or controlled flat/smooth normal combinations. Avoid photorealistic skin/scales/fur/rock/coral maps, noisy normal maps, excessive specularity, metallic effects and realistic imperfections. Preserve coherent silhouettes at near and far distances. LODs must preserve species identity and animation attachment points.
 
+## Geology: soft stylized low-poly stone (Pass 027B)
+
+Rocks, stone formations and natural terrain follow their own rule, which supersedes the flat-facet rock treatment of Passes 024a–024c. Creatures and coral keep their approved directions above.
+
+- **Shape first.** Every stone is a designed form: broad weathered planes in designed ranges, meeting in softly rounded edges, on a flattened, slightly embedded base, with natural asymmetry. Families have their own profiles (rounded boulder, layered stone, chiselled boulder, broad/flat boulder, shelf, pillar, pebble, low mound, arch, wall section). A shelf is designed as a shelf, not a flattened boulder; a pillar is designed tall, not a stretched pebble.
+- **Not** random hulls, crystals, shards, jagged origami, deformed cubes, clusters of intersecting spheres or aggressively decimated meshes. Low-poly does not mean sharp. Some angular geology is fine; it must not define the library.
+- **Shading.** Smooth (or weighted) normals over broad planes: lighting reveals the geological form, not every triangle. Rock and terrain materials are not flat-shaded. Ice keeps its own crisp faceted identity, and man-made steel (the wreck) keeps its facets.
+- **Colour.** One dominant matte stone colour per world, with close secondary tones in a smooth field: sunlit tops lighter, undersides and grooves darker, a few broad patches. Never per-triangle colour, harsh white or black facets, gloss or photographic maps. The palettes are in `src/environment/shared/RockLibrary.ts` (`ROCK_PALETTES`) and `tools/art/lowpoly/rocks/soften_rocks.py`.
+- **Hierarchy.** Large stone masses set the landscape, coral gives colour and recognisable forms, plants give movement, animals give focus. Stone stays neutral and leaves bare surfaces and sand between colonies.
+- **Budgets** (provisional): pebbles 24–100 triangles, small stones 50–200, standard rocks 120–400, large boulders 250–800, clusters 400–1,500, large reef foundations 800–3,000. Near and far tiers are decimated from one source and keep the silhouette, proportions and attachment surfaces.
+
 ## Color
 
 Use clear base, secondary and restrained accent regions following anatomical or structural boundaries. Markings must wrap the body volume and remain stable through movement; add geometry stations at hard marking boundaries when needed. Preserve species coloration through material groups, vertex colors or simple palette textures. Avoid random triangle colors. Each habitat may retain its atmosphere and palette while using the same modeling language. Materials should be matte or lightly satin with visible facet lighting, never wireframe outlines or noisy photographic texture.
@@ -29,7 +40,7 @@ Biological movement remains realistic: fish propel through coordinated body/tail
 | Major hero creatures      | Approximately 4,000 when justified       |
 | Individual coral          | 100–1,000                                |
 | Plant clusters            | 50–500                                   |
-| Individual rocks          | 20–250                                   |
+| Individual rocks          | 24–800 (see Geology)                     |
 | Environmental props       | Based on size, visibility and repetition |
 
 These are starting ranges, not caps. Measure visible instances, draw calls, transparent overdraw, materials, textures and animation CPU cost in the existing renderer before final budgets. Recognizable silhouettes take priority. Do not change card resolution, renderer, fog or gameplay to hide poor assets.
@@ -52,3 +63,11 @@ Pass 020's semantic roster, contact contracts and validation are recorded in
 
 Pass 021's complete 31-identity roster, canonical reuse decisions and validation are recorded in
 [the rare-creature migration report](low-poly/PASS_021_VALIDATION.md).
+
+## Blender authoring (official)
+
+Models in this style are authored in Blender (`tools/art/lowpoly/`), keeping each model's runtime
+contract, and replace the generated TypeScript builders one reviewed pass at a time. Conflicting
+earlier standards (V0.7 PBR texture templates, dense-asset tests, the texture-only runtime
+validation) and the ordered pass plan are recorded in
+[the Blender redesign plan](low-poly/BLENDER_REDESIGN_PLAN.md).

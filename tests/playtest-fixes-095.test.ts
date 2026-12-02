@@ -131,8 +131,10 @@ describe('V0.8 Pass 095 lionfish', () => {
       [ptop, pbelly] = lionProfile(-0.15);
     expect(top - belly).toBeGreaterThan(half * 4);
     expect(ptop - pbelly).toBeLessThan((top - belly) * 0.4);
+    // Pass B6: the body is the Blender faceted low-poly build (it was a 10,000-vertex loft).
     const g = lionBody();
-    expect(g.getAttribute('position').count).toBeGreaterThan(10000);
+    expect(g.getAttribute('position').count / 3).toBeGreaterThan(200);
+    expect(g.getAttribute('position').count / 3).toBeLessThan(2500);
     g.dispose();
   });
 
@@ -162,11 +164,13 @@ describe('V0.8 Pass 095 lionfish', () => {
 });
 
 describe('V0.8 Pass 095 leopard shark', () => {
-  it('is rebuilt to the Pass 092 standard (it was still the Pass 078 build)', () => {
+  // Superseded: the leopard shark is now the Blender faceted low-poly build (Pass B4, see
+  // tests/lowpoly-benchmark.test.ts), which keeps no Pass 092 stamp.
+  it('is no longer the Pass 078 build', () => {
     const a = new ReefAsset('public/assets/models/creatures/leopard-shark.glb'),
       root = a.doc.nodes.find((n) => n.name.endsWith('_Root'));
-    expect((root?.extras as { standards_pass?: string }).standards_pass).toBe(
-      '092',
-    );
+    expect(
+      (root?.extras as { standards_pass?: string } | undefined)?.standards_pass,
+    ).not.toBe('078');
   });
 });

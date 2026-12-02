@@ -1,3 +1,9 @@
+import { secretMouth } from '../environment/passage/SecretTunnel';
+import { CAVE_LINK_FRAME } from '../config/passage';
+import {
+  attachCaveGrowth,
+  type WorldAttachment,
+} from '../environment/EnvironmentGrowth';
 import { CaveMinis } from '../environment/cave/CaveMinis';
 import * as THREE from 'three';
 import { Geology, acquireGeology } from '../environment/shared/Geology';
@@ -72,6 +78,8 @@ export class SeaCaveScene implements WaterWorld {
   readonly environment: CaveEnvironment;
   /** v0.6 Pass 046 review: how long each piece took to build (see `SeaCaveScene.build`). */
   buildStats?: BuildStats;
+  /** Pass 027C.2: the world's growth placement (diagnostics). */
+  attachment?: WorldAttachment;
   readonly lobsters: CaveLobsters;
   /** v0.6 Pass 041 */
   readonly crabs: CaveCrabs;
@@ -101,6 +109,8 @@ export class SeaCaveScene implements WaterWorld {
   readonly prepared: Promise<boolean>;
   private readonly world: TerrainCollisionWorld;
   private readonly lights: THREE.Light[] = [];
+  /** Playtest: the mouth of the tunnel between the shipwreck and the sea cave. */
+  private readonly link = secretMouth(CAVE_LINK_FRAME, -1, 'cave', caveFloor);
   private readonly size = new THREE.Vector2();
   private ready = false;
   private disposed = false;
@@ -145,6 +155,13 @@ export class SeaCaveScene implements WaterWorld {
               environment.root.getObjectByName('Cave boulders'),
             ),
         ),
+        // Pass 027C.2: the walls' growth attached to the visible walls (shared system).
+        attachment = await stage.step('attachment', () => {
+          const a = attachCaveGrowth(environment.root, dressing.root);
+          // Playtest: the gardens' boulders are solid.
+          environment.colliders.push(...(a.gardens?.colliders ?? []));
+          return a;
+        }),
         scene = await stage.step(
           'scene',
           () =>
@@ -156,6 +173,7 @@ export class SeaCaveScene implements WaterWorld {
             }),
         );
       scene.buildStats = stage.stats;
+      scene.attachment = attachment;
       return scene;
     } catch (error) {
       if (error === Staging.cancelled) return undefined;
@@ -184,6 +202,7 @@ export class SeaCaveScene implements WaterWorld {
     this.dressing = parts.dressing;
     this.scene.add(
       this.environment.root,
+      this.link.root,
       this.lobsters.root,
       this.crabs.root,
       this.dressing.root,
@@ -377,6 +396,7 @@ export class SeaCaveScene implements WaterWorld {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.link.dispose();
     this.preparation.dispose();
     this.ready = false;
     this.schools?.dispose();

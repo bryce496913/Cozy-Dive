@@ -8,6 +8,15 @@ import {
 } from '../../geometry/lowPoly/geometry';
 import { lowPolyMaterial } from '../../rendering/lowPoly/resources';
 import type { LoadedAsset } from '../../assets/AssetValidation';
+import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
+import {
+  anemoneGeometry,
+  boundsOf,
+} from '../../environment/shared/VegetationLibrary';
+import {
+  BLENDER_ANCHORED_MESHES,
+  BLENDER_MORAY_MESHES,
+} from './blender/fishMeshes';
 export const ANCHORED_FISH_PARTS = [
   'HorseBody',
   'HorseTail',
@@ -33,8 +42,25 @@ function combine(parts: THREE.BufferGeometry[]) {
   if (!result) throw Error('Anchored fish attributes');
   return result;
 }
-/** Geometry in the existing controller's pivot coordinates. +Z is the face of both animals. */
+/**
+ * Pass B6: the seahorse and frogfish parts are authored in Blender (tools/art/lowpoly/
+ * fish_anchored.py) in the same pivot coordinates, with the zero UVs the parts carry.
+ */
 export function anchoredFishGeometry(
+  name: AnchoredFishPart,
+): THREE.BufferGeometry {
+  const g = blenderGeometry(BLENDER_ANCHORED_MESHES[name]);
+  g.setAttribute(
+    'uv',
+    new THREE.BufferAttribute(
+      new Float32Array(g.getAttribute('position').count * 2),
+      2,
+    ),
+  );
+  return g;
+}
+/** The earlier code-built parts, in the existing controller's pivot coordinates. +Z is the face. */
+export function anchoredFishGeometryCoded(
   name: AnchoredFishPart,
 ): THREE.BufferGeometry {
   let raw: THREE.BufferGeometry;
@@ -239,21 +265,99 @@ const pivots: Partial<Record<AnchoredFishPart, [number, number, number]>> = {
   FrogJaw: [0, 0.31, 0.16],
   FrogLure: [0, 0.455, 0.275],
 };
-/** The mixed library still owns the anemone/moray. Replace only these nine fish parts before
+/**
+ * Pass B6b: the moray nodes of the anchored library (the aquarium's deforming body and the tank
+ * baby's and album's moray) are replaced with the Blender moray too, so every view matches.
+ */
+export const MORAY_ASSET_PARTS = [
+  'MorayBody',
+  'MorayDorsal',
+  'MorayHead',
+  'MorayJaw',
+] as const;
+type MorayAssetPart = (typeof MORAY_ASSET_PARTS)[number];
+/** Pass 023: the host anemone's tissue is the library anemone too. */
+const REPLACED_PARTS = [
+  ...ANCHORED_FISH_PARTS,
+  ...MORAY_ASSET_PARTS,
+  'AnemoneTissue',
+] as const;
+const isMorayPart = (name: string): name is MorayAssetPart =>
+  (MORAY_ASSET_PARTS as readonly string[]).includes(name);
+/** Zero UVs, except the body and fin carry their position along the body (`morayT`) in v. */
+function withMorayUv(g: THREE.BufferGeometry, along: boolean) {
+  const p = g.getAttribute('position'),
+    uv = new Float32Array(p.count * 2);
+  if (along) for (let i = 0; i < p.count; i++) uv[i * 2 + 1] = p.getZ(i);
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+/** The node's first mesh geometry (its meshes sit at the node's origin). */
+function nodeGeometry(node: THREE.Object3D): THREE.BufferGeometry {
+  let found: THREE.BufferGeometry | undefined;
+  node.traverse((o) => {
+    if (!found && o instanceof THREE.Mesh) found = o.geometry;
+  });
+  if (!found) throw Error(`${node.name} has no geometry`);
+  return found;
+}
+/** The node's own geometry bounds (its meshes sit at the node's origin). */
+function nodeBounds(node: THREE.Object3D): THREE.Box3 {
+  const box = new THREE.Box3();
+  node.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    o.geometry.computeBoundingBox();
+    box.union(o.geometry.boundingBox!);
+  });
+  return box;
+}
+function morayAssetGeometry(
+  name: MorayAssetPart,
+  node: THREE.Object3D,
+): THREE.BufferGeometry {
+  if (name === 'MorayBody')
+    return withMorayUv(blenderGeometry(BLENDER_MORAY_MESHES.morayTube), true);
+  if (name === 'MorayDorsal')
+    return withMorayUv(blenderGeometry(BLENDER_MORAY_MESHES.morayDorsal), true);
+  // The head and jaw keep the library node's place and extent (its own frame for them).
+  const parts =
+    name === 'MorayHead'
+      ? [BLENDER_MORAY_MESHES.morayHead, BLENDER_MORAY_MESHES.morayHeadDetail]
+      : [BLENDER_MORAY_MESHES.morayJaw, BLENDER_MORAY_MESHES.morayJawDetail];
+  const g = combine(parts.map((m) => blenderGeometry(m))),
+    target = nodeBounds(node);
+  g.computeBoundingBox();
+  const own = g.boundingBox!,
+    from = own.getSize(new THREE.Vector3()),
+    to = target.getSize(new THREE.Vector3());
+  g.translate(-own.min.x, -own.min.y, -own.min.z);
+  g.scale(to.x / from.x, to.y / from.y, to.z / from.z);
+  g.translate(target.min.x, target.min.y, target.min.z);
+  g.computeVertexNormals();
+  return withMorayUv(g, false);
+}
+/** Replace the seahorse, frogfish, moray and host-anemone parts of the mixed library before
  * it enters the existing cache; dispose superseded resources only when no remaining part uses them. */
 export function rebuildAnchoredFish(asset: LoadedAsset): LoadedAsset {
   const oldGeometry = new Set<THREE.BufferGeometry>(),
     oldMaterials = new Set<THREE.Material>(),
     oldTextures = new Set<THREE.Texture>();
-  const nodes = ANCHORED_FISH_PARTS.map((name) => {
+  const nodes = REPLACED_PARTS.map((name) => {
     const node = asset.scene.getObjectByName(name);
     if (!node?.parent) throw Error(`Missing anchored fish part ${name}`);
     return node;
   });
   const replacements: THREE.BufferGeometry[] = [];
   try {
-    for (const name of ANCHORED_FISH_PARTS)
-      replacements.push(anchoredFishGeometry(name));
+    REPLACED_PARTS.forEach((name, i) =>
+      replacements.push(
+        name === 'AnemoneTissue'
+          ? anemoneGeometry('hostAnemone', boundsOf(nodeGeometry(nodes[i])))
+          : isMorayPart(name)
+            ? morayAssetGeometry(name, nodes[i])
+            : anchoredFishGeometry(name),
+      ),
+    );
   } catch (error) {
     replacements.forEach((g) => g.dispose());
     throw error;
@@ -262,7 +366,7 @@ export function rebuildAnchoredFish(asset: LoadedAsset): LoadedAsset {
   material.userData.coreFish = true;
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i],
-      name = ANCHORED_FISH_PARTS[i];
+      name = REPLACED_PARTS[i];
     node.traverse((part) => {
       if (!(part instanceof THREE.Mesh)) return;
       oldGeometry.add(part.geometry);
@@ -282,7 +386,9 @@ export function rebuildAnchoredFish(asset: LoadedAsset): LoadedAsset {
     replacement.scale.copy(node.scale);
     node.parent!.add(replacement);
     node.removeFromParent();
-    if (pivots[name]) replacement.position.set(...pivots[name]);
+    const pivot =
+      isMorayPart(name) || name === 'AnemoneTissue' ? undefined : pivots[name];
+    if (pivot) replacement.position.set(...pivot);
     if (name === 'HorseRightFin') replacement.scale.x = -1;
   }
 

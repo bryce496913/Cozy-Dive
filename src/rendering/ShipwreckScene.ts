@@ -1,3 +1,5 @@
+import { secretMouth } from '../environment/passage/SecretTunnel';
+import { WRECK_LINK_FRAME } from '../config/passage';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../config/waterProfiles';
 import { createLightRig } from './atmosphere/lightRig';
@@ -17,6 +19,7 @@ import {
   fromShip,
   wreckFloor,
   wreckShade,
+  SHIP,
 } from '../environment/wreck/WreckLayout';
 import { MarineSnow } from '../environment/shared/MarineSnow';
 import type { CollisionWorld } from '../player/collision';
@@ -70,6 +73,8 @@ export class ShipwreckScene implements WaterWorld {
   readonly prepared: Promise<boolean>;
   /** How dark it is around the swimmer now (0 in the cavern … 1 deep inside the ship). */
   shade = 0;
+  private beam?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private hold?: THREE.Group;
   readonly torch = new THREE.SpotLight(
     0xfff1d8,
     0,
@@ -80,6 +85,8 @@ export class ShipwreckScene implements WaterWorld {
   );
   private readonly world: TerrainCollisionWorld;
   private readonly lights: THREE.Light[] = [];
+  /** Playtest: the mouth of the tunnel between the shipwreck and the sea cave. */
+  private readonly link = secretMouth(WRECK_LINK_FRAME, 1, 'wreck', wreckFloor);
   private readonly base: number[] = [];
   private readonly water = new THREE.Color(WATER_PROFILES.wreck.water);
   private readonly black = new THREE.Color(0x020405);
@@ -134,7 +141,7 @@ export class ShipwreckScene implements WaterWorld {
       WATER_PROFILES.wreck.fogDensity,
     );
     this.scene.fog = this.fog;
-    this.scene.add(environment.root, this.snow.points);
+    this.scene.add(environment.root, this.link.root, this.snow.points);
     // Dim light from far above (through the kelp and the shaft), deep blue-green fill.
     const { sky, sun, fill } = createLightRig(WATER_PROFILES.wreck);
     this.lights.push(sky, sun, fill);
@@ -233,7 +240,67 @@ export class ShipwreckScene implements WaterWorld {
   /** Ease the darkness towards how far inside the ship the eye is, and light the torch to match. */
   private light(dt: number, active: boolean): void {
     const want = wreckShade(this.camera.position),
-      step = Math.min(Math.max(dt, 0), 0.1) * WRECK.dim;
+      step = Math.min(Math.max(dt, 0), 0.1) * WRECK.dim,
+      eye = this.camera.position;
+    // Playtest: the shaft's light column fades out round a swimmer passing down through it (seen
+    // from inside, the additive cone read as a flat glowing sheet), and back in once clear of it.
+    this.beam ??= this.scene.getObjectByName('Wreck shaft light') as
+      THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | undefined;
+    if (this.beam) {
+      const d = Math.hypot(eye.x - WRECK.shaft.x, eye.z - WRECK.shaft.z);
+      this.beam.material.opacity =
+        eye.y > SHIP.deck - 1 ? THREE.MathUtils.clamp((d - 1.4) / 3, 0, 1) : 1;
+    }
+    // Playtest: the hold reads dark from outside (its openings and side cuts are inviting black),
+    // and the darkness is lifted the moment the swimmer is inside, where the torch takes over.
+    if (!this.hold) {
+      // The hold's straight run, and narrower pieces towards the bow and stern (inside the hull's
+      // taper), so every opening along the ship looks into darkness.
+      const dark = new THREE.MeshBasicMaterial({
+          color: 0x010406,
+          // Playtest: solid from outside (front faces), so every opening reads as darkness and
+          // nothing inside shows until the swimmer enters and the torch comes on.
+          side: THREE.FrontSide,
+          fog: false,
+        }),
+        group = new THREE.Group(),
+        piece = (half: number, z0: number, z1: number, top: number) => {
+          const m = new THREE.Mesh(
+            new THREE.BoxGeometry(2 * half, top - SHIP.keel - 0.15, z1 - z0),
+            dark,
+          );
+          m.position.set(0, (top + SHIP.keel + 0.15) / 2, (z0 + z1) / 2);
+          group.add(m);
+        };
+      piece(
+        SHIP.half - 0.2,
+        SHIP.foreZ - 0.2,
+        SHIP.aftZ + 0.2,
+        SHIP.deck - 0.1,
+      );
+      piece(
+        (SHIP.half - 0.2) * 0.62,
+        SHIP.foreZ - 4.5,
+        SHIP.foreZ - 0.2,
+        SHIP.deck - 0.4,
+      );
+      piece(
+        (SHIP.half - 0.2) * 0.78,
+        SHIP.aftZ + 0.2,
+        SHIP.aftZ + 3.5,
+        SHIP.deck - 0.3,
+      );
+      group.name = 'Wreck hold darkness';
+      this.scene.add(group);
+      this.hold = group;
+    }
+    const inside =
+      Math.abs(eye.x) < SHIP.half + 0.6 &&
+      eye.y > SHIP.keel - 0.5 &&
+      eye.y < SHIP.deck + 0.6 &&
+      eye.z > SHIP.foreZ - 5 &&
+      eye.z < SHIP.aftZ + 4;
+    this.hold.visible = !inside && want < 0.02;
     if (active)
       this.shade += Math.max(-step, Math.min(step, want - this.shade));
     const k = this.shade,
@@ -279,6 +346,13 @@ export class ShipwreckScene implements WaterWorld {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.link.dispose();
+    this.hold?.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        o.geometry.dispose();
+        (o.material as THREE.Material).dispose();
+      }
+    });
     this.preparation.dispose();
     this.ready = false;
     this.life?.dispose();

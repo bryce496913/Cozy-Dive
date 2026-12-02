@@ -1,0 +1,106 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { PassageFrame } from '../../config/passage';
+import { rockLibraryGeometry, type RockPalette } from '../shared/RockLibrary';
+import { rockMaterial } from '../shared/RockSurface';
+
+/** Playtest: the secret tunnel's mouth: a ring of rock round a short tube of darkness. */
+const RING = { radius: 1.75, stones: 11, size: 1.25 };
+const TUBE = { radius: 1.2, length: 3.2 };
+
+export interface SecretMouth {
+  readonly root: THREE.Group;
+  dispose(): void;
+}
+
+/**
+ * A small tunnel mouth at `frame.origin`, its dark tube running `inward` (+1: along the frame's
+ * forward, the way into the tunnel; -1: against it, back into a cliff the swimmer comes out of).
+ * Stones ring the mouth and roof the tube; none is laid below `floor`.
+ */
+export function secretMouth(
+  frame: PassageFrame,
+  inward: 1 | -1,
+  palette: RockPalette,
+  floor: (x: number, z: number) => number,
+): SecretMouth {
+  const o = new THREE.Vector3(frame.origin.x, frame.origin.y, frame.origin.z),
+    f = new THREE.Vector3(frame.forward.x, 0, frame.forward.z)
+      .normalize()
+      .multiplyScalar(inward),
+    side = new THREE.Vector3(-f.z, 0, f.x),
+    up = new THREE.Vector3(0, 1, 0),
+    parts: THREE.BufferGeometry[] = [],
+    m = new THREE.Matrix4(),
+    q = new THREE.Quaternion(),
+    p = new THREE.Vector3();
+  const stone = (at: THREE.Vector3, size: number, k: number) => {
+    if (at.y < floor(at.x, at.z) - size * 0.3) return;
+    const g = rockLibraryGeometry({
+      family: (['boulder', 'layered', 'chiselled'] as const)[k % 3],
+      variant: k,
+      palette,
+      nonIndexed: true,
+    });
+    g.computeBoundingBox();
+    const b = g.boundingBox!,
+      s = size / Math.max(1e-6, b.max.x - b.min.x);
+    q.setFromEuler(new THREE.Euler(0.3 * (k % 3), k * 1.7, 0.2 * (k % 2)));
+    m.compose(at, q, new THREE.Vector3(s, s * 0.8, s));
+    g.applyMatrix4(m);
+    for (const name of Object.keys(g.attributes))
+      if (!['position', 'normal', 'color'].includes(name))
+        g.deleteAttribute(name);
+    parts.push(g);
+  };
+  for (let k = 0; k < RING.stones; k++) {
+    const a = (k / RING.stones) * Math.PI * 2;
+    p.copy(o)
+      .addScaledVector(side, Math.cos(a) * RING.radius)
+      .addScaledVector(up, Math.sin(a) * RING.radius);
+    stone(p.clone(), RING.size * (0.85 + 0.3 * ((k * 7) % 5) * 0.2), k);
+  }
+  // A mound roofing the tube.
+  for (let k = 0; k < 4; k++) {
+    p.copy(o)
+      .addScaledVector(f, 0.8 + k * 0.8)
+      .addScaledVector(up, TUBE.radius + 0.3)
+      .addScaledVector(side, (k % 2 ? 0.5 : -0.5) * TUBE.radius);
+    stone(p.clone(), RING.size * 1.6, 20 + k);
+  }
+  const rocks = mergeGeometries(parts)!;
+  parts.forEach((g) => g.dispose());
+  const rock = rockMaterial(),
+    dark = new THREE.MeshBasicMaterial({
+      color: 0x000000,
+      side: THREE.BackSide,
+      fog: false,
+    }),
+    tube = new THREE.CylinderGeometry(
+      TUBE.radius,
+      TUBE.radius * 0.7,
+      TUBE.length,
+      14,
+      1,
+      false,
+    ),
+    root = new THREE.Group(),
+    tubeMesh = new THREE.Mesh(tube, dark);
+  // The tube's axis along `f`, from the mouth inward (closed at its far end).
+  tube.rotateX(-Math.PI / 2);
+  tube.translate(0, 0, TUBE.length / 2);
+  tubeMesh.position.copy(o);
+  tubeMesh.lookAt(o.clone().add(f));
+  root.add(new THREE.Mesh(rocks, rock), tubeMesh);
+  root.name = 'Secret tunnel mouth';
+  return {
+    root,
+    dispose: () => {
+      root.removeFromParent();
+      rocks.dispose();
+      tube.dispose();
+      rock.dispose();
+      dark.dispose();
+    },
+  };
+}

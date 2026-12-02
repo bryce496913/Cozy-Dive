@@ -1,9 +1,12 @@
 import * as THREE from 'three';
+import { coralOverRocks } from '../environment/shared/PassageDressing';
+import type { CoralGardens } from '../environment/shared/CoralGardens';
 import { WATER_PROFILES } from '../config/waterProfiles';
 import { createLightRig } from './atmosphere/lightRig';
 import { advanceCaustics } from './atmosphere/Caustics';
 import type { AssetLoader } from '../assets/AssetLoader';
-import { OUTER } from '../config/passage';
+import { OUTER, SECRET_OUTER_FRAME } from '../config/passage';
+import { secretMouth } from '../environment/passage/SecretTunnel';
 import type { Bounds, Vec3 } from '../config/world';
 import type { SightCandidate } from '../discovery/journal';
 import { boxCollider } from '../environment/passage/Crevice';
@@ -81,6 +84,7 @@ export class OuterWatersScene implements WaterWorld {
   readonly reef: OuterReef;
   /** v0.6 Pass 032: the cleft at the cliff's foot, the way on to the kelp forest. */
   readonly cleft = new OuterCleft();
+  private mouthCoral?: CoralGardens;
   /**
    * v0.6 Pass 036: the display tank's glass. v0.6 Pass 052B (open-ocean freedom): only the back
    * window remains, out over the drop-off, frameless and fading in only as you come close, so
@@ -144,6 +148,13 @@ export class OuterWatersScene implements WaterWorld {
   private readonly size = new THREE.Vector2();
   private ready = false;
   private reefReady = false;
+  /** Playtest: the hidden hole in the cliff where the secret tunnel from the ice comes out. */
+  private readonly secret = secretMouth(
+    SECRET_OUTER_FRAME,
+    -1,
+    'tank',
+    seabedHeight,
+  );
   /** Pass 026: how far the light has opened at the tunnel's exit (0 dark, 1 open). */
   private reveal = 0;
   private begun = false;
@@ -169,6 +180,7 @@ export class OuterWatersScene implements WaterWorld {
       this.dome.mesh,
       this.environment.root,
       this.cleft.root,
+      this.secret.root,
       this.glass.root,
       this.horizon.root,
     );
@@ -267,11 +279,31 @@ export class OuterWatersScene implements WaterWorld {
     // The cleft wears the reef's rock too (triplanar, so its boulders need no UVs).
     if (this.reef.rock)
       for (const mesh of this.cleft.rocks) mesh.material = this.reef.rock;
+    // Playtest: coral grown over the rocks of both mouths (the cleft and the tunnel's cliff).
+    this.scene.updateMatrixWorld(true);
+    const mouthRocks = [
+      ...this.cleft.rocks,
+      ...this.environment.root.children.filter(
+        (o): o is THREE.Mesh =>
+          o instanceof THREE.Mesh && o.name === 'Cliff boulders',
+      ),
+    ];
+    this.mouthCoral = coralOverRocks(mouthRocks, 'tank', 'outer-mouths');
+    this.scene.add(this.mouthCoral.root);
     this.world = this.collisionFor([
       ...this.environment.colliders,
       ...this.cleft.colliders,
       ...this.reef.colliders,
     ]);
+    // Pass 029A: the coral gardens grow in after the reef opens; their boulders join the collision.
+    void this.reef.grown.then((added) => {
+      if (added && !this.disposed)
+        this.world = this.collisionFor([
+          ...this.environment.colliders,
+          ...this.cleft.colliders,
+          ...this.reef.colliders,
+        ]);
+    });
     // Pass 026: one map of the reef's tops places the schools and lifts the creatures' routes.
     const drawn = this.reef.drawnPlacements,
       obstacles = reefObstacles(drawn);
@@ -492,9 +524,11 @@ export class OuterWatersScene implements WaterWorld {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.secret.dispose();
     this.preparation.dispose();
     this.ready = false;
     this.environment.undress();
+    this.mouthCoral?.dispose();
     this.cleft.dispose();
     this.glass.dispose();
     this.horizon.dispose();

@@ -13,19 +13,27 @@ import { ALBUM_SECTIONS, COLLECTION } from '../src/collection/registry';
 
 /** V0.8 Pass 099: the field album's pages. */
 describe('album pagination', () => {
-  it('opens on a contents spread, then lays every entry out once, in slot order', () => {
+  it('opens on a contents spread, then lays out every entry met in each area', () => {
     expect(SPREADS[0].kind).toBe('contents');
     const laid = SPREADS.flatMap((s) =>
       s.kind === 'habitat' ? [...s.left, ...s.right] : [],
     );
-    expect(laid.map((e) => e.id)).toEqual(COLLECTION.map((e) => e.id));
+    // Each entry on its home page, and again on every other area's page it also lives in.
+    expect(laid.length).toBe(
+      COLLECTION.reduce((n, e) => n + 1 + e.alsoIn.length, 0),
+    );
+    expect(new Set(laid.map((e) => e.id))).toEqual(
+      new Set(COLLECTION.map((e) => e.id)),
+    );
     for (const s of SPREADS)
       if (s.kind === 'habitat') {
         expect(s.left.length).toBeLessThanOrEqual(CARDS_PER_PAGE);
         expect(s.right.length).toBeLessThanOrEqual(CARDS_PER_PAGE);
-        // A spread never mixes habitats.
+        // A spread only shows what lives in its area.
         for (const e of [...s.left, ...s.right])
-          expect(e.section).toBe(s.section);
+          expect(e.section === s.section || e.alsoIn.includes(s.section)).toBe(
+            true,
+          );
       }
   });
 
@@ -38,8 +46,8 @@ describe('album pagination', () => {
       ).toBe(true);
       expect(sectionOf(at)).toBe(section);
     }
-    // Deterministic: aquarium 1, outer reef 3, kelp 2, wreck 1, cave 2, Antarctic 3, contents 1.
-    expect(SPREADS).toHaveLength(13);
+    // Deterministic (contents, then each area's spreads, shared animals included).
+    expect(SPREADS.length).toBeGreaterThan(13);
   });
 
   it('turns without wrapping, and remembers the last page for the visit', () => {

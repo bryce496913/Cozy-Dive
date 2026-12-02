@@ -468,7 +468,7 @@ export const ASSET_REGISTRY = {
     requireMorphs: true,
   },
   batRay: {
-    path: 'generated/large-creatures/bat-ray',
+    path: 'assets/models/creatures/bat-ray.glb',
     requiredNodes: ['BatRay_Root', 'Body', 'Body_LOD1'],
     minDimension: 3.3,
     maxDimension: 4.2,
@@ -491,7 +491,7 @@ export const ASSET_REGISTRY = {
     requireMorphs: true,
   },
   scallopedHammerhead: {
-    path: 'generated/large-creatures/scalloped-hammerhead',
+    path: 'assets/models/creatures/scalloped-hammerhead.glb',
     requiredNodes: ['ScallopedHammerhead_Root', 'Body', 'Body_LOD1'],
     minDimension: 2.7,
     maxDimension: 3.4,
@@ -679,6 +679,22 @@ export const ASSET_REGISTRY = {
     maxDimension: 2.0,
     requireMorphs: true,
   },
+  pufferfish: {
+    path: 'assets/models/creatures/pufferfish.glb',
+    requiredNodes: ['Puffer_Root', 'Body', 'Body_LOD1'],
+    // 0.45 m at rest; its Puff morph swells it round with the spines out.
+    minDimension: 0.35,
+    maxDimension: 1.2,
+    requireMorphs: true,
+  },
+  bottlenoseDolphin: {
+    path: 'assets/models/creatures/bottlenose-dolphin.glb',
+    requiredNodes: ['Dolphin_Root', 'Body', 'Body_LOD1'],
+    // 2.5 m at rest; the fluke beat adds a little to its bounds.
+    minDimension: 2.1,
+    maxDimension: 3.0,
+    requireMorphs: true,
+  },
   westernGull: {
     path: 'assets/models/creatures/western-gull.glb',
     requiredNodes: ['Gull_Root', 'Body', 'Body_LOD1'],
@@ -776,7 +792,7 @@ export const ASSET_REGISTRY = {
     requireMorphs: true,
   },
   weddellSealPup: {
-    path: 'generated/large-creatures/weddell-seal-pup',
+    path: 'assets/models/creatures/weddell-seal-pup.glb',
     requiredNodes: ['WeddellSealPup_Root', 'Body', 'Body_LOD1'],
     minDimension: 1.2,
     maxDimension: 1.7,

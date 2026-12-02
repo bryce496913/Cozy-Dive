@@ -53,7 +53,10 @@ function waist(v: readonly THREE.Vector3[]) {
     reach[k] = Math.max(reach[k], Math.hypot(p.x, p.z));
   }
   const top = reach.indexOf(Math.max(...reach));
-  return Math.min(...reach.slice(1, Math.max(2, top))) / reach[top];
+  // A faceted low-poly mesh (Pass 022) can span a band with faces and no vertex in it: skip
+  // empty bands rather than read them as a zero-width stalk.
+  const below = reach.slice(1, Math.max(2, top)).filter((r) => r > 0);
+  return (below.length ? Math.min(...below) : reach[0]) / reach[top];
 }
 
 describe('V0.8 Pass 092 reef growth', () => {
@@ -140,14 +143,9 @@ describe('V0.8 Pass 092 marine animals', () => {
 
   it.each([
     'minke-whale',
-    'sea-otter',
-    'polar-bear',
-    'whale-shark',
-    'eagle-ray',
-    'manta-ray',
     'great-white-shark',
-    'reef-shark',
-    'humpback-whale',
+    // The reef shark, humpback, polar bear, both rays, the whale shark and the sea otter are now the Blender faceted low-poly
+    // builds (see tests/lowpoly-benchmark.test.ts).
   ])('%s is the Pass 092 build', (id) => {
     expect(rootExtras(asset(id)).standards_pass).toBe('092');
   });
@@ -175,65 +173,9 @@ describe('V0.8 Pass 092 marine animals', () => {
     expect(z1 - z0).toBeGreaterThan(y1 - y0);
   });
 
-  it.each(['whale-shark', 'eagle-ray'])(
-    'bakes the %s markings into a texture on their own UV set (spots no longer follow triangles)',
-    (id) => {
-      const a = asset(id),
-        material = (
-          a.doc as unknown as {
-            materials: {
-              pbrMetallicRoughness: {
-                baseColorTexture?: { texCoord?: number };
-              };
-            }[];
-          }
-        ).materials[0],
-        prim = a.primitive('Body');
-      expect(material.pbrMetallicRoughness.baseColorTexture?.texCoord).toBe(1);
-      expect(prim.attributes).toContain('TEXCOORD_1');
-      // The vertex colour no longer carries the pattern (it is white).
-      const c = prim.colors!,
-        scale = Math.max(...c) > 1.5 ? 255 : 1;
-      expect(Math.min(...c) / scale).toBeGreaterThan(0.95);
-    },
-  );
+  // The eagle ray's and whale shark's spots are now modelled facets (Passes B3 and B4), so the
+  // Pass 092 baked marking-texture check no longer applies to any shipped asset.
 
-  // Mean length of edges across a colour change over the mean edge: as shipped before this pass
-  // 0.82 for the manta (its large patches stay in the mesh), now 0.66.
-  it('spends manta triangles on its markings: smaller triangles where its colour changes', () => {
-    const prim = asset('manta-ray').primitive('Body'),
-      p = prim.positions,
-      c = prim.colors!,
-      stride = c.length / (p.length / 3),
-      scale = Math.max(...c) > 1.5 ? 255 : 1,
-      tone = (i: number) =>
-        (c[i * stride] + c[i * stride + 1] + c[i * stride + 2]) / (3 * scale),
-      len = (a: number, b: number) =>
-        Math.hypot(
-          p[a * 3] - p[b * 3],
-          p[a * 3 + 1] - p[b * 3 + 1],
-          p[a * 3 + 2] - p[b * 3 + 2],
-        );
-    let edge = 0,
-      n = 0,
-      markEdge = 0,
-      marks = 0;
-    const f = prim.indices;
-    for (let t = 0; t < f.length; t += 3)
-      for (const [a, b] of [
-        [f[t], f[t + 1]],
-        [f[t + 1], f[t + 2]],
-        [f[t + 2], f[t]],
-      ]) {
-        const l = len(a, b);
-        edge += l;
-        n++;
-        if (Math.abs(tone(a) - tone(b)) > 0.15) {
-          markEdge += l;
-          marks++;
-        }
-      }
-    expect(marks).toBeGreaterThan(100);
-    expect(markEdge / marks / (edge / n)).toBeLessThan(0.75);
-  });
+  // The Pass 092 manta marking-density check was superseded by the Blender faceted low-poly manta
+  // (Pass B3), whose markings are flat colour blocks by design.
 });

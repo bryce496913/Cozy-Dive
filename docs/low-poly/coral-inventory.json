@@ -1,0 +1,70 @@
+{
+  "pass": 22,
+  "revision": "Blender rebuild",
+  "canonicalLibrary": "src/environment/shared/CoralLibrary.ts",
+  "authoring": "tools/art/lowpoly/coral_library.py (source tools/art/lowpoly/sources/coral-library.blend; data src/environment/shared/coralMeshes.ts)",
+  "families": {
+    "branching": [
+      "tank reef colonies",
+      "habitat and benchmark branching fields",
+      "outer reef thickets",
+      "wreck black coral",
+      "tank decoration",
+      "album card"
+    ],
+    "massive": [
+      "tank reef boulders",
+      "habitat and benchmark massive fields",
+      "outer reef",
+      "tank decoration (boulder)",
+      "album card"
+    ],
+    "brain": [
+      "tank reef",
+      "habitat and benchmark massive fields",
+      "outer reef"
+    ],
+    "plate": [
+      "tank reef",
+      "flat colonies of the habitat and benchmark massive fields",
+      "outer reef tables",
+      "wreck plate corals",
+      "tank decoration",
+      "album card"
+    ],
+    "fan": [
+      "aquarium sea fan (plants)",
+      "tank reef sea fans",
+      "outer reef",
+      "wreck sea fans",
+      "cave sea fans",
+      "tank decoration",
+      "album card"
+    ],
+    "soft": [
+      "aquarium finger leather (plants)",
+      "tank reef soft coral",
+      "habitat and benchmark soft fields",
+      "outer reef",
+      "Antarctic soft coral garden and collection preview",
+      "tank decoration",
+      "album card"
+    ],
+    "sun coral (cup)": ["sea cave walls and boulders"]
+  },
+  "materials": "Shared flat colour-block coral surface (coralMaterial); swaying soft coral and fans use the plants' water-motion program with the library's colours and no photographic maps.",
+  "preservedContracts": [
+    "stable discovery, catalog and album ids",
+    "family envelopes (a library colony never exceeds the previous family/tier bounds)",
+    "hard-coral placement and collision anchors; composed sections keep their structural colliders",
+    "fish habitat interests and shelter positions",
+    "soft-coral plantMotion attributes (anchored base, flexible tips)",
+    "outer-reef deterministic placement and distance tiers",
+    "wreck growth exact bounds (rare-miniature perches) and Antarctic instancing",
+    "cave sun-coral cups and animated polyp crowns as two meshes"
+  ],
+  "knownLimits": [
+    "Hardscape fallback (drawn only if the reef library fails to load) keeps its code-built colonies: its rendered surface defines its convex colliders and fish shelters.",
+    "Wreck wire coral and continuous wreck soft coral keep their established envelopes (rare-miniature seats), as recorded before."
+  ]
+}

@@ -74,7 +74,8 @@ export const OUTER = {
    */
   viewDistance: 45,
   /** Pass 026: the reef top is built this wide (m); it reaches further than you can swim. */
-  reef: { minX: -44, maxX: 44 },
+  // Playtest: the sides pulled in (0.6x the width, 40% less area; the length is unchanged).
+  reef: { minX: -26.4, maxX: 26.4 },
   /**
    * Pass 026: where swimming eases off (m). Outward movement slows smoothly over each band to
    * almost nothing, then stops: `past` beyond the reef's lip out over the blue, below `down` on
@@ -82,7 +83,7 @@ export const OUTER = {
    */
   reach: {
     // v0.6 Pass 036: swimming eases only in the last couple of metres before the side glass.
-    halfWidth: 29.5,
+    halfWidth: 17.7,
     side: 2.5,
     // Ease over the first metre, then settle through the 2 m stop band at the viewing edge.
     past: 1,
@@ -105,7 +106,7 @@ export const OUTER = {
   glass: {
     // Close to the reef lip; passing lanes and encounter positions follow this plane.
     z: -59.4,
-    halfWidth: 32.5,
+    halfWidth: 19.5,
     bottom: -24,
     top: 18,
     ease: 1.4,
@@ -377,4 +378,50 @@ export const ICE_FRAME: PassageFrame = {
 export const CAVE_FRAME: PassageFrame = {
   origin: { x: 0, y: CAVE.tunnel.y, z: 0 },
   forward: { x: 0, z: -1 },
+};
+
+/**
+ * Playtest: the secret way round. A small dark tunnel mouth on the floor under the ice (`ice`,
+ * entered heading -x) comes out of a hidden hole low in the outer reef's cliff (`outer`, facing
+ * into the reef, east of the main tunnel), closing the loop back to the tank. One way only: the
+ * hole in the cliff is a dead end from the reef side.
+ */
+export const SECRET = {
+  ice: { x: -19, y: 1.6, z: -46 },
+  // Out from the cliff face (at z -30), so its dark tube shows rather than sitting in the rock.
+  outer: { x: 12, y: 1.6, z: -31.6 },
+  radius: 1.1,
+  /** Load the outer waters' way back within this distance of the ice mouth (m). */
+  reach: 2.4,
+} as const;
+export const SECRET_ICE_FRAME: PassageFrame = {
+  origin: SECRET.ice,
+  forward: { x: -1, z: 0 },
+};
+export const SECRET_OUTER_FRAME: PassageFrame = {
+  origin: SECRET.outer,
+  forward: { x: 0, z: -1 },
+};
+
+/**
+ * Playtest: a two-way tunnel between the shipwreck's cavern (a mouth low in its east wall, entered
+ * heading +x) and the sea cave (a mouth low in the chamber's east side; `CAVE_LINK_FRAME` faces out
+ * of it, -x). Like the secret tunnel, crossing one way follows the frames' forward, the other way
+ * against it.
+ */
+export const WRECK_CAVE = {
+  // Short of the wall's easing (it slows swimming from 2.5 m out), so the way in is reachable.
+  wreck: { x: 22.4, y: 1.6, z: -46 },
+  cave: { x: 15.2, y: 1.6, z: -23 },
+  /** Load the far world within this distance of either mouth (m). */
+  preload: 14,
+  release: 20,
+} as const;
+export const WRECK_LINK_FRAME: PassageFrame = {
+  origin: WRECK_CAVE.wreck,
+  forward: { x: 1, z: 0 },
+};
+export const CAVE_LINK_FRAME: PassageFrame = {
+  origin: WRECK_CAVE.cave,
+  forward: { x: -1, z: 0 },
 };

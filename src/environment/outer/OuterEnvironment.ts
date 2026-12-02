@@ -1,7 +1,10 @@
+import { terrainSurface } from '../shared/TerrainFacets';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { rockLibraryGeometry } from '../shared/RockLibrary';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../../config/waterProfiles';
 import { beamGeometry, beamMaterial } from '../shared/LightBeam';
-import { OUTER, TUNNEL_FRAME } from '../../config/passage';
+import { CLEFT_FRAME, OUTER, SECRET, TUNNEL_FRAME } from '../../config/passage';
 import type { ConvexCollider } from '../../player/collision';
 import { boxCollider } from '../passage/Crevice';
 import { rockCollider } from '../rockCollider';
@@ -28,6 +31,8 @@ export const OUTER_LAYOUT = {
 } as const;
 
 /** Deterministic value noise for the rock surfaces. */
+/** Playtest: the kelp cleft's mouth (west end of its opening in the cliff). */
+const CLEFT_MOUTH_X = -17.6;
 function hash(a: number, b: number, c: number): number {
   const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453;
   return v - Math.floor(v);
@@ -122,13 +127,17 @@ export class OuterEnvironment {
       this.add(this.tunnelMesh(curve, end), rock, 'Passage tunnel'),
       this.add(this.cliffMesh(), rock, 'Cliff face'),
       this.add(this.wallMesh(), rock, 'Outer wall'),
+      this.add(this.mouthRocks(), rock, 'Cliff boulders'),
     ];
     colliders.push(...this.tunnelColliders(curve, end));
     colliders.push(...this.cliffColliders());
     this.sand = this.add(
       this.sandMesh(),
       this.own(
-        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
+        new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 1,
+        }),
       ),
       'Outer seabed',
     );
@@ -160,6 +169,8 @@ export class OuterEnvironment {
     material: THREE.Material,
     name: string,
   ): THREE.Mesh {
+    // Pass 027B: soft low-poly natural surfaces (ice keeps its facets).
+    geometry = terrainSurface(geometry, material);
     this.geometries.push(geometry);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;
@@ -169,6 +180,72 @@ export class OuterEnvironment {
     return mesh;
   }
 
+  /**
+   * Playtest: the cliff round the tunnel's mouth, broken up with boulders and ledges standing out
+   * of the face at different sizes and depths, so the mouth reads as a natural cave in a reef wall
+   * rather than a hole in a flat face. The tunnel's own opening stays clear.
+   */
+  private mouthRocks(): THREE.BufferGeometry {
+    const parts: THREE.BufferGeometry[] = [],
+      clear = OUTER.tunnelRadius + 0.6,
+      m = new THREE.Matrix4(),
+      q = new THREE.Quaternion(),
+      e = new THREE.Euler();
+    let k = 0;
+    // Playtest: seven rings, closer together, so the face is covered rather than dotted.
+    for (let ring = 0; ring < 7; ring++)
+      for (let i = 0; i < 12 + ring * 6; i++, k++) {
+        const a = (i / (12 + ring * 6)) * Math.PI * 2 + ring * 0.37,
+          r = clear + 1.3 + ring * 2.1 + hash(k, 2, 7) * 1.2,
+          x = this.exit.x + Math.cos(a) * r,
+          y = this.exit.y + Math.sin(a) * r * 0.85;
+        if (y < seabedHeight(x, OUTER.cliffZ) - 0.5) continue;
+        const size = 2 + ring * 0.8 + hash(k, 3, 1) * 1.8;
+        // Playtest: the kelp cleft's mouth stays open (the wall may hang over its top).
+        // (From its threshold west to its mouth, the outer gardens' keep-out at x -17.6.)
+        // Playtest: nor over the secret tunnel's hole, low in the cliff east of the tunnel.
+        if (
+          Math.hypot(x - SECRET.outer.x, y - SECRET.outer.y) <
+          2.6 + size * 0.5
+        )
+          continue;
+        const cleft = CLEFT_FRAME.origin;
+        if (
+          x > CLEFT_MOUTH_X - 2.6 - size * 0.5 &&
+          x < cleft.x + 2.6 + size * 0.5 &&
+          y - size * 0.35 < cleft.y + 2.2
+        )
+          continue;
+        const g = rockLibraryGeometry({
+          family: (['boulder', 'layered', 'chiselled', 'shelf'] as const)[
+            k % 4
+          ],
+          variant: k,
+          nonIndexed: true,
+        });
+        g.computeBoundingBox();
+        const b = g.boundingBox!,
+          s = size / Math.max(1e-6, b.max.x - b.min.x);
+        e.set(
+          hash(k, 4, 2) * 0.6,
+          hash(k, 5, 3) * Math.PI * 2,
+          hash(k, 6, 4) * 0.6,
+        );
+        m.compose(
+          new THREE.Vector3(x, y, OUTER.cliffZ - 0.2 - hash(k, 7, 5) * 0.9 * s),
+          q.setFromEuler(e),
+          new THREE.Vector3(s, s * (0.6 + hash(k, 8, 6) * 0.5), s * 0.8),
+        );
+        g.applyMatrix4(m);
+        for (const name of Object.keys(g.attributes))
+          if (!['position', 'normal', 'color'].includes(name))
+            g.deleteAttribute(name);
+        parts.push(g);
+      }
+    const merged = mergeGeometries(parts)!;
+    parts.forEach((g) => g.dispose());
+    return merged;
+  }
   /** Inside-facing tube from just behind the origin to the cliff, darkest at its start. */
   private tunnelMesh(
     curve: THREE.CatmullRomCurve3,
@@ -377,7 +454,7 @@ export class OuterEnvironment {
     const b = OUTER.bounds,
       w = b.max.x - b.min.x + 60,
       d = from - to,
-      g = new THREE.PlaneGeometry(w, d, 150, depthSegments);
+      g = new THREE.PlaneGeometry(w, d, 75, Math.ceil(depthSegments / 2));
     g.rotateX(-Math.PI / 2);
     g.translate(0, 0, from - d / 2);
     const pos = g.getAttribute('position'),
@@ -398,7 +475,8 @@ export class OuterEnvironment {
     return this.terrainMesh(
       OUTER.cliffZ + 2,
       OUTER.dropOff.start - 1,
-      44,
+      // Playtest: the sand ends a little past the side glass (the narrower reef).
+      OUTER.glass.halfWidth + 8,
       (x, _y, z) =>
         (0.78 + 0.1 * smoothNoise(x * 0.4, z * 0.4, 4.2)) *
         (1 - 0.18 * channelWeight(x, z)),

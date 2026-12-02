@@ -1,12 +1,15 @@
+import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
+import { BLENDER_SMALL_MESHES_B8 } from '../../creatures/lowPoly/blender/smallMeshesB8';
 import * as THREE from 'three';
 import { vaseSponge } from '../shared/GrowthForms';
 import { organicTube, smoothed } from '../shared/organicGeometry';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ICE } from '../../config/passage';
 import type { Vec3 } from '../../config/world';
-import { anemoneColumn, anemoneCrown } from '../kelp/KelpDressing';
 import { seaStarShape } from '../kelp/KelpShapes';
 import { iceFloor } from './IceTerrain';
+import { ICE_GROWTH_MULTIPLIER } from '../shared/GardenConfig';
+import { coralGeometry } from '../shared/CoralLibrary';
 
 /**
  * v0.6 Pass 046: the pale garden on the seabed under the ice, built in code: vase- and barrel-
@@ -18,11 +21,13 @@ import { iceFloor } from './IceTerrain';
 export const GARDEN = {
   seed: 46201,
   // v0.6 Pass 052 (playtest: "a lot more life ... more detail"): a far denser garden.
-  sponges: 110,
-  corals: 120,
-  anemones: 90,
+  // Pass 027D.2: the attached cold-water life again richer (`ICE_GROWTH_MULTIPLIER`); every
+  // piece is still attached and validated by the shared system (the lanes stay open).
+  sponges: Math.round(110 * ICE_GROWTH_MULTIPLIER),
+  corals: Math.round(120 * ICE_GROWTH_MULTIPLIER),
+  anemones: Math.round(90 * ICE_GROWTH_MULTIPLIER),
   stars: 110,
-  feathers: 50,
+  feathers: Math.round(50 * ICE_GROWTH_MULTIPLIER),
 } as const;
 
 /**
@@ -48,12 +53,23 @@ function only(g: THREE.BufferGeometry): THREE.BufferGeometry {
   const out = smoothed(g);
   return out;
 }
+/** Pass B8: the Antarctic anemone's warty column and its tentacle crown (Blender), one frame. */
+export function antarcticAnemoneColumn(): THREE.BufferGeometry {
+  return blenderGeometry(BLENDER_SMALL_MESHES_B8.antarcticAnemoneColumn);
+}
+export function antarcticAnemoneCrown(): THREE.BufferGeometry {
+  return blenderGeometry(BLENDER_SMALL_MESHES_B8.antarcticAnemoneCrown);
+}
+
 /**
  * A glass sponge (unit height): V0.8 Pass 092, a hexactinellid vase rising from a foot spread over
  * the mud, its wall lumpy and faintly ribbed with growth constrictions, leaning a little, its
  * uneven rim rolled over a thick wall into a dark atrium (was a lathe of one profile).
  */
 export function spongeGeometry(): THREE.BufferGeometry {
+  // Pass B8: authored in Blender (tools/art/lowpoly/small_b8.py) in the code shape's bounds;
+  // the code-built shape below is kept as the reference.
+  return blenderGeometry(BLENDER_SMALL_MESHES_B8.glassSponge);
   return vaseSponge({
     seed: 9231,
     height: 1,
@@ -74,6 +90,11 @@ export function spongeGeometry(): THREE.BufferGeometry {
 }
 /** A soft coral: a short trunk branching into lobes tipped with polyps (unit height). */
 export function softCoralGeometry(): THREE.BufferGeometry {
+  // Pass B8: one connected Antarctic colony authored in Blender (the shared library's soft
+  // shapes left lobes floating free of the trunk here).
+  return blenderGeometry(BLENDER_SMALL_MESHES_B8.antarcticSoftCoral);
+  return coralGeometry({ family: 'soft', seed: 46211 });
+  /* Historical implementation retained temporarily for migration comparison. */
   const rand = random(46211),
     parts: THREE.BufferGeometry[] = [];
   // V0.7 Pass 069: a continuous fleshy colony: a flaring trunk dividing into curving branches that
@@ -156,6 +177,9 @@ export function softCoralGeometry(): THREE.BufferGeometry {
 }
 /** A feather star: a small cup on short cirri, ten feathery arms held up and out (unit span). */
 export function featherStarGeometry(): THREE.BufferGeometry {
+  // Pass B8: authored in Blender (tools/art/lowpoly/small_b8.py) in the code shape's bounds;
+  // the code-built shape below is kept as the reference.
+  return blenderGeometry(BLENDER_SMALL_MESHES_B8.featherStar);
   const parts: THREE.BufferGeometry[] = [];
   const cup = new THREE.SphereGeometry(0.06, 10, 6);
   cup.translate(0, 0.05, 0);
@@ -341,7 +365,9 @@ export class IceGarden {
       new THREE.MeshStandardMaterial({
         name: 'Soft corals',
         color: 0xffffff,
-        roughness: 0.6,
+        // Pass 022: matte, faceted coral (its Antarctic white, pink and orange are per instance).
+        roughness: 0.86,
+        flatShading: true,
       }),
       GARDEN.corals,
       'Soft corals',
@@ -367,7 +393,7 @@ export class IceGarden {
     }
     // Anemones: white and pink, on the stones and the gravel.
     const columns = kind(
-      anemoneColumn(),
+      antarcticAnemoneColumn(),
       new THREE.MeshStandardMaterial({
         name: 'Anemone columns',
         color: 0xffffff,
@@ -377,7 +403,7 @@ export class IceGarden {
       'Anemone columns',
     );
     const crowns = kind(
-      anemoneCrown(),
+      antarcticAnemoneCrown(),
       new THREE.MeshStandardMaterial({
         name: 'Anemone crowns',
         color: 0xffffff,
@@ -477,6 +503,31 @@ export class IceGarden {
       );
       if (i % 7 === 0) this.spots.feather.push({ ...pos });
     }
+  }
+  /**
+   * Pass 027C.2: the garden's attached growth (for the shared attachment system), and a re-read
+   * of the feather stars' resting transforms once they have been attached (their sway starts from
+   * these).
+   */
+  get attachable(): Record<
+    'sponges' | 'corals' | 'columns' | 'crowns' | 'feathers',
+    THREE.InstancedMesh
+  > {
+    const by = (name: string) => {
+      const o = this.root.getObjectByName(name);
+      if (!(o instanceof THREE.InstancedMesh)) throw Error(`Missing ${name}`);
+      return o;
+    };
+    return {
+      sponges: by('Glass sponges'),
+      corals: by('Soft corals'),
+      columns: by('Anemone columns'),
+      crowns: by('Anemone crowns'),
+      feathers: this.feathers,
+    };
+  }
+  rebase(): void {
+    this.featherBase.forEach((base, i) => this.feathers.getMatrixAt(i, base));
   }
   /** The feather stars sway in the current, on simulation time only. */
   update(dt: number, active: boolean, reducedMotion: boolean): void {

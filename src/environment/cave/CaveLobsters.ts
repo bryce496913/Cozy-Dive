@@ -1,3 +1,6 @@
+import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
+import { rockLibraryGeometry } from '../shared/RockLibrary';
+import { BLENDER_SMALL_MESHES_B7 } from '../../creatures/lowPoly/blender/smallMeshesB7';
 import { benthicGait } from './BenthicGait';
 import * as THREE from 'three';
 import { organicTube, smoothed } from '../shared/organicGeometry';
@@ -189,7 +192,12 @@ export function articulated(
  * spiny, articulated basal segments, then a long annulated whip (a continuous surface ringed every
  * centimetre, banded in groups), and a short pair of feelers.
  */
+/** Pass B7: authored in Blender (tools/art/lowpoly/small_b7.py) in the same bounds and frame. */
 export function lobsterAntennae(): THREE.BufferGeometry {
+  return blenderGeometry(BLENDER_SMALL_MESHES_B7.lobsterAntennae);
+}
+/** The earlier code-built shape, kept for reference. */
+export function lobsterAntennaeCoded(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
     const base = [
@@ -261,130 +269,50 @@ export function lobsterAntennae(): THREE.BufferGeometry {
 
 /** v0.6 Pass 041: den size: the mouth's half-width and height, and its depth to the dark (m). */
 export const DEN = { half: 0.32, high: 0.27, deep: 0.36, rim: 9 } as const;
-const STONE = [0.5, 0.47, 0.41] as const,
-  STONE_DARK = [0.3, 0.28, 0.24] as const,
-  HOLE = [0.025, 0.022, 0.02] as const;
-
-/** Both windings of a triangle list, so it shows from either side (small, so cheap). */
-function twoSided(
-  points: readonly number[],
-  color: readonly [number, number, number],
-): THREE.BufferGeometry {
-  const out: number[] = [];
-  for (let i = 0; i < points.length; i += 9)
-    out.push(
-      ...points.slice(i, i + 9),
-      ...points.slice(i, i + 3),
-      ...points.slice(i + 6, i + 9),
-      ...points.slice(i + 3, i + 6),
-    );
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
-  return tinted(g, color);
-}
 
 /**
  * A lobster's den, facing +z with its mouth at z 0 and its floor at y 0: a lumpy hood of rock
  * arching over a dark hole that runs back `DEN.deep` m into the rock, closed by darkness, with
  * stones heaped round the mouth.
  */
+/** Pass B7: authored in Blender (tools/art/lowpoly/small_b7.py) in the same bounds and frame. */
 export function lobsterDen(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [],
-    { half, high, deep } = DEN,
-    arc = 10,
-    lump = (a: number, z: number) =>
-      1 + 0.12 * Math.sin(a * 5.3 + z * 9) + 0.08 * Math.sin(a * 11.7 - z * 4),
-    ring = (a: number, z: number, r: number): [number, number, number] => [
-      Math.cos(a) * half * r * lump(a, z),
-      Math.sin(a) * high * r * lump(a, z),
-      z,
-    ];
-  // The dark inside of the hole (a half tube) and the darkness at its back.
-  const inside: number[] = [],
-    hood: number[] = [],
-    back: number[] = [],
-    portal: number[] = [],
-    zs = [0.03, -deep * 0.5, -deep];
-  for (let i = 0; i < arc; i++) {
-    const a0 = (i / arc) * Math.PI,
-      a1 = ((i + 1) / arc) * Math.PI;
-    for (let j = 0; j < zs.length - 1; j++) {
-      const p = [
-        ring(a0, zs[j], 1),
-        ring(a1, zs[j], 1),
-        ring(a1, zs[j + 1], 1),
-        ring(a0, zs[j + 1], 1),
-      ];
-      inside.push(...p[0], ...p[1], ...p[2], ...p[0], ...p[2], ...p[3]);
-      // Its rock hood: the same arch, thicker and rougher, a little further out.
-      const q = [
-        ring(a0, zs[j] + 0.04, 1.45),
-        ring(a1, zs[j] + 0.04, 1.45),
-        ring(a1, zs[j + 1], 1.5),
-        ring(a0, zs[j + 1], 1.5),
-      ];
-      hood.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
-    }
-    // The hood's lip, closing the gap between it and the hole at the mouth.
-    const l = [
-      ring(a0, 0.03, 1),
-      ring(a1, 0.03, 1),
-      ring(a1, 0.07, 1.45),
-      ring(a0, 0.07, 1.45),
-    ];
-    hood.push(...l[0], ...l[1], ...l[2], ...l[0], ...l[2], ...l[3]);
-    back.push(0, 0, -deep, ...ring(a0, -deep, 1), ...ring(a1, -deep, 1));
-    // A recessed black half-disc stays visible behind the animal as it retreats. It prevents the
-    // den animation from looking like the lobster simply intersects pale sand.
-    portal.push(
-      0,
-      0,
-      -0.055,
-      ...ring(a1, -0.055, 0.94),
-      ...ring(a0, -0.055, 0.94),
-    );
-  }
-  // The hole's floor, dark too.
-  inside.push(
-    -half,
-    0.002,
-    0.03,
-    half,
-    0.002,
-    0.03,
-    half,
-    0.002,
-    -deep,
-    -half,
-    0.002,
-    0.03,
-    half,
-    0.002,
-    -deep,
-    -half,
-    0.002,
-    -deep,
-  );
-  parts.push(
-    twoSided(inside, HOLE),
-    twoSided(portal, HOLE),
-    twoSided(back, HOLE),
-    twoSided(hood, STONE),
-  );
-  // Stones heaped round the mouth and along the hood.
-  for (let i = 0; i < DEN.rim; i++) {
-    const a = -0.15 + (i / (DEN.rim - 1)) * (Math.PI + 0.3),
-      r = 0.05 + 0.03 * Math.abs(Math.sin(i * 2.7)),
-      stone = new THREE.IcosahedronGeometry(r, 0);
-    stone.scale(1.3, 0.8, 1);
-    stone.rotateY(i * 1.7);
-    const [x, y] = ring(a, 0.05, 1.55);
-    stone.translate(x, Math.max(r * 0.5, y), 0.06 + 0.03 * Math.sin(i * 1.3));
-    parts.push(tinted(stone, i % 3 ? STONE : STONE_DARK));
-  }
-  return merged(parts);
+  // Playtest: the authored den left gaps round the lobster. A soft library arch, fitted to the
+  // den's own bounds and a little larger (so it roofs and walls the whole body), replaces it.
+  const old = blenderGeometry(BLENDER_SMALL_MESHES_B7.lobsterDen);
+  old.computeBoundingBox();
+  const b = old.boundingBox!.clone();
+  old.dispose();
+  const size = b.getSize(new THREE.Vector3()).multiplyScalar(1.15),
+    centre = b.getCenter(new THREE.Vector3()),
+    g = rockLibraryGeometry({
+      family: 'arch',
+      variant: 2,
+      palette: 'cave',
+      nonIndexed: true,
+    });
+  g.computeBoundingBox();
+  const a = g.boundingBox!,
+    s = a.getSize(new THREE.Vector3());
+  g.translate(-(a.min.x + a.max.x) / 2, -a.min.y, -(a.min.z + a.max.z) / 2);
+  g.scale(size.x / s.x, size.y / s.y, size.z / s.z);
+  g.translate(centre.x, b.min.y - 0.02, centre.z);
+  for (const name of Object.keys(g.attributes))
+    if (!['position', 'normal', 'color'].includes(name))
+      g.deleteAttribute(name);
+  g.computeVertexNormals();
+  return g;
 }
-
+/**
+ * Playtest: the back of a den, filled with darkness (in the den's frame: mouth at z 0, floor at
+ * y 0), from a little inside the mouth through the far side of the arch, so a lobster backing in
+ * fades into black rather than out of the far opening.
+ */
+export function denDarkness(): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(DEN.half * 2.2, DEN.high * 1.3, 0.7);
+  g.translate(0, (DEN.high * 1.3) / 2 - 0.02, -0.1 - 0.35);
+  return g;
+}
 interface Lobster {
   readonly spot: LobsterSpot;
   readonly phase: number;
@@ -401,6 +329,11 @@ export class CaveLobsters {
   private readonly bodies: THREE.InstancedMesh;
   private readonly antennae: THREE.InstancedMesh;
   private readonly dens: THREE.InstancedMesh;
+  /** Playtest: darkness filling the back of each den, which the lobster backs into. */
+  private readonly darkness: THREE.InstancedMesh;
+  private readonly darkMaterial = new THREE.MeshBasicMaterial({
+    color: 0x000000,
+  });
   private readonly lobsters: Lobster[] = [];
   private readonly material = new THREE.MeshStandardMaterial({
     name: 'Spiny lobster',
@@ -446,13 +379,21 @@ export class CaveLobsters {
       spots.length,
     );
     this.dens.name = 'Lobster dens';
+    this.darkness = new THREE.InstancedMesh(
+      denDarkness(),
+      this.darkMaterial,
+      spots.length,
+    );
+    this.darkness.name = 'Lobster den darkness';
     spots.forEach((spot, i) => {
       this.e.set(0, spot.yaw, 0);
       this.q.setFromEuler(this.e);
       this.at.set(spot.x, spot.y - 0.02, spot.z);
       this.m.compose(this.at, this.q, this.size.set(1, 1, 1));
       this.dens.setMatrixAt(i, this.m);
+      this.darkness.setMatrixAt(i, this.m);
     });
+    this.darkness.instanceMatrix.needsUpdate = true;
     this.size.setScalar(LOBSTER.scale);
     this.dens.instanceMatrix.needsUpdate = true;
     spots.forEach((spot, i) => {
@@ -465,7 +406,7 @@ export class CaveLobsters {
       });
     });
     this.place();
-    this.root.add(this.bodies, this.antennae, this.dens);
+    this.root.add(this.bodies, this.antennae, this.dens, this.darkness);
   }
   /** Pose every lobster: how far out of its crack, a slight bob, and its antennae's sweep. */
   private place(): void {
@@ -529,6 +470,9 @@ export class CaveLobsters {
     this.bodies.geometry.dispose();
     this.antennae.geometry.dispose();
     this.dens.geometry.dispose();
+    this.darkness.geometry.dispose();
+    this.darkMaterial.dispose();
+    this.darkness.dispose();
     this.bodies.dispose();
     this.antennae.dispose();
     this.dens.dispose();

@@ -24,6 +24,8 @@ export default defineConfig(({ mode }) => ({
               main: 'index.html',
               benchmark: 'benchmark.html',
               style: 'style-benchmark.html',
+              coral: 'coral-showroom.html',
+              rock: 'rock-showroom.html',
             },
           },
         }

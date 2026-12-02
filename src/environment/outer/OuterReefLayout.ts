@@ -32,6 +32,11 @@ export interface ReefPlacement {
   readonly position: Vec3;
   readonly yaw: number;
   readonly scale: Vec3;
+  /**
+   * Pass 027C.2: the validated attachment transform (root on the visible rock or sand, growth
+   * orientation, yaw and scale), once the shared attachment system has placed it.
+   */
+  readonly attached?: readonly number[];
 }
 /** Library template counts per family. */
 export const REEF_TEMPLATES: Readonly<Record<ReefFamily, number>> = {
@@ -58,7 +63,8 @@ export const OUTER_REEF = {
   /** Keep the open water right below the tunnel mouth clear (x half-width, z extent). */
   mouthClear: { halfWidth: 5, depth: 5 },
   /** Pass 026: the reef matrix between the bommies: one rock per cell of this size (m). */
-  matrixStep: 3.8,
+  // Playtest: the same number of rocks in the narrower reef (3.8 x sqrt(0.6)).
+  matrixStep: 2.94,
   sandCorals: 30,
   meadows: 3,
   bladesPerMeadow: 45,

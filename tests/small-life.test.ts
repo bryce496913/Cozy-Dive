@@ -58,6 +58,26 @@ function smoothness(g: THREE.BufferGeometry): number {
   return bent / total;
 }
 
+/** The small shapes now authored in Blender in the faceted low-poly style (pass B2). */
+const FACETED = new Set([
+  'cave crab',
+  'spiny lobster',
+  'sea butterfly',
+  'krill',
+  'isopod',
+  'spanish shawl',
+  // Pass B8: the feather star, authored in Blender in the faceted style.
+  'feather star',
+  // Pass B7: the Blender faceted low-poly small creatures (the official style is faceted).
+  'comb jelly',
+  'scallop',
+  'ice urchin',
+  'brittle star',
+  'sea cucumber',
+  'sea pen',
+  'salp',
+  'bat star',
+]);
 const SMALL: [string, () => THREE.BufferGeometry][] = [
   ['cave crab', crabBody],
   ['spiny lobster', spinyLobsterBody],
@@ -141,12 +161,25 @@ describe('V0.7 Pass 068 small creatures', () => {
       g.dispose();
     },
   );
-  it.each(SMALL.filter(([n]) => n !== 'krill'))(
+  it.each(SMALL.filter(([n]) => n !== 'krill' && !FACETED.has(n)))(
     '%s is smooth-shaded (not faceted primitives)',
     (_name, build) => {
       const g = build();
       // Most vertices carry a shared, curved normal; crisp edges remain where intended.
       expect(smoothness(g)).toBeGreaterThan(0.5);
+      g.dispose();
+    },
+  );
+  // Low-poly pass B2: these are Blender-authored in the official faceted style (superseding the
+  // V0.7 smooth-shading rule): every face is flat.
+  it.each(SMALL.filter(([n]) => FACETED.has(n)))(
+    '%s is faceted low-poly (flat-shaded designed facets)',
+    (_name, build) => {
+      const g = build();
+      expect(smoothness(g)).toBe(0);
+      const tris = g.getAttribute('position').count / 3;
+      expect(tris).toBeGreaterThan(50);
+      expect(tris).toBeLessThan(1200);
       g.dispose();
     },
   );

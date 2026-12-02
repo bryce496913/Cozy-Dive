@@ -1,3 +1,5 @@
+import { ChestGarden } from './ChestGarden';
+import { softTerrain } from './shared/TerrainFacets';
 import { AnchoredLife } from '../creatures/AnchoredLife';
 import { OrnamentSystem } from './ornaments/OrnamentSystem';
 import { marineInterests } from './MarineHabitat';
@@ -53,6 +55,8 @@ export class Aquarium {
   /** v0.4 Pass 023: the hidden crevice leading to the outer waters. */
   readonly crevice: Crevice;
   readonly plants: PlantSystem;
+  /** Pass 026: the plants framing the treasure chest. */
+  private chestGarden?: ChestGarden;
   private readonly motes: THREE.Points;
   private readonly beams: THREE.Group;
   constructor() {
@@ -78,10 +82,13 @@ export class Aquarium {
       color.toArray(colors, i * 3);
     }
     sandGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    sandGeometry.computeVertexNormals();
+    // Pass 027B: soft low-poly sand (smooth tones and normals; Pass 024b blocked it per facet).
     const sand = new THREE.Mesh(
-      sandGeometry,
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
+      softTerrain(sandGeometry),
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.95,
+      }),
     );
     this.root.add(sand);
     this.sand = sand;
@@ -160,6 +167,12 @@ export class Aquarium {
     this.root.add(this.plants.root);
     this.grass = new MeadowSystem(vegetationSolids, this.plants.material);
     this.root.add(this.grass.root);
+    // Pass 026: a small planted bed framing the treasure chest (its front stays open sand).
+    const chest = this.ornaments.models.find((m) => m.kind === 'chest');
+    if (chest) {
+      this.chestGarden = new ChestGarden(chest, this.plants.material);
+      this.root.add(this.chestGarden.root);
+    }
     interests.push(...this.grass.interests, ...this.hardscape.interests);
     // Keep the pre-vegetation-pass scenery RNG stream for existing suspended particles.
     // Each of the former 65 plants consumed 3 placement + 5 * 3 leaf samples.
@@ -431,6 +444,7 @@ export class Aquarium {
     this.beams.rotation.y = reducedMotion ? 0 : Math.sin(time * 0.12) * 0.015;
   }
   dispose(): void {
+    this.chestGarden?.dispose();
     this.crevice.dispose();
     this.anchoredLife.dispose();
     this.ornaments.dispose();

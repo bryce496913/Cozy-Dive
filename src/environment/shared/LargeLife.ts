@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { organicTube, smoothed } from './organicGeometry';
+import { fittedPlant, type PlantKind } from './VegetationLibrary';
 
 /**
  * V0.7 Pass 079 (playtest: "the ice and cave areas still feel empty ... add larger plant life"):
@@ -47,8 +48,75 @@ function finish(
   return out;
 }
 
-/** One strap alga, unit-ish: `height` m tall, its blade curving over in a gentle arc. */
+/**
+ * Pass 023: a library alga fitted to the code shape's bounds, coloured per facet from the
+ * environment's base to tip colours, with the shared `sway` weight (0 at the holdfast).
+ */
+function libraryAlga(
+  kind: PlantKind,
+  coded: THREE.BufferGeometry,
+  height: number,
+  seed: number,
+  base: RGB,
+  tip: RGB,
+): THREE.BufferGeometry {
+  const g = fittedPlant(kind, seed, coded);
+  coded.dispose();
+  g.deleteAttribute('uv');
+  const p = g.getAttribute('position'),
+    col = new Float32Array(p.count * 3),
+    sway = new Float32Array(p.count);
+  for (let t = 0; t < p.count; t += 3) {
+    const u = Math.max(
+      0,
+      Math.min(1, (p.getY(t) + p.getY(t + 1) + p.getY(t + 2)) / (3 * height)),
+    );
+    for (let j = t; j < t + 3; j++) {
+      for (let k = 0; k < 3; k++)
+        col[j * 3 + k] = base[k] + (tip[k] - base[k]) * u;
+      sway[j] = Math.max(0, Math.min(1, p.getY(j) / height));
+    }
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('sway', new THREE.BufferAttribute(sway, 1));
+  return g;
+}
+
+/** Pass 023: a strap alga (Blender library), `height` m tall, its blade arching over. */
 export function strapAlgaGeometry(
+  height: number,
+  seed: number,
+  base: RGB,
+  tip: RGB,
+): THREE.BufferGeometry {
+  return libraryAlga(
+    'strapAlga',
+    strapAlgaGeometryCoded(height, seed, base, tip),
+    height,
+    seed,
+    base,
+    tip,
+  );
+}
+/** Pass 023: a bushy alga (Blender library), about `height` m tall, forking into fine fronds. */
+export function bushyAlgaGeometry(
+  height: number,
+  seed: number,
+  base: RGB,
+  tip: RGB,
+): THREE.BufferGeometry {
+  return libraryAlga(
+    'bushyAlga',
+    bushyAlgaGeometryCoded(height, seed, base, tip),
+    height,
+    seed,
+    base,
+    tip,
+  );
+}
+
+/** The earlier code-built strap alga: its bounds place the library alga. */
+function strapAlgaGeometryCoded(
   height: number,
   seed: number,
   base: RGB,
@@ -113,8 +181,8 @@ export function strapAlgaGeometry(
   return merged;
 }
 
-/** One bushy alga about `height` m tall: a stipe forking into fine branching fronds. */
-export function bushyAlgaGeometry(
+/** The earlier code-built bushy alga: its bounds place the library alga. */
+function bushyAlgaGeometryCoded(
   height: number,
   seed: number,
   base: RGB,

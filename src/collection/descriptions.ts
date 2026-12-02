@@ -73,6 +73,8 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
     'Long pectoral fins and haunting songs; it passes the reef on its long migrations.',
   'species:ocean-sunfish':
     'A heavy, flat fish that basks at the surface and visits reefs to be cleaned.',
+  'species:pufferfish':
+    'A slow, round reef wanderer that gulps water and swells into a spiny ball when startled.',
   'species:great-white-shark':
     'A powerful ocean wanderer, passing through only now and then, far out in the blue.',
   // Kelp forest

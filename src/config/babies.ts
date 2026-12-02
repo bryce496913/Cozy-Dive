@@ -5,6 +5,7 @@ import type { AssetId } from '../assets/AssetRegistry';
 export type TankCreatureId =
   | BigCreatureId
   | 'great-white-shark'
+  | 'pufferfish'
   | 'ocean-sunfish'
   | 'sea-otter'
   | 'harbour-seal'
@@ -184,7 +185,9 @@ export const MINIATURES_BEFORE_096: readonly BabyDefinition[] = [
     sighting: 'species:green-sea-turtle',
     label: 'Turtle hatchling',
     asset: 'seaTurtle',
-    scale: 0.25,
+    // The Blender low-poly turtle (Pass B5) is built to its full 2.15 m design length; 0.19 keeps the
+    // hatchling the size it was in the tank.
+    scale: 0.19,
     radius: 0.25,
     halfHeight: 0.16,
     speed: 0.16,
@@ -201,6 +204,7 @@ export const MINIATURES_BEFORE_096: readonly BabyDefinition[] = [
     )
     .map((s) => littleAsset(s.id, `Little ${s.name.toLowerCase()}`, s.asset)),
   littleAsset('great-white-shark', 'Great white pup', 'greatWhite'),
+  littleAsset('pufferfish', 'Little pufferfish', 'pufferfish'),
   littleAsset('ocean-sunfish', 'Little ocean sunfish', 'sunfish'),
   littleAsset('sea-otter', 'Sea otter pup', 'seaOtter'),
   littleAsset('harbour-seal', 'Harbour seal pup', 'harbourSeal'),
@@ -223,7 +227,6 @@ export const MINIATURES_BEFORE_096: readonly BabyDefinition[] = [
   littleAsset('leopard-seal', 'Leopard seal pup', 'leopardSeal'),
   littleAsset('minke-whale', 'Minke whale calf', 'minkeWhale'),
   littleAsset('killer-whale', 'Orca calf', 'killerWhale'),
-  littleAsset('polar-bear', 'Polar bear cub', 'polarBear'),
   rareMini(
     'spanish-shawl',
     'Spanish shawl nudibranch',
@@ -449,7 +452,8 @@ export const MINIATURES_BEFORE_096: readonly BabyDefinition[] = [
  * stroke), and through them the turning and wall clearance, the floor and resting height, and the
  * avoidance of the swimmer, fish and each other.
  */
-export const MINIATURE_GROWTH = 2;
+// Playtest: doubled again (4x their pre-096 size).
+export const MINIATURE_GROWTH = 4;
 export function isLargeMiniature(d: BabyDefinition): boolean {
   return (
     (!!d.asset &&

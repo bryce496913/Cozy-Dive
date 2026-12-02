@@ -46,6 +46,9 @@ const rock = (x: number, z: number): CaveRock =>
       : best,
   );
 
+/** Playtest: where the nurse shark rests, on open sand mid-cavern. */
+const NURSE_REST = { x: 1.5, z: -17 } as const;
+
 export interface CaveNooks {
   readonly moray: { readonly mouth: Vec3; readonly axis: Vec3 };
   readonly ledge: {
@@ -138,7 +141,16 @@ export function caveNooks(skylightTop: number): CaveNooks {
       length: 3.4,
       depth: 1.8,
     },
-    nurse: { at: { x: l.x, y: floor + 0.28, z: l.z }, yaw: along },
+    // Playtest: rests on the open sand in the middle of the cavern, clear of the ledge's rock
+    // (tucked under it, its body ran into the slab and its pillar).
+    nurse: {
+      at: {
+        x: NURSE_REST.x,
+        y: caveFloor(NURSE_REST.x, NURSE_REST.z) + 0.3,
+        z: NURSE_REST.z,
+      },
+      yaw: along,
+    },
     swell: { at: swell, yaw: swellYaw },
     turtle: {
       bed,

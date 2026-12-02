@@ -1,3 +1,5 @@
+import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
+import { BLENDER_SMALL_MESHES_B8 } from '../../creatures/lowPoly/blender/smallMeshesB8';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
@@ -62,12 +64,18 @@ function painted(
  * same animals (it had its own, different builds). Body units are metres at size 1.
  */
 export function seaSpiderBodyGeometry(): THREE.BufferGeometry {
+  // Pass B8: authored in Blender (tools/art/lowpoly/small_b8.py) in the code shape's bounds;
+  // the code-built shape below is kept as the reference.
+  return blenderGeometry(BLENDER_SMALL_MESHES_B8.spiderBody);
   const body = new THREE.SphereGeometry(0.05, 10, 8);
   body.scale(0.7, 0.5, 1.4);
   return painted(body, [0.75, 0.6, 0.45]);
 }
 /** One leg segment: a unit cylinder up +y (stretched from joint to joint). */
 export function seaSpiderLegGeometry(): THREE.BufferGeometry {
+  // Pass B8: authored in Blender (tools/art/lowpoly/small_b8.py) in the code shape's bounds;
+  // the code-built shape below is kept as the reference.
+  return blenderGeometry(BLENDER_SMALL_MESHES_B8.spiderLeg);
   const seg = new THREE.CylinderGeometry(0.008, 0.012, 1, 6);
   seg.translate(0, 0.5, 0);
   return painted(seg, [0.82, 0.68, 0.5]);
@@ -137,8 +145,8 @@ export function seaSpiderRestGeometry(): THREE.BufferGeometry {
   if (!merged) throw Error('Sea spider could not be built');
   return merged;
 }
-/** The ribbon worm's colour (wild and aquarium). */
-export const RIBBON_WORM_COLOUR = 0xf27a1a;
+export { RIBBON_WORM_COLOUR } from './IceMiniAnimation';
+import { RIBBON_WORM_COLOUR } from './IceMiniAnimation';
 /** A ribbon worm's tube mesh; its positions and normals are written by `poseRibbonWorm`. */
 export function ribbonWormGeometry(): {
   readonly geometry: THREE.BufferGeometry;

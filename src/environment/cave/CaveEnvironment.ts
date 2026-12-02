@@ -1,3 +1,5 @@
+import { naturalMaterial } from '../shared/NaturalMaterials';
+import { terrainSurface } from '../shared/TerrainFacets';
 import { limestoneGeometry } from '../shared/LimestoneGeometry';
 import { type Geology, placeGeology } from '../shared/Geology';
 import { HabitatSurface } from '../shared/HabitatSurface';
@@ -119,7 +121,7 @@ export class CaveEnvironment {
   readonly root = new THREE.Group();
   private readonly stoneSurface = new HabitatSurface('limestone');
   private readonly sandSurface = new HabitatSurface('sediment');
-  readonly colliders: readonly ConvexCollider[];
+  readonly colliders: ConvexCollider[];
   readonly rock: THREE.MeshStandardMaterial;
   /** Where the lobsters' cracks are: low against boulders and the wall (with their outward facing). */
   readonly cracks: readonly { x: number; y: number; z: number; yaw: number }[];
@@ -379,7 +381,9 @@ export class CaveEnvironment {
     rocks.push(...this.skylightRubble(), ...this.pillars(colliders, geology));
     const merged = mergeGeometries(rocks, false);
     rocks.forEach((g) => g.dispose());
-    if (merged) this.add(merged, this.rock, 'Cave boulders');
+    // Pass 024: the boulders and pillars are faceted Blender rock in clean colour blocks.
+    if (merged)
+      this.add(merged, this.own(naturalMaterial('volcanic')), 'Cave boulders');
     this.largeLife();
     this.add(this.sponges(), this.glow, 'Cave glowing sponges');
     // A crack low in the wall at the back, too.
@@ -411,6 +415,8 @@ export class CaveEnvironment {
     material: THREE.Material,
     name: string,
   ): THREE.Mesh {
+    // Pass 027B: soft low-poly natural surfaces (ice keeps its facets).
+    geometry = terrainSurface(geometry, material);
     this.geometries.push(geometry);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;
@@ -558,7 +564,7 @@ export class CaveEnvironment {
   private floorMesh(): THREE.BufferGeometry {
     const c = CAVE.chamber,
       s = CAVE.skylight,
-      g = new THREE.PlaneGeometry(c.rx * 2 + 4, c.rz * 2 + 4, 110, 110),
+      g = new THREE.PlaneGeometry(c.rx * 2 + 4, c.rz * 2 + 4, 55, 55),
       // Where the sunbeam's pool falls (as in poolMesh) and its radius.
       poolX = s.x - 0.12 * (this.roofAt(s.x, s.z) - caveFloor(s.x, s.z)),
       poolR = s.radius * 2.2;

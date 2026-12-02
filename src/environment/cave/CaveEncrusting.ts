@@ -1,3 +1,5 @@
+import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
+import { BLENDER_SMALL_MESHES_B8 } from '../../creatures/lowPoly/blender/smallMeshesB8';
 import { CAVE_SIGHTS, type Sight } from '../../discovery/sights';
 import type { SightCandidate } from '../../discovery/journal';
 import * as THREE from 'three';
@@ -82,6 +84,9 @@ function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
  * hemisphere with a painted pit pattern).
  */
 export function cushionGeometry(): THREE.BufferGeometry {
+  // Pass B8: authored in Blender (tools/art/lowpoly/small_b8.py) in the code shape's bounds;
+  // the code-built shape below is kept as the reference.
+  return blenderGeometry(BLENDER_SMALL_MESHES_B8.encrustingSponge);
   const g = encrustingSponge({
     seed: 9211,
     radius: 1,
@@ -100,6 +105,9 @@ export function cushionGeometry(): THREE.BufferGeometry {
  * one shared encrusting base (were plain open cylinders standing on the rock).
  */
 export function tubeClusterGeometry(): THREE.BufferGeometry {
+  // Pass B8: authored in Blender (tools/art/lowpoly/small_b8.py) in the code shape's bounds;
+  // the code-built shape below is kept as the reference.
+  return blenderGeometry(BLENDER_SMALL_MESHES_B8.tubeSponges);
   const parts: THREE.BufferGeometry[] = [
       placed(
         encrustingSponge({
@@ -153,6 +161,9 @@ export function tubeClusterGeometry(): THREE.BufferGeometry {
 }
 /** A cluster of sea squirts on y 0: glassy barrels (about 5 cm) each with two siphons. */
 export function squirtClusterGeometry(): THREE.BufferGeometry {
+  // Pass B8: authored in Blender (tools/art/lowpoly/small_b8.py) in the code shape's bounds;
+  // the code-built shape below is kept as the reference.
+  return blenderGeometry(BLENDER_SMALL_MESHES_B8.seaSquirts);
   const parts: THREE.BufferGeometry[] = [];
   for (let k = 0; k < 6; k++) {
     const a = k * 2.4,

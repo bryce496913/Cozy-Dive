@@ -22,6 +22,8 @@ import {
   spongeGeometry,
   softCoralGeometry,
   featherStarGeometry,
+  antarcticAnemoneColumn,
+  antarcticAnemoneCrown,
 } from './ice/IceGarden';
 import {
   scallopGeometry,
@@ -45,7 +47,6 @@ import {
   seaSpiderRestGeometry,
 } from './ice/IceCritters';
 import { octopusRestGeometry } from './shared/Octopus';
-import { anemoneColumn, anemoneCrown } from './kelp/KelpDressing';
 import { seaStarShape } from './kelp/KelpShapes';
 import { spanishShawlGeometry } from './kelp/SpanishShawl';
 
@@ -126,7 +127,7 @@ export function collectionShape(id: TankCreatureId): THREE.BufferGeometry {
     case 'antarctic-soft-coral':
       return softCoralGeometry();
     case 'antarctic-anemone':
-      return join([anemoneColumn(), anemoneCrown()]);
+      return join([antarcticAnemoneColumn(), antarcticAnemoneCrown()]);
     case 'antarctic-sea-star':
       return seaStarShape();
     case 'feather-star':

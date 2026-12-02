@@ -1,8 +1,18 @@
+import {
+  plantGeometry,
+  plantKindForNode,
+} from '../environment/shared/VegetationLibrary';
+import {
+  coralFamilyForNode,
+  coralGeometry,
+  coralMaterial,
+} from '../environment/shared/CoralLibrary';
 import * as THREE from 'three';
 import type { AssetLease, AssetLoader } from '../assets/AssetLoader';
 import { babyDefinition } from '../config/babies';
 import { acquireCollectionArt } from '../environment/TankCollectionArt';
 import { creatureStroke } from '../environment/creatureStroke';
+import { addShapeMotion, driveShapeMotion } from '../environment/ShapeMotion';
 import type { CollectionEntry } from './registry';
 
 /**
@@ -31,16 +41,79 @@ interface Preview {
   dispose(): void;
 }
 
-/** Centre `model` and scale it to fit a unit box; returns the holder. */
-function fitted(model: THREE.Object3D): THREE.Group {
+/**
+ * Pass 027D: the bounds of what a preview really draws: visible meshes only (a hidden far level,
+ * a hidden part or an empty helper no longer shrinks the creature in its card).
+ */
+export function visibleBounds(
+  model: THREE.Object3D,
+  /** Pass 028: the resting pose only (morph targets' reach left out). */
+  rest = false,
+): THREE.Box3 {
   model.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(model),
+  const box = new THREE.Box3(),
+    part = new THREE.Box3();
+  const shown = (o: THREE.Object3D) => {
+    for (
+      let x: THREE.Object3D | null = o;
+      x && x !== model.parent;
+      x = x.parent
+    )
+      if (!x.visible) return false;
+    return true;
+  };
+  model.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || !shown(o)) return;
+    if (rest)
+      part.setFromBufferAttribute(
+        o.geometry.getAttribute('position') as THREE.BufferAttribute,
+      );
+    else {
+      o.geometry.computeBoundingBox();
+      part.copy(o.geometry.boundingBox!);
+    }
+    part.applyMatrix4(o.matrixWorld);
+    box.union(part);
+  });
+  return box.isEmpty() ? box.setFromObject(model) : box;
+}
+
+/**
+ * Share of the card's height a tall model may fill (Pass 027D: tube sponges, sea squirts and the
+ * glass sponge touched the card's top edge when fitted by height alone).
+ */
+export const PREVIEW_TALL_MARGIN = 0.88;
+
+/** Pass 028: a model this flat (height / width) is tipped by `PREVIEW_FLAT_TILT` (radians). */
+export const PREVIEW_FLAT = 0.25;
+export const PREVIEW_FLAT_TILT = 0.55;
+/**
+ * Pass 028: a model whose second dimension is this small a share of its longest is drawn
+ * `PREVIEW_SLENDER_SCALE` larger (the card is wider than tall; it stays inside it at every turn).
+ */
+export const PREVIEW_SLENDER = 0.28;
+export const PREVIEW_SLENDER_SCALE = 1.4;
+
+/** Centre `model` and scale it to fit a unit box (tall models a little less); returns the holder. */
+function fitted(model: THREE.Object3D): THREE.Group {
+  const box = visibleBounds(model),
     size = box.getSize(new THREE.Vector3()),
     holder = new THREE.Group(),
     inner = new THREE.Group();
   inner.add(model);
   model.position.sub(box.getCenter(new THREE.Vector3()));
-  inner.scale.setScalar(1 / Math.max(1e-6, size.x, size.y, size.z));
+  const [, second, longest] = [size.x, size.y, size.z].sort((a, b) => a - b);
+  // Pass 028: flat animals (rays, spread octopus arms, gliding wings) are tipped to show their
+  // backs rather than their edges, and very long, thin ones use the card's spare width.
+  // (Flatness of the resting body: a ray's wing-beat morphs widen its bounds, not its shape.)
+  const rest = visibleBounds(model, true).getSize(new THREE.Vector3());
+  if (rest.y < PREVIEW_FLAT * Math.max(rest.x, rest.z))
+    inner.rotation.x = PREVIEW_FLAT_TILT;
+  const stretch =
+    second < PREVIEW_SLENDER * longest ? PREVIEW_SLENDER_SCALE : 1;
+  inner.scale.setScalar(
+    stretch / Math.max(1e-6, size.x, size.y / PREVIEW_TALL_MARGIN, size.z),
+  );
   holder.add(inner);
   return holder;
 }
@@ -114,6 +187,33 @@ export async function buildPreview(
     };
   }
   if (m.type === 'reef') {
+    // Pass 022: coral cards draw the shared coral library, not the textured library nodes.
+    const family = coralFamilyForNode(m.node),
+      plant = plantKindForNode(m.node);
+    // Pass 023: plant cards draw the shared plant library likewise.
+    const geometry = family
+      ? coralGeometry({ family, seed: 7300 })
+      : plant
+        ? plantGeometry(plant, 7400)
+        : undefined;
+    if (geometry) {
+      // Soft corals, sea fans and plants lean with the current; hard corals stay put.
+      const sways = !!plant || family === 'soft' || family === 'fan';
+      if (sways) addShapeMotion(geometry, 'sway');
+      const material = coralMaterial(),
+        mesh = new THREE.Mesh(geometry, material),
+        object = fitted(mesh);
+      return {
+        object,
+        update: (t) => {
+          if (sways) driveShapeMotion(mesh, 'sway', t);
+        },
+        dispose: () => {
+          geometry.dispose();
+          material.dispose();
+        },
+      };
+    }
     const lease = await loaders.reef.acquire('reef'),
       node = lease.model.getObjectByName(m.node);
     if (!node) {
