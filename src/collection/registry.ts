@@ -220,7 +220,6 @@ const PAGES: Readonly<
     ['species:leopard-seal'],
     ['species:killer-whale'],
     ['species:minke-whale'],
-    ['species:polar-bear'],
     ['species:tritoniella-belli'],
   ],
 };

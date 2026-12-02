@@ -44,7 +44,7 @@ export const RARE_IDS: readonly RareId[] = [
   'killer-whales',
   'toothfish',
   'colossal-squid',
-  'polar-bear',
+  // Playtest: the polar bear is removed (it never comes; its code stays dormant).
 ];
 
 export const RARE = {

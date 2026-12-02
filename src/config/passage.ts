@@ -74,7 +74,8 @@ export const OUTER = {
    */
   viewDistance: 45,
   /** Pass 026: the reef top is built this wide (m); it reaches further than you can swim. */
-  reef: { minX: -44, maxX: 44 },
+  // Playtest: the sides pulled in (0.6x the width, 40% less area; the length is unchanged).
+  reef: { minX: -26.4, maxX: 26.4 },
   /**
    * Pass 026: where swimming eases off (m). Outward movement slows smoothly over each band to
    * almost nothing, then stops: `past` beyond the reef's lip out over the blue, below `down` on
@@ -82,7 +83,7 @@ export const OUTER = {
    */
   reach: {
     // v0.6 Pass 036: swimming eases only in the last couple of metres before the side glass.
-    halfWidth: 29.5,
+    halfWidth: 17.7,
     side: 2.5,
     // Ease over the first metre, then settle through the 2 m stop band at the viewing edge.
     past: 1,
@@ -105,7 +106,7 @@ export const OUTER = {
   glass: {
     // Close to the reef lip; passing lanes and encounter positions follow this plane.
     z: -59.4,
-    halfWidth: 32.5,
+    halfWidth: 19.5,
     bottom: -24,
     top: 18,
     ease: 1.4,
