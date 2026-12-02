@@ -303,6 +303,16 @@ export function lobsterDen(): THREE.BufferGeometry {
   g.computeVertexNormals();
   return g;
 }
+/**
+ * Playtest: the back of a den, filled with darkness (in the den's frame: mouth at z 0, floor at
+ * y 0), from a little inside the mouth through the far side of the arch, so a lobster backing in
+ * fades into black rather than out of the far opening.
+ */
+export function denDarkness(): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(DEN.half * 2.2, DEN.high * 1.3, 0.7);
+  g.translate(0, (DEN.high * 1.3) / 2 - 0.02, -0.1 - 0.35);
+  return g;
+}
 interface Lobster {
   readonly spot: LobsterSpot;
   readonly phase: number;
@@ -319,6 +329,11 @@ export class CaveLobsters {
   private readonly bodies: THREE.InstancedMesh;
   private readonly antennae: THREE.InstancedMesh;
   private readonly dens: THREE.InstancedMesh;
+  /** Playtest: darkness filling the back of each den, which the lobster backs into. */
+  private readonly darkness: THREE.InstancedMesh;
+  private readonly darkMaterial = new THREE.MeshBasicMaterial({
+    color: 0x000000,
+  });
   private readonly lobsters: Lobster[] = [];
   private readonly material = new THREE.MeshStandardMaterial({
     name: 'Spiny lobster',
@@ -364,13 +379,21 @@ export class CaveLobsters {
       spots.length,
     );
     this.dens.name = 'Lobster dens';
+    this.darkness = new THREE.InstancedMesh(
+      denDarkness(),
+      this.darkMaterial,
+      spots.length,
+    );
+    this.darkness.name = 'Lobster den darkness';
     spots.forEach((spot, i) => {
       this.e.set(0, spot.yaw, 0);
       this.q.setFromEuler(this.e);
       this.at.set(spot.x, spot.y - 0.02, spot.z);
       this.m.compose(this.at, this.q, this.size.set(1, 1, 1));
       this.dens.setMatrixAt(i, this.m);
+      this.darkness.setMatrixAt(i, this.m);
     });
+    this.darkness.instanceMatrix.needsUpdate = true;
     this.size.setScalar(LOBSTER.scale);
     this.dens.instanceMatrix.needsUpdate = true;
     spots.forEach((spot, i) => {
@@ -383,7 +406,7 @@ export class CaveLobsters {
       });
     });
     this.place();
-    this.root.add(this.bodies, this.antennae, this.dens);
+    this.root.add(this.bodies, this.antennae, this.dens, this.darkness);
   }
   /** Pose every lobster: how far out of its crack, a slight bob, and its antennae's sweep. */
   private place(): void {
@@ -447,6 +470,9 @@ export class CaveLobsters {
     this.bodies.geometry.dispose();
     this.antennae.geometry.dispose();
     this.dens.geometry.dispose();
+    this.darkness.geometry.dispose();
+    this.darkMaterial.dispose();
+    this.darkness.dispose();
     this.bodies.dispose();
     this.antennae.dispose();
     this.dens.dispose();

@@ -916,7 +916,7 @@ export interface AttachmentRequest {
    */
   readonly shape?: AttachmentShape;
   readonly scale?: THREE.Vector3;
-  /** Require the outward face of the support (walls and hulls; default for directional searches). */
+  /** Require the outward face of the support (default: always; false only for two-sided surfaces). */
   readonly requireFacing?: boolean;
   /**
    * Pass 027C.2: let the footprint rest on several supports (a hull built of many plates, a cave
@@ -1360,7 +1360,9 @@ function tryAttach(
     radius = p.footprint * request.span,
     direction = (request.direction ?? DOWN).clone().normalize(),
     directional = request.direction !== undefined,
-    requireFacing = request.requireFacing ?? directional,
+    // Playtest: a hit on a face's back (a culled underside seen from above) is never a support,
+    // whichever way the cast runs: growth there draws floating over nothing.
+    requireFacing = request.requireFacing ?? true,
     start =
       request.origin ?? new THREE.Vector3(request.x, request.top, request.z),
     far = request.far ?? (directional ? 4 : 50),

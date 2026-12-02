@@ -39,7 +39,9 @@ function abyssFall(z: number): number {
  * Playtest: inside the back glass the wall levels onto a sandy shelf (the swimmer's floor, so the
  * descent ends); just past the glass the bottom falls away into the dark as before.
  */
-const SHELF_DEPTH = 13;
+// Playtest: the ground runs level to the glass at the main area's depth; only past it does the
+// bottom fall away.
+const SHELF_DEPTH = 0;
 function fall(z: number): number {
   const drop = OUTER.dropOff.depth * dropWeight(z) + abyssFall(z);
   return z > OUTER.glass.z - 0.3 ? Math.min(drop, SHELF_DEPTH) : drop;
@@ -50,7 +52,7 @@ export function seabedHeight(x: number, z: number): number {
   const swell =
       0.35 * Math.sin(x * 0.11 + z * 0.05) +
       0.22 * Math.sin(x * 0.047 - z * 0.083 + 1.3),
-    sides = 1.6 * smooth((Math.abs(x) - 38) / 14);
+    sides = 1.6 * smooth((Math.abs(x) - 22.8) / 8.4);
   return (
     OUTER.floorY -
     0.3 +

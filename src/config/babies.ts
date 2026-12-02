@@ -227,7 +227,6 @@ export const MINIATURES_BEFORE_096: readonly BabyDefinition[] = [
   littleAsset('leopard-seal', 'Leopard seal pup', 'leopardSeal'),
   littleAsset('minke-whale', 'Minke whale calf', 'minkeWhale'),
   littleAsset('killer-whale', 'Orca calf', 'killerWhale'),
-  littleAsset('polar-bear', 'Polar bear cub', 'polarBear'),
   rareMini(
     'spanish-shawl',
     'Spanish shawl nudibranch',

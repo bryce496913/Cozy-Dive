@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { ConvexCollider } from '../../player/collision';
 import { rockCollider } from '../rockCollider';
+import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 const IDENTITY = new THREE.Matrix4();
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
@@ -371,6 +372,7 @@ function* gardenSteps(
   coral.name = 'Pass027D2_coral_garden';
   const blocked = (x: number, z: number, r: number) =>
     keepOut.some((k) => Math.hypot(k.x - x, k.z - z) < k.r + r);
+  const colliders: ConvexCollider[] = [];
   // Playtest: rock arches to swim through, laid first on open sediment (registered supports, so
   // the gardens grow over them). Seated a third of their height into the floor.
   for (const [k, arch] of (world.arches ?? []).entries()) {
@@ -397,6 +399,9 @@ function* gardenSteps(
         ),
         new THREE.Vector3(k0, k0, k0),
       );
+    // Playtest: the arch is solid. Convex slabs across its width (legs and span), so the
+    // opening between them stays clear to swim through.
+    colliders.push(...archColliders(g, matrix));
     g.applyMatrix4(matrix);
     stoneMesh.geometry = g;
     stoneMesh.updateMatrixWorld(true);
@@ -408,7 +413,6 @@ function* gardenSteps(
   }
   let colonies = 0,
     foundations = 0;
-  const colliders: ConvexCollider[] = [];
   for (const spec of specs) {
     const random = rand(spec.seed ^ salt(spec.id)),
       byFamily: Record<string, number> = {},
@@ -820,4 +824,33 @@ export function areaGardens(
       foundations: options.foundations,
       seed: options.seed + i * 977,
     }));
+}
+
+/** Slabs across an arch's width (x), each the convex hull of its own vertices. */
+const ARCH_SLABS = 9;
+function archColliders(
+  g: THREE.BufferGeometry,
+  matrix: THREE.Matrix4,
+): ConvexCollider[] {
+  g.computeBoundingBox();
+  const box = g.boundingBox!,
+    p = g.getAttribute('position'),
+    width = Math.max(1e-6, box.max.x - box.min.x),
+    slabs: THREE.Vector3[][] = Array.from({ length: ARCH_SLABS }, () => []);
+  for (let i = 0; i < p.count; i++) {
+    const v = new THREE.Vector3().fromBufferAttribute(p, i),
+      k = Math.min(
+        ARCH_SLABS - 1,
+        Math.floor(((v.x - box.min.x) / width) * ARCH_SLABS),
+      );
+    slabs[k].push(v);
+  }
+  const out: ConvexCollider[] = [];
+  for (const points of slabs) {
+    if (points.length < 4) continue;
+    const hull = new ConvexGeometry(points);
+    out.push(rockCollider(hull, matrix));
+    hull.dispose();
+  }
+  return out;
 }

@@ -469,7 +469,8 @@ export class OuterEnvironment {
     return this.terrainMesh(
       OUTER.cliffZ + 2,
       OUTER.dropOff.start - 1,
-      44,
+      // Playtest: the sand ends a little past the side glass (the narrower reef).
+      OUTER.glass.halfWidth + 8,
       (x, _y, z) =>
         (0.78 + 0.1 * smoothNoise(x * 0.4, z * 0.4, 4.2)) *
         (1 - 0.18 * channelWeight(x, z)),
