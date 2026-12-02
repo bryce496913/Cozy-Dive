@@ -304,6 +304,11 @@ const cellKey = (i: number, j: number, k: number) =>
   ((i + 2048) * 4096 + (j + 2048)) * 4096 + (k + 2048);
 
 /** Every world-space triangle of a mesh (instances included), as 9 floats each. */
+function twoSided(mesh: THREE.Mesh): boolean {
+  const m = mesh.material;
+  return (Array.isArray(m) ? m : [m]).some((x) => x.side === THREE.DoubleSide);
+}
+
 function worldTriangles(mesh: THREE.Mesh): Float32Array {
   const g = mesh.geometry,
     p = g.getAttribute('position'),
@@ -321,13 +326,19 @@ function worldTriangles(mesh: THREE.Mesh): Float32Array {
   const out = new Float32Array(instances.length * count * 3),
     v = new THREE.Vector3();
   let o = 0;
-  for (const m of instances)
+  for (const m of instances) {
+    // Playtest: a mirrored transform (negative determinant) reverses the winding; three.js still
+    // draws it front-out, so the stored triangle is re-wound to keep its drawn outward side.
+    const mirrored = m.determinant() < 0;
     for (let k = 0; k < count; k++) {
-      v.fromBufferAttribute(p, index ? index.getX(k) : k).applyMatrix4(m);
+      const corner = k % 3,
+        from = mirrored && corner ? k + (corner === 1 ? 1 : -1) : k;
+      v.fromBufferAttribute(p, index ? index.getX(from) : from).applyMatrix4(m);
       out[o++] = v.x;
       out[o++] = v.y;
       out[o++] = v.z;
     }
+  }
   return out;
 }
 
@@ -561,8 +572,9 @@ export class SurfaceQuery {
       b = new THREE.Vector3().fromArray(tr, bestTri + 3).sub(a),
       c = new THREE.Vector3().fromArray(tr, bestTri + 6).sub(a),
       normal = b.cross(c).normalize(),
-      facing = normal.dot(d) < 0;
-    if (!facing) normal.negate();
+      // Playtest: a two-sided surface is drawn from both sides, so either side supports.
+      facing = normal.dot(d) < 0 || twoSided(found.support.mesh);
+    if (normal.dot(d) >= 0) normal.negate();
     return {
       point: origin.clone().addScaledVector(d, best),
       normal,
