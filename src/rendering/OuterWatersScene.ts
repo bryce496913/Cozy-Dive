@@ -342,16 +342,21 @@ export class OuterWatersScene implements WaterWorld {
       OUTER.glass.bottom,
     );
     this.creatures = creatures;
+    this.scene.add(creatures.root);
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     if (this.disposed) return false;
     const visitors = new WallVisitors(obstacles, fishLoader, this.sightings);
     this.visitors = visitors;
+    visitors.arrive(this.visit);
+    this.scene.add(visitors.root);
     const barracuda = new BarracudaSchool(fishLoader);
     this.barracuda = barracuda;
+    this.scene.add(barracuda.root);
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     if (this.disposed) return false;
     const life = new ReefLife(fishLoader, drawn, obstacles);
     this.life = life;
+    this.scene.add(life.root);
     // Homes with viewing spots in open water (the reef's own solid hulls); initialization only.
     const solid = this.world;
     const minis = new ReefMinis(drawn, (x, y, z) =>
@@ -378,7 +383,6 @@ export class OuterWatersScene implements WaterWorld {
     ]);
     if (this.disposed) return false;
     if (loaded) {
-      this.scene.add(creatures.root);
       this.lanes = new PassingLanes(
         creatures.cruisers,
         creatures.groupOf,
@@ -386,18 +390,12 @@ export class OuterWatersScene implements WaterWorld {
         creatures.residents,
       );
     }
-    if (visiting) {
-      // Nobody has come yet; they are hidden from the first frame after the warm-up below.
-      visitors.arrive(this.visit);
-      this.scene.add(visitors.root);
-    }
+    if (!visiting) visitors.root.visible = false;
     if (schooling) {
       // Away to begin with; drawn in the warm-up below so its shaders are ready when it comes.
-      this.scene.add(barracuda.root);
       this.sightings.push(...barracuda.sightings);
     }
     // v0.6 Pass 043: the reef's newer life, and its new schooling fish seen by following one.
-    this.scene.add(life.root);
     if (living) this.sightings.push(...life.sightings);
     // Shown (and sightable) only if their models loaded; otherwise the reef is as it was.
     if (small) {

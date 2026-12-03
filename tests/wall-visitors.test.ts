@@ -39,7 +39,7 @@ const widest = OUTER.reach.halfWidth + OUTER.reach.side;
 const obstacles = reefObstacles(outerReefLayout().placements);
 const groups = WALL_VISITOR_IDS.map((id) => WALL_VISITORS[id]);
 /** Where a swimmer might rest at the edge: along the lip, over it, at its foot. */
-const edgeSpots = [-widest, -18, -6, 0, 9, 22, widest].flatMap((x) => [
+const edgeSpots = [-widest, -18, -6, 0, 9, 18, widest].flatMap((x) => [
   v(x, 1.2, edgeZ),
   v(x, 3.5, lip - 1),
   v(x, -4, edgeZ + 0.3),
@@ -127,7 +127,7 @@ describe('Pass 033 wall visitors: their loops', () => {
   const leaders = WALL_VISITOR_IDS.map((id) =>
     cruisers.find((c) => c.species.id === id)!,
   );
-  it('pass back and forth in the blue beyond the lip, turning out of reach at the sides', () => {
+  it('pass the front and turn along both visible sides beyond the compact tank', () => {
     expect(cruisers).toHaveLength(
       groups.reduce((n, g) => n + g.members.length, 0),
     );
@@ -137,7 +137,9 @@ describe('Pass 033 wall visitors: their loops', () => {
     for (const c of leaders) {
       const p = v(0, 0, 0);
       let towards = 0,
-        back = 0;
+        back = 0,
+        left = 0,
+        right = 0;
       for (let d = 0; d < c.route.length; d += 0.5) {
         c.route.at(d, p);
         // Always out past the wall's face, beyond where the swimmer can go.
@@ -147,16 +149,18 @@ describe('Pass 033 wall visitors: their loops', () => {
           obstacles(p.x, p.z, 0.5),
         );
         expect(p.y).toBeLessThan(OUTER.reach.up);
-        // Within the reef's width it runs along the wall, one way or the other.
+        const t = c.route.direction(d, v(0, 0, 0));
+        // Across the front it runs along the wall, one way or the other.
         if (Math.abs(p.x) < widest) {
-          const t = c.route.direction(d, v(0, 0, 0));
           if (t.x > 0.9) towards++;
           else if (t.x < -0.9) back++;
-          else throw Error(`${c.species.id} turns in sight at x ${p.x}`);
-        }
+        } else if (p.x < -OUTER.glass.halfWidth && Math.abs(t.z) > 0.25) left++;
+        else if (p.x > OUTER.glass.halfWidth && Math.abs(t.z) > 0.25) right++;
       }
       expect(towards).toBeGreaterThan(0);
       expect(back).toBeGreaterThan(0);
+      expect(left).toBeGreaterThan(0);
+      expect(right).toBeGreaterThan(0);
     }
   });
   it('never fly through each other: lanes apart in depth or distance from the wall', () => {

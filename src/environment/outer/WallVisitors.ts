@@ -99,35 +99,40 @@ export const WALL_VISITORS: Readonly<Record<WallVisitorId, CruiseGroup>> = {
   // one pass (the far lane was faintly visible) and takes about 40% longer.
   'humpback-whale': {
     species: 'humpback-whale',
-    waypoints: stadium(0, -88.5, 50, 22, (x) => 10 + 0.5 * Math.sin(x * 0.05)),
+    openWater: true,
+    waypoints: stadium(0, -72, 32, 7, (x) => 10 + 0.5 * Math.sin(x * 0.05)),
     members: alone,
   },
   'whale-shark': {
     species: 'whale-shark',
-    waypoints: stadium(-3, -86.5, 46, 20, (x) => 5 + 0.4 * Math.sin(x * 0.07)),
+    openWater: true,
+    waypoints: stadium(-1, -72, 32, 7, (x) => 4 + 0.4 * Math.sin(x * 0.07)),
     members: alone,
   },
   'manta-ray': {
     species: 'manta-ray',
+    openWater: true,
     waypoints: stadium(
       0,
-      -68.5,
-      40,
-      3,
-      (x) => 0.5 + 0.4 * Math.sin(x * 0.06),
+      -69.5,
+      32,
+      6,
+      (x) => -4 + 0.4 * Math.sin(x * 0.06),
       true,
     ),
     members: alone,
   },
   'great-hammerhead': {
     species: 'great-hammerhead',
-    waypoints: stadium(2, -68.5, 40, 3, () => -3.5, true),
+    openWater: true,
+    waypoints: stadium(0, -70.5, 32, 6, () => -10, true),
     members: alone,
   },
   'scalloped-hammerhead': {
     species: 'scalloped-hammerhead',
+    openWater: true,
     // v0.6 Pass 043: within sight of the swimmer (was 9.5 m down).
-    waypoints: stadium(3, -72, 42, 4, (x) => -5.5 + 0.4 * Math.sin(x * 0.08)),
+    waypoints: stadium(0, -72, 32, 6, (x) => -16 + 0.4 * Math.sin(x * 0.08)),
     members: school,
   },
 };
@@ -175,10 +180,13 @@ export class WallVisitors {
       'Wall visitors',
       OUTER.glass.bottom,
     );
+    // They arrive on the visit schedule, not as soon as an individual asset lease settles.
+    for (let i = 0; i < WALL_VISITOR_IDS.length; i++)
+      this.creatures.showGroup(i, false);
     this.ready = this.creatures.ready.then((ok) => {
       if (!ok || this.disposed) return false;
       this.creatures.sightings.forEach((c, i) => {
-        const id = WALL_VISITOR_IDS[this.creatures.groupOf[i]],
+        const id = WALL_VISITOR_IDS[this.creatures.sightingGroupOf[i]],
           list = this.candidates.get(id) ?? [];
         list.push(c);
         this.candidates.set(id, list);

@@ -92,75 +92,9 @@ export function outerHorizon(): {
         yaw: Math.PI / 2 + (rand() - 0.5) * 0.4,
       });
     }
-  const passers: PasserPath[] = [
-    // Back pane: immediately beyond the glass but inside the camera's 45 m range.
-    {
-      kind: 'whale',
-      centre: { x: 0, y: 4, z: g.z - 8.5 },
-      rx: 14,
-      rz: 1,
-      speed: 0.012,
-      scale: 14,
-      phase: 0.6,
-    },
-    // A second back-pane path keeps an animal in view while the whale completes its loop.
-    {
-      kind: 'manta',
-      centre: { x: 5, y: -2, z: g.z - 9 },
-      rx: 12,
-      rz: 1.5,
-      speed: -0.02,
-      scale: 5,
-      phase: 2.4,
-    },
-    // A school, out past the side of the reef.
-    {
-      kind: 'school',
-      centre: { x: -(g.halfWidth + 9.5), y: 2, z: -45 },
-      rx: 2,
-      rz: 12,
-      speed: 0.03,
-      scale: 9,
-      phase: 1.1,
-    },
-    // Large silhouettes also patrol beyond the left and right glass, not only the back pane.
-    {
-      kind: 'whale',
-      centre: { x: -(g.halfWidth + 9), y: 3, z: -45 },
-      rx: 2,
-      rz: 12,
-      speed: -0.015,
-      scale: 11,
-      phase: 2.2,
-    },
-    {
-      kind: 'manta',
-      centre: { x: -(g.halfWidth + 9.5), y: -1, z: -44 },
-      rx: 2.5,
-      rz: 11,
-      speed: 0.024,
-      scale: 4.5,
-      phase: 4.1,
-    },
-    {
-      kind: 'whale',
-      centre: { x: g.halfWidth + 9, y: 1, z: -46 },
-      rx: 2,
-      rz: 11,
-      speed: 0.013,
-      scale: 12,
-      phase: 5.2,
-    },
-    {
-      kind: 'manta',
-      centre: { x: g.halfWidth + 9.5, y: -3, z: -43 },
-      rx: 2.5,
-      rz: 10,
-      speed: -0.026,
-      scale: 4.2,
-      phase: 0.4,
-    },
-  ];
+  // Full authored animals own the visible front and side passes. The horizon keeps only terrain;
+  // proxy whale/manta shapes here obscured whether the real encounter system had loaded.
+  const passers: PasserPath[] = [];
   return {
     silhouettes: [
       { geometry: pinnacleGeometry, at: pinnacles },
