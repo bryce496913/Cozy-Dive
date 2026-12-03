@@ -84,12 +84,12 @@ describe('Pass 052B: the outer reef opens out', () => {
       OUTER.reach.down - OUTER.reach.depth - OUTER.reach.stop - 0.1,
     );
   });
-  it('eases to a hover at the sides well inside the reef, which carries on beyond it', () => {
+  it('eases to a hover at the side glass beyond the compact reef viewing lane', () => {
     const side = swim(easeAtEdges, v(20, 3, -45), v(1, 0, 0), 60, outerBox);
     expect(side.x).toBeLessThanOrEqual(OUTER.glass.halfWidth - OUTER.glass.gap);
     expect(side.x).toBeGreaterThan(OUTER.reach.halfWidth);
-    // The reef is built out past where the swimmer stops, so the flank is reef fading into haze.
-    expect(OUTER.reef.maxX).toBeGreaterThan(side.x + 10);
+    // The compact reef stops before the glass, leaving a clear lane from which to watch the blue.
+    expect(side.x - OUTER.reef.maxX).toBeGreaterThan(1.5);
   });
   it('keeps every big animal outside the glass, and leaves the turtles on the reef', () => {
     const layout = outerReefLayout(),

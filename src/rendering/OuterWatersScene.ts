@@ -1,6 +1,4 @@
 import * as THREE from 'three';
-import { coralOverRocks } from '../environment/shared/PassageDressing';
-import type { CoralGardens } from '../environment/shared/CoralGardens';
 import { WATER_PROFILES } from '../config/waterProfiles';
 import { createLightRig } from './atmosphere/lightRig';
 import { advanceCaustics } from './atmosphere/Caustics';
@@ -84,7 +82,6 @@ export class OuterWatersScene implements WaterWorld {
   readonly reef: OuterReef;
   /** v0.6 Pass 032: the cleft at the cliff's foot, the way on to the kelp forest. */
   readonly cleft = new OuterCleft();
-  private mouthCoral?: CoralGardens;
   /**
    * v0.6 Pass 036: the display tank's glass. v0.6 Pass 052B (open-ocean freedom): only the back
    * window remains, out over the drop-off, frameless and fading in only as you come close, so
@@ -279,17 +276,8 @@ export class OuterWatersScene implements WaterWorld {
     // The cleft wears the reef's rock too (triplanar, so its boulders need no UVs).
     if (this.reef.rock)
       for (const mesh of this.cleft.rocks) mesh.material = this.reef.rock;
-    // Playtest: coral grown over the rocks of both mouths (the cleft and the tunnel's cliff).
-    this.scene.updateMatrixWorld(true);
-    const mouthRocks = [
-      ...this.cleft.rocks,
-      ...this.environment.root.children.filter(
-        (o): o is THREE.Mesh =>
-          o instanceof THREE.Mesh && o.name === 'Cliff boulders',
-      ),
-    ];
-    this.mouthCoral = coralOverRocks(mouthRocks, 'tank', 'outer-mouths');
-    this.scene.add(this.mouthCoral.root);
+    // The rock material carries the broad entrance wall. Keeping the two compact mouth frames
+    // bare avoids a synchronous coral attachment pass on the tunnel-exit frame.
     this.world = this.collisionFor([
       ...this.environment.colliders,
       ...this.cleft.colliders,
@@ -342,6 +330,15 @@ export class OuterWatersScene implements WaterWorld {
       outerSpecies(obstacles),
       fishLoader,
     );
+    // Attach the school root immediately. Authored models or the procedural fallback populate it
+    // as their leases settle, independently of the slower large-creature preparation below.
+    this.scene.add(this.schools.root);
+    // The dressed reef, collision and visible fish are enough to open the tunnel. Large visitors,
+    // rare life and their GPU warm-up continue in yielded slices instead of holding the exit.
+    this.reefReady = true;
+    this.reefPrepareMs = performance.now() - this.begunAt;
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    if (this.disposed) return false;
     const creatures = new OuterCreatures(
       obstacles,
       fishLoader,
@@ -350,10 +347,14 @@ export class OuterWatersScene implements WaterWorld {
       OUTER.glass.bottom,
     );
     this.creatures = creatures;
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    if (this.disposed) return false;
     const visitors = new WallVisitors(obstacles, fishLoader, this.sightings);
     this.visitors = visitors;
     const barracuda = new BarracudaSchool(fishLoader);
     this.barracuda = barracuda;
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    if (this.disposed) return false;
     const life = new ReefLife(fishLoader, drawn, obstacles);
     this.life = life;
     // Homes with viewing spots in open water (the reef's own solid hulls); initialization only.
@@ -381,7 +382,6 @@ export class OuterWatersScene implements WaterWorld {
       prep.track('rare miniatures', minis.load(fishLoader)),
     ]);
     if (this.disposed) return false;
-    this.scene.add(this.schools.root);
     if (loaded) {
       this.scene.add(creatures.root);
       this.lanes = new PassingLanes(
@@ -440,8 +440,6 @@ export class OuterWatersScene implements WaterWorld {
     if (this.disposed) return false;
     this.reef.resort(this.camera.position);
     prep.settle();
-    this.reefReady = true;
-    this.reefPrepareMs = performance.now() - this.begunAt;
     return true;
   }
   /**
@@ -528,7 +526,6 @@ export class OuterWatersScene implements WaterWorld {
     this.preparation.dispose();
     this.ready = false;
     this.environment.undress();
-    this.mouthCoral?.dispose();
     this.cleft.dispose();
     this.glass.dispose();
     this.horizon.dispose();

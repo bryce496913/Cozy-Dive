@@ -253,6 +253,9 @@ export class OuterSchools {
   ) {
     this.root.name = 'Outer reef fish';
     this.fish = new FishSystem(habitat, species, 24024);
+    // The complete procedural population is ready immediately. Keep it visible while authored
+    // rigs stream in, then replace it atomically so the reef is never an empty tank.
+    this.root.add(this.fish.root);
     this.ready = this.load(loader, species);
   }
   private async load(
@@ -288,6 +291,7 @@ export class OuterSchools {
       }
       return false;
     }
+    this.fish.root.removeFromParent();
     const textures = new Map<string, THREE.Texture>();
     let next = 0;
     ids.forEach((id, i) => {
