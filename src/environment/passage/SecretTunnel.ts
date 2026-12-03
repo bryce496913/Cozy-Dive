@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { PassageFrame } from '../../config/passage';
+import { CREVICE, type PassageFrame } from '../../config/passage';
+import { Crevice } from './Crevice';
 import { rockLibraryGeometry, type RockPalette } from '../shared/RockLibrary';
 import { rockMaterial } from '../shared/RockSurface';
 
@@ -11,6 +12,38 @@ const TUBE = { radius: 1.2, length: 3.2 };
 export interface SecretMouth {
   readonly root: THREE.Group;
   dispose(): void;
+}
+
+/**
+ * The full aquarium tunnel entrance, aligned to a secret-passage frame. This is used where the
+ * ice shortcut reaches the outer reef so that every onward tunnel there has the same grounded
+ * boulder outcrop, lined channel and soft darkness as the aquarium entrance.
+ */
+export function creviceMouth(
+  frame: PassageFrame,
+  inward: 1 | -1,
+): SecretMouth {
+  const crevice = new Crevice(),
+    root = crevice.root,
+    f = new THREE.Vector3(frame.forward.x, 0, frame.forward.z)
+      .normalize()
+      .multiplyScalar(inward),
+    // The stock crevice opens along local +x; its channel runs in the opposite direction.
+    yaw = Math.atan2(f.z, -f.x),
+    localMouth = new THREE.Vector3(
+      CREVICE.mouthX,
+      CREVICE.centre.y,
+      CREVICE.centre.z,
+    ).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+  root.name = 'Outer ice tunnel mouth';
+  root.rotation.y = yaw;
+  root.position.set(
+    frame.origin.x - localMouth.x,
+    frame.origin.y - localMouth.y,
+    frame.origin.z - localMouth.z,
+  );
+  root.updateMatrixWorld(true);
+  return { root, dispose: () => crevice.dispose() };
 }
 
 /**

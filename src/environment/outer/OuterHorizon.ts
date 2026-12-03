@@ -17,7 +17,7 @@ import {
  */
 export const OUTER_HORIZON = {
   /** Nothing nearer than this to the swimmer's reachable space (m). */
-  clear: 16,
+  clear: 6,
   /** A dark shade of the blue, and how faint (0..1). */
   colour: 0x0a2f48,
   opacity: 0.34,
@@ -96,9 +96,9 @@ export function outerHorizon(): {
     // Back pane: immediately beyond the glass but inside the camera's 45 m range.
     {
       kind: 'whale',
-      centre: { x: 0, y: 4, z: g.z - 18 },
+      centre: { x: 0, y: 4, z: g.z - 8.5 },
       rx: 14,
-      rz: 1.5,
+      rz: 1,
       speed: 0.012,
       scale: 14,
       phase: 0.6,
@@ -106,9 +106,9 @@ export function outerHorizon(): {
     // A second back-pane path keeps an animal in view while the whale completes its loop.
     {
       kind: 'manta',
-      centre: { x: 5, y: -2, z: g.z - 19 },
+      centre: { x: 5, y: -2, z: g.z - 9 },
       rx: 12,
-      rz: 2,
+      rz: 1.5,
       speed: -0.02,
       scale: 5,
       phase: 2.4,
@@ -116,7 +116,7 @@ export function outerHorizon(): {
     // A school, out past the side of the reef.
     {
       kind: 'school',
-      centre: { x: -40, y: 2, z: -45 },
+      centre: { x: -(g.halfWidth + 9.5), y: 2, z: -45 },
       rx: 2,
       rz: 12,
       speed: 0.03,
@@ -126,7 +126,7 @@ export function outerHorizon(): {
     // Large silhouettes also patrol beyond the left and right glass, not only the back pane.
     {
       kind: 'whale',
-      centre: { x: -(g.halfWidth + 19.5), y: 3, z: -45 },
+      centre: { x: -(g.halfWidth + 9), y: 3, z: -45 },
       rx: 2,
       rz: 12,
       speed: -0.015,
@@ -135,7 +135,7 @@ export function outerHorizon(): {
     },
     {
       kind: 'manta',
-      centre: { x: -(g.halfWidth + 20), y: -1, z: -44 },
+      centre: { x: -(g.halfWidth + 9.5), y: -1, z: -44 },
       rx: 2.5,
       rz: 11,
       speed: 0.024,
@@ -144,7 +144,7 @@ export function outerHorizon(): {
     },
     {
       kind: 'whale',
-      centre: { x: g.halfWidth + 19.5, y: 1, z: -46 },
+      centre: { x: g.halfWidth + 9, y: 1, z: -46 },
       rx: 2,
       rz: 11,
       speed: 0.013,
@@ -153,7 +153,7 @@ export function outerHorizon(): {
     },
     {
       kind: 'manta',
-      centre: { x: g.halfWidth + 20, y: -3, z: -43 },
+      centre: { x: g.halfWidth + 9.5, y: -3, z: -43 },
       rx: 2.5,
       rz: 10,
       speed: -0.026,
