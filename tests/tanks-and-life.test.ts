@@ -566,6 +566,12 @@ describe('v0.6 Pass 045: the sea cave’s newer life', () => {
     expect(moods).toEqual(['rising', 'breathing', 'sinking', 'asleep']);
     expect(t.pose.position.x).toBeCloseTo(bed.x, 3);
   });
+  it('the sleeping turtle wakes when the swimmer comes close', () => {
+    const bed = v(7, 0.6, -16),
+      t = new SleepingTurtle(createPose(), bed, 2, v(3.5, 13, -27));
+    t.update(0.1, presence(v(8, 0.6, -16)));
+    expect(t.mood).toBe('rising');
+  });
   it('a soldierfish comes to the cleaners, the shrimps climb on it, and it leaves', () => {
     const c = new CleaningVisit(
         createPose(),

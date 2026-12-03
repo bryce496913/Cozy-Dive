@@ -342,6 +342,8 @@ export class CaveLobsters {
   });
   private readonly m = new THREE.Matrix4();
   private readonly head = new THREE.Matrix4().makeTranslation(0, 0.1, 0.17);
+  /** Fits the long authored feelers beneath the den roof without changing the lobster body. */
+  private readonly antennaFit = new THREE.Matrix4().makeScale(0.82, 0.82, 0.68);
   private readonly sway = new THREE.Matrix4();
   private readonly scratch = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
@@ -434,7 +436,10 @@ export class CaveLobsters {
         lift = 0.12 * Math.sin(t * rate * 0.7 + l.phase * 2);
       this.e.set(lift, a, 0);
       this.sway.makeRotationFromEuler(this.e);
-      this.scratch.multiplyMatrices(this.m, this.head).multiply(this.sway);
+      this.scratch
+        .multiplyMatrices(this.m, this.head)
+        .multiply(this.sway)
+        .multiply(this.antennaFit);
       this.antennae.setMatrixAt(i, this.scratch);
     });
     this.bodies.instanceMatrix.needsUpdate = true;

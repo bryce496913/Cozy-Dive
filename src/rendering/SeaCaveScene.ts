@@ -110,7 +110,15 @@ export class SeaCaveScene implements WaterWorld {
   private readonly world: TerrainCollisionWorld;
   private readonly lights: THREE.Light[] = [];
   /** Playtest: the mouth of the tunnel between the shipwreck and the sea cave. */
-  private readonly link = secretMouth(CAVE_LINK_FRAME, -1, 'cave', caveFloor);
+  private readonly link = secretMouth(
+    CAVE_LINK_FRAME,
+    -1,
+    'cave',
+    caveFloor,
+    // The cave wall already roofs this route. Keep the same complete rock collar as the other
+    // tunnel mouths, but remove the old oversized mound that hung across the swim opening.
+    { stoneScale: 0.72, roof: false },
+  );
   private readonly size = new THREE.Vector2();
   private ready = false;
   private disposed = false;

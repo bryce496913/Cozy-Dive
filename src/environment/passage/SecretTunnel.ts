@@ -19,10 +19,7 @@ export interface SecretMouth {
  * ice shortcut reaches the outer reef so that every onward tunnel there has the same grounded
  * boulder outcrop, lined channel and soft darkness as the aquarium entrance.
  */
-export function creviceMouth(
-  frame: PassageFrame,
-  inward: 1 | -1,
-): SecretMouth {
+export function creviceMouth(frame: PassageFrame, inward: 1 | -1): SecretMouth {
   const crevice = new Crevice(),
     root = crevice.root,
     f = new THREE.Vector3(frame.forward.x, 0, frame.forward.z)
@@ -56,6 +53,7 @@ export function secretMouth(
   inward: 1 | -1,
   palette: RockPalette,
   floor: (x: number, z: number) => number,
+  options: { readonly stoneScale?: number; readonly roof?: boolean } = {},
 ): SecretMouth {
   const o = new THREE.Vector3(frame.origin.x, frame.origin.y, frame.origin.z),
     f = new THREE.Vector3(frame.forward.x, 0, frame.forward.z)
@@ -67,25 +65,27 @@ export function secretMouth(
     m = new THREE.Matrix4(),
     q = new THREE.Quaternion(),
     p = new THREE.Vector3();
-  const stone = (at: THREE.Vector3, size: number, k: number) => {
-    if (at.y < floor(at.x, at.z) - size * 0.3) return;
-    const g = rockLibraryGeometry({
-      family: (['boulder', 'layered', 'chiselled'] as const)[k % 3],
-      variant: k,
-      palette,
-      nonIndexed: true,
-    });
-    g.computeBoundingBox();
-    const b = g.boundingBox!,
-      s = size / Math.max(1e-6, b.max.x - b.min.x);
-    q.setFromEuler(new THREE.Euler(0.3 * (k % 3), k * 1.7, 0.2 * (k % 2)));
-    m.compose(at, q, new THREE.Vector3(s, s * 0.8, s));
-    g.applyMatrix4(m);
-    for (const name of Object.keys(g.attributes))
-      if (!['position', 'normal', 'color'].includes(name))
-        g.deleteAttribute(name);
-    parts.push(g);
-  };
+  const stoneScale = options.stoneScale ?? 1,
+    stone = (at: THREE.Vector3, size: number, k: number) => {
+      size *= stoneScale;
+      if (at.y < floor(at.x, at.z) - size * 0.3) return;
+      const g = rockLibraryGeometry({
+        family: (['boulder', 'layered', 'chiselled'] as const)[k % 3],
+        variant: k,
+        palette,
+        nonIndexed: true,
+      });
+      g.computeBoundingBox();
+      const b = g.boundingBox!,
+        s = size / Math.max(1e-6, b.max.x - b.min.x);
+      q.setFromEuler(new THREE.Euler(0.3 * (k % 3), k * 1.7, 0.2 * (k % 2)));
+      m.compose(at, q, new THREE.Vector3(s, s * 0.8, s));
+      g.applyMatrix4(m);
+      for (const name of Object.keys(g.attributes))
+        if (!['position', 'normal', 'color'].includes(name))
+          g.deleteAttribute(name);
+      parts.push(g);
+    };
   for (let k = 0; k < RING.stones; k++) {
     const a = (k / RING.stones) * Math.PI * 2;
     p.copy(o)
@@ -93,14 +93,16 @@ export function secretMouth(
       .addScaledVector(up, Math.sin(a) * RING.radius);
     stone(p.clone(), RING.size * (0.85 + 0.3 * ((k * 7) % 5) * 0.2), k);
   }
-  // A mound roofing the tube.
-  for (let k = 0; k < 4; k++) {
-    p.copy(o)
-      .addScaledVector(f, 0.8 + k * 0.8)
-      .addScaledVector(up, TUBE.radius + 0.3)
-      .addScaledVector(side, (k % 2 ? 0.5 : -0.5) * TUBE.radius);
-    stone(p.clone(), RING.size * 1.6, 20 + k);
-  }
+  // A mound roofing the tube where the mouth is freestanding. Wall-mounted mouths can omit it:
+  // the ring still fully dresses the opening without filling the route with overlapping boulders.
+  if (options.roof !== false)
+    for (let k = 0; k < 4; k++) {
+      p.copy(o)
+        .addScaledVector(f, 0.8 + k * 0.8)
+        .addScaledVector(up, TUBE.radius + 0.3)
+        .addScaledVector(side, (k % 2 ? 0.5 : -0.5) * TUBE.radius);
+      stone(p.clone(), RING.size * 1.6, 20 + k);
+    }
   const rocks = mergeGeometries(parts)!;
   parts.forEach((g) => g.dispose());
   const rock = rockMaterial(),

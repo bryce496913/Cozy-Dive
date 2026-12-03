@@ -881,7 +881,9 @@ export class CaveEnvironment {
         x: 0,
         y: t.y,
         radius: t.radius,
-        from: t.startZ + 0.2,
+        // Overlap the passage threshold. Starting just beyond it left a narrow, untextured ring
+        // visible while entering the cave as the two worlds swap.
+        from: t.startZ - 0.8,
         to: mouthZ - 0.5,
         dark: CAVE_FRAME.origin.z,
       },
