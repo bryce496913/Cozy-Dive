@@ -119,6 +119,33 @@ export const OUTER = {
   abyss: { slope: 0.5, depth: 90 },
 } as const;
 
+/**
+ * Pass 029C: the volume decorative outer-reef content may occupy. The glass is the authoritative
+ * boundary: scenery must fit wholly on the swimmer's side of it, while structural tunnel, cliff,
+ * terrain and water geometry may continue beyond it.
+ */
+export const OUTER_CONTENT = {
+  minX: -OUTER.glass.halfWidth,
+  maxX: OUTER.glass.halfWidth,
+  minZ: OUTER.glass.z,
+  maxZ: OUTER.cliffZ - 2,
+} as const;
+
+/** True only when an object's complete horizontal footprint fits inside the reef display. */
+export function insideOuterContent(
+  x: number,
+  z: number,
+  halfX = 0,
+  halfZ = halfX,
+): boolean {
+  return (
+    x - halfX >= OUTER_CONTENT.minX &&
+    x + halfX <= OUTER_CONTENT.maxX &&
+    z - halfZ >= OUTER_CONTENT.minZ &&
+    z + halfZ <= OUTER_CONTENT.maxZ
+  );
+}
+
 /** The tunnel's start, matching the crevice threshold. */
 export const TUNNEL_FRAME: PassageFrame = {
   origin: OUTER.tunnel[1],

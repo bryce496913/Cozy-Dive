@@ -1,4 +1,4 @@
-import { OUTER } from '../../config/passage';
+import { insideOuterContent, OUTER } from '../../config/passage';
 import type { Vec3 } from '../../config/world';
 import {
   channelCentre,
@@ -104,11 +104,8 @@ export function inCleftClear(x: number, z: number, reach: number): boolean {
 }
 /** Where reef structure may stand: inside the comfortable reef, off the channel and the mouth. */
 export function buildable(x: number, z: number, margin = 0): boolean {
-  const r = OUTER.reef;
   return (
-    x > r.minX + margin &&
-    x < r.maxX - margin &&
-    z < OUTER.cliffZ - 2 - margin &&
+    insideOuterContent(x, z, margin) &&
     z > OUTER.dropOff.start + margin &&
     channelWeight(x, z) < 0.25 &&
     !nearMouth(x, z)
@@ -241,12 +238,23 @@ export function outerReefLayout(seed = OUTER_REEF.seed): ReefLayout {
       // Low rocks, each crowned with coral (two on the larger ones), so coral covers the reef.
       // V0.8 Pass 085: broader and flatter, so neighbouring rocks (3.8 m apart) meet and the reef
       // top reads as one connected structure, not a field of separate lumps (same random draws).
-      const size = range(1.1, 2.2) * 1.2;
+      const size = range(1.1, 2.2) * 1.2,
+        profile = rand(),
+        // A deliberate mix: buried stones, ordinary boulders, raised platforms and occasional
+        // tall landmarks. Width/density stay stable; only the vertical composition changes.
+        heightRatio =
+          profile < 0.22
+            ? range(0.16, 0.28)
+            : profile < 0.7
+              ? range(0.38, 0.62)
+              : profile < 0.92
+                ? range(0.75, 1.05)
+                : range(1.35, 1.9);
       outcrop(
         x,
         z,
         size,
-        size * range(0.4, 0.7) * 0.8,
+        size * heightRatio,
         rand() * Math.PI * 2,
         size > 2.1 * 1.2 ? 2 : 1,
         0.35,
@@ -344,25 +352,13 @@ export function outerReefLayout(seed = OUTER_REEF.seed): ReefLayout {
       );
     }
   }
-  // Big, low-detail rocks framing the sides beyond the reef.
-  for (const side of [-1, 1])
-    for (
-      let z = OUTER.cliffZ - 4;
-      z > OUTER.dropOff.start - 2;
-      z -= OUTER_REEF.backdropStep
-    ) {
-      const x = side * range(47, 54),
-        bz = z + range(-3, 3),
-        size = range(4, 7.5);
-      add('backdrop', x, seabedHeight(x, bz) + size * 0.25, bz, {
-        x: size,
-        y: size * range(0.6, 1),
-        z: size,
-      });
-    }
   return {
-    placements: out.filter(
-      (p) =>
+    placements: out.filter((p) => {
+      const footprint =
+        (p.family === 'rock' || p.family === 'backdrop' ? ROCK_HALF : 0.7) *
+        Math.max(p.scale.x, p.scale.z);
+      return (
+        insideOuterContent(p.position.x, p.position.z, footprint) &&
         !inCleftClear(
           p.position.x,
           p.position.z,
@@ -370,8 +366,9 @@ export function outerReefLayout(seed = OUTER_REEF.seed): ReefLayout {
           p.family === 'rubble' || p.family === 'shell' || p.family === 'blade'
             ? 0.3
             : 0.6 * ROCK_HALF * Math.max(p.scale.x, p.scale.z),
-        ),
-    ),
+        )
+      );
+    }),
     heads: heads.map((h) => ({ x: h.x, y: seabedHeight(h.x, h.z), z: h.z })),
   };
 }

@@ -164,6 +164,10 @@ export class AuthoredSchool {
         );
         mesh.name = `Authored ${part.name}`;
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        // School matrices and animated morph envelopes move every frame. A stale aggregate sphere
+        // can reject the entire school when the camera turns, so cull fish individually by their
+        // simulation/habitat rather than culling this dynamic instanced batch as one static mesh.
+        mesh.frustumCulled = false;
         for (let i = 0; i < leases.length; i++) {
           mesh.setColorAt(i, this.tints[i]);
           if (part.morphTargetInfluences) mesh.setMorphAt(i, parts[i][j]);

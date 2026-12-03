@@ -121,6 +121,22 @@ describe('gradual warm-up (Pass 059)', () => {
     expect(r.instanceCounts.flat()).toEqual([1]);
     expect(mesh.count).toBe(400);
   });
+  it('restores instance visibility as well as count after warm-up', async () => {
+    const r = new RecordingRenderer(),
+      scene = new THREE.Scene(),
+      camera = new THREE.PerspectiveCamera(),
+      mesh = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(),
+        new THREE.MeshBasicMaterial(),
+        12,
+      );
+    mesh.visible = true;
+    scene.add(mesh);
+    await renderGradually(asRenderer(r), scene, camera, () => true, noWait);
+    expect(mesh.count).toBe(12);
+    expect(mesh.visible).toBe(true);
+    expect(mesh.instanceMatrix.version).toBeGreaterThan(0);
+  });
   it('stops as soon as the world is no longer wanted', async () => {
     const r = new RecordingRenderer(0.2),
       { scene, camera } = world(300);

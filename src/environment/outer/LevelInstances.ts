@@ -43,6 +43,10 @@ export class LevelInstances {
       );
       mesh.name = `${name} (detail ${i})`;
       mesh.count = 0;
+      // The compacted population and its bounds change whenever the eye crosses an LOD band.
+      // Three's instanced frustum test can otherwise use a sphere from the preceding population
+      // for one frame, making a whole coral/plant group blink during camera rotation.
+      mesh.frustumCulled = false;
       return mesh;
     });
   }
