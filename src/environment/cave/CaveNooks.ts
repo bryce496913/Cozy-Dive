@@ -96,12 +96,13 @@ export function caveNooks(skylightTop: number): CaveNooks {
     // Along the wall: the tangent (-in.z, in.x), as a heading (0 faces +x, positive towards -z).
     along = Math.atan2(-lin.x, -lin.z),
     floor = caveFloor(l.x, l.z);
-  // The turtle: on the sand beside the boulder at the front right.
+  // The turtle: on open sand in front of the boulder at the front right. Keep a full body length
+  // between its bed and the boulder/coral dressing so its first stroke cannot begin inside them.
   const tr = rock(12, -14.5),
     bed = {
-      x: tr.x - 2.2,
-      y: caveFloor(tr.x - 2.2, tr.z - 1.6) + 0.25,
-      z: tr.z - 1.6,
+      x: tr.x - 5.2,
+      y: caveFloor(tr.x - 5.2, tr.z - 1.1) + 0.25,
+      z: tr.z - 1.1,
     };
   // The cleaner shrimps: mid-height on the left-hand wall, the soldierfish waiting nearby.
   const st = onWall(-1.6, -0.05, 0.975),

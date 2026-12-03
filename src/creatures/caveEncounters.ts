@@ -62,11 +62,19 @@ export class SleepingTurtle {
   wake(): void {
     this.mood = 'rising';
   }
-  update(dt: number): void {
+  update(dt: number, player?: PlayerPresence): void {
     if (!(dt > 0)) return;
     dt = Math.min(dt, 0.1);
     this.time += dt;
     const p = this.swim.pose;
+    // A nearby swimmer wakes the turtle instead of leaving it motionless on the sand until its
+    // several-minute breathing timer happens to expire.
+    if (
+      this.mood === 'asleep' &&
+      player?.active &&
+      dist(p.position, player.position) < 3.2
+    )
+      this.wake();
     switch (this.mood) {
       case 'asleep':
         // Still, but for a slow breath: a slight rise and fall, and a flipper twitch now and then.

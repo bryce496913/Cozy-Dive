@@ -781,7 +781,7 @@ export class CaveVisitors {
     if (active && dt > 0) {
       const step = Math.min(dt, 0.1);
       this.time += step;
-      this.turtle.update(step);
+      this.turtle.update(step, player);
       this.cleaning.update(step);
       for (const l of this.lionfish) l.update(step, player);
       this.nurseUpdate(step, reducedMotion, player);
