@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { FishSystem } from '../src/fish/FishSystem';
 import { AQUARIUM } from '../src/config/world';
 
-it('refreshes conservative batch bounds around every articulated vertex as fish turn and move', () => {
+it('refreshes conservative batch bounds but does not reject a moving school as one object', () => {
   const system = new FishSystem({ bounds: AQUARIUM, rocks: [] });
   const matrix = new THREE.Matrix4(),
     point = new THREE.Vector3();
@@ -12,7 +12,7 @@ it('refreshes conservative batch bounds around every articulated vertex as fish 
       system.update(0.1, true, frame % 2 === 0);
       for (const batch of system.batches)
         for (const mesh of batch.meshes) {
-          expect(mesh.frustumCulled).toBe(true);
+          expect(mesh.frustumCulled).toBe(false);
           expect(mesh.boundingSphere).not.toBeNull();
           const sphere = mesh.boundingSphere!;
           expect(Number.isFinite(sphere.radius)).toBe(true);

@@ -64,8 +64,8 @@ export const OUTER_SCHOOLS: readonly {
   },
   {
     species: 'pajama-cardinalfish',
-    at: { x: -19, z: -51 },
-    count: 16,
+    at: { x: -14, z: -51 },
+    count: 24,
     above: 1.8,
     spread: { x: 3, y: 0.8, z: 2.5 },
     depth: [0.9, 4],
@@ -80,19 +80,21 @@ export const OUTER_SCHOOLS: readonly {
   },
   {
     species: 'yellow-assessor',
-    at: { x: 20, z: -40 },
+    at: { x: 14, z: -40 },
     count: 10,
     above: 1.4,
     spread: { x: 3.5, y: 0.7, z: 3 },
     depth: [0.6, 3.5],
   },
   {
+    // In the compact display this group ranges through the open rock gaps rather than claiming a
+    // single authored crevice (the latter overcrowds the smaller tank during deterministic spawn).
     species: 'royal-gramma',
-    at: { x: -22, z: -40 },
-    count: 8,
-    above: 1.4,
-    spread: { x: 3.5, y: 0.7, z: 3 },
-    depth: [0.6, 3.5],
+    at: { x: -11, z: -36 },
+    count: 6,
+    above: 2.2,
+    spread: { x: 4, y: 1.2, z: 3.5 },
+    depth: [1, 4.5],
   },
   {
     // A small welcoming cloud beside the gully, clear of the tunnel opening.
@@ -107,7 +109,7 @@ export const OUTER_SCHOOLS: readonly {
     // Mid-water life hanging by the window over the lip, rather than more fish crowded onto the
     // reef top (v0.6 Pass 038: inside the glass, as every reef fish now is).
     species: 'blue-green-chromis',
-    at: { x: -16, z: -55.5 },
+    at: { x: -13, z: -55.5 },
     count: 24,
     above: 2.5,
     waterLevel: -3,
@@ -116,8 +118,8 @@ export const OUTER_SCHOOLS: readonly {
   },
   {
     species: 'blue-green-chromis',
-    at: { x: 16, z: -55.5 },
-    count: 24,
+    at: { x: 13, z: -55.5 },
+    count: 16,
     above: 2.5,
     waterLevel: -1,
     spread: { x: 4, y: 1.2, z: 2 },
@@ -134,7 +136,7 @@ export const OUTER_SCHOOLS: readonly {
   },
   {
     species: 'blue-tang',
-    at: { x: -20, z: -47 },
+    at: { x: -12, z: -47 },
     count: 26,
     above: 2.4,
     spread: { x: 5, y: 1.1, z: 4 },
@@ -145,9 +147,9 @@ export const OUTER_SCHOOLS: readonly {
     [
       ['threadfin-butterflyfish', -12, -42],
       ['threadfin-butterflyfish', 10, -52],
-      ['threadfin-butterflyfish', 24, -46],
+      ['threadfin-butterflyfish', 14, -46],
       ['moorish-idol', -3, -51],
-      ['moorish-idol', 18, -39],
+      ['moorish-idol', 12, -39],
     ] as const
   ).map(([species, x, z]) => ({
     species,
@@ -180,6 +182,8 @@ export function outerSpecies(
       region: { x: s.at.x, y: centre, z: s.at.z },
       spread: s.spread,
       depth: [floor + s.depth[0], floor + s.depth[1]],
+      habitatKinds:
+        s.species === 'royal-gramma' ? undefined : base.habitatKinds,
       individualScale: undefined,
     };
   });
@@ -219,6 +223,11 @@ export function outerInterests(layout: ReefLayout): HabitatInterest[] {
       {
         kind: 'sheltered-crevice',
         position: { x: h.x, y: h.y + 0.8, z: h.z },
+        normal: up,
+      },
+      {
+        kind: 'sheltered-crevice',
+        position: { x: h.x - 1.8, y: h.y + 0.65, z: h.z + 1.2 },
         normal: up,
       },
       {
@@ -269,7 +278,14 @@ export class OuterSchools {
     const failed = results.some((r) => r.status === 'rejected');
     if (this.disposed || failed) {
       this.release();
-      if (!this.disposed) this.root.add(this.fish.root);
+      if (!this.disposed) {
+        const failures = results.filter((r) => r.status === 'rejected');
+        console.warn(
+          `Cozy Diver: ${failures.length} outer-reef fish assets failed; keeping the complete procedural fish population.`,
+          failures[0]?.status === 'rejected' ? failures[0].reason : undefined,
+        );
+        this.root.add(this.fish.root);
+      }
       return false;
     }
     const textures = new Map<string, THREE.Texture>();

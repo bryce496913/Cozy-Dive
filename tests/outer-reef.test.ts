@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { OUTER } from '../src/config/passage';
+import { insideOuterContent, OUTER } from '../src/config/passage';
 import type { Vec3 } from '../src/config/world';
 import { boxCollider } from '../src/environment/passage/Crevice';
 import { LevelInstances } from '../src/environment/outer/LevelInstances';
@@ -51,7 +51,7 @@ describe('Pass 026 outer seabed and edges', () => {
       expect(seabedHeight(c, z)).toBeLessThan(seabedHeight(c + 6, z));
     }
     // The reef top stays within a metre or two of the sand level.
-    for (let x = -36; x <= 36; x += 6)
+    for (let x = -18; x <= 18; x += 6)
       for (let z = OUTER.cliffZ - 2; z > OUTER.dropOff.start; z -= 4) {
         expect(seabedHeight(x, z)).toBeGreaterThan(OUTER.floorY - 2);
         expect(seabedHeight(x, z)).toBeLessThan(OUTER.floorY + 2.5);
@@ -140,19 +140,35 @@ describe('Pass 024/026 reef layout', () => {
     const count = (f: string) =>
       layout.placements.filter((p) => p.family === f).length;
     expect(layout.heads).toHaveLength(OUTER_REEF.heads);
-    // Pass 026: a dense reef top, little bare sand, and fans down the wall.
-    expect(count('rock')).toBeGreaterThan(150);
+    // Pass 029C: density remains high inside the glass, with no decorative growth beyond it.
+    expect(count('rock')).toBeGreaterThan(40);
     expect(
       count('massive') + count('branching') + count('plate'),
-    ).toBeGreaterThan(200);
-    expect(count('soft') + count('fan')).toBeGreaterThan(120);
-    expect(count('blade') + count('grass')).toBeGreaterThan(80);
-    const onWall = layout.placements.filter(
-      (p) =>
-        (p.family === 'fan' || p.family === 'soft') &&
-        p.position.z < OUTER.dropOff.start - 0.5,
+    ).toBeGreaterThan(45);
+    expect(count('soft') + count('fan')).toBeGreaterThan(20);
+    expect(count('blade') + count('grass')).toBeGreaterThan(35);
+  });
+  it('keeps every decorative footprint inside the glass and generates no backdrop rocks', () => {
+    expect(layout.placements.some((p) => p.family === 'backdrop')).toBe(false);
+    for (const p of layout.placements) {
+      const footprint =
+        (p.family === 'rock' || p.family === 'backdrop' ? ROCK_HALF : 0.7) *
+        Math.max(p.scale.x, p.scale.z);
+      expect(
+        insideOuterContent(p.position.x, p.position.z, footprint),
+        `${p.family} at ${p.position.x}, ${p.position.z}`,
+      ).toBe(true);
+    }
+  });
+  it('mixes buried, medium and tall rock formations without changing the seeded layout', () => {
+    const ratios = layout.placements
+      .filter((p) => p.family === 'rock')
+      .map((p) => p.scale.y / p.scale.x);
+    expect(ratios.filter((r) => r < 0.35).length).toBeGreaterThan(3);
+    expect(ratios.filter((r) => r >= 0.55 && r < 1.15).length).toBeGreaterThan(
+      8,
     );
-    expect(onWall.length).toBeGreaterThan(20);
+    expect(ratios.filter((r) => r >= 1.25).length).toBeGreaterThan(1);
   });
   it('keeps bommies apart, off the gully, clear of the tunnel mouth and inside the reef', () => {
     for (const h of layout.heads) {
@@ -254,6 +270,7 @@ describe('Pass 024 detail levels', () => {
     set.update(0, 0, 0);
     expect(set.counts()).toEqual([1, 2, 0]);
     expect(set.drawn).toHaveLength(2);
+    expect(set.drawn.every((mesh) => !mesh.frustumCulled)).toBe(true);
     // From z -50: the copy there is near, the one at z -25 (25 m) far, the rest beyond reach.
     set.update(0, 0, -50);
     expect(set.counts()).toEqual([1, 1, 0]);

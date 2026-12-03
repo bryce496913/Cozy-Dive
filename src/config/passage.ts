@@ -73,8 +73,8 @@ export const OUTER = {
    * size), so nothing is clipped or switched on where the murk still lets it show.
    */
   viewDistance: 45,
-  /** Pass 026: the reef top is built this wide (m); it reaches further than you can swim. */
-  reef: { minX: -44, maxX: 44 },
+  /** Playtest cleanup: a main-tank-sized reef, with a clear viewing lane before the side glass. */
+  reef: { minX: -18, maxX: 18 },
   /**
    * Pass 026: where swimming eases off (m). Outward movement slows smoothly over each band to
    * almost nothing, then stops: `past` beyond the reef's lip out over the blue, below `down` on
@@ -82,8 +82,8 @@ export const OUTER = {
    */
   reach: {
     // v0.6 Pass 036: swimming eases only in the last couple of metres before the side glass.
-    halfWidth: 29.5,
-    side: 2.5,
+    halfWidth: 17.5,
+    side: 1,
     // Ease over the first metre, then settle through the 2 m stop band at the viewing edge.
     past: 1,
     // v0.6 Pass 052B (open-ocean freedom): room to drift further down the wall (was -6).
@@ -105,7 +105,7 @@ export const OUTER = {
   glass: {
     // Close to the reef lip; passing lanes and encounter positions follow this plane.
     z: -59.4,
-    halfWidth: 32.5,
+    halfWidth: 20.5,
     bottom: -24,
     top: 18,
     ease: 1.4,
@@ -118,6 +118,34 @@ export const OUTER = {
   /** Beyond the wall's foot the bottom keeps falling away, out of sight in the dark. */
   abyss: { slope: 0.5, depth: 90 },
 } as const;
+
+/**
+ * Pass 029C: the volume decorative outer-reef content may occupy. The glass is the authoritative
+ * boundary: scenery must fit wholly on the swimmer's side of it, while structural tunnel, cliff,
+ * terrain and water geometry may continue beyond it.
+ */
+export const OUTER_CONTENT = {
+  // Leave open sand/water between the reef and glass so the player can inspect the blue outside.
+  minX: -OUTER.glass.halfWidth + 2.5,
+  maxX: OUTER.glass.halfWidth - 2.5,
+  minZ: OUTER.glass.z,
+  maxZ: OUTER.cliffZ - 2,
+} as const;
+
+/** True only when an object's complete horizontal footprint fits inside the reef display. */
+export function insideOuterContent(
+  x: number,
+  z: number,
+  halfX = 0,
+  halfZ = halfX,
+): boolean {
+  return (
+    x - halfX >= OUTER_CONTENT.minX &&
+    x + halfX <= OUTER_CONTENT.maxX &&
+    z - halfZ >= OUTER_CONTENT.minZ &&
+    z + halfZ <= OUTER_CONTENT.maxZ
+  );
+}
 
 /** The tunnel's start, matching the crevice threshold. */
 export const TUNNEL_FRAME: PassageFrame = {

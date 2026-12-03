@@ -107,7 +107,7 @@ function drawPart(
     // geometry/program. The instance buffer is still uploaded in full; one
     // drawn instance is enough to initialise the GPU state. Restore the
     // authored population before the next visible frame.
-    instanceCounts: [THREE.InstancedMesh, number][] = [],
+    instanceCounts: [THREE.InstancedMesh, number, boolean][] = [],
     lights: [THREE.Light, number][] = [],
     lods: THREE.LOD[] = [],
     cameraMask = camera.layers.mask;
@@ -115,7 +115,7 @@ function drawPart(
     o.layers.enable(WARM_LAYER);
     o.frustumCulled = false;
     if (o instanceof THREE.InstancedMesh && o.count > 1) {
-      instanceCounts.push([o, o.count]);
+      instanceCounts.push([o, o.count, o.visible]);
       o.count = 1;
     }
   }
@@ -156,7 +156,12 @@ function drawPart(
     });
     for (const [light, mask] of lights) light.layers.mask = mask;
     for (const lod of lods) lod.autoUpdate = true;
-    for (const [mesh, count] of instanceCounts) mesh.count = count;
+    for (const [mesh, count, visible] of instanceCounts) {
+      mesh.count = count;
+      mesh.visible = visible;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (count) mesh.computeBoundingSphere();
+    }
   }
 }
 
