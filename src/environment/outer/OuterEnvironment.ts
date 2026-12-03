@@ -1,6 +1,4 @@
 import { terrainSurface } from '../shared/TerrainFacets';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rockLibraryGeometry } from '../shared/RockLibrary';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../../config/waterProfiles';
 import { beamGeometry, beamMaterial } from '../shared/LightBeam';
@@ -125,7 +123,6 @@ export class OuterEnvironment {
       this.add(this.tunnelMesh(curve, end), rock, 'Passage tunnel'),
       this.add(this.cliffMesh(), rock, 'Cliff face'),
       this.add(this.wallMesh(), rock, 'Outer wall'),
-      this.add(this.mouthRocks(), rock, 'Cliff boulders'),
     ];
     colliders.push(...this.tunnelColliders(curve, end));
     colliders.push(...this.cliffColliders());
@@ -178,62 +175,6 @@ export class OuterEnvironment {
     return mesh;
   }
 
-  /**
-   * Playtest: the cliff round the tunnel's mouth, broken up with boulders and ledges standing out
-   * of the face at different sizes and depths, so the mouth reads as a natural cave in a reef wall
-   * rather than a hole in a flat face. The tunnel's own opening stays clear.
-   */
-  private mouthRocks(): THREE.BufferGeometry {
-    const parts: THREE.BufferGeometry[] = [],
-      clear = OUTER.tunnelRadius + 0.6,
-      m = new THREE.Matrix4(),
-      q = new THREE.Quaternion(),
-      e = new THREE.Euler();
-    // A grounded horseshoe: two short buttresses and a shallow crown. The broad cliff mesh behind
-    // it carries the rock material, so no floating boulder blanket is needed across the wall.
-    const frame = [
-      [-clear - 1.2, -1.0, 2.5, 2.2],
-      [clear + 1.2, -1.0, 2.5, 2.2],
-      [-clear - 1.45, 1.1, 2.2, 2.4],
-      [clear + 1.45, 1.1, 2.2, 2.4],
-      [-clear - 0.9, 3.0, 2.2, 1.7],
-      [clear + 0.9, 3.0, 2.2, 1.7],
-      [-1.35, 3.75, 2.4, 1.45],
-      [0, 4.05, 2.5, 1.55],
-      [1.35, 3.75, 2.4, 1.45],
-    ] as const;
-    frame.forEach(([dx, dy, width, height], k) => {
-      const x = this.exit.x + dx,
-        ground = seabedHeight(x, OUTER.cliffZ),
-        y = Math.max(ground + height * 0.42, this.exit.y + dy);
-      const g = rockLibraryGeometry({
-        family: (['boulder', 'layered', 'chiselled', 'shelf'] as const)[k % 4],
-        variant: k,
-        nonIndexed: true,
-      });
-      g.computeBoundingBox();
-      const b = g.boundingBox!,
-        s = width / Math.max(1e-6, b.max.x - b.min.x);
-      e.set(
-        (hash(k, 4, 2) - 0.5) * 0.25,
-        hash(k, 5, 3) * Math.PI * 2,
-        (hash(k, 6, 4) - 0.5) * 0.22,
-      );
-      m.compose(
-        new THREE.Vector3(x, y, OUTER.cliffZ - 0.3),
-        q.setFromEuler(e),
-        new THREE.Vector3(s, s * (height / width), s * 0.85),
-      );
-      g.applyMatrix4(m);
-      for (const name of Object.keys(g.attributes))
-        if (!['position', 'normal', 'color'].includes(name))
-          g.deleteAttribute(name);
-      parts.push(g);
-    });
-    const merged = mergeGeometries(parts)!;
-    parts.forEach((g) => g.dispose());
-    return merged;
-  }
   /** Inside-facing tube from just behind the origin to the cliff, darkest at its start. */
   private tunnelMesh(
     curve: THREE.CatmullRomCurve3,

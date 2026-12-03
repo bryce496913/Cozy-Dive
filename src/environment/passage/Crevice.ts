@@ -273,10 +273,13 @@ function channelTube(): THREE.BufferGeometry {
  * the threshold, each nearly opaque at its centre and clear at its rim, so looking in the middle
  * is dark while the rock around the edges keeps its colour. Deeper ones are darker.
  */
-export const VEILS = { at: [4.3, 3.85, 3.4, 2.95], rim: 1.25 } as const;
+// Keep every veil behind the visible mouth of the rock tube. The old first veil sat in front of
+// the liner and read as a flat black plug from across a habitat. These overlap deeper inside so
+// the tunnel retains its concealment while the darkness now builds as the swimmer approaches.
+export const VEILS = { at: [3.45, 3.15, 2.85, 2.6], rim: 1.25 } as const;
 /** A veil's opacity at its centre (deeper is darker). */
 export function veilOpacity(x: number): number {
-  return 0.4 + 0.5 * (1 - linerShade(x));
+  return 0.12 + 0.72 * Math.pow(1 - linerShade(x), 1.6);
 }
 function darknessVeils(): THREE.BufferGeometry {
   const positions: number[] = [],

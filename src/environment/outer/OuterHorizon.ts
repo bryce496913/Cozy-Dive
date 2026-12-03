@@ -20,7 +20,7 @@ export const OUTER_HORIZON = {
   clear: 16,
   /** A dark shade of the blue, and how faint (0..1). */
   colour: 0x0a2f48,
-  opacity: 0.2,
+  opacity: 0.34,
 } as const;
 
 type Placement = {
@@ -93,22 +93,22 @@ export function outerHorizon(): {
       });
     }
   const passers: PasserPath[] = [
-    // A whale, far out and slow, the long way round.
+    // Back pane: immediately beyond the glass but inside the camera's 45 m range.
     {
       kind: 'whale',
-      centre: { x: 0, y: 4, z: g.z - 70 },
-      rx: 75,
-      rz: 18,
+      centre: { x: 0, y: 4, z: g.z - 18 },
+      rx: 14,
+      rz: 1.5,
       speed: 0.012,
       scale: 14,
       phase: 0.6,
     },
-    // A manta, gliding along a nearer but still distant path.
+    // A second back-pane path keeps an animal in view while the whale completes its loop.
     {
       kind: 'manta',
-      centre: { x: 10, y: -2, z: g.z - 40 },
-      rx: 50,
-      rz: 8,
+      centre: { x: 5, y: -2, z: g.z - 19 },
+      rx: 12,
+      rz: 2,
       speed: -0.02,
       scale: 5,
       phase: 2.4,
@@ -116,9 +116,9 @@ export function outerHorizon(): {
     // A school, out past the side of the reef.
     {
       kind: 'school',
-      centre: { x: -60, y: 2, z: -60 },
-      rx: 10,
-      rz: 14,
+      centre: { x: -40, y: 2, z: -45 },
+      rx: 2,
+      rz: 12,
       speed: 0.03,
       scale: 9,
       phase: 1.1,
@@ -126,36 +126,36 @@ export function outerHorizon(): {
     // Large silhouettes also patrol beyond the left and right glass, not only the back pane.
     {
       kind: 'whale',
-      centre: { x: -(g.halfWidth + 35), y: 3, z: -45 },
-      rx: 7,
-      rz: 30,
+      centre: { x: -(g.halfWidth + 19.5), y: 3, z: -45 },
+      rx: 2,
+      rz: 12,
       speed: -0.015,
       scale: 11,
       phase: 2.2,
     },
     {
       kind: 'manta',
-      centre: { x: -(g.halfWidth + 28), y: -1, z: -44 },
-      rx: 5,
-      rz: 24,
+      centre: { x: -(g.halfWidth + 20), y: -1, z: -44 },
+      rx: 2.5,
+      rz: 11,
       speed: 0.024,
       scale: 4.5,
       phase: 4.1,
     },
     {
       kind: 'whale',
-      centre: { x: g.halfWidth + 36, y: 1, z: -46 },
-      rx: 8,
-      rz: 32,
+      centre: { x: g.halfWidth + 19.5, y: 1, z: -46 },
+      rx: 2,
+      rz: 11,
       speed: 0.013,
       scale: 12,
       phase: 5.2,
     },
     {
       kind: 'manta',
-      centre: { x: g.halfWidth + 28, y: -3, z: -43 },
-      rx: 5,
-      rz: 23,
+      centre: { x: g.halfWidth + 20, y: -3, z: -43 },
+      rx: 2.5,
+      rz: 10,
       speed: -0.026,
       scale: 4.2,
       phase: 0.4,
