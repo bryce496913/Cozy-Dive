@@ -386,7 +386,8 @@ export class KelpEnvironment {
       rocks.push(g.applyMatrix4(m));
     });
     // The sinkhole's hiding place: a ledge of rock reaching out from the boulder beside it over
-    // half its mouth, and a few stones round its rim. It is entered from under the ledge's lip.
+    // half its mouth, with a complete grounded rock frame round the rim like the other passages.
+    // It is entered from under the ledge's lip.
     const beside = this.boulders.reduce((best, b) =>
         Math.hypot(b.x - SINKHOLE.x, b.z - SINKHOLE.z) <
         Math.hypot(best.x - SINKHOLE.x, best.z - SINKHOLE.z)
@@ -433,23 +434,20 @@ export class KelpEnvironment {
       -away,
       -0.12,
     );
-    for (const [turn, size] of [
-      [1.4, 0.9],
-      [2.1, 0.6],
-      [-1.5, 0.8],
-      [-2.4, 0.55],
-    ] as const) {
-      const a = away + turn,
-        r = SINKHOLE.radius + 0.35 + size * 0.4;
+    for (let k = 0; k < 12; k++) {
+      const a = away + (k / 12) * Math.PI * 2,
+        size = 0.65 + 0.22 * (0.5 + 0.5 * Math.sin(k * 2.7 + 0.4)),
+        r = SINKHOLE.radius + 0.3 + size * 0.42,
+        x = SINKHOLE.x + Math.cos(a) * r,
+        z = SINKHOLE.z + Math.sin(a) * r;
       stone(
-        41100 + Math.round(turn * 10),
-        SINKHOLE.x + Math.cos(a) * r,
-        kelpFloor(SINKHOLE.x + Math.cos(a) * r, SINKHOLE.z + Math.sin(a) * r) +
-          size * 0.15,
-        SINKHOLE.z + Math.sin(a) * r,
-        new THREE.Vector3(size * 1.3, size * 0.7, size),
+        41100 + k * 13,
+        x,
+        kelpFloor(x, z) + size * 0.12,
+        z,
+        new THREE.Vector3(size * 1.45, size * 0.72, size * 1.12),
         a,
-        0,
+        (k % 2 ? 1 : -1) * 0.06,
       );
     }
     const merged = mergeGeometries(rocks, false);

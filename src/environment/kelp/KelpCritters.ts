@@ -20,7 +20,7 @@ export const CRITTERS = {
 
   climb: [0.4, 3.5] as const,
   crawl: 0.06,
-  crabSize: 1.4,
+  crabSize: 0.7,
   /** Crabs sidle round their stalk from a swimmer within this distance (m). */
   wary: 1.6,
 } as const;
