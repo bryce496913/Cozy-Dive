@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { samples } from '../validation/loading-construction';
+import { samples } from './loading-construction';
 
 describe('loading construction profiler', () => {
   it('constructs and disposes every measured environment', () => {

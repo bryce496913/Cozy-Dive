@@ -110,6 +110,7 @@ try {
         kelpReady: !!a.kelp?.isReady,
         caveReady: !!a.cave?.isReady,
         iceReady: !!a.ice?.isReady,
+        wreckReady: !!a.wreck?.isReady,
       };
     });
   const until = async (test, max = 900) => {
@@ -186,6 +187,8 @@ try {
     const s = await step(60, true),
       sorted = (a) => [...a].sort((x, y) => x - y),
       median = (a) => sorted(a)[Math.floor(a.length / 2)],
+      percentile = (a, p) =>
+        sorted(a)[Math.min(a.length - 1, Math.ceil(a.length * p) - 1)],
       sim = s.ticks.map((t, i) => t - s.renders[i]);
     const scene = await page.evaluate(() => {
       const a = window.__cozy,
@@ -272,8 +275,12 @@ try {
     const cpu = await profile();
     report.worlds[name] = {
       tickMedianMs: +median(s.ticks).toFixed(1),
+      tickP95Ms: +percentile(s.ticks, 0.95).toFixed(1),
+      tickP99Ms: +percentile(s.ticks, 0.99).toFixed(1),
       tickMaxMs: +Math.max(...s.ticks).toFixed(1),
       simMedianMs: +median(sim).toFixed(2),
+      simP95Ms: +percentile(sim, 0.95).toFixed(2),
+      simP99Ms: +percentile(sim, 0.99).toFixed(2),
       simMaxMs: +Math.max(...sim).toFixed(2),
       renderMedianMs: +median(s.renders).toFixed(1),
       ...scene,
@@ -300,6 +307,14 @@ try {
   report.entrySpikes.kelp = await swimThrough('kelp');
   await step(30);
   await measure('kelp', { x: 0, y: 6, z: -22 }, 0, 0);
+  await place({ x: -7.5, y: 2.4, z: -43 }, 0.5, -0.45);
+  await until((s) => s.wreckReady);
+  await place({ x: -10.4, y: -2, z: -47.1 }, 0, -1.45);
+  report.entrySpikes.wreck = await swimThrough('wreck');
+  await step(30);
+  await measure('wreck', { x: 6, y: 12.5, z: -20 }, 0.55, -0.4);
+  await place({ x: 0, y: 20, z: -26.5 }, 0, 1.45);
+  await swimThrough('kelp');
   await place({ x: 15.1, y: 2.8, z: -10 }, -Math.PI / 2);
   await until((s) => s.caveReady);
   report.entrySpikes.cave = await swimThrough('cave');

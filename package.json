@@ -15,6 +15,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test:stress": "vitest run --config validation/vitest.config.ts --maxWorkers=1",
+    "test:loading-profile": "vitest run --config validation/loading-profile.vitest.config.ts --maxWorkers=1",
     "build:benchmark": "tsc --noEmit && vite build --mode benchmark"
   },
   "dependencies": {

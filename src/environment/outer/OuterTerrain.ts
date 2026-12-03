@@ -52,7 +52,7 @@ export function seabedHeight(x: number, z: number): number {
   const swell =
       0.35 * Math.sin(x * 0.11 + z * 0.05) +
       0.22 * Math.sin(x * 0.047 - z * 0.083 + 1.3),
-    sides = 1.6 * smooth((Math.abs(x) - 22.8) / 8.4);
+    sides = 1.6 * smooth((Math.abs(x) - 38) / 14);
   return (
     OUTER.floorY -
     0.3 +

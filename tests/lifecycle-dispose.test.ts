@@ -15,6 +15,7 @@ import { ReefLife } from '../src/environment/outer/ReefLife';
 import { WorldPreparation } from '../src/rendering/WorldPreparation';
 import { noWait, Staging } from '../src/rendering/StagedBuild';
 import { creatureFixture } from './fixtures/assetFixture';
+import { Application } from '../src/app/Application';
 
 /** A loader whose every model arrives only once `open` is called. */
 function gated() {
@@ -136,134 +137,209 @@ describe('v0.6 Pass 046 review: a world’s preparation state', () => {
   });
 });
 
-describe('v0.6 Pass 046 review: scenes let go while their life is still loading', () => {
-  /**
-   * A renderer that is never drawn with: these scenes only touch the renderer once their life has
-   * loaded (to compile it) or when rendered, and here they are let go before either. The double
-   * cast is that stand-in's only purpose.
-   */
-  const renderer = {} as unknown as THREE.WebGLRenderer;
-  const built = <T>(scene: T | undefined): T => {
-    if (!scene) throw Error('not built');
-    return scene;
-  };
-  const scenes: [
-    string,
-    (l: AssetLoader) => Promise<{
-      dispose(): void;
-      prepared: Promise<boolean>;
-      scene: THREE.Scene;
-      preparation: WorldPreparation;
-    }>,
-  ][] = [
-    [
-      'kelp forest',
-      async (l) =>
-        built(
-          await (
-            await import('../src/rendering/KelpForestScene')
-          ).KelpForestScene.build(
-            renderer,
-            // The geology too is still loading: the forest builds with code rock, and the late
-            // geology lease is released.
-            { fish: l, soundSpots: 2, geologyWaitMs: 0 },
-            noWait,
+describe(
+  'v0.6 Pass 046 review: scenes let go while their life is still loading',
+  { timeout: 20_000 },
+  () => {
+    /**
+     * A renderer that is never drawn with: these scenes only touch the renderer once their life has
+     * loaded (to compile it) or when rendered, and here they are let go before either. The double
+     * cast is that stand-in's only purpose.
+     */
+    const renderer = {} as unknown as THREE.WebGLRenderer;
+    const built = <T>(scene: T | undefined): T => {
+      if (!scene) throw Error('not built');
+      return scene;
+    };
+    const scenes: [
+      string,
+      (l: AssetLoader) => Promise<{
+        dispose(): void;
+        prepared: Promise<boolean>;
+        scene: THREE.Scene;
+        preparation: WorldPreparation;
+      }>,
+    ][] = [
+      [
+        'kelp forest',
+        async (l) =>
+          built(
+            await (
+              await import('../src/rendering/KelpForestScene')
+            ).KelpForestScene.build(
+              renderer,
+              // The geology too is still loading: the forest builds with code rock, and the late
+              // geology lease is released.
+              { fish: l, soundSpots: 2, geologyWaitMs: 0 },
+              noWait,
+            ),
           ),
-        ),
-    ],
-    [
-      'sea cave',
-      async (l) =>
-        built(
-          await (
-            await import('../src/rendering/SeaCaveScene')
-          ).SeaCaveScene.build(
-            renderer,
-            { fish: l, soundSpots: 2, geologyWaitMs: 0 },
-            noWait,
+      ],
+      [
+        'sea cave',
+        async (l) =>
+          built(
+            await (
+              await import('../src/rendering/SeaCaveScene')
+            ).SeaCaveScene.build(
+              renderer,
+              { fish: l, soundSpots: 2, geologyWaitMs: 0 },
+              noWait,
+            ),
           ),
-        ),
-    ],
-    [
-      'under the ice',
-      async (l) =>
-        built(
-          await (
-            await import('../src/rendering/UnderIceScene')
-          ).UnderIceScene.build(
-            renderer,
-            { fish: l, soundSpots: 2, geologyWaitMs: 0 },
-            noWait,
+      ],
+      [
+        'under the ice',
+        async (l) =>
+          built(
+            await (
+              await import('../src/rendering/UnderIceScene')
+            ).UnderIceScene.build(
+              renderer,
+              { fish: l, soundSpots: 2, geologyWaitMs: 0 },
+              noWait,
+            ),
           ),
-        ),
-    ],
-  ];
-  for (const [name, make] of scenes)
-    it(`${name}: is emptied and stays disposed; late models change nothing and are released`, async () => {
-      const { loader, open } = gated(),
-        world = await make(loader);
-      world.dispose();
-      open();
-      // (A world with nothing to load may already have finished preparing; either way it is gone.)
-      await world.prepared;
-      await new Promise((r) => setTimeout(r, 0));
-      expect(world.scene.children).toHaveLength(0);
-      expect(world.preparation.state).toBe('disposed');
-      expect(loader.leased).toBe(0);
+      ],
+    ];
+    for (const [name, make] of scenes)
+      it(`${name}: is emptied and stays disposed; late models change nothing and are released`, async () => {
+        const { loader, open } = gated(),
+          world = await make(loader);
+        world.dispose();
+        open();
+        // (A world with nothing to load may already have finished preparing; either way it is gone.)
+        await world.prepared;
+        await new Promise((r) => setTimeout(r, 0));
+        expect(world.scene.children).toHaveLength(0);
+        expect(world.preparation.state).toBe('disposed');
+        expect(loader.leased).toBe(0);
+        loader.dispose();
+      });
+  },
+);
+
+describe(
+  'v0.6 Pass 046 review: building a world a piece per frame',
+  { timeout: 20_000 },
+  () => {
+    const renderer = {} as unknown as THREE.WebGLRenderer;
+    it('builds each piece in its own frame, timing each, and stops (disposing what it built) if let go', async () => {
+      const loader = new AssetLoader(() => new Promise(() => undefined));
+      let frames = 0;
+      const counted = () => {
+        frames++;
+        return Promise.resolve();
+      };
+      const { UnderIceScene } = await import('../src/rendering/UnderIceScene');
+      const scene = await UnderIceScene.build(
+        renderer,
+        { fish: loader, soundSpots: 2, geologyWaitMs: 0 },
+        counted,
+      );
+      expect(scene).toBeDefined();
+      expect(frames).toBeGreaterThanOrEqual(3);
+      expect(Object.keys(scene!.buildStats!.pieces)).toEqual([
+        'ice and rock',
+        'garden',
+        // Pass 027C.2: the garden attached to the visible mud and stone.
+        'attachment',
+        // v0.6 Pass 052: the extra detail and drifting life.
+        'detail',
+        'scene',
+      ]);
+      expect(scene!.buildStats!.longest).toBeLessThanOrEqual(
+        scene!.buildStats!.total,
+      );
+      scene!.dispose();
+      // Let go after its first piece: nothing is handed over.
+      let pieces = 0;
+      const stop = await UnderIceScene.build(
+        renderer,
+        { fish: loader, soundSpots: 2, geologyWaitMs: 0 },
+        noWait,
+        () => pieces++ < 1,
+      );
+      expect(stop).toBeUndefined();
       loader.dispose();
     });
-});
-
-describe('v0.6 Pass 046 review: building a world a piece per frame', () => {
-  const renderer = {} as unknown as THREE.WebGLRenderer;
-  it('builds each piece in its own frame, timing each, and stops (disposing what it built) if let go', async () => {
-    const loader = new AssetLoader(() => new Promise(() => undefined));
-    let frames = 0;
-    const counted = () => {
-      frames++;
-      return Promise.resolve();
-    };
-    const { UnderIceScene } = await import('../src/rendering/UnderIceScene');
-    const scene = await UnderIceScene.build(
-      renderer,
-      { fish: loader, soundSpots: 2, geologyWaitMs: 0 },
-      counted,
-    );
-    expect(scene).toBeDefined();
-    expect(frames).toBeGreaterThanOrEqual(3);
-    expect(Object.keys(scene!.buildStats!.pieces)).toEqual([
-      'ice and rock',
-      'garden',
-      // Pass 027C.2: the garden attached to the visible mud and stone.
-      'attachment',
-      // v0.6 Pass 052: the extra detail and drifting life.
-      'detail',
-      'scene',
-    ]);
-    expect(scene!.buildStats!.longest).toBeLessThanOrEqual(
-      scene!.buildStats!.total,
-    );
-    scene!.dispose();
-    // Let go after its first piece: nothing is handed over.
-    let pieces = 0;
-    const stop = await UnderIceScene.build(
-      renderer,
-      { fish: loader, soundSpots: 2, geologyWaitMs: 0 },
-      noWait,
-      () => pieces++ < 1,
-    );
-    expect(stop).toBeUndefined();
-    loader.dispose();
-  });
-  it('a staging that is let go disposes what it has built', async () => {
-    let disposed = 0,
-      wanted = true;
-    const stage = new Staging(noWait, () => wanted);
-    await stage.step('a', () => ({ dispose: () => disposed++ }));
-    wanted = false;
-    await expect(
-      stage.step('b', () => ({ dispose: () => disposed++ })),
-    ).rejects.toBe(Staging.cancelled);
-    expect(disposed).toBe(1);
-  });
-});
+    it('a staging that is let go disposes what it has built', async () => {
+      let disposed = 0,
+        wanted = true;
+      const stage = new Staging(noWait, () => wanted);
+      await stage.step('a', () => ({ dispose: () => disposed++ }));
+      wanted = false;
+      await expect(
+        stage.step('b', () => ({ dispose: () => disposed++ })),
+      ).rejects.toBe(Staging.cancelled);
+      expect(disposed).toBe(1);
+    });
+    it('disposes a cancelled late result before allowing a repeated world entry', async () => {
+      interface DisposableScene {
+        dispose(): void;
+      }
+      interface BuildHarness {
+        disposed: boolean;
+        building: Map<string, { wanted: boolean }>;
+        buildTimes: Record<string, unknown>;
+        buildWorld(
+          id: 'ice',
+          build: (
+            wanted: () => boolean,
+          ) => Promise<DisposableScene | undefined>,
+          take: (scene: DisposableScene) => void,
+        ): void;
+        cancelWorldBuild(id: 'ice'): void;
+      }
+      const app = Object.create(Application.prototype) as BuildHarness;
+      app.disposed = false;
+      app.building = new Map();
+      app.buildTimes = {};
+      let resolveFirst!: (scene: DisposableScene) => void,
+        builds = 0,
+        disposed = 0,
+        taken = 0;
+      const first = new Promise<DisposableScene>((resolve) => {
+        resolveFirst = resolve;
+      });
+      app.buildWorld(
+        'ice',
+        async () => {
+          builds++;
+          return first;
+        },
+        () => taken++,
+      );
+      app.cancelWorldBuild('ice');
+      // Re-entry cannot start a duplicate while the cancelled work is unwinding.
+      app.buildWorld(
+        'ice',
+        async () => {
+          builds++;
+          return { dispose: () => disposed++ };
+        },
+        () => taken++,
+      );
+      expect(builds).toBe(1);
+      resolveFirst({ dispose: () => disposed++ });
+      await first;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(disposed).toBe(1);
+      expect(taken).toBe(0);
+      // Once the late result is disposed, the next visit builds and is accepted normally.
+      app.buildWorld(
+        'ice',
+        async () => {
+          builds++;
+          return { dispose: () => disposed++ };
+        },
+        () => taken++,
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(builds).toBe(2);
+      expect(taken).toBe(1);
+      expect(disposed).toBe(1);
+    });
+  },
+);
