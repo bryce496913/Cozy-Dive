@@ -123,6 +123,43 @@ export function outerHorizon(): {
       scale: 9,
       phase: 1.1,
     },
+    // Large silhouettes also patrol beyond the left and right glass, not only the back pane.
+    {
+      kind: 'whale',
+      centre: { x: -(g.halfWidth + 35), y: 3, z: -45 },
+      rx: 7,
+      rz: 30,
+      speed: -0.015,
+      scale: 11,
+      phase: 2.2,
+    },
+    {
+      kind: 'manta',
+      centre: { x: -(g.halfWidth + 28), y: -1, z: -44 },
+      rx: 5,
+      rz: 24,
+      speed: 0.024,
+      scale: 4.5,
+      phase: 4.1,
+    },
+    {
+      kind: 'whale',
+      centre: { x: g.halfWidth + 36, y: 1, z: -46 },
+      rx: 8,
+      rz: 32,
+      speed: 0.013,
+      scale: 12,
+      phase: 5.2,
+    },
+    {
+      kind: 'manta',
+      centre: { x: g.halfWidth + 28, y: -3, z: -43 },
+      rx: 5,
+      rz: 23,
+      speed: -0.026,
+      scale: 4.2,
+      phase: 0.4,
+    },
   ];
   return {
     silhouettes: [
