@@ -740,7 +740,8 @@ export class Application {
     return this.waterWorld === 'outer' && this.outer ? this.outer : this.world!;
   }
   private setWaterWorld(id: WaterWorldId): void {
-    // Pass 026: entering the outer waters (the tunnel) starts preparing the reef beyond it.
+    // Retained as an idempotent safety net. Normal entry now starts this work at the tank-side
+    // preload boundary, before the swimmer reaches the tunnel threshold.
     if (id === 'outer') this.outer?.begin();
     // v0.6 Pass 033: each entry to the outer reef is a new visit for the wall's visitors.
     if (id === 'outer' && this.waterWorld !== 'outer' && this.outer) {
@@ -806,6 +807,10 @@ export class Application {
           plants: this.world!.aquarium.plants.material,
           soundSpots: this.tankSoundSpots.length,
         });
+        // Use the approach and crevice swim as useful loading time. OuterReef already yields
+        // between deterministic construction batches, and disposing this scene cancels the build
+        // if the player turns away long enough for the normal release policy to run.
+        this.outer.begin();
         const ms = performance.now() - begun;
         this.buildTimes.outer = {
           longest: ms,

@@ -263,7 +263,7 @@ export class OuterWatersScene implements WaterWorld {
     this.ready = true;
     return true;
   }
-  /** Stage two, in the tunnel: dress the reef, then add the fish and creatures. */
+  /** Stage two, during the tank-side approach and tunnel: dress the reef, then add wildlife. */
   private async prepareReef(fishLoader: AssetLoader): Promise<boolean> {
     await this.reef.ready;
     if (this.disposed) return false;

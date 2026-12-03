@@ -222,8 +222,9 @@ export class OuterReef {
     this.ready = this.started.then(() => this.load(loader));
   }
   /**
-   * Pass 026: start building (leasing the library, instancing, collision). Until then the reef
-   * costs nothing: the outer waters call this once the swimmer is in the tunnel.
+   * Start building (leasing the library, instancing, collision). Until then the reef costs
+   * nothing: the outer waters call this at the tank-side preload boundary so the yielded batches
+   * can run throughout the approach and tunnel swim.
    */
   begin(): void {
     this.go();
