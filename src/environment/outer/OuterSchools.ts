@@ -49,7 +49,7 @@ export const OUTER_SCHOOLS: readonly {
   {
     species: 'blue-green-chromis',
     at: { x: -9, z: -44 },
-    count: 45,
+    count: 70,
     above: 3.2,
     spread: { x: 6, y: 1.6, z: 5 },
     depth: [1.4, 7],
@@ -57,7 +57,7 @@ export const OUTER_SCHOOLS: readonly {
   {
     species: 'blue-green-chromis',
     at: { x: 13, z: -48 },
-    count: 35,
+    count: 55,
     above: 3,
     spread: { x: 5.5, y: 1.5, z: 4.5 },
     depth: [1.4, 7],
@@ -65,7 +65,7 @@ export const OUTER_SCHOOLS: readonly {
   {
     species: 'pajama-cardinalfish',
     at: { x: -14, z: -51 },
-    count: 16,
+    count: 24,
     above: 1.8,
     spread: { x: 3, y: 0.8, z: 2.5 },
     depth: [0.9, 4],
@@ -110,7 +110,7 @@ export const OUTER_SCHOOLS: readonly {
     // reef top (v0.6 Pass 038: inside the glass, as every reef fish now is).
     species: 'blue-green-chromis',
     at: { x: -13, z: -55.5 },
-    count: 16,
+    count: 24,
     above: 2.5,
     waterLevel: -3,
     spread: { x: 4, y: 1.2, z: 2 },
@@ -129,7 +129,7 @@ export const OUTER_SCHOOLS: readonly {
   {
     species: 'blue-tang',
     at: { x: 4, z: -46 },
-    count: 24,
+    count: 36,
     above: 2.6,
     spread: { x: 6, y: 1.2, z: 4.5 },
     depth: [1, 5],
@@ -137,7 +137,7 @@ export const OUTER_SCHOOLS: readonly {
   {
     species: 'blue-tang',
     at: { x: -12, z: -47 },
-    count: 18,
+    count: 26,
     above: 2.4,
     spread: { x: 5, y: 1.1, z: 4 },
     depth: [1, 5],
