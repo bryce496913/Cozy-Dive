@@ -6,9 +6,7 @@ import {
   dressRockTops,
   type TopDressing,
 } from '../environment/shared/PassageDressing';
-import { kelpPatchGeometry } from '../environment/kelp/KelpStalks';
 import { seaStarShape } from '../environment/kelp/KelpShapes';
-import { anemoneGeometry } from '../environment/shared/VegetationLibrary';
 import * as THREE from 'three';
 import { Geology, acquireGeology } from '../environment/shared/Geology';
 import { WATER_PROFILES } from '../config/waterProfiles';
@@ -198,7 +196,8 @@ export class KelpForestScene implements WaterWorld {
     this.light = parts.light;
     this.grotto = parts.grotto;
     this.scene.name = 'Kelp forest';
-    // Playtest: kelp, sea stars and anemones on the grotto's rocks (the forest's own life).
+    // Keep a few sea stars on the grotto, but leave its tunnel rocks free of the repeated kelp
+    // patches and anemones that previously hid the entrance formation.
     this.grotto.root.updateMatrixWorld(true);
     const plant = (color: number) =>
       new THREE.MeshStandardMaterial({
@@ -210,25 +209,11 @@ export class KelpForestScene implements WaterWorld {
       [...this.grotto.rocks],
       [
         {
-          geometry: kelpPatchGeometry(),
-          material: plant(0xffffff),
-          count: 34,
-          size: [0.35, 0.6],
-          seat: 0.02,
-        },
-        {
           geometry: seaStarShape(),
           material: plant(0xffffff),
-          count: 36,
+          count: 12,
           size: [1.4, 2.4],
           seat: 0.01,
-        },
-        {
-          geometry: anemoneGeometry('hostAnemone'),
-          material: plant(0xf0c0c8),
-          count: 30,
-          size: [0.6, 1.1],
-          seat: 0.02,
         },
       ],
       51203,
