@@ -102,6 +102,7 @@ describe('Pass 017 fish distance level', () => {
       const [near, far] = school.meshes;
       expect(near.name).toBe('Authored Body');
       expect(far.name).toBe('Authored Body_LOD1');
+      expect(school.meshes.every((mesh) => !mesh.frustumCulled)).toBe(true);
       const camera = new THREE.PerspectiveCamera();
       const fish =
         q.fish.visuals[

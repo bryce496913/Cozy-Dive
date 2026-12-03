@@ -20,7 +20,10 @@ export class FishRenderBatch {
         part.material,
         visuals.length,
       );
-      mesh.frustumCulled = true;
+      // Every instance and articulated part moves each tick. Selectively keep these dynamic
+      // batches out of Three's object-level frustum test so a stale aggregate bound cannot make a
+      // whole school disappear during a camera turn.
+      mesh.frustumCulled = false;
       for (let instance = 0; instance < visuals.length; instance++)
         if (part.morphTargetInfluences)
           mesh.setMorphAt(instance, this.parts[instance][i]);

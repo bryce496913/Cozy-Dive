@@ -269,7 +269,14 @@ export class OuterSchools {
     const failed = results.some((r) => r.status === 'rejected');
     if (this.disposed || failed) {
       this.release();
-      if (!this.disposed) this.root.add(this.fish.root);
+      if (!this.disposed) {
+        const failures = results.filter((r) => r.status === 'rejected');
+        console.warn(
+          `Cozy Diver: ${failures.length} outer-reef fish assets failed; keeping the complete procedural fish population.`,
+          failures[0]?.status === 'rejected' ? failures[0].reason : undefined,
+        );
+        this.root.add(this.fish.root);
+      }
       return false;
     }
     const textures = new Map<string, THREE.Texture>();

@@ -8,11 +8,11 @@ parent, `8ac7323`.
 The same unmodified full-suite command (`npm test -- --reporter=dot`) was run
 at both commits:
 
-| Revision | Failed | Passed | Total | Duration |
-| --- | ---: | ---: | ---: | ---: |
-| Parent `8ac7323` | 34 | 1,662 | 1,696 | 348.20 s |
-| Merged PR #226 `cbd5082` | 34 | 1,664 | 1,698 | 352.40 s |
-| Follow-up branch | 23 | 1,675 | 1,698 | 389.71 s |
+| Revision                 | Failed | Passed | Total | Duration |
+| ------------------------ | -----: | -----: | ----: | -------: |
+| Parent `8ac7323`         |     34 |  1,662 | 1,696 | 348.20 s |
+| Merged PR #226 `cbd5082` |     34 |  1,664 | 1,698 | 352.40 s |
+| Follow-up branch         |     23 |  1,675 | 1,698 | 389.71 s |
 
 PR #226 therefore introduced no full-suite failure delta. Its two additional
 tests passed on the merge. The eight failures previously reported on the PR
@@ -64,11 +64,11 @@ it had completed tank, outer reef, and kelp forest, then was stopped while
 measuring shipwreck. These figures are therefore useful for bottleneck
 identification, not a complete all-six hardware acceptance run.
 
-| World | Tick median / P95 / P99 / max | Simulation median / P95 / P99 / max | Draw calls | Triangles | Geometries | Textures |
-| --- | --- | --- | ---: | ---: | ---: | ---: |
-| Tank | 11.8 / 43.5 / 54.2 / 54.2 ms | 2.8 / 9.3 / 17.9 / 17.9 ms | 144 | 1.20 M | 368 | 31 |
-| Outer reef | 20.4 / 57.1 / 63.5 / 63.5 ms | 17.1 / 50.5 / 58.2 / 58.2 ms | 88 | 0.68 M | 586 | 106 |
-| Kelp forest | 9.8 / 36.4 / 44.8 / 44.8 ms | 6.1 / 33.8 / 42.0 / 42.0 ms | 39 | 2.66 M | 589 | 111 |
+| World       | Tick median / P95 / P99 / max | Simulation median / P95 / P99 / max | Draw calls | Triangles | Geometries | Textures |
+| ----------- | ----------------------------- | ----------------------------------- | ---------: | --------: | ---------: | -------: |
+| Tank        | 11.8 / 43.5 / 54.2 / 54.2 ms  | 2.8 / 9.3 / 17.9 / 17.9 ms          |        144 |    1.20 M |        368 |       31 |
+| Outer reef  | 20.4 / 57.1 / 63.5 / 63.5 ms  | 17.1 / 50.5 / 58.2 / 58.2 ms        |         88 |    0.68 M |        586 |      106 |
+| Kelp forest | 9.8 / 36.4 / 44.8 / 44.8 ms   | 6.1 / 33.8 / 42.0 / 42.0 ms         |         39 |    2.66 M |        589 |      111 |
 
 Measured transition spikes were outer reef 48.1 ms, kelp forest 102.8 ms, and
 shipwreck 1,348.9 ms. The shipwreck transition remains the largest exact
