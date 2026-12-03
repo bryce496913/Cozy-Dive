@@ -108,6 +108,8 @@ export interface CruiseGroup {
   readonly members: readonly CruiserPlacement[];
   /** v0.6 Pass 032: a colour multiplied into the model's own (e.g. the bat ray's dark back). */
   readonly tint?: number;
+  /** Keep authored depth bands beyond the glass instead of lifting them over unseen abyss terrain. */
+  readonly openWater?: boolean;
   /**
    * v0.6 Pass 052B: it lives inside the tank (on the reef top), not out in the blue, so its loop
    * is never moved onto a passing lane.
@@ -211,7 +213,10 @@ export function outerCruisers(
       route = new CruiseRoute(
         liftRoute(
           sampleLoop(g.waypoints),
-          obstacles,
+          (x, z, radius) =>
+            g.openWater && z < OUTER.glass.z
+              ? OUTER.glass.bottom - 10
+              : obstacles(x, z, radius),
           // Half a metre more sideways covers the straight steps between route samples.
           species.radius + lane + CRUISING.step,
           species.clearance,
@@ -222,6 +227,7 @@ export function outerCruisers(
 }
 
 interface Rig {
+  readonly index: number;
   readonly cruiser: Cruiser;
   readonly root: THREE.Group;
   readonly near: THREE.Mesh;
@@ -237,6 +243,8 @@ export class OuterCreatures {
   readonly cruisers: readonly Cruiser[];
   /** One per creature, following it; empty until the models have loaded. */
   readonly sightings: SightCandidate[] = [];
+  /** Group for each loaded sighting (asset failures may leave gaps in the cruiser list). */
+  readonly sightingGroupOf: number[] = [];
   readonly ready: Promise<boolean>;
   /** v0.6 Pass 033: which group each cruiser belongs to (by index into the groups given). */
   readonly groupOf: readonly number[];
@@ -248,6 +256,8 @@ export class OuterCreatures {
   /** Tinted copies of the models' materials (owned here; the originals stay shared). */
   private readonly tinted: THREE.Material[] = [];
   private readonly tints: readonly (number | undefined)[];
+  /** Visibility requested for each group, including models whose lease has not settled yet. */
+  private readonly groupVisibility: boolean[];
   private disposed = false;
   constructor(
     obstacles: Obstacles,
@@ -262,72 +272,78 @@ export class OuterCreatures {
     this.tints = groups.flatMap((g) => g.members.map(() => g.tint));
     this.groupOf = groups.flatMap((g, i) => g.members.map(() => i));
     this.residents = groups.map((g) => !!g.resident);
+    this.groupVisibility = groups.map(() => true);
     this.ready = this.load();
   }
   private async load(): Promise<boolean> {
-    const results = await Promise.allSettled(
-      this.cruisers.map((c) => this.loader.acquire(c.species.asset)),
-    );
-    this.leases = results.flatMap((r) =>
-      r.status === 'fulfilled' ? [r.value] : [],
-    );
-    const failed = results.find((r) => r.status === 'rejected');
-    if (this.disposed || failed) {
-      if (failed?.status === 'rejected' && !this.disposed)
-        console.error(
-          'Cozy Diver: the big creatures could not be loaded.',
-          failed.reason,
-        );
-      this.release();
-      return false;
-    }
-    this.rigs = this.cruisers.map((cruiser, i) => {
-      const model = this.leases[i].model,
-        near = model.getObjectByName('Body'),
-        far = model.getObjectByName('Body_LOD1');
-      if (!(near instanceof THREE.Mesh) || !(far instanceof THREE.Mesh))
-        throw Error(
-          `${cruiser.species.asset}: Body and Body_LOD1 must be meshes`,
-        );
-      const tint = this.tints[i];
-      if (tint !== undefined)
-        for (const mesh of [near, far]) {
-          if (Array.isArray(mesh.material)) continue;
-          const own = mesh.material.clone();
-          if ('color' in own && own.color instanceof THREE.Color)
-            own.color.multiply(new THREE.Color(tint));
-          this.tinted.push(own);
-          mesh.material = own;
+    const results = await Promise.all(
+      this.cruisers.map(async (cruiser, i) => {
+        try {
+          const lease = await this.loader.acquire(cruiser.species.asset);
+          if (this.disposed) {
+            lease.release();
+            return false;
+          }
+          const model = lease.model,
+            near = model.getObjectByName('Body'),
+            far = model.getObjectByName('Body_LOD1');
+          if (!(near instanceof THREE.Mesh) || !(far instanceof THREE.Mesh)) {
+            lease.release();
+            throw Error(
+              `${cruiser.species.asset}: Body and Body_LOD1 must be meshes`,
+            );
+          }
+          this.leases.push(lease);
+          const tint = this.tints[i];
+          if (tint !== undefined)
+            for (const mesh of [near, far]) {
+              if (Array.isArray(mesh.material)) continue;
+              const own = mesh.material.clone();
+              if ('color' in own && own.color instanceof THREE.Color)
+                own.color.multiply(new THREE.Color(tint));
+              this.tinted.push(own);
+              mesh.material = own;
+            }
+          const keys = near.morphTargetDictionary ?? {},
+            root = new THREE.Group(),
+            rig: Rig = {
+              index: i,
+              cruiser,
+              root,
+              near,
+              far,
+              left: keys.Stroke_Left ?? 0,
+              right: keys.Stroke_Right ?? 1,
+              isNear: true,
+              clearance: creatureClearance(model, cruiser.species.scale),
+            };
+          root.name = cruiser.species.name;
+          root.scale.setScalar(cruiser.species.scale);
+          root.rotation.order = 'YZX';
+          root.visible = this.groupVisibility[this.groupOf[i]];
+          root.add(model);
+          this.rigs.push(rig);
+          this.root.add(root);
+          this.sightings.push({
+            id: creatureSight(cruiser.species.id),
+            label: cruiser.species.name,
+            position: cruiser.position,
+            radius: cruiser.species.radius + CRUISING.sightReach,
+          });
+          this.sightingGroupOf.push(this.groupOf[i]);
+          this.place();
+          return true;
+        } catch (error) {
+          if (!this.disposed)
+            console.error(
+              `Cozy Diver: ${cruiser.species.name} could not be loaded.`,
+              error,
+            );
+          return false;
         }
-      const keys = near.morphTargetDictionary ?? {},
-        root = new THREE.Group();
-      root.name = cruiser.species.name;
-      root.scale.setScalar(cruiser.species.scale);
-      root.rotation.order = 'YZX';
-      root.add(model);
-      this.root.add(root);
-      // Both levels start visible so the scene's warm-up compiles and uploads them.
-      return {
-        cruiser,
-        root,
-        near,
-        far,
-        left: keys.Stroke_Left ?? 0,
-        right: keys.Stroke_Right ?? 1,
-        isNear: true,
-        clearance: creatureClearance(model, cruiser.species.scale),
-      };
-    });
-    for (const c of this.cruisers)
-      this.sightings.push({
-        id: creatureSight(c.species.id),
-        label: c.species.name,
-        position: c.position,
-        // Big animals are seen from further across the clear blue.
-        radius: c.species.radius + CRUISING.sightReach,
-      });
-    this.place();
-    return true;
+      }),
+    );
+    return !this.disposed && results.some(Boolean);
   }
   /** Copy each cruiser's pose and stroke onto its model. */
   private place(): void {
@@ -365,15 +381,16 @@ export class OuterCreatures {
   }
   /** v0.6 Pass 033: show or hide every creature of group `group`. */
   showGroup(group: number, visible: boolean): void {
-    this.rigs.forEach((r, i) => {
-      if (this.groupOf[i] === group) r.root.visible = visible;
+    this.groupVisibility[group] = visible;
+    this.rigs.forEach((r) => {
+      if (this.groupOf[r.index] === group) r.root.visible = visible;
     });
     if (visible) this.place();
   }
   /** Whether group `group`'s creatures are drawn (false until their models have loaded). */
   isGroupShown(group: number): boolean {
-    for (let i = 0; i < this.rigs.length; i++)
-      if (this.groupOf[i] === group) return this.rigs[i].root.visible;
+    for (const r of this.rigs)
+      if (this.groupOf[r.index] === group) return r.root.visible;
     return false;
   }
   /** v0.6 Pass 033: start group `group` again `distance` m along its route (see `Cruiser`). */
@@ -400,6 +417,7 @@ export class OuterCreatures {
     if (this.disposed) return;
     this.disposed = true;
     this.sightings.length = 0;
+    this.sightingGroupOf.length = 0;
     this.rigs = [];
     this.release();
     this.tinted.forEach((m) => m.dispose());
