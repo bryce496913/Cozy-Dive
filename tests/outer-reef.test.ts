@@ -51,7 +51,7 @@ describe('Pass 026 outer seabed and edges', () => {
       expect(seabedHeight(c, z)).toBeLessThan(seabedHeight(c + 6, z));
     }
     // The reef top stays within a metre or two of the sand level.
-    for (let x = -36; x <= 36; x += 6)
+    for (let x = -18; x <= 18; x += 6)
       for (let z = OUTER.cliffZ - 2; z > OUTER.dropOff.start; z -= 4) {
         expect(seabedHeight(x, z)).toBeGreaterThan(OUTER.floorY - 2);
         expect(seabedHeight(x, z)).toBeLessThan(OUTER.floorY + 2.5);
@@ -141,12 +141,12 @@ describe('Pass 024/026 reef layout', () => {
       layout.placements.filter((p) => p.family === f).length;
     expect(layout.heads).toHaveLength(OUTER_REEF.heads);
     // Pass 029C: density remains high inside the glass, with no decorative growth beyond it.
-    expect(count('rock')).toBeGreaterThan(100);
+    expect(count('rock')).toBeGreaterThan(40);
     expect(
       count('massive') + count('branching') + count('plate'),
-    ).toBeGreaterThan(130);
-    expect(count('soft') + count('fan')).toBeGreaterThan(55);
-    expect(count('blade') + count('grass')).toBeGreaterThan(80);
+    ).toBeGreaterThan(45);
+    expect(count('soft') + count('fan')).toBeGreaterThan(20);
+    expect(count('blade') + count('grass')).toBeGreaterThan(35);
   });
   it('keeps every decorative footprint inside the glass and generates no backdrop rocks', () => {
     expect(layout.placements.some((p) => p.family === 'backdrop')).toBe(false);
@@ -164,11 +164,11 @@ describe('Pass 024/026 reef layout', () => {
     const ratios = layout.placements
       .filter((p) => p.family === 'rock')
       .map((p) => p.scale.y / p.scale.x);
-    expect(ratios.filter((r) => r < 0.35).length).toBeGreaterThan(10);
+    expect(ratios.filter((r) => r < 0.35).length).toBeGreaterThan(3);
     expect(ratios.filter((r) => r >= 0.55 && r < 1.15).length).toBeGreaterThan(
-      20,
+      8,
     );
-    expect(ratios.filter((r) => r >= 1.25).length).toBeGreaterThan(5);
+    expect(ratios.filter((r) => r >= 1.25).length).toBeGreaterThan(1);
   });
   it('keeps bommies apart, off the gully, clear of the tunnel mouth and inside the reef', () => {
     for (const h of layout.heads) {

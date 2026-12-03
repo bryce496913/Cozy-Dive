@@ -192,11 +192,13 @@ export class OuterEnvironment {
       q = new THREE.Quaternion(),
       e = new THREE.Euler();
     let k = 0;
-    // Playtest: seven rings, closer together, so the face is covered rather than dotted.
-    for (let ring = 0; ring < 7; ring++)
-      for (let i = 0; i < 12 + ring * 6; i++, k++) {
-        const a = (i / (12 + ring * 6)) * Math.PI * 2 + ring * 0.37,
-          r = clear + 1.3 + ring * 2.1 + hash(k, 2, 7) * 1.2,
+    // Playtest cleanup: a readable cave frame rather than a merged rock blanket over the whole
+    // entrance wall. Four loose rings are less than a third of the previous boulder count.
+    for (let ring = 0; ring < 4; ring++) {
+      const around = 10 + ring * 3;
+      for (let i = 0; i < around; i++, k++) {
+        const a = (i / around) * Math.PI * 2 + ring * 0.37,
+          r = clear + 1.4 + ring * 2.5 + hash(k, 2, 7) * 1.4,
           x = this.exit.x + Math.cos(a) * r,
           y = this.exit.y + Math.sin(a) * r * 0.85;
         if (y < seabedHeight(x, OUTER.cliffZ) - 0.5) continue;
@@ -242,6 +244,7 @@ export class OuterEnvironment {
             g.deleteAttribute(name);
         parts.push(g);
       }
+    }
     const merged = mergeGeometries(parts)!;
     parts.forEach((g) => g.dispose());
     return merged;
@@ -390,7 +393,9 @@ export class OuterEnvironment {
   /** The cliff: a rough rock face across the whole width, open only at the tunnel mouth. */
   private cliffMesh(): THREE.BufferGeometry {
     const R = OUTER.tunnelRadius + 0.15,
-      g = new THREE.RingGeometry(R, 95, 56, 28),
+      // The irregular boulders provide the silhouette; the backing wall only needs enough facets
+      // to carry its broad noise, not the former ~10k-triangle grid.
+      g = new THREE.RingGeometry(R, 42, 24, 12),
       pos = g.getAttribute('position'),
       colors: number[] = [];
     for (let i = 0; i < pos.count; i++) {

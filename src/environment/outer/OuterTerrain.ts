@@ -52,14 +52,19 @@ export function seabedHeight(x: number, z: number): number {
   const swell =
       0.35 * Math.sin(x * 0.11 + z * 0.05) +
       0.22 * Math.sin(x * 0.047 - z * 0.083 + 1.3),
-    sides = 1.6 * smooth((Math.abs(x) - 38) / 14);
+    sides = 0.7 * smooth((Math.abs(x) - (OUTER.glass.halfWidth - 5)) / 5),
+    // The display floor ends at the side panes too: beyond them the bottom falls into the same
+    // darkness as the back drop-off, rather than continuing as a broad hidden shelf.
+    sideFall =
+      OUTER.dropOff.depth * smooth((Math.abs(x) - OUTER.glass.halfWidth) / 8);
   return (
     OUTER.floorY -
     0.3 +
     swell +
     sides -
     OUTER.channel.depth * channelWeight(x, z) -
-    fall(z)
+    fall(z) -
+    sideFall
   );
 }
 

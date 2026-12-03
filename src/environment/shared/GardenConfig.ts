@@ -60,11 +60,12 @@ export const OUTER_GARDENS = {
   formations: {
     prefix: 'outer',
     seed: 27411,
-    // Playtest: much denser (bounded by load time, not 10x).
-    density: 3.2,
-    reach: 4,
-    foundations: 42,
-    maxColonies: 150,
+    // Playtest cleanup: enough clustered colour to feel alive without a second, dramatic fill-in
+    // after the rocks appear. This is deliberately lighter than the compact home aquarium.
+    density: 1.15,
+    reach: 2.6,
+    foundations: 16,
+    maxColonies: 58,
     mixes: REEF_MIXES,
     tones: TONES,
   },

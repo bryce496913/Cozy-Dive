@@ -58,13 +58,13 @@ export const ROCK_HALF = 0.85;
 export const OUTER_REEF = {
   seed: 23024,
   /** Pass 026: big bommies rising from the reef top, at least this far apart (m). */
-  heads: 8,
+  heads: 6,
   headSpacing: 9,
   /** Keep the open water right below the tunnel mouth clear (x half-width, z extent). */
   mouthClear: { halfWidth: 5, depth: 5 },
   /** Pass 026: the reef matrix between the bommies: one rock per cell of this size (m). */
   matrixStep: 3.8,
-  sandCorals: 30,
+  sandCorals: 12,
   meadows: 3,
   bladesPerMeadow: 45,
   debris: 140,
@@ -256,7 +256,7 @@ export function outerReefLayout(seed = OUTER_REEF.seed): ReefLayout {
         size,
         size * heightRatio,
         rand() * Math.PI * 2,
-        size > 2.1 * 1.2 ? 2 : 1,
+        rand() < 0.55 ? (size > 2.1 * 1.2 ? 2 : 1) : 0,
         0.35,
         0.7,
       );
