@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { AssetLease, AssetLoader } from '../../assets/AssetLoader';
 import type { AssetId } from '../../assets/AssetRegistry';
+import { wreckMazeColliders } from './WreckMaze';
 import { CRUISE_SPECIES } from '../../config/creatures';
 import { WRECK } from '../../config/wreck';
 import type { Vec3 } from '../../config/world';
@@ -47,7 +48,9 @@ import {
  */
 export const WRECK_LIFE = {
   /** The grouper's patrol in the hold (ship's frame): its ends, height, seconds per lap, length. */
-  bass: { foreZ: -36.2, aftZ: -26.6, y: 3.3, lap: 80, length: 2.4 },
+  // Pass 029 cleanup: on the hold's upper level, between its forward wall and the aft baffle,
+  // under the hatch (clear of the tween deck and the lower baffles).
+  bass: { foreZ: -31.7, aftZ: -29.6, y: 5.0, lap: 50, length: 2.4 },
   trevally: { count: 22, radius: 5, y: 13.5, z: -31, lap: 50, length: 0.9 },
   barracuda: { count: 16, z: -55, y: 8.5 },
 } as const;
@@ -84,15 +87,17 @@ const GROUPS: readonly {
   // Packed into the hold's dark ends, where the torch finds them.
   {
     id: 'glassy-sweeper',
-    p: at(0.3, 3.6, -37.8),
+    // The lower level's forward end, beyond the last baffle (under the tween deck).
+    p: at(0.3, 2.2, -37.6),
     count: 26,
-    spread: { x: 2.6, y: 1.5, z: 1.6 },
+    spread: { x: 2.6, y: 0.7, z: 1.6 },
   },
   {
     id: 'glassy-sweeper',
-    p: at(-0.4, 3.8, -25.4),
+    // The open drop at the hold's after end, between its two levels.
+    p: at(-0.4, 3.8, -25.1),
     count: 20,
-    spread: { x: 2.4, y: 1.5, z: 1.1 },
+    spread: { x: 2.4, y: 1.5, z: 0.8 },
   },
   {
     id: 'moorish-idol',
@@ -171,7 +176,8 @@ export function wreckHabitat(): FishHabitat {
       max: { x: w.x - 3, y: WRECK.ceiling - 2, z: w.nearZ - 3 },
       clearance: 0.3,
     },
-    rocks: wreckColliders(),
+    // Pass 029 cleanup: the hold's maze too, so no fish steers through its deck or baffles.
+    rocks: [...wreckColliders(), ...wreckMazeColliders()],
     substrateHeight: wreckFloor,
     floorHeight: wreckFloor,
   };
