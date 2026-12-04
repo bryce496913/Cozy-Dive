@@ -19,40 +19,45 @@ import { rockCollider } from '../rockCollider';
  *   - a raised **forecastle** at the bow, with the windlass and the anchors.
  */
 export const SHIP = {
-  bowZ: -49,
-  sternZ: -14.2,
+  bowZ: -54,
+  sternZ: -11.5,
   /** Where the straight sides run (the hold lies within them). */
-  foreZ: -41,
-  aftZ: -20,
-  half: 4,
+  foreZ: -45,
+  aftZ: -18,
+  half: 4.8,
   keel: 0.1,
-  deck: 6.5,
+  deck: 6.8,
   /** The deck plating's thickness, and the hull plating's. */
   plate: 0.25,
   shell: 0.22,
   /** The solid steel bulwark standing up round the deck's edge (m above the deck). */
   bulwark: 0.95,
   /** The forecastle: a deck raised over the bow, from the stem back to `aftZ`. */
-  forecastle: { aftZ: -43.6, rise: 2.2 },
+  forecastle: { aftZ: -47.6, rise: 2.2 },
   /** How far the stem rakes forward (m per m of height), and the stern's undercut below the counter. */
   rake: 0.32,
   undercut: 2.6,
-  hold: { foreZ: -40, aftZ: -24, floor: 1 },
-  hatch: { foreZ: -33, aftZ: -29, half: 1.6, coaming: 0.45 },
-  breach: { foreZ: -38, aftZ: -35, low: 1.5, high: 4.2 },
+  hold: { foreZ: -44, aftZ: -19.2, floor: 1 },
+  hatch: { foreZ: -37, aftZ: -31.8, half: 2, coaming: 0.45 },
+  breach: { foreZ: -42, aftZ: -38.2, low: 1.5, high: 4.5 },
+  /** Alternative exit from the machinery/crew end of the lower hold. */
+  serviceBreach: { foreZ: -23.6, aftZ: -20.6, low: 1.5, high: 4.5 },
+  engine: { foreZ: -29.2, aftZ: -21, floor: 1, top: 4.25 },
+  crew: { foreZ: -29.2, aftZ: -20.2, floor: 4.4, top: 6.65 },
   bridge: {
-    foreZ: -22,
-    aftZ: -17,
-    half: 3,
-    top: 9.6,
+    foreZ: -18,
+    aftZ: -12.4,
+    half: 3.6,
+    top: 10.1,
     wall: 0.2,
-    door: { half: 0.75, top: 8.75 },
+    door: { half: 0.9, top: 9.1 },
   },
   /** The wheelhouse on the deckhouse's roof, and its wings out to either side. */
-  wheelhouse: { foreZ: -21.5, aftZ: -18.6, half: 2.2, top: 11.9 },
-  wings: { half: 4.3, foreZ: -21.3, aftZ: -20.3 },
-  funnel: { z: -17.6, rx: 0.7, rz: 0.75, top: 13.6, rake: 0.14 },
-  mast: { z: -42.2, top: 15.5, radius: 0.17 },
+  wheelhouse: { foreZ: -17.5, aftZ: -13.3, half: 2.75, top: 13.15 },
+  upperAccess: { foreZ: -15.5, aftZ: -13.65, half: 1.05 },
+  wings: { half: 4.9, foreZ: -17.3, aftZ: -16.1 },
+  funnel: { z: -12.5, rx: 0.78, rz: 0.85, top: 15.7, rake: 0.14 },
+  mast: { z: -48.2, top: 16.1, radius: 0.18 },
 } as const;
 
 /** How the wreck lies: settled `sink` m into the sand, listing and a little down by the head. */
@@ -60,7 +65,7 @@ export const SHIP_LIE = {
   sink: 0.45,
   list: 0.1,
   trim: -0.018,
-  pivotZ: -32,
+  pivotZ: -32.5,
 } as const;
 /** The ship's frame in the cavern. */
 export const SHIP_POSE: THREE.Matrix4 = new THREE.Matrix4()
@@ -178,11 +183,19 @@ interface Room {
   readonly min: Vec3;
   readonly max: Vec3;
 }
-/** The two spaces inside the ship (its frame), as the swimmer's centre may occupy them. */
+/** Connected spaces inside the ship (its frame), as the swimmer's centre may occupy them. */
 export const WRECK_ROOMS: readonly Room[] = [
   {
     min: { x: -SHIP.half + SHIP.shell, y: SHIP.hold.floor, z: SHIP.hold.foreZ },
     max: { x: SHIP.half - SHIP.shell, y: SHIP.deck, z: SHIP.hold.aftZ },
+  },
+  {
+    min: { x: -SHIP.half + 0.3, y: SHIP.engine.floor, z: SHIP.engine.foreZ },
+    max: { x: SHIP.half - 0.3, y: SHIP.engine.top, z: SHIP.engine.aftZ },
+  },
+  {
+    min: { x: -SHIP.half + 0.3, y: SHIP.crew.floor, z: SHIP.crew.foreZ },
+    max: { x: SHIP.half - 0.3, y: SHIP.crew.top, z: SHIP.crew.aftZ },
   },
   {
     min: {
@@ -194,6 +207,18 @@ export const WRECK_ROOMS: readonly Room[] = [
       x: SHIP.bridge.half - SHIP.bridge.wall,
       y: SHIP.bridge.top,
       z: SHIP.bridge.aftZ - SHIP.bridge.wall,
+    },
+  },
+  {
+    min: {
+      x: -SHIP.wheelhouse.half + 0.2,
+      y: SHIP.bridge.top + 0.25,
+      z: SHIP.wheelhouse.foreZ + 0.2,
+    },
+    max: {
+      x: SHIP.wheelhouse.half - 0.2,
+      y: SHIP.wheelhouse.top,
+      z: SHIP.wheelhouse.aftZ - 0.2,
     },
   },
 ];
@@ -378,8 +403,8 @@ export function wreckColliders(): ConvexCollider[] {
     out: ConvexCollider[] = [];
   // The bow, under its forecastle, and the main deck's forward end; the stern: solid.
   out.push(
-    hullBlock(s.bowZ - 3, -46, top + fc.rise),
-    hullBlock(-46.2, fc.aftZ, top + fc.rise),
+    hullBlock(s.bowZ - 3, s.bowZ + 3.3, top + fc.rise),
+    hullBlock(s.bowZ + 3.1, fc.aftZ, top + fc.rise),
     hullBlock(fc.aftZ - 0.05, s.foreZ + 0.05, top),
     hullBlock(s.aftZ - 0.05, s.sternZ, top),
   );
@@ -392,7 +417,15 @@ export function wreckColliders(): ConvexCollider[] {
   }
   // Amidships: the sides (the starboard one open at the breach), bottom and deck.
   const rail = railAt(s.foreZ);
-  out.push(box(-h - 0.05, s.keel, s.foreZ, -h + t, rail, s.aftZ));
+  const service = s.serviceBreach;
+  out.push(box(-h - 0.05, s.keel, s.foreZ, -h + t, rail, service.foreZ));
+  out.push(box(-h - 0.05, s.keel, service.aftZ, -h + t, rail, s.aftZ));
+  out.push(
+    box(-h - 0.05, s.keel, service.foreZ, -h + t, service.low, service.aftZ),
+  );
+  out.push(
+    box(-h - 0.05, service.high, service.foreZ, -h + t, rail, service.aftZ),
+  );
   out.push(box(h - t, s.keel, s.foreZ, h + 0.05, rail, br.foreZ));
   out.push(box(h - t, s.keel, br.aftZ, h + 0.05, rail, s.aftZ));
   out.push(box(h - t, s.keel, br.foreZ, h + 0.05, br.low, br.aftZ));
@@ -436,6 +469,7 @@ export function wreckColliders(): ConvexCollider[] {
   out.push(box(-bd.half, top, bd.foreZ, -d.half, bd.top, bd.foreZ + w));
   out.push(box(d.half, top, bd.foreZ, bd.half, bd.top, bd.foreZ + w));
   out.push(box(-d.half, d.top, bd.foreZ, d.half, bd.top, bd.foreZ + w));
+  const access = s.upperAccess;
   out.push(
     box(
       -bd.half - 0.1,
@@ -443,14 +477,99 @@ export function wreckColliders(): ConvexCollider[] {
       bd.foreZ - 0.1,
       bd.half + 0.1,
       bd.top + 0.22,
+      access.foreZ,
+    ),
+    box(
+      -bd.half - 0.1,
+      bd.top,
+      access.aftZ,
+      bd.half + 0.1,
+      bd.top + 0.22,
       bd.aftZ + 0.1,
     ),
+    box(
+      -bd.half - 0.1,
+      bd.top,
+      access.foreZ,
+      -access.half,
+      bd.top + 0.22,
+      access.aftZ,
+    ),
+    box(
+      access.half,
+      bd.top,
+      access.foreZ,
+      bd.half + 0.1,
+      bd.top + 0.22,
+      access.aftZ,
+    ),
   );
-  // The wheelhouse on top, its wings and visor, and the funnel behind it.
+  // The wheelhouse walls on top (open through its aft doorway), wings, and funnel.
   const wh = s.wheelhouse,
     wg = s.wings,
     roof = bd.top + 0.22;
-  out.push(box(-wh.half, roof, wh.foreZ, wh.half, wh.top + 0.18, wh.aftZ));
+  const ww = 0.18,
+    wheelDoor = 0.9;
+  out.push(
+    box(-wh.half, roof, wh.foreZ, wh.half, wh.top + 0.18, wh.foreZ + ww),
+  );
+  out.push(
+    box(-wh.half, roof, wh.foreZ, -wh.half + ww, wh.top + 0.18, wh.aftZ),
+  );
+  out.push(box(wh.half - ww, roof, wh.foreZ, wh.half, wh.top + 0.18, wh.aftZ));
+  out.push(
+    box(-wh.half, roof, wh.aftZ - ww, -wheelDoor, wh.top + 0.18, wh.aftZ),
+  );
+  out.push(box(wheelDoor, roof, wh.aftZ - ww, wh.half, wh.top + 0.18, wh.aftZ));
+  out.push(
+    box(
+      -wheelDoor,
+      roof + 2.2,
+      wh.aftZ - ww,
+      wheelDoor,
+      wh.top + 0.18,
+      wh.aftZ,
+    ),
+  );
+  out.push(
+    box(-1.7, roof, wh.foreZ + 0.35, 1.7, roof + 0.8, wh.foreZ + 0.85),
+    box(1.55, roof, wh.aftZ - 1.15, 2.15, roof + 0.55, wh.aftZ - 0.55),
+  );
+  const roofHole = { half: 0.9, foreZ: wh.foreZ + 1.25, aftZ: wh.foreZ + 2.75 };
+  out.push(
+    box(
+      -wh.half - 0.25,
+      wh.top,
+      wh.foreZ - 0.5,
+      wh.half + 0.25,
+      wh.top + 0.14,
+      roofHole.foreZ,
+    ),
+    box(
+      -wh.half - 0.25,
+      wh.top,
+      roofHole.aftZ,
+      wh.half + 0.25,
+      wh.top + 0.14,
+      wh.aftZ + 0.1,
+    ),
+    box(
+      -wh.half - 0.25,
+      wh.top,
+      roofHole.foreZ,
+      -roofHole.half,
+      wh.top + 0.14,
+      roofHole.aftZ,
+    ),
+    box(
+      roofHole.half,
+      wh.top,
+      roofHole.foreZ,
+      wh.half + 0.25,
+      wh.top + 0.14,
+      roofHole.aftZ,
+    ),
+  );
   out.push(box(-wg.half, roof, wg.foreZ, wg.half, roof + 0.12, wg.aftZ));
   const f = s.funnel,
     lean = Math.tan(f.rake) * (f.top - roof);
@@ -469,8 +588,8 @@ export function wreckColliders(): ConvexCollider[] {
     ),
   );
   // The binnacle and the chart table inside the deckhouse.
-  out.push(box(-0.3, top, -20.6, 0.3, top + 1.05, -20.2));
-  out.push(box(1.6, top, -18.6, 2.75, top + 0.9, -17.25));
+  out.push(box(-0.3, top, bd.foreZ + 1.1, 0.3, top + 1.05, bd.foreZ + 1.5));
+  out.push(box(1.8, top, bd.aftZ - 1.5, 3.0, top + 0.9, bd.aftZ - 0.25));
   // The foremast, the fallen derrick, and the deck gear.
   const m = s.mast;
   out.push(

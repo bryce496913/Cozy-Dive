@@ -52,7 +52,7 @@ export const WRECK_LIFE = {
   // under the hatch (clear of the tween deck and the lower baffles).
   bass: { foreZ: -31.7, aftZ: -29.6, y: 5.0, lap: 50, length: 2.4 },
   trevally: { count: 22, radius: 5, y: 13.5, z: -31, lap: 50, length: 0.9 },
-  barracuda: { count: 16, z: -55, y: 8.5 },
+  barracuda: { count: 16, z: -59, y: 8.5 },
 } as const;
 
 /** A point in the ship's frame, in the cavern. */
@@ -87,17 +87,17 @@ const GROUPS: readonly {
   // Packed into the hold's dark ends, where the torch finds them.
   {
     id: 'glassy-sweeper',
-    // The lower level's forward end, beyond the last baffle (under the tween deck).
-    p: at(0.3, 2.2, -37.6),
+    // Forward upper hold, between its bulkhead and the first structural baffle.
+    p: at(0.3, 5.15, -41.0),
     count: 26,
-    spread: { x: 2.6, y: 0.7, z: 1.6 },
+    spread: { x: 3.5, y: 1.0, z: 2.0 },
   },
   {
     id: 'glassy-sweeper',
-    // The open drop at the hold's after end, between its two levels.
-    p: at(-0.4, 3.8, -25.1),
+    // Upper hold beside the hatch, clear of the machinery below.
+    p: at(-0.4, 5.15, -30.0),
     count: 20,
-    spread: { x: 2.4, y: 1.5, z: 0.8 },
+    spread: { x: 3.5, y: 1.0, z: 2.0 },
   },
   {
     id: 'moorish-idol',
@@ -280,7 +280,11 @@ export class LoopSwim {
 const around = (rx: number, rz: number, y: number, n = 10): Vec3[] =>
   Array.from({ length: n }, (_, i) => {
     const a = (i / n) * Math.PI * 2,
-      p = at(Math.cos(a) * rx, 0, -31.5 + Math.sin(a) * rz);
+      p = at(
+        Math.cos(a) * rx,
+        0,
+        (SHIP.bowZ + SHIP.sternZ) / 2 + Math.sin(a) * rz,
+      );
     p.y = y + 0.6 * Math.sin(a * 2);
     return p;
   });
@@ -339,7 +343,7 @@ export class WreckLife {
     this.offsets = new Float32Array(
       (this.trevally.length + this.barracuda.length) * 3,
     ).map(() => rand());
-    this.wrasse = new LoopSwim(around(7.5, 22, 3.6, 14), 0.55, 0.6, 0.3);
+    this.wrasse = new LoopSwim(around(8.5, 26, 3.6, 14), 0.55, 0.6, 0.3);
     this.shark = new LoopSwim(around(11, 24.5, 2.2, 14), 0.75, 0.5, 0.7);
     // A pair of eagle rays gliding low laps, a manta wheeling slowly high over the wreck, and
     // two blacktips circling wide (each loop round the whole ship, clear of it and each other).
@@ -347,14 +351,14 @@ export class WreckLife {
       new LoopSwim(around(15, 25, 5, 14), 0.8, 0.22, 0.15),
       new LoopSwim(around(15.6, 25.6, 5.6, 14), 0.8, 0.22, 0.19),
     ];
-    this.manta = new LoopSwim(around(9.5, 18, 13.6, 14), 0.6, 0.12, 0.5);
+    this.manta = new LoopSwim(around(10.5, 23, 13.6, 14), 0.6, 0.12, 0.5);
     this.blacktips = [
       new LoopSwim(around(18, 27, 3.5, 14), 0.9, 0.55, 0.05),
       new LoopSwim(around(17, 26, 9.5, 14), 0.95, 0.55, 0.62),
     ];
-    Object.assign(this.hullGroupers[0].position, at(-5.6, 2.8, -33.5));
+    Object.assign(this.hullGroupers[0].position, at(-6.8, 2.8, -34.5));
     this.hullGroupers[0].yaw = Math.PI / 2 + 0.3;
-    Object.assign(this.hullGroupers[1].position, at(5.8, 3.2, -26));
+    Object.assign(this.hullGroupers[1].position, at(7.0, 3.2, -27));
     this.hullGroupers[1].yaw = -Math.PI / 2 - 0.2;
     {
       const p = at(-8.5, 0, -40);
@@ -362,7 +366,7 @@ export class WreckLife {
       Object.assign(this.restingShark.position, p);
       this.restingShark.yaw = 1.2;
     }
-    this.turtle = new LoopSwim(around(8.5, 21, 9.8, 12), 0.35, 0.25, 0.1);
+    this.turtle = new LoopSwim(around(9.5, 25.5, 9.8, 12), 0.35, 0.25, 0.1);
     // V0.8 Pass 095: beside the rudder, still in the shade under the counter (it hung on the
     // centreline, inside the rudder blade).
     Object.assign(this.sternGrouper.position, at(1.5, 2.4, SHIP.sternZ - 0.2));

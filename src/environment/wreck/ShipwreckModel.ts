@@ -252,9 +252,12 @@ const STRAKE = 1.15,
 const hash = (a: number, b: number) =>
   frac(Math.sin(a * 12.9898 + b * 78.233) * 43758.5453);
 /** How open the breach is at (z, y): > 0 inside its ragged, smooth-edged hole. */
-export function breachOpen(z: number, y: number): number {
-  const b = SHIP.breach,
-    cz = (b.foreZ + b.aftZ) / 2,
+function openingAt(
+  b: { foreZ: number; aftZ: number; low: number; high: number },
+  z: number,
+  y: number,
+): number {
+  const cz = (b.foreZ + b.aftZ) / 2,
     cy = (b.low + b.high) / 2,
     // The hole always contains the collision opening (the rectangle), with a ragged margin.
     margin =
@@ -268,6 +271,12 @@ export function breachOpen(z: number, y: number): number {
     dz = Math.abs(z - cz) - ((b.aftZ - b.foreZ) / 2 + margin),
     dy = Math.abs(y - cy) - ((b.high - b.low) / 2 + margin * 0.8);
   return -Math.max(dz, dy);
+}
+export function breachOpen(z: number, y: number): number {
+  return openingAt(SHIP.breach, z, y);
+}
+export function serviceBreachOpen(z: number, y: number): number {
+  return openingAt(SHIP.serviceBreach, z, y);
 }
 /**
  * V0.7 Pass 076: how far (m) the plating sits inside the hull's design surface at (y, z): each
@@ -484,11 +493,16 @@ function hullShell(rand: () => number): THREE.BufferGeometry {
         // Above the rail (rows run past it, to cover the forecastle): nothing.
         if (grid[a].y === grid[d].y && grid[bb].y === grid[c].y) continue;
         if (
-          side > 0 &&
-          breachOpen(
-            (grid[a].z + grid[bb].z) / 2,
-            (grid[a].y + grid[c].y) / 2,
-          ) > 0
+          (side > 0 &&
+            breachOpen(
+              (grid[a].z + grid[bb].z) / 2,
+              (grid[a].y + grid[c].y) / 2,
+            ) > 0) ||
+          (side < 0 &&
+            serviceBreachOpen(
+              (grid[a].z + grid[bb].z) / 2,
+              (grid[a].y + grid[c].y) / 2,
+            ) > 0)
         )
           continue;
         if (side > 0) idx.push(a, bb, c, a, c, d);
@@ -849,7 +863,8 @@ function superstructure(): THREE.BufferGeometry {
   door.translate(-d.half, (d.top + top) / 2, b.foreZ - 0.05);
   parts.push(painted(door, weathered(PAINT)));
   // Its roof (the boat deck), with a lip.
-  const roof = b.top + 0.22;
+  const roof = b.top + 0.22,
+    access = SHIP.upperAccess;
   parts.push(
     block(
       -b.half - 0.15,
@@ -857,23 +872,36 @@ function superstructure(): THREE.BufferGeometry {
       b.foreZ - 0.15,
       b.half + 0.15,
       roof,
+      access.foreZ,
+    ),
+    block(
+      -b.half - 0.15,
+      b.top,
+      access.aftZ,
+      b.half + 0.15,
+      roof,
       b.aftZ + 0.15,
     ),
+    block(-b.half - 0.15, b.top, access.foreZ, -access.half, roof, access.aftZ),
+    block(access.half, b.top, access.foreZ, b.half + 0.15, roof, access.aftZ),
   );
   // Inside: the binnacle and wheel, the chart table, a fallen locker.
-  parts.push(block(-0.3, top, -20.6, 0.3, top + 1.05, -20.2, [0.3, 0.26, 0.2]));
+  const helmZ = b.foreZ + 1.2;
+  parts.push(
+    block(-0.3, top, helmZ, 0.3, top + 1.05, helmZ + 0.4, [0.3, 0.26, 0.2]),
+  );
   const rim = new THREE.TorusGeometry(0.42, 0.035, 6, 20);
-  rim.translate(0, top + 1.35, -20.68);
+  rim.translate(0, top + 1.35, helmZ - 0.08);
   parts.push(painted(rim, () => [0.38, 0.27, 0.16]));
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     parts.push(
       rod(
-        new THREE.Vector3(0, top + 1.35, -20.68),
+        new THREE.Vector3(0, top + 1.35, helmZ - 0.08),
         new THREE.Vector3(
           Math.cos(a) * 0.52,
           top + 1.35 + Math.sin(a) * 0.52,
-          -20.68,
+          helmZ - 0.08,
         ),
         0.018,
         [0.38, 0.27, 0.16],
@@ -882,11 +910,19 @@ function superstructure(): THREE.BufferGeometry {
     );
   }
   parts.push(
-    block(1.6, top, -18.6, 2.75, top + 0.9, -17.25, [0.34, 0.26, 0.18]),
+    block(
+      1.8,
+      top,
+      b.aftZ - 1.5,
+      3.0,
+      top + 0.9,
+      b.aftZ - 0.25,
+      [0.34, 0.26, 0.18],
+    ),
   );
   const locker = new THREE.BoxGeometry(0.6, 1.6, 0.45);
   locker.rotateZ(1.35);
-  locker.translate(-2.1, top + 0.3, -18.2);
+  locker.translate(-2.5, top + 0.3, b.aftZ - 0.8);
   parts.push(painted(locker, weathered([0.3, 0.33, 0.3])));
 
   // The wheelhouse: a rounded front (seven facets), wrap-round windows, a visor, its wings.
@@ -943,16 +979,82 @@ function superstructure(): THREE.BufferGeometry {
       2,
       parts,
     );
+  // Broken rear doorway provides a second approach from the boat deck.
   parts.push(
-    block(-wh.half, roof, wh.aftZ - 0.16, wh.half, wh.top, wh.aftZ, PAINT),
+    block(-wh.half, roof, wh.aftZ - 0.16, -0.9, wh.top, wh.aftZ, PAINT),
+    block(0.9, roof, wh.aftZ - 0.16, wh.half, wh.top, wh.aftZ, PAINT),
+    block(-0.9, roof + 2.2, wh.aftZ - 0.16, 0.9, wh.top, wh.aftZ, PAINT),
   );
-  const visor = new THREE.BoxGeometry(
-    wh.half * 2 + 0.5,
-    0.14,
-    wh.aftZ - wh.foreZ + 0.6,
+  // Wheelhouse navigation console, lever bank and broken captain's seat.
+  parts.push(
+    block(
+      -1.7,
+      roof,
+      wh.foreZ + 0.35,
+      1.7,
+      roof + 0.8,
+      wh.foreZ + 0.85,
+      [0.25, 0.3, 0.28],
+    ),
+    block(
+      -0.25,
+      roof + 0.8,
+      wh.foreZ + 0.45,
+      0.25,
+      roof + 1.15,
+      wh.foreZ + 0.65,
+      [0.42, 0.31, 0.17],
+    ),
+    block(
+      1.55,
+      roof,
+      wh.aftZ - 1.15,
+      2.15,
+      roof + 0.55,
+      wh.aftZ - 0.55,
+      [0.28, 0.29, 0.27],
+    ),
   );
-  visor.translate(0, wh.top + 0.08, (wh.foreZ + wh.aftZ) / 2 - 0.2);
-  parts.push(painted(visor, weathered(PAINT)));
+  // The damaged roof retains its visor around a generous escape opening.
+  const roofHole = { half: 0.9, foreZ: wh.foreZ + 1.25, aftZ: wh.foreZ + 2.75 };
+  parts.push(
+    block(
+      -wh.half - 0.25,
+      wh.top,
+      wh.foreZ - 0.5,
+      wh.half + 0.25,
+      wh.top + 0.14,
+      roofHole.foreZ,
+      PAINT,
+    ),
+    block(
+      -wh.half - 0.25,
+      wh.top,
+      roofHole.aftZ,
+      wh.half + 0.25,
+      wh.top + 0.14,
+      wh.aftZ + 0.1,
+      PAINT,
+    ),
+    block(
+      -wh.half - 0.25,
+      wh.top,
+      roofHole.foreZ,
+      -roofHole.half,
+      wh.top + 0.14,
+      roofHole.aftZ,
+      PAINT,
+    ),
+    block(
+      roofHole.half,
+      wh.top,
+      roofHole.foreZ,
+      wh.half + 0.25,
+      wh.top + 0.14,
+      roofHole.aftZ,
+      PAINT,
+    ),
+  );
   // The wings: platforms out to either side with a breastwork and a rail.
   const wg = SHIP.wings;
   for (const side of [-1, 1]) {
@@ -1449,15 +1551,25 @@ export class ShipwreckModel {
     const clearOfOpenings = (x: number, y: number, z: number) => {
       const h = SHIP.hatch,
         b = SHIP.bridge,
-        br = SHIP.breach;
+        br = SHIP.breach,
+        service = SHIP.serviceBreach,
+        access = SHIP.upperAccess;
       return !(
-        (Math.abs(x) < h.half + 0.5 && z > h.foreZ - 0.5 && z < h.aftZ + 0.5) ||
+        (Math.abs(x) < h.half + 0.9 && z > h.foreZ - 0.8 && z < h.aftZ + 0.8) ||
         (Math.abs(x) < b.half + 0.5 && z > b.foreZ - 1.8 && z < b.aftZ + 0.4) ||
         (x > 0 &&
           z > br.foreZ - 0.6 &&
           z < br.aftZ + 0.6 &&
           y > br.low - 0.6 &&
           y < br.high + 0.6) ||
+        (x < 0 &&
+          z > service.foreZ - 0.6 &&
+          z < service.aftZ + 0.6 &&
+          y > service.low - 0.6 &&
+          y < service.high + 0.6) ||
+        (Math.abs(x) < access.half + 0.45 &&
+          z > access.foreZ - 0.45 &&
+          z < access.aftZ + 0.45) ||
         DECK_GEAR.some((g) => Math.hypot(g.at.x - x, g.at.z - z) < 1.1)
       );
     };
