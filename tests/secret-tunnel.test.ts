@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SECRET, WRECK_CAVE } from '../src/config/passage';
 import { crossing } from '../src/player/passage';
+import { caveFloor, inTunnelReach } from '../src/environment/cave/CaveTerrain';
 import { wreckMazeBoxes } from '../src/environment/wreck/WreckMaze';
 import { SHIP } from '../src/environment/wreck/WreckLayout';
 
@@ -27,6 +28,11 @@ describe('Playtest: the secret tunnel and the wreck maze', () => {
     const intoCaveWall = { ...WRECK_CAVE.cave, x: WRECK_CAVE.cave.x + 1 };
     expect(crossing('cave', intoCaveWall, all)?.target).toBe('wreck');
     expect(crossing('cave', intoCaveWall, { ...all, wreck: false })).toBeNull();
+  });
+  it('keeps the relocated cave mouth above the sand with an open approach', () => {
+    const p = WRECK_CAVE.cave;
+    expect(p.y - caveFloor(p.x, p.z)).toBeGreaterThan(1.8);
+    expect(inTunnelReach({ x: p.x - 2.5, y: p.y, z: p.z })).toBe(true);
   });
   it('the maze stays inside the hold', () => {
     for (const [a, b] of wreckMazeBoxes()) {

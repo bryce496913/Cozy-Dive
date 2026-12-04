@@ -439,7 +439,9 @@ export const SECRET_OUTER_FRAME: PassageFrame = {
 export const WRECK_CAVE = {
   // Short of the wall's easing (it slows swimming from 2.5 m out), so the way in is reachable.
   wreck: { x: 22.4, y: 1.6, z: -46 },
-  cave: { x: 15.2, y: 1.6, z: -23 },
+  // Set into the open east side of the chamber, above the banked sand. The old low mouth at
+  // (15.2, -23) intersected both the cave wall and the rising seabed.
+  cave: { x: 13.2, y: 3.4, z: -25 },
   /** Load the far world within this distance of either mouth (m). */
   preload: 14,
   release: 20,

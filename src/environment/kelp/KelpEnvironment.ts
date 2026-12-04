@@ -24,6 +24,7 @@ import {
 } from './KelpTerrain';
 import { SINKHOLE } from '../../config/wreck';
 import { shaftColliders, shaftLining } from '../shared/Shaft';
+import { mouthArch } from '../shared/MouthArch';
 
 /**
  * V0.7 Pass 080: the kelp rock's surface density (world-space repeats per metre). Finer than the
@@ -241,6 +242,24 @@ export class KelpEnvironment {
     // Playtest: the tunnel's wall dressed like the forest's other walls: boulders and ledges
     // standing out of it at different sizes and heights, fronted by a band of kelp.
     this.add(this.tunnelWallRocks(), this.rock, 'Kelp wall boulders');
+    // Match the other world passages with the shared continuous rock formation. It grows out of
+    // the north wall and curls into the tube, leaving a clean, fully dressed swim opening.
+    this.add(
+      mouthArch(
+        { x: 0, y: KELP.tunnel.y, radius: KELP.tunnel.radius },
+        KELP.tunnel.wallZ,
+        -1,
+        {
+          stone: [0.38, 0.32, 0.29],
+          silt: 0.2,
+          reach: 2.5,
+          proud: 0.8,
+          seed: 32095,
+        },
+      ),
+      tunnel,
+      'Kelp tunnel entrance arch',
+    );
     this.root.add(this.wallKelp());
     this.add(this.tunnelMesh(), tunnel, 'Kelp tunnel');
     // The sinkhole down to the shipwreck: a rock-lined shaft, darkening to black below.
@@ -577,7 +596,9 @@ export class KelpEnvironment {
   private tunnelWallRocks(): THREE.BufferGeometry {
     const parts: THREE.BufferGeometry[] = [],
       t = KELP.tunnel,
-      clear = t.radius + 1.6,
+      // Account for each wall boulder's full reach, not just its centre. The previous clearance
+      // still allowed the largest pieces to hang across the mouth.
+      clear = t.radius + 3.2,
       m = new THREE.Matrix4(),
       q = new THREE.Quaternion(),
       e = new THREE.Euler(),

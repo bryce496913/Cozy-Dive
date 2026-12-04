@@ -115,9 +115,9 @@ export class SeaCaveScene implements WaterWorld {
     -1,
     'cave',
     caveFloor,
-    // The cave wall already roofs this route. Keep the same complete rock collar as the other
-    // tunnel mouths, but remove the old oversized mound that hung across the swim opening.
-    { stoneScale: 0.72, roof: false },
+    // The relocated mouth uses the same continuous bedded-rock formation as the other world
+    // tunnels, rather than a loose ring of boulders.
+    { arch: true },
   );
   private readonly size = new THREE.Vector2();
   private ready = false;
