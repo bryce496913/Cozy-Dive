@@ -152,6 +152,9 @@ export class ShipwreckScene implements WaterWorld {
       WRECK.bounds,
       wreckFloor,
     );
+    // Pass 029 cleanup: build the hold's darkness now (it was made on the first frame), so the
+    // scene's warm-up compiles it with everything else: no first-sight hitch at the openings.
+    this.light(0, false);
     for (let i = 0; i < libraries.soundSpots; i++) {
       const a = (i / Math.max(1, libraries.soundSpots)) * Math.PI * 2;
       this.soundSpots.push({

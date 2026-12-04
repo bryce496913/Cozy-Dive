@@ -340,7 +340,7 @@ function beam(a: Readonly<Vec3>, b: Readonly<Vec3>, r: number): ConvexCollider {
   return hull(points);
 }
 /** A collider moved into the cavern by `m` (rigid): planes turned, bounds re-taken. */
-function placed(c: ConvexCollider, m: THREE.Matrix4): ConvexCollider {
+export function placed(c: ConvexCollider, m: THREE.Matrix4): ConvexCollider {
   const n = new THREE.Vector3(),
     t = new THREE.Vector3().setFromMatrixPosition(m),
     rot = new THREE.Matrix3().setFromMatrix4(m),

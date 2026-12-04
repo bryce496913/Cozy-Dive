@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { ConvexCollider } from '../../player/collision';
 import { boxCollider } from '../passage/Crevice';
-import { SHIP } from './WreckLayout';
+import { placed, SHIP, SHIP_POSE } from './WreckLayout';
 
 type Box = readonly [
   readonly [number, number, number],
@@ -47,6 +47,17 @@ export function wreckMazeBoxes(): Box[] {
   ];
 }
 
+/**
+ * Pass 029 cleanup: the maze's colliders in the cavern. The boxes are in the ship's frame; like the
+ * hull's own colliders they are placed with `SHIP_POSE` (its list, trim and burial). Shared by the
+ * swimmer's collision and the fish's steering.
+ */
+export function wreckMazeColliders(): ConvexCollider[] {
+  return wreckMazeBoxes().map(([a, b]) =>
+    placed(boxCollider([...a], [...b]), SHIP_POSE),
+  );
+}
+
 export interface WreckMaze {
   readonly mesh: THREE.Mesh;
   readonly colliders: ConvexCollider[];
@@ -69,9 +80,12 @@ export function wreckMaze(): WreckMaze {
     mesh = new THREE.Mesh(geometry, material);
   parts.forEach((g) => g.dispose());
   mesh.name = 'Wreck hold maze';
+  // In the ship's frame (the geometry), placed in the cavern by the same pose as the ship.
+  mesh.matrixAutoUpdate = false;
+  mesh.matrix.copy(SHIP_POSE);
   return {
     mesh,
-    colliders: boxes.map(([a, b]) => boxCollider([...a], [...b])),
+    colliders: wreckMazeColliders(),
     dispose: () => {
       geometry.dispose();
       material.dispose();
