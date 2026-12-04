@@ -10,6 +10,7 @@ import {
   GROWTH_SITES,
   ShipwreckModel,
   onBoatDeck,
+  onWheelhouseRoof,
 } from '../src/environment/wreck/ShipwreckModel';
 import { SHIP } from '../src/environment/wreck/WreckLayout';
 import { testGeology } from '../validation/geologyModel';
@@ -80,10 +81,9 @@ describe('V0.8 Pass 093 under the ice', () => {
 
 describe('V0.8 Pass 093 shipwreck', () => {
   it('settles more of its growth on the decks (the same sites, rebalanced)', () => {
-    expect(GROWTH_SITES).toHaveLength(30);
+    expect(GROWTH_SITES).toHaveLength(48);
     const deck = GROWTH_SITES.filter((s) => s.side === 0).length;
-    // 7 of the 30 sites were on the decks before this pass (23%); now 11 (37%).
-    expect(deck).toBeGreaterThanOrEqual(11);
+    expect(deck).toBeGreaterThanOrEqual(17);
   });
 
   it('grows colonies on the boat deck, clear of the wheelhouse and the funnel', () => {
@@ -105,6 +105,54 @@ describe('V0.8 Pass 093 shipwreck', () => {
     });
     // Colonies that settle over the deckhouse now grow on its roof (they were dropped).
     expect(onRoof).toBeGreaterThanOrEqual(4);
+    model.dispose();
+  });
+
+  it('colonizes the wheelhouse roof and keeps every entry opening clear', () => {
+    const model = new ShipwreckModel(),
+      m = new THREE.Matrix4(),
+      p = new THREE.Vector3(),
+      h = SHIP.hatch,
+      b = SHIP.bridge,
+      breach = SHIP.breach;
+    let upper = 0,
+      algae = 0;
+    model.root.traverse((o) => {
+      if (!(o instanceof THREE.InstancedMesh) || !/^Wreck /.test(o.name))
+        return;
+      if (o.name === 'Wreck attached algae') algae = o.count;
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, m);
+        p.setFromMatrixPosition(m);
+        if (Math.abs(p.y - (SHIP.wheelhouse.top + 0.18)) < 0.01) {
+          upper++;
+          expect(onWheelhouseRoof(p.x, p.z)).toBe(true);
+        }
+        expect(
+          Math.abs(p.x) < h.half + 0.5 &&
+            p.z > h.foreZ - 0.5 &&
+            p.z < h.aftZ + 0.5,
+          `${o.name} in hatch`,
+        ).toBe(false);
+        expect(
+          Math.abs(p.x) < b.half + 0.5 &&
+            p.z > b.foreZ - 1.8 &&
+            p.z < b.foreZ + 0.4 &&
+            p.y < b.top,
+          `${o.name} in bridge door`,
+        ).toBe(false);
+        expect(
+          p.x > 0 &&
+            p.z > breach.foreZ - 0.6 &&
+            p.z < breach.aftZ + 0.6 &&
+            p.y > breach.low - 0.6 &&
+            p.y < breach.high + 0.6,
+          `${o.name} in breach`,
+        ).toBe(false);
+      }
+    });
+    expect(upper).toBeGreaterThanOrEqual(4);
+    expect(algae).toBeGreaterThanOrEqual(80);
     model.dispose();
   });
 });
