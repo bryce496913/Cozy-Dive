@@ -18,20 +18,19 @@ const near = (c: ConvexCollider, p: V, r: number) =>
 // baffle's starboard gap, down the after drop, forward zig-zagging along the bottom, out
 // of the starboard breach.
 const ROUTE: V[] = [
-  { x: 0, y: 7.6, z: -31 },
-  { x: 0, y: 5, z: -31 },
-  { x: 2.8, y: 5, z: -29 },
-  { x: 2.8, y: 5, z: -25.2 },
-  { x: 0, y: 5, z: -25.1 },
-  { x: 0, y: 2.6, z: -25.1 },
-  { x: -2.8, y: 2.6, z: -27 },
-  { x: -2.8, y: 2.6, z: -30 },
-  { x: 2.8, y: 2.6, z: -30 },
-  { x: 2.8, y: 2.6, z: -33 },
-  { x: -2.8, y: 2.6, z: -33 },
-  { x: -2.8, y: 2.6, z: -36.5 },
-  { x: 2.8, y: 2.6, z: -36.5 },
-  { x: 5.5, y: 2.6, z: -36.5 },
+  { x: 0, y: 8.2, z: -34.4 },
+  { x: 0, y: 5.0, z: -34.4 },
+  { x: 0, y: 5.0, z: -28.4 },
+  { x: 3.2, y: 5.0, z: -23.1 },
+  { x: 3.2, y: 5.0, z: -20.5 },
+  { x: 4.05, y: 2.45, z: -20.5 },
+  { x: 4.05, y: 2.45, z: -28.9 },
+  { x: -3.2, y: 2.45, z: -29.3 },
+  { x: -3.2, y: 2.45, z: -32.1 },
+  { x: 3.2, y: 2.45, z: -35.0 },
+  { x: 3.2, y: 2.45, z: -38.0 },
+  { x: 3.2, y: 2.8, z: -40.0 },
+  { x: 6.2, y: 2.8, z: -40.0 },
 ];
 function blocked(route: V[], solids: ConvexCollider[]): V[] {
   const hits: V[] = [];

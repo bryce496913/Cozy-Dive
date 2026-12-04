@@ -206,8 +206,12 @@ describe('the shipwreck', () => {
   it('is dark inside the hold and deckhouse only, deepening from the openings', () => {
     expect(wreckShade(at(0, 11, -30))).toBe(0);
     expect(wreckShade(at(0, 3.5, -32))).toBe(1);
-    expect(wreckShade(at(0, DECK_TOP + 1.4, -19.5))).toBe(1);
-    expect(wreckShade(at(0, 6.2, -31))).toBeLessThan(0.6);
+    expect(
+      wreckShade(
+        at(0, DECK_TOP + 1.4, (SHIP.bridge.foreZ + SHIP.bridge.aftZ) / 2),
+      ),
+    ).toBe(1);
+    expect(wreckShade(at(0, SHIP.deck - 0.3, -31))).toBeLessThan(0.6);
     expect(wreckShade(at(7, 3, -36))).toBe(0);
   });
   it('lies listing a little, settled into the sand', () => {

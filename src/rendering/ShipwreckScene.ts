@@ -20,6 +20,8 @@ import {
   wreckFloor,
   wreckShade,
   SHIP,
+  SHIP_POSE,
+  toShip,
 } from '../environment/wreck/WreckLayout';
 import { MarineSnow } from '../environment/shared/MarineSnow';
 import type { CollisionWorld } from '../player/collision';
@@ -75,6 +77,8 @@ export class ShipwreckScene implements WaterWorld {
   shade = 0;
   private beam?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private hold?: THREE.Group;
+  private holdDark?: THREE.MeshBasicMaterial;
+  private readonly shipEye: Vec3 = { x: 0, y: 0, z: 0 };
   readonly torch = new THREE.SpotLight(
     0xfff1d8,
     0,
@@ -265,6 +269,7 @@ export class ShipwreckScene implements WaterWorld {
           // nothing inside shows until the swimmer enters and the torch comes on.
           side: THREE.FrontSide,
           fog: false,
+          transparent: true,
         }),
         group = new THREE.Group(),
         piece = (half: number, z0: number, z1: number, top: number) => {
@@ -294,16 +299,20 @@ export class ShipwreckScene implements WaterWorld {
         SHIP.deck - 0.3,
       );
       group.name = 'Wreck hold darkness';
+      group.matrixAutoUpdate = false;
+      group.matrix.copy(SHIP_POSE);
       this.scene.add(group);
       this.hold = group;
+      this.holdDark = dark;
     }
+    const q = toShip(eye, this.shipEye);
     const inside =
-      Math.abs(eye.x) < SHIP.half + 0.6 &&
-      eye.y > SHIP.keel - 0.5 &&
-      eye.y < SHIP.deck + 0.6 &&
-      eye.z > SHIP.foreZ - 5 &&
-      eye.z < SHIP.aftZ + 4;
-    this.hold.visible = !inside && want < 0.02;
+      Math.abs(q.x) < SHIP.half + 0.6 &&
+      q.y > SHIP.keel - 0.5 &&
+      q.y < SHIP.deck + 0.6 &&
+      q.z > SHIP.foreZ - 5 &&
+      q.z < SHIP.aftZ + 4;
+    if (this.holdDark) this.holdDark.opacity = inside ? 1 - want : 1;
     if (active)
       this.shade += Math.max(-step, Math.min(step, want - this.shade));
     const k = this.shade,
@@ -353,9 +362,9 @@ export class ShipwreckScene implements WaterWorld {
     this.hold?.traverse((o) => {
       if (o instanceof THREE.Mesh) {
         o.geometry.dispose();
-        (o.material as THREE.Material).dispose();
       }
     });
+    this.holdDark?.dispose();
     this.preparation.dispose();
     this.ready = false;
     this.life?.dispose();

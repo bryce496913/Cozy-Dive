@@ -54,8 +54,16 @@ describe('life on the wreck', () => {
     } as unknown as ConstructorParameters<typeof WreckLife>[0];
     const life = new WreckLife(loader),
       rocks = wreckHabitat().rocks,
-      clear = (p: { x: number; y: number; z: number }, r: number) => {
-        for (const rock of rocks) expect(insideRock(p, r, rock)).toBe(false);
+      clear = (
+        p: { x: number; y: number; z: number },
+        r: number,
+        label = '',
+      ) => {
+        for (const [index, rock] of rocks.entries())
+          expect(
+            insideRock(p, r, rock),
+            `${label} collider ${index} at ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`,
+          ).toBe(false);
         expect(p.y).toBeGreaterThan(wreckFloor(p.x, p.z) + 0.4);
       };
     const player = {
@@ -67,17 +75,17 @@ describe('life on the wreck', () => {
     for (let i = 0; i < 30 * 60; i++) {
       life.update(1 / 30, true, false, player, camera);
       if (i % 15) continue;
-      for (const loop of [
+      for (const [index, loop] of [
         life.wrasse,
         life.shark,
         life.turtle,
         ...life.rays,
         life.manta,
         ...life.blacktips,
-      ])
-        clear(loop.pose.position, 0.6);
+      ].entries())
+        clear(loop.pose.position, 0.6, `loop ${index}`);
       for (const p of [...life.trevally, ...life.barracuda])
-        clear(p.position, 0.3);
+        clear(p.position, 0.3, 'school');
     }
     clear(life.sternGrouper.position, 0.5);
     for (const g of life.hullGroupers) clear(g.position, 0.5);
