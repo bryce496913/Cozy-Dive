@@ -206,3 +206,27 @@ export const ICE_CENTRE_GARDENS = centreGardens(
   ICE_GARDENS.formations.mixes,
   ICE_GARDENS.formations.tones,
 );
+
+/**
+ * Pass 029C review: hard-coral gardens on the ship itself (its decks, forecastle, boat deck and
+ * roofs), through the shared attachment system, so the vessel reads as a living reef: branching,
+ * plate, brain, massive and cauliflower colonies with sponges, never inside its rooms.
+ */
+export const WRECK_DECK_GARDENS = {
+  cell: 4,
+  formations: {
+    prefix: 'wreck-deck',
+    seed: 29031,
+    density: 2.2,
+    reach: 0,
+    foundations: 0,
+    maxColonies: 60,
+    mixes: [
+      { branching: 3, plate: 2, cauliflower: 1 },
+      { brain: 2, massive: 2, sponge: 1 },
+      { plate: 3, cauliflower: 2, sponge: 1 },
+      { sponge: 2, massive: 1, branching: 1 },
+    ] as readonly Mix[],
+    tones: ['warm', 'cool', 'natural', 'warm'] as readonly GardenTone[],
+  },
+} as const;

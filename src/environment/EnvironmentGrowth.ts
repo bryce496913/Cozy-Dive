@@ -11,7 +11,7 @@ import {
   type SurfaceKind,
 } from './shared/SurfaceAttachment';
 import type { GrowthMode } from './wreck/WreckGrowth';
-import { SHIP } from './wreck/WreckLayout';
+import { SHIP, wreckShade } from './wreck/WreckLayout';
 import {
   buildCoralGardens,
   areaGardens,
@@ -25,6 +25,7 @@ import {
   ICE_ARCHES,
   ICE_CENTRE_GARDENS,
   ICE_GARDENS,
+  WRECK_DECK_GARDENS,
   WRECK_GARDENS,
 } from './shared/GardenConfig';
 
@@ -196,6 +197,61 @@ export function attachWreckGrowth(
           keepOut,
         },
       );
+      // Pass 029C review: hard coral across the ship's exterior decks and roofs. Only what is
+      // at deck level or above (never the lower hull or seabed), never inside its rooms, and
+      // clear of the hatch, the shaft's arrival and the deckhouse door.
+      const ship: THREE.Mesh[] = [];
+      cavern.traverse((o) => {
+        if (
+          o instanceof THREE.Mesh &&
+          !(o instanceof THREE.InstancedMesh) &&
+          !own.has(o) &&
+          !/sand|seabed|light|glow|beam|window|sky|maze|darkness/i.test(
+            o.name,
+          ) &&
+          !/^Wreck (roof|far wall|near wall|west wall|east wall|shaft|rocks)/.test(
+            o.name,
+          )
+        )
+          ship.push(o);
+      });
+      if (!ship.length) return;
+      const deck = buildCoralGardens(
+        areaGardens(
+          ship,
+          WRECK_DECK_GARDENS.cell,
+          WRECK_DECK_GARDENS.formations,
+        ),
+        {
+          query: q,
+          index,
+          report,
+          supports: ship,
+          palette: 'wreck',
+          span: WRECK_GARDENS.span * 0.8,
+          lodDistance: WRECK_GARDENS.lodDistance,
+          minY: SHIP.deck - 0.3,
+          exclude: (p) => wreckShade(p) > 0,
+          keepOut: [
+            { x: 0, z: (SHIP.hatch.foreZ + SHIP.hatch.aftZ) / 2, r: 3 },
+            { x: 0, z: -26.5, r: 2.2 },
+          ],
+        },
+      );
+      if (gardens) {
+        gardens.root.add(deck.root);
+        const shore = gardens,
+          base = shore.dispose.bind(shore);
+        gardens = {
+          ...shore,
+          colliders: [...shore.colliders, ...deck.colliders],
+          colonies: shore.colonies + deck.colonies,
+          dispose: () => {
+            deck.dispose();
+            base();
+          },
+        };
+      } else gardens = deck;
     },
   );
   return withGardens(result, gardens, cavern);
