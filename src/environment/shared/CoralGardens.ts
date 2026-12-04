@@ -91,6 +91,13 @@ export interface GardenWorld {
   readonly sediment?: readonly SurfaceKind[];
   /** Highest root (m), e.g. below the water surface or a cavern roof. */
   readonly maxY?: number;
+  /** Pass 029C review: lowest root (m), e.g. the ship's decks only, never its lower hull. */
+  readonly minY?: number;
+  /**
+   * Pass 029C review: roots refused here (and a little above, the colony's body), e.g. inside the
+   * wreck's hold and rooms, which stay dark and bare.
+   */
+  readonly exclude?: (p: THREE.Vector3) => boolean;
   /** Distance (m) beyond which the far tier draws. */
   readonly lodDistance: number;
   /**
@@ -379,6 +386,7 @@ function* gardenSteps(
     down = new THREE.Vector3(0, -1, 0),
     from = new THREE.Vector3(),
     point = new THREE.Vector3(),
+    above = new THREE.Vector3(),
     stoneMesh = new THREE.Mesh(new THREE.BufferGeometry());
   root.name = 'Coral gardens';
   stone.name = 'Pass027D2_foundation';
@@ -622,6 +630,15 @@ function* gardenSteps(
               world.report,
             );
           if (!placed || placed.record.position.y > maxY) continue;
+          if (placed.record.position.y < (world.minY ?? -Infinity)) continue;
+          if (world.exclude) {
+            const at = placed.record.position;
+            if (
+              world.exclude(at) ||
+              world.exclude(above.set(at.x, at.y + 0.6, at.z))
+            )
+              continue;
+          }
           // The rendered template already carries its seed's size: the placement scale's `k0` is
           // that size relative to the measured shape, so the drawn colony is `unit × retry size`.
           const kv = placed.variant

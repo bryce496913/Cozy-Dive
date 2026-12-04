@@ -18,20 +18,20 @@ Pass 029C retains the existing ship model, materials, rooms, lighting, wildlife,
 It expands the exterior plan to 48 deterministic settlement sites and 1,392 planned instances in
 eleven instanced layers:
 
-| Exterior layer | Before | After |
-| --- | ---: | ---: |
-| Encrusting mats | 170 | 240 |
-| Encrusting sponges | 220 | 285 |
-| Barrel sponges | 55 | 70 |
-| Soft corals | 150 | 195 |
-| Sea fans | 75 | 90 |
-| Black coral | 45 | 55 |
-| Wire coral | 50 | 60 |
-| Plate coral | 60 | 82 |
-| Feather stars | 50 | 65 |
-| Hydroids | 120 | 155 |
-| Attached algae | 0 | 95 |
-| **Total** | **995** | **1,392** |
+| Exterior layer     |  Before |     After |
+| ------------------ | ------: | --------: |
+| Encrusting mats    |     170 |       240 |
+| Encrusting sponges |     220 |       285 |
+| Barrel sponges     |      55 |        70 |
+| Soft corals        |     150 |       195 |
+| Sea fans           |      75 |        90 |
+| Black coral        |      45 |        55 |
+| Wire coral         |      50 |        60 |
+| Plate coral        |      60 |        82 |
+| Feather stars      |      50 |        65 |
+| Hydroids           |     120 |       155 |
+| Attached algae     |       0 |        95 |
+| **Total**          | **995** | **1,392** |
 
 The added algae uses the approved bushy-algae library form with muted olive, sage, and green-brown
 palettes. It is rooted only on exterior hard substrate and complements rather than replaces the
