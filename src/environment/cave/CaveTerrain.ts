@@ -1,4 +1,4 @@
-import { CAVE } from '../../config/passage';
+import { CAVE, CAVE_LINK_FRAME } from '../../config/passage';
 import type { Vec3 } from '../../config/world';
 
 /**
@@ -79,6 +79,15 @@ export function inTunnelReach(p: Readonly<Vec3>): boolean {
   if (
     p.z < CAVE.chamber.z - CAVE.chamber.rz + CAVE.ease.inset + 2.5 &&
     Math.hypot(p.x - b.x, p.y - b.y) < b.radius + 0.4
+  )
+    return true;
+  // The side passage to the wreck has its own short rock tube. Exempt its approach from the cave
+  // wall easing so the swimmer can cross the last few metres instead of hovering before it.
+  if (
+    p.x > CAVE_LINK_FRAME.origin.x - 3.5 &&
+    p.x < CAVE_LINK_FRAME.origin.x + 0.8 &&
+    Math.hypot(p.y - CAVE_LINK_FRAME.origin.y, p.z - CAVE_LINK_FRAME.origin.z) <
+      2.1
   )
     return true;
   if (p.z > t.openZ - 1.2)

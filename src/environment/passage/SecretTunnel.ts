@@ -4,6 +4,7 @@ import { CREVICE, type PassageFrame } from '../../config/passage';
 import { Crevice } from './Crevice';
 import { rockLibraryGeometry, type RockPalette } from '../shared/RockLibrary';
 import { rockMaterial } from '../shared/RockSurface';
+import { mouthArch } from '../shared/MouthArch';
 
 /** Playtest: the secret tunnel's mouth: a ring of rock round a short tube of darkness. */
 const RING = { radius: 1.75, stones: 11, size: 1.25 };
@@ -53,7 +54,12 @@ export function secretMouth(
   inward: 1 | -1,
   palette: RockPalette,
   floor: (x: number, z: number) => number,
-  options: { readonly stoneScale?: number; readonly roof?: boolean } = {},
+  options: {
+    readonly stoneScale?: number;
+    readonly roof?: boolean;
+    /** Use the same continuous bedded-rock formation as the full-size world tunnels. */
+    readonly arch?: boolean;
+  } = {},
 ): SecretMouth {
   const o = new THREE.Vector3(frame.origin.x, frame.origin.y, frame.origin.z),
     f = new THREE.Vector3(frame.forward.x, 0, frame.forward.z)
@@ -86,16 +92,17 @@ export function secretMouth(
           g.deleteAttribute(name);
       parts.push(g);
     };
-  for (let k = 0; k < RING.stones; k++) {
-    const a = (k / RING.stones) * Math.PI * 2;
-    p.copy(o)
-      .addScaledVector(side, Math.cos(a) * RING.radius)
-      .addScaledVector(up, Math.sin(a) * RING.radius);
-    stone(p.clone(), RING.size * (0.85 + 0.3 * ((k * 7) % 5) * 0.2), k);
-  }
+  if (!options.arch)
+    for (let k = 0; k < RING.stones; k++) {
+      const a = (k / RING.stones) * Math.PI * 2;
+      p.copy(o)
+        .addScaledVector(side, Math.cos(a) * RING.radius)
+        .addScaledVector(up, Math.sin(a) * RING.radius);
+      stone(p.clone(), RING.size * (0.85 + 0.3 * ((k * 7) % 5) * 0.2), k);
+    }
   // A mound roofing the tube where the mouth is freestanding. Wall-mounted mouths can omit it:
   // the ring still fully dresses the opening without filling the route with overlapping boulders.
-  if (options.roof !== false)
+  if (!options.arch && options.roof !== false)
     for (let k = 0; k < 4; k++) {
       p.copy(o)
         .addScaledVector(f, 0.8 + k * 0.8)
@@ -103,7 +110,27 @@ export function secretMouth(
         .addScaledVector(side, (k % 2 ? 0.5 : -0.5) * TUBE.radius);
       stone(p.clone(), RING.size * 1.6, 20 + k);
     }
-  const rocks = mergeGeometries(parts)!;
+  let rocks: THREE.BufferGeometry;
+  if (options.arch) {
+    // Build in the arch's native z-facing frame, then turn its opening toward the room while the
+    // dark tube continues in `f` behind it.
+    rocks = mouthArch({ x: 0, y: 0, radius: 1.35 }, 0, -1, {
+      stone:
+        palette === 'cave'
+          ? [0.44, 0.4, 0.31]
+          : palette === 'wreck'
+            ? [0.3, 0.28, 0.25]
+            : [0.25, 0.27, 0.3],
+      silt: palette === 'cave' ? 0.3 : 0.12,
+      reach: 2.45,
+      proud: 0.78,
+      seed: 23604,
+    });
+    const outward = f.clone().negate(),
+      yaw = Math.atan2(-outward.x, -outward.z);
+    rocks.applyMatrix4(new THREE.Matrix4().makeRotationY(yaw));
+    rocks.translate(o.x, o.y, o.z);
+  } else rocks = mergeGeometries(parts)!;
   parts.forEach((g) => g.dispose());
   const rock = rockMaterial(),
     dark = new THREE.MeshBasicMaterial({
