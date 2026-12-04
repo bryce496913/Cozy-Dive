@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { encrustingSponge, vaseSponge } from '../shared/GrowthForms';
 import { coralGeometry, fitToBox } from '../shared/CoralLibrary';
+import { bushyAlgaGeometry } from '../shared/LargeLife';
 
 type Bounds = readonly [number, number, number, number, number, number];
 /**
@@ -471,7 +472,7 @@ export const WRECK_GROWTH: readonly GrowthKind[] = [
     name: 'Wreck encrusting mats',
     surface: 'crust',
     build: encrustingMat,
-    count: 170,
+    count: 240,
     onDeck: 0.35,
     size: [0.3, 0.75],
     // Close to the plating's own film and rust, a little warmer: mats read as part of the
@@ -489,7 +490,7 @@ export const WRECK_GROWTH: readonly GrowthKind[] = [
     name: 'Wreck encrusting sponges',
     surface: 'sponge',
     build: cushionSponge,
-    count: 220,
+    count: 285,
     onDeck: 0.5,
     size: [0.07, 0.3],
     palette: [
@@ -504,7 +505,7 @@ export const WRECK_GROWTH: readonly GrowthKind[] = [
     name: 'Wreck barrel sponges',
     surface: 'sponge',
     build: barrelSponge,
-    count: 55,
+    count: 70,
     onDeck: 0.8,
     size: [0.35, 0.8],
     palette: [
@@ -519,7 +520,7 @@ export const WRECK_GROWTH: readonly GrowthKind[] = [
     name: 'Wreck soft corals',
     surface: 'tissue',
     build: softCoral,
-    count: 150,
+    count: 195,
     onDeck: 0.5,
     size: [0.5, 1.1],
     palette: [
@@ -536,7 +537,7 @@ export const WRECK_GROWTH: readonly GrowthKind[] = [
     name: 'Wreck sea fans',
     surface: 'tissue',
     build: seaFan,
-    count: 75,
+    count: 90,
     onDeck: 0.12,
     size: [1.1, 2.3],
     palette: [
@@ -551,7 +552,7 @@ export const WRECK_GROWTH: readonly GrowthKind[] = [
     name: 'Wreck black coral',
     surface: 'tissue',
     build: blackCoral,
-    count: 45,
+    count: 55,
     onDeck: 0.25,
     size: [0.9, 1.7],
     palette: [
@@ -565,7 +566,7 @@ export const WRECK_GROWTH: readonly GrowthKind[] = [
     name: 'Wreck wire coral',
     surface: 'tissue',
     build: wireCoral,
-    count: 50,
+    count: 60,
     onDeck: 0.2,
     size: [0.7, 1.4],
     palette: [
@@ -579,7 +580,7 @@ export const WRECK_GROWTH: readonly GrowthKind[] = [
     name: 'Wreck plate corals',
     surface: 'tissue',
     build: plateCoral,
-    count: 60,
+    count: 82,
     onDeck: 0.25,
     size: [0.6, 1.4],
     palette: [
@@ -593,7 +594,7 @@ export const WRECK_GROWTH: readonly GrowthKind[] = [
     name: 'Wreck feather stars',
     surface: 'tissue',
     build: featherStar,
-    count: 50,
+    count: 65,
     onDeck: 0.5,
     size: [0.8, 1.5],
     palette: [
@@ -608,12 +609,27 @@ export const WRECK_GROWTH: readonly GrowthKind[] = [
     name: 'Wreck hydroids',
     surface: 'tissue',
     build: hydroid,
-    count: 120,
+    count: 155,
     onDeck: 0.45,
     size: [0.6, 1.4],
     palette: [
       [0.9, 0.88, 0.8],
       [0.75, 0.7, 0.55],
+    ],
+    mode: 'up',
+  },
+  {
+    name: 'Wreck attached algae',
+    surface: 'tissue',
+    build: () =>
+      bushyAlgaGeometry(1, 29603, [0.24, 0.3, 0.16], [0.48, 0.52, 0.24]),
+    count: 95,
+    onDeck: 0.58,
+    size: [0.35, 0.9],
+    palette: [
+      [0.38, 0.46, 0.22],
+      [0.48, 0.5, 0.25],
+      [0.28, 0.38, 0.24],
     ],
     mode: 'up',
   },

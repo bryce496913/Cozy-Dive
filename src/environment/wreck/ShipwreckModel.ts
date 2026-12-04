@@ -112,18 +112,23 @@ export function onBoatDeck(x: number, z: number): boolean {
     Math.abs(Math.abs(x) - 2.75) > 0.3
   );
 }
+/** Open top of the wheelhouse, suitable for compact colonies without covering its windows. */
+export function onWheelhouseRoof(x: number, z: number): boolean {
+  const w = SHIP.wheelhouse;
+  return Math.abs(x) < w.half - 0.18 && z > w.foreZ + 0.18 && z < w.aftZ - 0.18;
+}
 export const GROWTH_SITES: readonly GrowthSite[] = (() => {
   const rand = random(86200),
     sites: GrowthSite[] = [],
     zFrom = SHIP.bowZ + 1.5,
     zSpan = SHIP.sternZ - SHIP.bowZ - 2.5;
   // Spread along the whole ship (one per stretch, jittered within it), so no end is left bare.
-  const count = 30;
+  // Pass 029C: more, smaller overlapping communities across both hull sides and every exterior
+  // deck level. Instanced kinds share these sites, so density rises without adding draw calls.
+  const count = 48;
   for (let i = 0; i < count; i++) {
     const r = rand(),
-      // V0.8 Pass 093: 45% of the sites on the decks (was 30%: the deck read bare beside the
-      // crowded rails); the same 30 sites, so growth moves rather than multiplies.
-      side: -1 | 0 | 1 = r < 0.45 ? 0 : r < 0.725 ? -1 : 1;
+      side: -1 | 0 | 1 = r < 0.42 ? 0 : r < 0.71 ? -1 : 1;
     sites.push({
       side,
       z: zFrom + ((i + 0.15 + rand() * 0.7) / count) * zSpan,
@@ -1510,7 +1515,8 @@ export class ShipwreckModel {
             (hullX(z, y) - 0.5);
           // V0.8 Pass 093: what settles on the deckhouse grows on its roof, the boat deck
           // (clear of the wheelhouse, the funnel and the davits), instead of being dropped.
-          if (onBoatDeck(x, z)) y = SHIP.bridge.top + 0.22;
+          if (onWheelhouseRoof(x, z)) y = SHIP.wheelhouse.top + 0.18;
+          else if (onBoatDeck(x, z)) y = SHIP.bridge.top + 0.22;
           else if (
             !clearOfOpenings(x, y, z) ||
             Math.abs(z - SHIP.forecastle.aftZ) < 0.6
