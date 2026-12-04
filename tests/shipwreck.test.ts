@@ -173,7 +173,9 @@ describe('the shipwreck', () => {
   });
   it('can be entered by the hatch, the breach and the deckhouse door', () => {
     const h = SHIP.hatch,
-      inHold = at(0, 3, (h.foreZ + h.aftZ) / 2);
+      // The hatch opens onto the upper tween-deck route. The lower hold is reached through the
+      // intentional opening at its aft end, so a direct vertical swim must stop on that deck.
+      inHold = at(0, 4.7, (h.foreZ + h.aftZ) / 2);
     expect(near(swim(at(0, 10, (h.foreZ + h.aftZ) / 2), inHold), inHold)).toBe(
       true,
     );
