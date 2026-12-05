@@ -1,3 +1,4 @@
+import { BlockerPool, type Blocker } from '../player/creatureBlock';
 import { sinkholeFormation } from '../environment/passage/SecretTunnel';
 import { SINKHOLE } from '../config/wreck';
 import {
@@ -410,6 +411,14 @@ export class KelpForestScene implements WaterWorld {
   }
   ease(p: Vec3, dir: Vec3): Vec3 {
     return easeInKelp(p, dir);
+  }
+  /** Playtest: the big animals' bodies, solid to the swimmer. */
+  private readonly blocked = new BlockerPool();
+  blockers(): readonly Blocker[] {
+    const pool = this.blocked.reset();
+    for (const c of this.creatures?.cruisers ?? [])
+      pool.add(c.position, c.species.radius);
+    return pool.list;
   }
   render(
     time: number,

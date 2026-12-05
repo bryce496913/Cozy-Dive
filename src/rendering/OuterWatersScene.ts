@@ -1,3 +1,4 @@
+import { BlockerPool, type Blocker } from '../player/creatureBlock';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../config/waterProfiles';
 import { createLightRig } from './atmosphere/lightRig';
@@ -465,6 +466,16 @@ export class OuterWatersScene implements WaterWorld {
     if (!this.reefReady && dir.z < 0)
       dir.z *= easeFactor(p.z - (OUTER.cliffZ + LOADING.hold), LOADING.band);
     return easeAtEdges(p, dir);
+  }
+  /** Playtest: the big animals' bodies (cruisers and wall visitors), solid to the swimmer. */
+  private readonly blocked = new BlockerPool();
+  blockers(): readonly Blocker[] {
+    const pool = this.blocked.reset();
+    for (const c of this.creatures?.cruisers ?? [])
+      pool.add(c.position, c.species.radius);
+    for (const c of this.visitors?.creatures.cruisers ?? [])
+      pool.add(c.position, c.species.radius);
+    return pool.list;
   }
   render(
     time: number,

@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { Bounds, Vec3 } from '../config/world';
 import type { PlayerPresence } from '../fish/FishDiverReaction';
 import type { CollisionWorld } from '../player/collision';
+import type { Blocker } from '../player/creatureBlock';
 import type { WaterWorldId } from '../player/passage';
 import type { SightCandidate } from '../discovery/journal';
 import type { WorldPreparation } from './WorldPreparation';
@@ -25,6 +26,8 @@ export interface WaterWorld {
    * (in place) near the world's edges, so the swimmer slows to a hover instead of meeting a wall.
    */
   ease?(p: Vec3, dir: Vec3): Vec3;
+  /** Playtest: the large creatures' bodies now, which the swimmer cannot pass through. */
+  blockers?(): readonly Blocker[];
   render(
     time: number,
     reducedMotion: boolean,

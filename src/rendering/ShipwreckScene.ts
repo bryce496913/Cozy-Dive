@@ -1,3 +1,4 @@
+import { BlockerPool, type Blocker } from '../player/creatureBlock';
 import { WreckInteriorLife } from '../environment/wreck/WreckInteriorLife';
 import { creviceMouth } from '../environment/passage/SecretTunnel';
 import { WRECK_LINK_FRAME } from '../config/passage';
@@ -374,6 +375,24 @@ export class ShipwreckScene implements WaterWorld {
       .copy(this.camera.position)
       .addScaledVector(this.ahead, AIM);
     this.torch.target.updateMatrixWorld();
+  }
+  /** Playtest: the wreck's large animals (sharks, rays, turtles, groupers), solid to the swimmer. */
+  private readonly blocked = new BlockerPool();
+  blockers(): readonly Blocker[] {
+    const pool = this.blocked.reset(),
+      l = this.life;
+    if (!l) return pool.list;
+    pool
+      .add(l.shark.pose.position, 0.6)
+      .add(l.turtle.pose.position, 0.6)
+      .add(l.manta.pose.position, 1.6)
+      .add(l.sleeper.position, 0.55)
+      .add(l.patrol.pose.position, 0.6)
+      .add(l.sternGrouper.position, 0.6);
+    for (const r of l.rays) pool.add(r.pose.position, 0.9);
+    for (const b of l.blacktips) pool.add(b.pose.position, 0.55);
+    for (const g of l.hullGroupers) pool.add(g.position, 0.6);
+    return pool.list;
   }
   render(
     _time: number,
