@@ -74,8 +74,22 @@ export class CaveCrabs {
   private seed = 41077;
   private disposed = false;
 
-  constructor(rocks: readonly CaveRock[], count: number) {
-    this.root.name = 'Rock crabs';
+  /** Playtest: the floor they walk on (the cave's by default; the wreck's hold floor there). */
+  private readonly floor: (x: number, z: number) => number;
+  constructor(
+    rocks: readonly CaveRock[],
+    count: number,
+    options: {
+      readonly floor?: (x: number, z: number) => number;
+      /** Their sighting; null for none (the wreck's hold crabs are ambient). */
+      readonly sight?: { readonly id: string; readonly label: string } | null;
+      readonly name?: string;
+    } = {},
+  ) {
+    this.floor = options.floor ?? caveFloor;
+    const sight =
+      options.sight === undefined ? CAVE_SIGHTS.crab : options.sight;
+    this.root.name = options.name ?? 'Rock crabs';
     benthicGait(this.material, 0.08);
     this.gait = new THREE.InstancedBufferAttribute(
       new Float32Array(count * 2),
@@ -98,12 +112,13 @@ export class CaveCrabs {
           at: { x: 0, y: 0, z: 0 },
         };
       this.crabs.push(crab);
-      this.sightings.push({
-        id: CAVE_SIGHTS.crab.id,
-        label: CAVE_SIGHTS.crab.label,
-        position: crab.at,
-        radius: 0.8,
-      });
+      if (sight)
+        this.sightings.push({
+          id: sight.id,
+          label: sight.label,
+          position: crab.at,
+          radius: 0.8,
+        });
     }
     this.mesh.count = this.crabs.length;
     this.place();
@@ -123,7 +138,7 @@ export class CaveCrabs {
         moving = c.walking || c.wary,
         bob = moving ? 0.004 * Math.abs(Math.sin(this.time * 14 + c.phase)) : 0;
       c.at.x = x;
-      c.at.y = caveFloor(x, z) + bob;
+      c.at.y = this.floor(x, z) + bob;
       c.at.z = z;
       // Facing out from the rock, so it walks sideways round it; a slight tilt as it steps.
       this.e.set(

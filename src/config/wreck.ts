@@ -54,7 +54,8 @@ export const WRECK = {
   darkness: 0.9,
   dim: 1.6,
   /** The swimmer's torch: brightness, reach (m), cone (radians) and its soft edge. */
-  torch: { intensity: 9, distance: 18, angle: 0.48, penumbra: 0.55 },
+  // Playtest: the light's circle 10% wider (0.48 → 0.53 rad).
+  torch: { intensity: 9, distance: 18, angle: 0.53, penumbra: 0.55 },
 } as const;
 
 /** The kelp forest's end of the passage: the sinkhole's threshold. */

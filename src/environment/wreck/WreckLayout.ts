@@ -306,8 +306,14 @@ export const BOOM: {
   readonly to: Vec3;
   readonly radius: number;
 } = {
-  from: { x: -0.6, y: DECK_TOP + 0.25, z: -41.4 },
-  to: { x: 2.4, y: DECK_TOP + 0.7, z: -33.6 },
+  // Playtest: re-anchored to the enlarged ship (the mast and hatch moved): from the foot of the
+  // forecastle's break to rest on the hatch's forward coaming, not hanging over the opening.
+  from: { x: -0.6, y: DECK_TOP + 0.25, z: SHIP.forecastle.aftZ + 0.3 },
+  to: {
+    x: 1.6,
+    y: DECK_TOP + SHIP.hatch.coaming + 0.12,
+    z: SHIP.hatch.foreZ - 0.25,
+  },
   radius: 0.16,
 };
 

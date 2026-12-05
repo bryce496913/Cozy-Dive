@@ -1360,10 +1360,11 @@ function fittings(): THREE.BufferGeometry {
   );
   // Rigging: stays from the crosstrees to the bulwarks, some parted and hanging slack.
   for (const [x, z, parted] of [
-    [-3.4, -41, false],
-    [3.4, -41, true],
-    [-2.6, -45, false],
-    [2.9, -38.5, true],
+    // Playtest: to the bulwarks round the moved mast (they reached to its old place).
+    [-3.4, m.z + 1.2, false],
+    [3.4, m.z + 1.2, true],
+    [-2.6, m.z - 2.8, false],
+    [2.9, m.z + 3.7, true],
   ] as const) {
     const from = new THREE.Vector3(x > 0 ? 1.5 : -1.5, trees, m.z),
       end = new THREE.Vector3(x, railAt(z), z),

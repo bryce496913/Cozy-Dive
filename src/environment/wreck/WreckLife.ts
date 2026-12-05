@@ -99,6 +99,19 @@ const GROUPS: readonly {
     count: 20,
     spread: { x: 3.5, y: 1.0, z: 2.0 },
   },
+  // Playtest: more small fish inside: the lower hold's forward end and the crew deck, each a tight shoal in the dark for the torch to find.
+  {
+    id: 'glassy-sweeper',
+    p: at(0, 2.4, -40.5),
+    count: 18,
+    spread: { x: 2.6, y: 0.5, z: 1.2 },
+  },
+  {
+    id: 'glassy-sweeper',
+    p: at(0, 5.5, -24.5),
+    count: 12,
+    spread: { x: 2.4, y: 0.4, z: 2.2 },
+  },
   {
     id: 'moorish-idol',
     p: at(-4.5, DECK_TOP + 2, -19.5),
@@ -373,7 +386,12 @@ export class WreckLife {
     this.sternGrouper.yaw = -Math.PI / 2 + 0.5;
     Object.assign(
       this.sleeper.position,
-      at(1.2, DECK_TOP + SHIP.forecastle.rise + 0.25, -46.8),
+      // Playtest: on the forecastle deck (it had been left over the old one, in mid-water).
+      at(
+        1.6,
+        DECK_TOP + SHIP.forecastle.rise + 0.25,
+        SHIP.forecastle.aftZ - 1.4,
+      ),
     );
     this.sleeper.yaw = 2.3;
     this.place(0, false);
