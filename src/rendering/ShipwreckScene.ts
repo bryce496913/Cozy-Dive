@@ -1,4 +1,4 @@
-import { secretMouth } from '../environment/passage/SecretTunnel';
+import { creviceMouth } from '../environment/passage/SecretTunnel';
 import { WRECK_LINK_FRAME } from '../config/passage';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../config/waterProfiles';
@@ -90,7 +90,8 @@ export class ShipwreckScene implements WaterWorld {
   private readonly world: TerrainCollisionWorld;
   private readonly lights: THREE.Light[] = [];
   /** Playtest: the mouth of the tunnel between the shipwreck and the sea cave. */
-  private readonly link = secretMouth(WRECK_LINK_FRAME, 1, 'wreck', wreckFloor);
+  // Playtest: the same crevice formation as every other world tunnel, solid.
+  private readonly link = creviceMouth(WRECK_LINK_FRAME, 1);
   private readonly base: number[] = [];
   private readonly water = new THREE.Color(WATER_PROFILES.wreck.water);
   private readonly black = new THREE.Color(0x020405);
@@ -152,7 +153,7 @@ export class ShipwreckScene implements WaterWorld {
     this.base.push(sky.intensity, sun.intensity, fill.intensity);
     this.scene.add(sky, sun, fill, this.torch, this.torch.target);
     this.world = new TerrainCollisionWorld(
-      new ColliderGrid(environment.colliders),
+      new ColliderGrid([...environment.colliders, ...this.link.colliders]),
       WRECK.bounds,
       wreckFloor,
     );

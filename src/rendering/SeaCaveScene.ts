@@ -1,4 +1,4 @@
-import { secretMouth } from '../environment/passage/SecretTunnel';
+import { creviceMouth } from '../environment/passage/SecretTunnel';
 import { CAVE_LINK_FRAME } from '../config/passage';
 import {
   attachCaveGrowth,
@@ -110,15 +110,8 @@ export class SeaCaveScene implements WaterWorld {
   private readonly world: TerrainCollisionWorld;
   private readonly lights: THREE.Light[] = [];
   /** Playtest: the mouth of the tunnel between the shipwreck and the sea cave. */
-  private readonly link = secretMouth(
-    CAVE_LINK_FRAME,
-    -1,
-    'cave',
-    caveFloor,
-    // The relocated mouth uses the same continuous bedded-rock formation as the other world
-    // tunnels, rather than a loose ring of boulders.
-    { arch: true },
-  );
+  // Playtest: the same crevice formation as every other world tunnel, solid.
+  private readonly link = creviceMouth(CAVE_LINK_FRAME, -1);
   private readonly size = new THREE.Vector2();
   private ready = false;
   private disposed = false;
@@ -226,6 +219,7 @@ export class SeaCaveScene implements WaterWorld {
       new ColliderGrid([
         ...this.environment.colliders,
         ...ledgeColliders(this.nooks),
+        ...this.link.colliders,
       ]),
       CAVE.bounds,
       caveFloor,
