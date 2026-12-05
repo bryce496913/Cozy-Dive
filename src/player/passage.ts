@@ -276,13 +276,42 @@ function inBore(frame: PassageFrame, p: Vec3, radius: number): boolean {
     ) < radius
   );
 }
-/** Playtest: a little way along a small tunnel, in (+1) or against (-1) its frame's forward. */
-function through(frame: PassageFrame, p: Vec3, way: 1 | -1): boolean {
-  const d = depthPast(frame, p) * way;
+/**
+ * Playtest: the two linking tunnels (ice and outer reef; shipwreck and sea cave) cross like the
+ * other tunnels: not at the mouth, but deep inside, where the channel is darkest, the same depth
+ * into the crevice as the tank's own threshold. Each end has its threshold (facing in) and the
+ * same point facing out; a crossing maps from one end's way in to the other end's way out, so the
+ * swimmer arrives deep in the far tunnel, facing out, and swims out of the dark.
+ */
+const LINK_DEPTH = CREVICE.mouthX - CREVICE_FRAME.origin.x;
+interface LinkEnd {
+  readonly inward: PassageFrame;
+  readonly outward: PassageFrame;
+}
+function linkEnd(mouth: PassageFrame, inward: 1 | -1): LinkEnd {
+  const fx = mouth.forward.x * inward,
+    fz = mouth.forward.z * inward,
+    origin = {
+      x: mouth.origin.x + fx * LINK_DEPTH,
+      y: mouth.origin.y,
+      z: mouth.origin.z + fz * LINK_DEPTH,
+    };
+  return {
+    inward: { origin, forward: { x: fx, z: fz } },
+    outward: { origin, forward: { x: -fx, z: -fz } },
+  };
+}
+const ICE_END = linkEnd(SECRET_ICE_FRAME, 1),
+  OUTER_END = linkEnd(SECRET_OUTER_FRAME, -1),
+  WRECK_END = linkEnd(WRECK_LINK_FRAME, 1),
+  CAVE_END = linkEnd(CAVE_LINK_FRAME, -1);
+/** Just past a linking tunnel's deep threshold, inside its bore. */
+function through(end: LinkEnd, p: Vec3): boolean {
+  const d = depthPast(end.inward, p);
   return (
     d > PASSAGE.hysteresis &&
-    d < SECRET.reach &&
-    inBore(frame, p, SECRET.radius)
+    d < PASSAGE.hysteresis + 1 &&
+    inBore(end.inward, p, SECRET.radius)
   );
 }
 
@@ -342,25 +371,25 @@ const TANK_TO_OUTER: Crossing = {
   /** Playtest: the secret tunnel from under the ice to the outer reef's cliff (one way). */
   ICE_TO_OUTER: Crossing = {
     target: 'outer',
-    from: SECRET_ICE_FRAME,
-    to: SECRET_OUTER_FRAME,
+    from: ICE_END.inward,
+    to: OUTER_END.outward,
   },
   /** Playtest: the secret tunnel the other way, from the outer reef's cliff to the ice. */
   OUTER_TO_ICE: Crossing = {
     target: 'ice',
-    from: SECRET_OUTER_FRAME,
-    to: SECRET_ICE_FRAME,
+    from: OUTER_END.inward,
+    to: ICE_END.outward,
   },
   /** Playtest: the tunnel between the shipwreck's cavern and the sea cave (both ways). */
   WRECK_TO_CAVE: Crossing = {
     target: 'cave',
-    from: WRECK_LINK_FRAME,
-    to: CAVE_LINK_FRAME,
+    from: WRECK_END.inward,
+    to: CAVE_END.outward,
   },
   CAVE_TO_WRECK: Crossing = {
     target: 'wreck',
-    from: CAVE_LINK_FRAME,
-    to: WRECK_LINK_FRAME,
+    from: CAVE_END.inward,
+    to: WRECK_END.outward,
   },
   WRECK_TO_KELP: Crossing = {
     target: 'kelp',
@@ -387,7 +416,7 @@ export function crossing(
   },
 ): Crossing | null {
   if (world === 'wreck') {
-    if (ready.cave && through(WRECK_LINK_FRAME, p, 1)) return WRECK_TO_CAVE;
+    if (ready.cave && through(WRECK_END, p)) return WRECK_TO_CAVE;
     return ready.kelp &&
       p.y > WRECK_FRAME.origin.y + PASSAGE.hysteresis &&
       Math.hypot(p.x - WRECK_FRAME.origin.x, p.z - WRECK_FRAME.origin.z) <
@@ -396,7 +425,7 @@ export function crossing(
       : null;
   }
   if (world === 'ice') {
-    if (ready.outer && through(SECRET_ICE_FRAME, p, 1)) return ICE_TO_OUTER;
+    if (ready.outer && through(ICE_END, p)) return ICE_TO_OUTER;
     return ready.cave &&
       depthPast(ICE_FRAME, p) < -PASSAGE.hysteresis &&
       Math.abs(p.y - ICE_FRAME.origin.y) < 3
@@ -409,7 +438,7 @@ export function crossing(
       : null;
   if (world === 'outer') {
     if (passageTarget('outer', p, true) === 'aquarium') return OUTER_TO_TANK;
-    if (ready.ice && through(SECRET_OUTER_FRAME, p, -1)) return OUTER_TO_ICE;
+    if (ready.ice && through(OUTER_END, p)) return OUTER_TO_ICE;
     return ready.kelp &&
       inCleft(p) &&
       depthPast(CLEFT_FRAME, p) > PASSAGE.hysteresis
@@ -423,7 +452,7 @@ export function crossing(
       depthPast(ICE_GATE_FRAME, p) > PASSAGE.hysteresis
     )
       return CAVE_TO_ICE;
-    if (ready.wreck && through(CAVE_LINK_FRAME, p, -1)) return CAVE_TO_WRECK;
+    if (ready.wreck && through(CAVE_END, p)) return CAVE_TO_WRECK;
     return ready.kelp &&
       depthPast(CAVE_FRAME, p) < -PASSAGE.hysteresis &&
       Math.abs(p.y - CAVE_FRAME.origin.y) < 3
