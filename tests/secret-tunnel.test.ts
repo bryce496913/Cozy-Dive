@@ -31,7 +31,8 @@ describe('Playtest: the secret tunnel and the wreck maze', () => {
   });
   it('keeps the relocated cave mouth above the sand with an open approach', () => {
     const p = WRECK_CAVE.cave;
-    expect(p.y - caveFloor(p.x, p.z)).toBeGreaterThan(1.8);
+    // Playtest: every crevice-formation mouth sits 1.6 m over its floor, as in the tank.
+    expect(p.y - caveFloor(p.x, p.z)).toBeCloseTo(1.6, 0);
     expect(inTunnelReach({ x: p.x - 2.5, y: p.y, z: p.z })).toBe(true);
   });
   it('the maze stays inside the hold', () => {

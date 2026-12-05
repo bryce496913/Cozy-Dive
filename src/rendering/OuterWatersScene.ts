@@ -188,6 +188,7 @@ export class OuterWatersScene implements WaterWorld {
     this.world = this.collisionFor([
       ...this.environment.colliders,
       ...this.cleft.colliders,
+      ...this.secret.colliders,
     ]);
     for (let i = 0; i < libraries.soundSpots; i++) {
       const h = this.reef.heads[i % this.reef.heads.length];
@@ -276,6 +277,7 @@ export class OuterWatersScene implements WaterWorld {
     this.world = this.collisionFor([
       ...this.environment.colliders,
       ...this.cleft.colliders,
+      ...this.secret.colliders,
       ...this.reef.colliders,
     ]);
     // Pass 029A: the coral gardens grow in after the reef opens; their boulders join the collision.
@@ -284,6 +286,7 @@ export class OuterWatersScene implements WaterWorld {
         this.world = this.collisionFor([
           ...this.environment.colliders,
           ...this.cleft.colliders,
+          ...this.secret.colliders,
           ...this.reef.colliders,
         ]);
     });
@@ -304,6 +307,7 @@ export class OuterWatersScene implements WaterWorld {
       rocks: [
         ...this.reef.fishObstacles,
         ...this.cleft.colliders,
+        ...this.secret.colliders,
         boxCollider(
           [OUTER.bounds.min.x - 1, OUTER.bounds.min.y - 1, OUTER.cliffZ - 1],
           [

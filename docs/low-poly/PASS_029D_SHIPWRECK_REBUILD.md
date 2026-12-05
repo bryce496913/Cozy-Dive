@@ -57,17 +57,17 @@ recognizes hold, machinery, crew, bridge and wheelhouse volumes.
 
 Measured on the Node construction profiler in this cloud environment:
 
-| Measurement | Time |
-| --- | ---: |
-| Ship hull | 732.16 ms |
-| Decks | 27.08 ms |
-| Hold | 50.14 ms |
-| Superstructure | 53.25 ms |
-| Fittings | 18.06 ms |
-| Growth instances | 63.62 ms |
-| Synchronous ship total | 945.65 ms |
-| Staged ship total | 555.89 ms |
-| Longest staged ship batch | 370.60 ms |
+| Measurement                            |         Time |
+| -------------------------------------- | -----------: |
+| Ship hull                              |    732.16 ms |
+| Decks                                  |     27.08 ms |
+| Hold                                   |     50.14 ms |
+| Superstructure                         |     53.25 ms |
+| Fittings                               |     18.06 ms |
+| Growth instances                       |     63.62 ms |
+| Synchronous ship total                 |    945.65 ms |
+| Staged ship total                      |    555.89 ms |
+| Longest staged ship batch              |    370.60 ms |
 | Complete wreck environment constructor | 17,876.41 ms |
 
 The final number includes deterministic growth attachment, terrain and collision construction and

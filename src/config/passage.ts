@@ -414,9 +414,11 @@ export const CAVE_FRAME: PassageFrame = {
  * hole in the cliff is a dead end from the reef side.
  */
 export const SECRET = {
-  ice: { x: -19, y: 1.6, z: -46 },
+  // Playtest: each mouth 1.6 m over its floor, like the tank's crevice, so the formation sits
+  // on the sand (ice floor 0.4 here, outer -0.6, wreck 1.3, cave -0.45).
+  ice: { x: -19, y: 2.0, z: -46 },
   // Out from the cliff face (at z -30), so its dark tube shows rather than sitting in the rock.
-  outer: { x: 12, y: 1.6, z: -31.6 },
+  outer: { x: 12, y: 1.0, z: -31.6 },
   radius: 1.1,
   /** Load the outer waters' way back within this distance of the ice mouth (m). */
   reach: 2.4,
@@ -438,10 +440,10 @@ export const SECRET_OUTER_FRAME: PassageFrame = {
  */
 export const WRECK_CAVE = {
   // Short of the wall's easing (it slows swimming from 2.5 m out), so the way in is reachable.
-  wreck: { x: 22.4, y: 1.6, z: -46 },
+  wreck: { x: 22.4, y: 2.9, z: -46 },
   // Set into the open east side of the chamber, above the banked sand. The old low mouth at
   // (15.2, -23) intersected both the cave wall and the rising seabed.
-  cave: { x: 13.2, y: 3.4, z: -25 },
+  cave: { x: 13.2, y: 1.15, z: -25 },
   /** Load the far world within this distance of either mouth (m). */
   preload: 14,
   release: 20,

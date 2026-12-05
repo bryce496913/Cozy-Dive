@@ -9,7 +9,7 @@ import { WATER_PROFILES } from '../config/waterProfiles';
 import { createLightRig } from './atmosphere/lightRig';
 import type { AssetLoader } from '../assets/AssetLoader';
 import { ICE, ICE_FRAME, SECRET_ICE_FRAME } from '../config/passage';
-import { secretMouth } from '../environment/passage/SecretTunnel';
+import { creviceMouth } from '../environment/passage/SecretTunnel';
 import type { Bounds, Vec3 } from '../config/world';
 import type { SightCandidate } from '../discovery/journal';
 import { ICE_SIGHTS } from '../discovery/sights';
@@ -81,7 +81,8 @@ export class UnderIceScene implements WaterWorld {
   private readonly world: TerrainCollisionWorld;
   private readonly lights: THREE.Light[] = [];
   /** Playtest: the secret tunnel's mouth, the way round to the outer reef. */
-  private readonly secret = secretMouth(SECRET_ICE_FRAME, 1, 'ice', iceFloor);
+  // Playtest: the same crevice formation as every other world tunnel, solid.
+  private readonly secret = creviceMouth(SECRET_ICE_FRAME, 1);
   private readonly size = new THREE.Vector2();
   private ready = false;
   /** v0.6 Pass 047: its everyday life. */
@@ -186,7 +187,10 @@ export class UnderIceScene implements WaterWorld {
     this.lights.push(sky, sun, fill);
     this.scene.add(sky, sun, fill);
     this.world = new TerrainCollisionWorld(
-      new ColliderGrid(this.environment.colliders),
+      new ColliderGrid([
+        ...this.environment.colliders,
+        ...this.secret.colliders,
+      ]),
       ICE.bounds,
       iceFloor,
     );
