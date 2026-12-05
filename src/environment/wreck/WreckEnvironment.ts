@@ -12,7 +12,9 @@ import { PassageGlow } from '../shared/PassageGlow';
 import { beamGeometry, beamMaterial } from '../shared/LightBeam';
 import { limestoneGeometry } from '../shared/LimestoneGeometry';
 import {
-  SHIP,
+  SHIP_LIE,
+  SHIP_SPAN,
+  cavernToShipZ,
   hullHalfWidth,
   wreckColliders,
   wreckFloor,
@@ -117,7 +119,9 @@ export class WreckEnvironment {
       const k =
         0.42 +
         0.06 * Math.sin(x * 2.7 + z * 1.9) * Math.sin(x * 1.3 - z * 2.2) -
-        (Math.abs(x) < SHIP.half + 2 && z > SHIP.bowZ - 2 && z < SHIP.sternZ + 2
+        (Math.abs(x) < SHIP_SPAN.half + 2 &&
+        z > SHIP_SPAN.bowZ - 2 &&
+        z < SHIP_SPAN.sternZ + 2
           ? 0.08
           : 0);
       return [k * 0.95, k * 0.88, k * 0.74];
@@ -284,9 +288,9 @@ export class WreckEnvironment {
         x = (rand() * 2 - 1) * (w.x - 3);
         z = w.farZ + 3 + rand() * (w.nearZ - w.farZ - 6);
         const clearShip =
-          Math.abs(x) > hullHalfWidth(z) + 3 ||
-          z < SHIP.bowZ - 3 ||
-          z > SHIP.sternZ + 3;
+          Math.abs(x) > hullHalfWidth(cavernToShipZ(z)) * SHIP_LIE.scale + 3 ||
+          z < SHIP_SPAN.bowZ - 3 ||
+          z > SHIP_SPAN.sternZ + 3;
         if (clearShip) break;
       }
       const size = 0.4 + rand() * rand() * 1.8;

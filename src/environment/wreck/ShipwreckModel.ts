@@ -2,6 +2,9 @@ import { facetTerrain } from '../shared/TerrainFacets';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
+  BRIDGE_FITTINGS,
+  CABIN_BUNKS,
+  ENGINE_MACHINERY,
   BOOM,
   DECK_GEAR,
   DECK_TOP,
@@ -533,13 +536,21 @@ function deckSurface(
     const zb = Math.min(z + step, z1),
       hw = Math.min(hullX(z, y), hullX(zb, y)) - 0.05;
     if (hw <= 0.05) continue;
-    const spans: [number, number][] =
-      y < DECK_TOP + 0.1 && zb > h.foreZ && z < h.aftZ
-        ? [
-            [-hw, -h.half],
-            [h.half, hw],
-          ]
-        : [[-hw, hw]];
+    const l = SHIP.ladder,
+      main = y < DECK_TOP + 0.1,
+      spans: [number, number][] =
+        main && zb > h.foreZ && z < h.aftZ
+          ? [
+              [-hw, -h.half],
+              [h.half, hw],
+            ]
+          : // Pass 029D: the ladder hatch down into the engine room (inside the deckhouse).
+            main && zb > l.z0 + 0.01 && z < l.z1 - 0.01
+            ? [
+                [-hw, l.x0],
+                [l.x1, hw],
+              ]
+            : [[-hw, hw]];
     for (const [x0, x1] of spans) {
       const g = new THREE.PlaneGeometry(x1 - x0, zb - z, 2, 1);
       g.rotateX(underside ? Math.PI / 2 : -Math.PI / 2);
@@ -625,21 +636,33 @@ function hold(): THREE.BufferGeometry {
     [o.foreZ, 1],
     [o.aftZ, -1],
   ] as const) {
-    const g = new THREE.PlaneGeometry(inner * 2, s.deck - o.floor);
-    if (face < 0) g.rotateY(Math.PI);
-    g.translate(0, (s.deck + o.floor) / 2, z);
-    parts.push(painted(g, weathered(STEEL)));
+    // Pass 029D: the after bulkhead has a doorway low in it, into the engine room.
+    const door = face < 0 ? s.engine.door : undefined,
+      panels: [number, number, number, number][] = door
+        ? [
+            [-inner, -door.half, o.floor, s.deck],
+            [door.half, inner, o.floor, s.deck],
+            [-door.half, door.half, door.top, s.deck],
+          ]
+        : [[-inner, inner, o.floor, s.deck]];
+    for (const [x0, x1, y0, y1] of panels) {
+      const g = new THREE.PlaneGeometry(x1 - x0, y1 - y0);
+      if (face < 0) g.rotateY(Math.PI);
+      g.translate((x0 + x1) / 2, (y0 + y1) / 2, z);
+      parts.push(painted(g, weathered(STEEL)));
+    }
     for (let x = -inner + 0.8; x < inner; x += 1.1)
-      parts.push(
-        block(
-          x - 0.05,
-          o.floor,
-          z + face * 0.02,
-          x + 0.05,
-          s.deck,
-          z + face * 0.14,
-        ),
-      );
+      if (!door || Math.abs(x) > door.half + 0.12)
+        parts.push(
+          block(
+            x - 0.05,
+            o.floor,
+            z + face * 0.02,
+            x + 0.05,
+            s.deck,
+            z + face * 0.14,
+          ),
+        );
   }
   // Frames (ribs) up each side, set in so they stay inside the plating where it curves in.
   for (let z = o.foreZ + 0.6; z < o.aftZ; z += 0.9)
@@ -776,6 +799,287 @@ function windowedWall(
   }
 }
 
+/**
+ * Pass 029D: the rooms beyond the hold (ship frame): the engine room (floor, walls, the engine on
+ * its bed, tanks, pump, pipes and valves, the control panel, the ladder up), the deckhouse's crew
+ * corridor (its wall, the cabin's bunks, the stair up), and the wheelhouse's helm, console and
+ * telegraph. Their solid parts match `wreckColliders` (ENGINE_MACHINERY, CABIN_BUNKS,
+ * BRIDGE_FITTINGS); drawn two-sided, so they read from either side.
+ */
+function rooms(): THREE.BufferGeometry {
+  const s = SHIP,
+    e = s.engine,
+    inner = s.half - s.shell,
+    floor = s.hold.floor,
+    top = DECK_TOP,
+    parts: THREE.BufferGeometry[] = [],
+    v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  // The engine room: floor, the bulkhead's engine-room face (with the doorway), the after wall.
+  const deckPlate = new THREE.PlaneGeometry(inner * 2, e.aftZ - e.foreZ - 0.2);
+  deckPlate.rotateX(-Math.PI / 2);
+  deckPlate.translate(0, floor + 0.01, (e.foreZ + 0.2 + e.aftZ) / 2);
+  parts.push(painted(deckPlate, weathered(scale(STEEL, 0.6))));
+  const d = e.door;
+  for (const [x0, x1, y0, y1] of [
+    [-inner, -d.half, floor, s.deck],
+    [d.half, inner, floor, s.deck],
+    [-d.half, d.half, d.top, s.deck],
+  ] as const) {
+    const g = new THREE.PlaneGeometry(x1 - x0, y1 - y0);
+    g.translate((x0 + x1) / 2, (y0 + y1) / 2, e.foreZ + 0.2);
+    parts.push(painted(g, weathered(STEEL)));
+  }
+  const aft = new THREE.PlaneGeometry(inner * 2, s.deck - floor);
+  aft.rotateY(Math.PI);
+  aft.translate(0, (s.deck + floor) / 2, e.aftZ - 0.04);
+  parts.push(painted(aft, weathered(STEEL)));
+  // A rusted door frame round the doorway.
+  parts.push(
+    block(
+      -d.half - 0.12,
+      floor,
+      e.foreZ - 0.05,
+      -d.half,
+      d.top,
+      e.foreZ + 0.25,
+      RUST,
+    ),
+    block(
+      d.half,
+      floor,
+      e.foreZ - 0.05,
+      d.half + 0.12,
+      d.top,
+      e.foreZ + 0.25,
+      RUST,
+    ),
+    block(
+      -d.half - 0.12,
+      d.top,
+      e.foreZ - 0.05,
+      d.half + 0.12,
+      d.top + 0.14,
+      e.foreZ + 0.25,
+      RUST,
+    ),
+  );
+  // The engine: its bed, crankcase, a row of cylinder heads, the flywheel, the exhaust.
+  const [eng, tanks] = ENGINE_MACHINERY;
+  parts.push(
+    block(eng.x0, floor, eng.z0, eng.x1, floor + 0.4, eng.z1, RUST),
+    block(
+      eng.x0 + 0.2,
+      floor + 0.4,
+      eng.z0 + 0.2,
+      eng.x1 - 0.2,
+      eng.top - 0.4,
+      eng.z1 - 0.2,
+      STEEL,
+    ),
+  );
+  for (let k = 0; k < 4; k++) {
+    const z = eng.z0 + 0.45 + k * 0.5;
+    parts.push(
+      block(
+        eng.x0 + 0.45,
+        eng.top - 0.4,
+        z - 0.18,
+        eng.x1 - 0.45,
+        eng.top,
+        z + 0.18,
+        PAINT,
+      ),
+    );
+  }
+  const fly = new THREE.CylinderGeometry(0.55, 0.55, 0.22, 14);
+  fly.rotateX(Math.PI / 2);
+  fly.translate((eng.x0 + eng.x1) / 2, floor + 1.1, eng.z1 + 0.05);
+  parts.push(painted(fly, weathered(RUST)));
+  parts.push(
+    rod(v(1.7, eng.top, -22.1), v(1.7, s.deck - 0.4, -22.1), 0.16, RUST),
+    rod(v(1.7, s.deck - 0.4, -22.1), v(1.7, s.deck - 0.4, -20.4), 0.16, RUST),
+  );
+  // Two tanks, a pump, and pipework along the deckhead with valve wheels.
+  for (const z of [tanks.z0 + 0.33, tanks.z1 - 0.33]) {
+    const t = new THREE.CylinderGeometry(0.45, 0.45, tanks.top - floor, 12);
+    t.translate((tanks.x0 + tanks.x1) / 2, (tanks.top + floor) / 2, z);
+    parts.push(painted(t, weathered(scale(PAINT, 0.8))));
+  }
+  parts.push(block(-3.3, floor, -20.9, -2.6, floor + 0.8, -20.3, PAINT));
+  parts.push(
+    rod(
+      v(-inner + 0.2, s.deck - 0.6, e.foreZ + 0.5),
+      v(inner - 0.2, s.deck - 0.6, e.foreZ + 0.5),
+      0.09,
+    ),
+    rod(
+      v(-3.0, s.deck - 0.9, e.foreZ + 0.5),
+      v(-3.0, s.deck - 0.9, e.aftZ - 0.3),
+      0.08,
+    ),
+    rod(
+      v(-3.0, s.deck - 0.9, e.aftZ - 0.3),
+      v(-3.0, tanks.top, e.aftZ - 0.3),
+      0.08,
+    ),
+  );
+  for (const [x, z] of [
+    [-1.8, e.foreZ + 0.5],
+    [2.2, e.foreZ + 0.5],
+    [-3.0, -21.4],
+  ] as const) {
+    const w = new THREE.TorusGeometry(0.16, 0.025, 5, 12);
+    w.rotateX(Math.PI / 2);
+    w.translate(x, s.deck - 0.6 - 0.18, z);
+    parts.push(painted(w, () => [0.45, 0.2, 0.12]));
+  }
+  // The control panel against the port side: a cabinet with dead gauges.
+  parts.push(
+    block(
+      -inner + 0.05,
+      floor + 0.9,
+      -21.9,
+      -inner + 0.35,
+      floor + 2.3,
+      -20.6,
+      PAINT,
+    ),
+  );
+  for (const z of [-21.6, -21.2, -20.85]) {
+    const g = new THREE.CircleGeometry(0.09, 10);
+    g.rotateY(Math.PI / 2);
+    g.translate(-inner + 0.36, floor + 1.8, z);
+    parts.push(painted(g, () => DARK));
+  }
+  // Ladders: up from the engine room to the deckhouse, and up to the wheelhouse.
+  const ladder = (
+    x0: number,
+    x1: number,
+    z: number,
+    y0: number,
+    y1: number,
+  ) => {
+    parts.push(
+      rod(v(x0, y0, z), v(x0, y1, z), 0.04),
+      rod(v(x1, y0, z), v(x1, y1, z), 0.04),
+    );
+    for (let y = y0 + 0.3; y < y1; y += 0.35)
+      parts.push(rod(v(x0, y, z), v(x1, y, z), 0.025));
+  };
+  const l = s.ladder,
+    rh = s.roofHole;
+  ladder(l.x0 + 0.15, l.x1 - 0.15, l.z1 - 0.06, floor, top + 0.9);
+  ladder(rh.x0 + 0.3, rh.x1 - 0.3, rh.z1 - 0.06, top, s.bridge.top + 1.1);
+  // The deckhouse's crew corridor: its starboard wall (with two doorways), the wall between the
+  // cabin and the chart locker, and the cabin's bunks.
+  const b = s.bridge,
+    cb = s.cabins,
+    cx = cb.wallX;
+  let from = b.foreZ + b.wall;
+  for (const [d0, d1] of cb.doors) {
+    parts.push(block(cx, top, from, cx + cb.wall, b.top, d0, PAINT));
+    parts.push(block(cx, cb.lintel, d0, cx + cb.wall, b.top, d1, PAINT));
+    from = d1;
+  }
+  parts.push(block(cx, top, from, cx + cb.wall, b.top, b.aftZ - b.wall, PAINT));
+  parts.push(
+    block(
+      cx,
+      top,
+      cb.splitZ - 0.05,
+      b.half - b.wall,
+      b.top,
+      cb.splitZ + 0.05,
+      PAINT,
+    ),
+  );
+  for (const k of CABIN_BUNKS) {
+    parts.push(block(k.x0, k.y0, k.z0, k.x1, k.y1, k.z1, [0.32, 0.25, 0.18]));
+    for (const [x, z] of [
+      [k.x0, k.z0],
+      [k.x0, k.z1],
+    ] as const)
+      parts.push(rod(v(x, top, z), v(x, top + 1.5, z), 0.03, RUST));
+  }
+  // The wheelhouse: the helm on its pedestal, the navigation console, the engine telegraph.
+  const floor2 = b.top + 0.22,
+    [con, helm, tele] = BRIDGE_FITTINGS;
+  parts.push(
+    block(
+      con.x0,
+      floor2,
+      con.z0,
+      con.x1,
+      floor2 + con.h,
+      con.z1,
+      [0.3, 0.27, 0.22],
+    ),
+  );
+  const screen = new THREE.PlaneGeometry(0.6, 0.9);
+  screen.rotateX(-Math.PI / 2);
+  screen.translate(
+    (con.x0 + con.x1) / 2,
+    floor2 + con.h + 0.01,
+    (con.z0 + con.z1) / 2,
+  );
+  parts.push(painted(screen, () => DARK));
+  parts.push(
+    block(
+      helm.x0,
+      floor2,
+      helm.z0,
+      helm.x1,
+      floor2 + helm.h,
+      helm.z1,
+      [0.3, 0.26, 0.2],
+    ),
+  );
+  const wheel = new THREE.TorusGeometry(0.36, 0.03, 6, 18);
+  wheel.translate(
+    (helm.x0 + helm.x1) / 2,
+    floor2 + helm.h + 0.3,
+    helm.z0 - 0.05,
+  );
+  parts.push(painted(wheel, () => [0.38, 0.27, 0.16]));
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2,
+      c = v((helm.x0 + helm.x1) / 2, floor2 + helm.h + 0.3, helm.z0 - 0.05);
+    parts.push(
+      rod(
+        c,
+        c.clone().add(v(Math.cos(a) * 0.44, Math.sin(a) * 0.44, 0)),
+        0.016,
+        [0.38, 0.27, 0.16],
+        5,
+      ),
+    );
+  }
+  parts.push(
+    block(
+      tele.x0,
+      floor2,
+      tele.z0,
+      tele.x1,
+      floor2 + tele.h,
+      tele.z1,
+      [0.42, 0.36, 0.24],
+    ),
+  );
+  parts.push(
+    rod(
+      v(-1.85, floor2 + tele.h, -18.95),
+      v(-1.7, floor2 + tele.h + 0.35, -19.1),
+      0.025,
+    ),
+  );
+  // A toppled chair by the console.
+  const chair = new THREE.BoxGeometry(0.45, 0.5, 0.45);
+  chair.rotateZ(1.2);
+  chair.translate(0.9, floor2 + 0.22, -18.95);
+  parts.push(painted(chair, weathered([0.3, 0.24, 0.18])));
+  return merge(parts);
+}
+
 /** The deckhouse (door, windows, inside), the wheelhouse above with its wings, the funnel, davits. */
 function superstructure(): THREE.BufferGeometry {
   const b = SHIP.bridge,
@@ -849,16 +1153,14 @@ function superstructure(): THREE.BufferGeometry {
   door.translate(-d.half, (d.top + top) / 2, b.foreZ - 0.05);
   parts.push(painted(door, weathered(PAINT)));
   // Its roof (the boat deck), with a lip.
-  const roof = b.top + 0.22;
+  // Pass 029D: open at the stair hole up into the wheelhouse.
+  const roof = b.top + 0.22,
+    rh = SHIP.roofHole;
   parts.push(
-    block(
-      -b.half - 0.15,
-      b.top,
-      b.foreZ - 0.15,
-      b.half + 0.15,
-      roof,
-      b.aftZ + 0.15,
-    ),
+    block(-b.half - 0.15, b.top, b.foreZ - 0.15, b.half + 0.15, roof, rh.z0),
+    block(-b.half - 0.15, b.top, rh.z1, b.half + 0.15, roof, b.aftZ + 0.15),
+    block(-b.half - 0.15, b.top, rh.z0, rh.x0, roof, rh.z1),
+    block(rh.x1, b.top, rh.z0, b.half + 0.15, roof, rh.z1),
   );
   // Inside: the binnacle and wheel, the chart table, a fallen locker.
   parts.push(block(-0.3, top, -20.6, 0.3, top + 1.05, -20.2, [0.3, 0.26, 0.2]));
@@ -910,25 +1212,30 @@ function superstructure(): THREE.BufferGeometry {
       len = p0.distanceTo(p1),
       yaw = Math.atan2(-(p1.z - p0.z), p1.x - p0.x),
       mid = p0.clone().add(p1).multiplyScalar(0.5);
+    // Pass 029D: the middle three facets' windows and the panels under them are broken out
+    // (a way onto the boat deck, and the overlook); only their heads remain.
+    const broken = i >= 2 && i <= 4;
     for (const [ya, yb, glass] of [
       [roof, hb[0], false],
       [hb[0], hb[1], true],
       [hb[1], wh.top, false],
     ] as const) {
+      if (broken && ya < hb[1]) continue;
       const g = new THREE.BoxGeometry(len + 0.02, yb - ya, 0.16);
       g.rotateY(yaw);
       g.translate(mid.x, (ya + yb) / 2, mid.z);
       parts.push(painted(g, glass ? () => DARK : weathered(PAINT)));
     }
-    parts.push(
-      rod(
-        new THREE.Vector3(p0.x, hb[0], p0.z),
-        new THREE.Vector3(p0.x, hb[1], p0.z),
-        0.04,
-        PAINT,
-        5,
-      ),
-    );
+    if (!(i >= 3 && i <= 4))
+      parts.push(
+        rod(
+          new THREE.Vector3(p0.x, hb[0], p0.z),
+          new THREE.Vector3(p0.x, hb[1], p0.z),
+          0.04,
+          PAINT,
+          5,
+        ),
+      );
   }
   for (const side of [-1, 1])
     windowedWall(
@@ -1344,7 +1651,14 @@ export class ShipwreckModel {
   ): Promise<ShipwreckModel | undefined> {
     const rand = random(seed),
       parts: THREE.BufferGeometry[] = [],
-      builders = [() => hullShell(rand), decks, hold, superstructure, fittings];
+      builders = [
+        () => hullShell(rand),
+        decks,
+        hold,
+        superstructure,
+        fittings,
+        rooms,
+      ];
     const names = ['hull', 'decks', 'hold', 'superstructure', 'fittings'];
     for (const [index, build] of builders.entries()) {
       await frame();
@@ -1430,6 +1744,7 @@ export class ShipwreckModel {
     timed('fittings', () =>
       add(parts?.[4] ?? fittings(), steel, 'Wreck fittings'),
     );
+    timed('rooms', () => add(parts?.[5] ?? rooms(), shell, 'Wreck rooms'));
     timed('growth', () => this.growth(rand, surfaces));
     this.root.updateMatrixWorld(true);
   }

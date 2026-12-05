@@ -20,6 +20,9 @@ import {
   wreckFloor,
   wreckShade,
   SHIP,
+  SHIP_POSE,
+  SHIP_SPAN,
+  toShip,
 } from '../environment/wreck/WreckLayout';
 import { MarineSnow } from '../environment/shared/MarineSnow';
 import type { CollisionWorld } from '../player/collision';
@@ -85,6 +88,7 @@ export class ShipwreckScene implements WaterWorld {
   );
   private readonly world: TerrainCollisionWorld;
   private readonly lights: THREE.Light[] = [];
+  private readonly shipEye = { x: 0, y: 0, z: 0 };
   /** Playtest: the mouth of the tunnel between the shipwreck and the sea cave. */
   private readonly link = secretMouth(WRECK_LINK_FRAME, 1, 'wreck', wreckFloor);
   private readonly base: number[] = [];
@@ -252,7 +256,9 @@ export class ShipwreckScene implements WaterWorld {
     if (this.beam) {
       const d = Math.hypot(eye.x - WRECK.shaft.x, eye.z - WRECK.shaft.z);
       this.beam.material.opacity =
-        eye.y > SHIP.deck - 1 ? THREE.MathUtils.clamp((d - 1.4) / 3, 0, 1) : 1;
+        eye.y > SHIP_SPAN.deck - 1
+          ? THREE.MathUtils.clamp((d - 1.4) / 3, 0, 1)
+          : 1;
     }
     // Playtest: the hold reads dark from outside (its openings and side cuts are inviting black),
     // and the darkness is lifted the moment the swimmer is inside, where the torch takes over.
@@ -294,15 +300,20 @@ export class ShipwreckScene implements WaterWorld {
         SHIP.deck - 0.3,
       );
       group.name = 'Wreck hold darkness';
+      // Pass 029D: built in the ship's frame, placed by her pose (list, trim, burial, size).
+      group.matrixAutoUpdate = false;
+      group.matrix.copy(SHIP_POSE);
       this.scene.add(group);
       this.hold = group;
     }
-    const inside =
-      Math.abs(eye.x) < SHIP.half + 0.6 &&
-      eye.y > SHIP.keel - 0.5 &&
-      eye.y < SHIP.deck + 0.6 &&
-      eye.z > SHIP.foreZ - 5 &&
-      eye.z < SHIP.aftZ + 4;
+    // Pass 029D: in the ship's own frame (she is posed and enlarged in the cavern).
+    const own = toShip(eye, this.shipEye),
+      inside =
+        Math.abs(own.x) < SHIP.half + 0.6 &&
+        own.y > SHIP.keel - 0.5 &&
+        own.y < SHIP.deck + 0.6 &&
+        own.z > SHIP.foreZ - 5 &&
+        own.z < SHIP.aftZ + 4;
     this.hold.visible = !inside && want < 0.02;
     if (active)
       this.shade += Math.max(-step, Math.min(step, want - this.shade));

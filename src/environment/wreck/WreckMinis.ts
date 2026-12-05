@@ -11,6 +11,7 @@ import {
   DECK_TOP,
   SHIP,
   SHIP_POSE,
+  SHIP_ROTATION,
   hullX,
   wreckColliders,
 } from './WreckLayout';
@@ -64,7 +65,8 @@ export function wreckMiniHomes(
   const solids = wreckMiniSolids(environment),
     ray = new THREE.Raycaster(),
     hits: THREE.Intersection[] = [];
-  const shipRotation = new THREE.Quaternion().setFromRotationMatrix(SHIP_POSE),
+  // Pass 029D: the pose scales, so its rotation is taken apart from it (not read off directly).
+  const shipRotation = SHIP_ROTATION,
     up = new THREE.Vector3(0, 1, 0).applyQuaternion(shipRotation);
   const matrix = new THREE.Matrix4(),
     world = new THREE.Matrix4(),

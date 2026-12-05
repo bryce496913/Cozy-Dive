@@ -51,8 +51,31 @@ export const SHIP = {
   /** The wheelhouse on the deckhouse's roof, and its wings out to either side. */
   wheelhouse: { foreZ: -21.5, aftZ: -18.6, half: 2.2, top: 11.9 },
   wings: { half: 4.3, foreZ: -21.3, aftZ: -20.3 },
-  funnel: { z: -17.6, rx: 0.7, rz: 0.75, top: 13.6, rake: 0.14 },
-  mast: { z: -42.2, top: 15.5, radius: 0.17 },
+  // Pass 029D: funnel and mast shortened so the enlarged ship clears the cavern roof (17 m).
+  funnel: { z: -17.6, rx: 0.7, rz: 0.75, top: 12.9, rake: 0.14 },
+  mast: { z: -42.2, top: 13.4, radius: 0.17 },
+  /**
+   * Pass 029D: the interior beyond the hold. The **engine room** aft of it (under the deckhouse),
+   * entered by a doorway low in the hold's after bulkhead; a **ladder hatch** in the deck up into
+   * the deckhouse, whose **crew corridor** runs to its door, with a cabin and a chart locker off it;
+   * a **stair hole** in the deckhouse's roof up into the **wheelhouse**, its middle front windows
+   * broken out onto the boat deck: a second way out, and the overlook.
+   */
+  engine: { foreZ: -24, aftZ: -20, door: { half: 1.1, top: 3.4 } },
+  ladder: { x0: -2.0, x1: -0.4, z0: -21.75, z1: -20.3 },
+  roofHole: { x0: -1.9, x1: -0.3, z0: -21.0, z1: -19.4 },
+  cabins: {
+    wallX: 0.9,
+    wall: 0.1,
+    doors: [
+      [-21.2, -20.2],
+      [-18.9, -17.9],
+    ],
+    splitZ: -19.6,
+    lintel: 8.6,
+  },
+  /** Half-width of the wheelhouse front's broken-out windows (from its floor to the window head). */
+  bridgeOpen: 1.25,
 } as const;
 
 /** How the wreck lies: settled `sink` m into the sand, listing and a little down by the head. */
@@ -61,6 +84,11 @@ export const SHIP_LIE = {
   list: 0.1,
   trim: -0.018,
   pivotZ: -32,
+  /**
+   * Pass 029D: the freighter enlarged by a fifth (42.5 m long, 9.8 m wide) about the middle of
+   * her hold, the same pose carrying her meshes, colliders, habitats and growth together.
+   */
+  scale: 1.22,
 } as const;
 /** The ship's frame in the cavern. */
 export const SHIP_POSE: THREE.Matrix4 = new THREE.Matrix4()
@@ -70,8 +98,38 @@ export const SHIP_POSE: THREE.Matrix4 = new THREE.Matrix4()
       new THREE.Euler(SHIP_LIE.trim, 0, SHIP_LIE.list, 'ZXY'),
     ),
   )
+  .multiply(
+    new THREE.Matrix4().makeScale(
+      SHIP_LIE.scale,
+      SHIP_LIE.scale,
+      SHIP_LIE.scale,
+    ),
+  )
   .multiply(new THREE.Matrix4().makeTranslation(0, 0, -SHIP_LIE.pivotZ));
 const SHIP_INVERSE = SHIP_POSE.clone().invert();
+/** Pass 029D: a length along the ship (her frame's z) to the cavern's z, and back (roughly). */
+export const shipToCavernZ = (z: number): number =>
+  SHIP_LIE.pivotZ + (z - SHIP_LIE.pivotZ) * SHIP_LIE.scale;
+export const cavernToShipZ = (z: number): number =>
+  SHIP_LIE.pivotZ + (z - SHIP_LIE.pivotZ) / SHIP_LIE.scale;
+/** Pass 029D: the pose's rotation alone (the pose also scales). */
+export const SHIP_ROTATION = new THREE.Quaternion();
+SHIP_POSE.decompose(new THREE.Vector3(), SHIP_ROTATION, new THREE.Vector3());
+/**
+ * Pass 029D: where the (enlarged) ship lies in the cavern, roughly: her ends along z, her half
+ * beam, and her main deck's height. For clearing and keeping things off her, not for collision.
+ */
+export const SHIP_SPAN = (() => {
+  const v = new THREE.Vector3(),
+    at = (x: number, y: number, z: number) =>
+      v.set(x, y, z).applyMatrix4(SHIP_POSE).clone();
+  return {
+    bowZ: at(0, SHIP.deck, SHIP.bowZ).z,
+    sternZ: at(0, SHIP.deck, SHIP.sternZ).z,
+    half: SHIP.half * SHIP_LIE.scale,
+    deck: at(0, SHIP.deck, SHIP_LIE.pivotZ).y,
+  };
+})();
 const scratch = new THREE.Vector3();
 /** A point in the ship's frame, placed in the cavern (into `out`). */
 export function fromShip(p: Readonly<Vec3>, out: Vec3): Vec3 {
@@ -152,8 +210,9 @@ export function wreckFloor(x: number, z: number): number {
       0.25 * Math.sin(x * 0.17 - z * 0.11 + 1.2) +
       0.18 * Math.sin(z * 0.23 + 0.4),
     heap =
-      z > SHIP.bowZ - 2 && z < SHIP.sternZ + 2
-        ? 0.7 * (1 - smooth((Math.abs(x) - SHIP.half) / 3))
+      // Pass 029D: banked round the enlarged hull where she lies.
+      z > SHIP_SPAN.bowZ - 2 && z < SHIP_SPAN.sternZ + 2
+        ? 0.7 * (1 - smooth((Math.abs(x) - SHIP_SPAN.half) / 3))
         : 0,
     sides = 3 * smooth((Math.abs(x) - (w.x - 7)) / 7),
     far = 3 * smooth((w.farZ + 7 - z) / 7),
@@ -178,7 +237,7 @@ interface Room {
   readonly min: Vec3;
   readonly max: Vec3;
 }
-/** The two spaces inside the ship (its frame), as the swimmer's centre may occupy them. */
+/** The spaces inside the ship (its frame), as the swimmer's centre may occupy them. */
 export const WRECK_ROOMS: readonly Room[] = [
   {
     min: { x: -SHIP.half + SHIP.shell, y: SHIP.hold.floor, z: SHIP.hold.foreZ },
@@ -194,6 +253,28 @@ export const WRECK_ROOMS: readonly Room[] = [
       x: SHIP.bridge.half - SHIP.bridge.wall,
       y: SHIP.bridge.top,
       z: SHIP.bridge.aftZ - SHIP.bridge.wall,
+    },
+  },
+  // Pass 029D: the engine room, aft of the hold.
+  {
+    min: {
+      x: -SHIP.half + SHIP.shell,
+      y: SHIP.hold.floor,
+      z: SHIP.engine.foreZ + 0.2,
+    },
+    max: { x: SHIP.half - SHIP.shell, y: SHIP.deck, z: SHIP.engine.aftZ },
+  },
+  // Pass 029D: the wheelhouse, over the deckhouse.
+  {
+    min: {
+      x: -SHIP.wheelhouse.half + 0.16,
+      y: SHIP.bridge.top + 0.22,
+      z: SHIP.wheelhouse.foreZ + 0.3,
+    },
+    max: {
+      x: SHIP.wheelhouse.half - 0.16,
+      y: SHIP.wheelhouse.top,
+      z: SHIP.wheelhouse.aftZ - 0.16,
     },
   },
 ];
@@ -218,6 +299,56 @@ export function wreckShade(p: Readonly<Vec3>): number {
   }
   return best;
 }
+
+/** Pass 029D: the engine room's machinery (ship frame): the engine on its bed, two tanks. */
+export const ENGINE_MACHINERY: readonly {
+  readonly x0: number;
+  readonly x1: number;
+  readonly z0: number;
+  readonly z1: number;
+  readonly top: number;
+}[] = [
+  { x0: 0.6, x1: 2.8, z0: -23.3, z1: -20.9, top: 3.0 },
+  { x0: -3.4, x1: -2.4, z0: -23.4, z1: -22.1, top: 3.2 },
+];
+/** Pass 029D: the cabin's two bunks, one over the other (ship frame). */
+export const CABIN_BUNKS: readonly {
+  readonly x0: number;
+  readonly x1: number;
+  readonly y0: number;
+  readonly y1: number;
+  readonly z0: number;
+  readonly z1: number;
+}[] = [
+  {
+    x0: 1.75,
+    x1: 2.75,
+    y0: DECK_TOP,
+    y1: DECK_TOP + 0.5,
+    z0: -21.7,
+    z1: -20.3,
+  },
+  {
+    x0: 1.75,
+    x1: 2.75,
+    y0: DECK_TOP + 1.3,
+    y1: DECK_TOP + 1.42,
+    z0: -21.7,
+    z1: -20.3,
+  },
+];
+/** Pass 029D: the wheelhouse's helm, console and telegraph (ship frame, standing on its floor). */
+export const BRIDGE_FITTINGS: readonly {
+  readonly x0: number;
+  readonly x1: number;
+  readonly z0: number;
+  readonly z1: number;
+  readonly h: number;
+}[] = [
+  { x0: 1.2, x1: 2.0, z0: -20.6, z1: -19.2, h: 0.95 },
+  { x0: 0.45, x1: 0.75, z0: -20.15, z1: -19.85, h: 1.0 },
+  { x0: -2.0, x1: -1.7, z0: -19.1, z1: -18.8, h: 1.1 },
+];
 
 /** Crates and drums in the hold: centre, half-sizes (m). */
 export const HOLD_CARGO: readonly {
@@ -343,13 +474,16 @@ function beam(a: Readonly<Vec3>, b: Readonly<Vec3>, r: number): ConvexCollider {
 export function placed(c: ConvexCollider, m: THREE.Matrix4): ConvexCollider {
   const n = new THREE.Vector3(),
     t = new THREE.Vector3().setFromMatrixPosition(m),
-    rot = new THREE.Matrix3().setFromMatrix4(m),
+    // Pass 029D: the pose may scale (uniformly): normals turn with its rotation alone, and each
+    // plane's offset grows with the scale.
+    k = new THREE.Vector3().setFromMatrixScale(m).x,
+    rot = new THREE.Matrix3().setFromMatrix4(m).multiplyScalar(1 / k),
     lo = new THREE.Vector3(Infinity, Infinity, Infinity),
     hi = new THREE.Vector3(-Infinity, -Infinity, -Infinity),
     corner = new THREE.Vector3();
   const planes = c.planes.map((p) => {
     n.set(p.x, p.y, p.z).applyMatrix3(rot);
-    return { x: n.x, y: n.y, z: n.z, offset: p.offset + n.dot(t) };
+    return { x: n.x, y: n.y, z: n.z, offset: p.offset * k + n.dot(t) };
   });
   for (const x of [c.min.x, c.max.x])
     for (const y of [c.min.y, c.max.y])
@@ -400,11 +534,28 @@ export function wreckColliders(): ConvexCollider[] {
   out.push(box(-h, s.keel, s.foreZ, h, s.hold.floor, s.aftZ));
   // The bulkheads closing the hold fore and aft (the spaces beyond are sealed).
   out.push(box(-h, s.keel, s.foreZ, h, top, s.hold.foreZ));
-  out.push(box(-h, s.keel, s.hold.aftZ, h, top, s.aftZ));
+  // Pass 029D: the after bulkhead is a wall (a doorway low in it) with the engine room beyond,
+  // closed aft by the stern; its machinery is solid.
+  const e = s.engine,
+    dh = e.door.half;
+  out.push(
+    box(-h, s.keel, e.foreZ, -dh, top, e.foreZ + 0.2),
+    box(dh, s.keel, e.foreZ, h, top, e.foreZ + 0.2),
+    box(-dh, e.door.top, e.foreZ, dh, top, e.foreZ + 0.2),
+  );
+  for (const m of ENGINE_MACHINERY)
+    out.push(box(m.x0, s.hold.floor, m.z0, m.x1, m.top, m.z1));
   // The deck around the hatch, and the hatch's coaming.
   const c = s.hatch.coaming;
   out.push(box(-h, s.deck, s.foreZ, h, top, hatch.foreZ));
-  out.push(box(-h, s.deck, hatch.aftZ, h, top, s.aftZ));
+  // Pass 029D: aft of the hatch, open at the ladder hatch down into the engine room.
+  const l = s.ladder;
+  out.push(
+    box(-h, s.deck, hatch.aftZ, h, top, l.z0),
+    box(-h, s.deck, l.z1, h, top, s.aftZ),
+    box(-h, s.deck, l.z0, l.x0, top, l.z1),
+    box(l.x1, s.deck, l.z0, h, top, l.z1),
+  );
   out.push(box(-h, s.deck, hatch.foreZ, -hatch.half, top, hatch.aftZ));
   out.push(box(hatch.half, s.deck, hatch.foreZ, h, top, hatch.aftZ));
   out.push(
@@ -436,22 +587,56 @@ export function wreckColliders(): ConvexCollider[] {
   out.push(box(-bd.half, top, bd.foreZ, -d.half, bd.top, bd.foreZ + w));
   out.push(box(d.half, top, bd.foreZ, bd.half, bd.top, bd.foreZ + w));
   out.push(box(-d.half, d.top, bd.foreZ, d.half, bd.top, bd.foreZ + w));
+  // Pass 029D: its roof, open at the stair hole up into the wheelhouse.
+  const rh = s.roofHole,
+    rt = bd.top + 0.22;
   out.push(
-    box(
-      -bd.half - 0.1,
-      bd.top,
-      bd.foreZ - 0.1,
-      bd.half + 0.1,
-      bd.top + 0.22,
-      bd.aftZ + 0.1,
-    ),
+    box(-bd.half - 0.1, bd.top, bd.foreZ - 0.1, bd.half + 0.1, rt, rh.z0),
+    box(-bd.half - 0.1, bd.top, rh.z1, bd.half + 0.1, rt, bd.aftZ + 0.1),
+    box(-bd.half - 0.1, bd.top, rh.z0, rh.x0, rt, rh.z1),
+    box(rh.x1, bd.top, rh.z0, bd.half + 0.1, rt, rh.z1),
   );
+  // Pass 029D: the crew corridor's starboard wall, with doors into the cabin and the chart
+  // locker (split by a wall between them), and the cabin's bunks.
+  const cb = s.cabins,
+    cx = cb.wallX;
+  let from = bd.foreZ + w;
+  for (const [d0, d1] of cb.doors) {
+    out.push(box(cx, top, from, cx + cb.wall, bd.top, d0));
+    out.push(box(cx, cb.lintel, d0, cx + cb.wall, bd.top, d1));
+    from = d1;
+  }
+  out.push(box(cx, top, from, cx + cb.wall, bd.top, bd.aftZ - w));
+  out.push(
+    box(cx, top, cb.splitZ - 0.05, bd.half - w, bd.top, cb.splitZ + 0.05),
+  );
+  for (const b of CABIN_BUNKS)
+    out.push(box(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1));
   // The wheelhouse on top, its wings and visor, and the funnel behind it.
   const wh = s.wheelhouse,
     wg = s.wings,
     roof = bd.top + 0.22;
-  out.push(box(-wh.half, roof, wh.foreZ, wh.half, wh.top + 0.18, wh.aftZ));
-  out.push(box(-wg.half, roof, wg.foreZ, wg.half, roof + 0.12, wg.aftZ));
+  // Pass 029D: the wheelhouse is a room: walls, roof, its middle front windows broken out.
+  const bo = s.bridgeOpen,
+    head = wh.top - 0.35,
+    lid = wh.top + 0.18;
+  out.push(
+    box(-wh.half, roof, wh.aftZ - 0.16, wh.half, lid, wh.aftZ),
+    box(-wh.half, roof, wh.foreZ + 0.3, -wh.half + 0.16, lid, wh.aftZ),
+    box(wh.half - 0.16, roof, wh.foreZ + 0.3, wh.half, lid, wh.aftZ),
+    box(-wh.half, roof, wh.foreZ, -bo, lid, wh.foreZ + 0.3),
+    box(bo, roof, wh.foreZ, wh.half, lid, wh.foreZ + 0.3),
+    box(-bo, head, wh.foreZ, bo, lid, wh.foreZ + 0.25),
+    box(-wh.half, wh.top, wh.foreZ, wh.half, lid, wh.aftZ),
+  );
+  for (const f of BRIDGE_FITTINGS)
+    out.push(box(f.x0, roof, f.z0, f.x1, roof + f.h, f.z1));
+  // Pass 029D: the wings stand out beyond the wheelhouse's sides (as drawn), not across its
+  // floor, where the stair comes up.
+  out.push(
+    box(-wg.half, roof, wg.foreZ, -wh.half, roof + 0.12, wg.aftZ),
+    box(wh.half, roof, wg.foreZ, wg.half, roof + 0.12, wg.aftZ),
+  );
   const f = s.funnel,
     lean = Math.tan(f.rake) * (f.top - roof);
   out.push(

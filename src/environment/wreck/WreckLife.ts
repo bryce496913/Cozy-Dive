@@ -52,7 +52,8 @@ export const WRECK_LIFE = {
   // under the hatch (clear of the tween deck and the lower baffles).
   bass: { foreZ: -31.7, aftZ: -29.6, y: 5.0, lap: 50, length: 2.4 },
   trevally: { count: 22, radius: 5, y: 13.5, z: -31, lap: 50, length: 0.9 },
-  barracuda: { count: 16, z: -55, y: 8.5 },
+  // Pass 029D: further out, off the enlarged ship's raked bow (cavern z).
+  barracuda: { count: 16, z: -59, y: 8.5 },
 } as const;
 
 /** A point in the ship's frame, in the cavern. */
@@ -88,16 +89,16 @@ const GROUPS: readonly {
   {
     id: 'glassy-sweeper',
     // The lower level's forward end, beyond the last baffle (under the tween deck).
-    p: at(0.3, 2.2, -37.6),
+    p: at(0.3, 2.3, -37.2),
     count: 26,
-    spread: { x: 2.6, y: 0.7, z: 1.6 },
+    spread: { x: 2.8, y: 0.8, z: 1.8 },
   },
   {
     id: 'glassy-sweeper',
     // The open drop at the hold's after end, between its two levels.
     p: at(-0.4, 3.8, -25.1),
     count: 20,
-    spread: { x: 2.4, y: 1.5, z: 0.8 },
+    spread: { x: 2.8, y: 1.6, z: 0.9 },
   },
   {
     id: 'moorish-idol',
@@ -277,13 +278,19 @@ export class LoopSwim {
 }
 
 /** A loop round the ship (its plan in the ship's frame), at a level height in the cavern. */
-const around = (rx: number, rz: number, y: number, n = 10): Vec3[] =>
-  Array.from({ length: n }, (_, i) => {
-    const a = (i / n) * Math.PI * 2,
-      p = at(Math.cos(a) * rx, 0, -31.5 + Math.sin(a) * rz);
-    p.y = y + 0.6 * Math.sin(a * 2);
-    return p;
+// Pass 029D: radii in the cavern's metres round the ship's middle (not in her frame, which the
+// enlarged ship's pose now scales: the loops would stretch out to the cavern's walls).
+const around = (rx: number, rz: number, y: number, n = 10): Vec3[] => {
+  const c = at(0, 0, -31.5);
+  return Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2;
+    return {
+      x: c.x + Math.cos(a) * rx,
+      y: y + 0.6 * Math.sin(a * 2),
+      z: c.z + Math.sin(a) * rz,
+    };
   });
+};
 
 type Sight = { readonly id: string; readonly label: string };
 
@@ -339,8 +346,10 @@ export class WreckLife {
     this.offsets = new Float32Array(
       (this.trevally.length + this.barracuda.length) * 3,
     ).map(() => rand());
-    this.wrasse = new LoopSwim(around(7.5, 22, 3.6, 14), 0.55, 0.6, 0.3);
-    this.shark = new LoopSwim(around(11, 24.5, 2.2, 14), 0.75, 0.5, 0.7);
+    // Pass 029D: wider and longer, round the enlarged hull's ends.
+    this.wrasse = new LoopSwim(around(8.6, 25, 3.6, 14), 0.55, 0.6, 0.3);
+    // Pass 029D: a little higher, clear of the sand banked round the enlarged hull.
+    this.shark = new LoopSwim(around(11, 24.5, 2.8, 14), 0.75, 0.5, 0.7);
     // A pair of eagle rays gliding low laps, a manta wheeling slowly high over the wreck, and
     // two blacktips circling wide (each loop round the whole ship, clear of it and each other).
     this.rays = [
@@ -362,7 +371,8 @@ export class WreckLife {
       Object.assign(this.restingShark.position, p);
       this.restingShark.yaw = 1.2;
     }
-    this.turtle = new LoopSwim(around(8.5, 21, 9.8, 12), 0.35, 0.25, 0.1);
+    // Pass 029D: wider and longer, clear of the enlarged deckhouse and stern.
+    this.turtle = new LoopSwim(around(9.8, 25, 9.8, 12), 0.35, 0.25, 0.1);
     // V0.8 Pass 095: beside the rudder, still in the shade under the counter (it hung on the
     // centreline, inside the rudder blade).
     Object.assign(this.sternGrouper.position, at(1.5, 2.4, SHIP.sternZ - 0.2));
@@ -583,7 +593,8 @@ export class WreckLife {
       o = this.offsets,
       tv = WRECK_LIFE.trevally,
       spin = (Math.PI * 2) / tv.lap,
-      centre = at(0, tv.y, tv.z);
+      // Pass 029D: over the ship's middle, at its height in the cavern (not scaled with her).
+      centre = { ...at(0, 0, tv.z), y: tv.y };
     // Trevally: a slow wheel over the deck, a few layers deep, each fish on its own radius.
     this.trevally.forEach((p, i) => {
       const a =
@@ -603,7 +614,7 @@ export class WreckLife {
     // Barracuda: a still column off the bow, every one facing into the current, barely finning.
     const bc = WRECK_LIFE.barracuda,
       k = this.trevally.length * 3,
-      column = at(0, bc.y, bc.z);
+      column = { ...at(0, 0, -31.5), y: bc.y, z: bc.z };
     this.barracuda.forEach((p, i) => {
       const row = i % 4,
         tier = Math.floor(i / 4),

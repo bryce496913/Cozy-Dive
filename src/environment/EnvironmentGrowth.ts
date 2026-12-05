@@ -11,7 +11,12 @@ import {
   type SurfaceKind,
 } from './shared/SurfaceAttachment';
 import type { GrowthMode } from './wreck/WreckGrowth';
-import { SHIP, wreckShade } from './wreck/WreckLayout';
+import {
+  SHIP,
+  SHIP_SPAN,
+  shipToCavernZ,
+  wreckShade,
+} from './wreck/WreckLayout';
 import {
   buildCoralGardens,
   areaGardens,
@@ -181,8 +186,12 @@ export function attachWreckGrowth(
       const keepOut: { x: number; z: number; r: number }[] = [
         { x: 0, z: -26.5, r: 3.5 },
       ];
-      for (let z = SHIP.bowZ - 4; z <= SHIP.sternZ + 4; z += 4)
-        keepOut.push({ x: 0, z, r: SHIP.half + WRECK_GARDENS.hullClearance });
+      for (let z = SHIP_SPAN.bowZ - 4; z <= SHIP_SPAN.sternZ + 4; z += 4)
+        keepOut.push({
+          x: 0,
+          z,
+          r: SHIP_SPAN.half + WRECK_GARDENS.hullClearance,
+        });
       gardens = buildCoralGardens(
         areaGardens(rocks, WRECK_GARDENS.cell, WRECK_GARDENS.formations),
         {
@@ -230,11 +239,17 @@ export function attachWreckGrowth(
           palette: 'wreck',
           span: WRECK_GARDENS.span * 0.8,
           lodDistance: WRECK_GARDENS.lodDistance,
-          minY: SHIP.deck - 0.3,
+          minY: SHIP_SPAN.deck - 0.5,
           exclude: (p) => wreckShade(p) > 0,
           keepOut: [
-            { x: 0, z: (SHIP.hatch.foreZ + SHIP.hatch.aftZ) / 2, r: 3 },
+            {
+              x: 0,
+              z: shipToCavernZ((SHIP.hatch.foreZ + SHIP.hatch.aftZ) / 2),
+              r: 3.6,
+            },
             { x: 0, z: -26.5, r: 2.2 },
+            // Pass 029D: the wheelhouse's broken-out front, a way out onto the boat deck.
+            { x: 0, z: shipToCavernZ(SHIP.wheelhouse.foreZ - 0.3), r: 2.4 },
           ],
         },
       );
