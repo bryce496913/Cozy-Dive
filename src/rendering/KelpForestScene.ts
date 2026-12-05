@@ -1,6 +1,4 @@
 import { BlockerPool, type Blocker } from '../player/creatureBlock';
-import { sinkholeFormation } from '../environment/passage/SecretTunnel';
-import { SINKHOLE } from '../config/wreck';
 import {
   attachKelpGrowth,
   type WorldAttachment,
@@ -39,7 +37,6 @@ import { KelpStalks, STALKS } from '../environment/kelp/KelpStalks';
 import {
   KELP_SWIM_BOUNDS,
   easeInKelp,
-  kelpFloor,
   kelpSwimFloor,
 } from '../environment/kelp/KelpTerrain';
 import { OuterCreatures } from '../environment/outer/OuterCreatures';
@@ -116,13 +113,6 @@ export class KelpForestScene implements WaterWorld {
   readonly prepared: Promise<boolean>;
   private readonly world: TerrainCollisionWorld;
   private readonly lights: THREE.Light[] = [];
-  /** Playtest: the crevice formation's boulders round the sinkhole down to the shipwreck. */
-  private readonly sinkholeRocks = sinkholeFormation(
-    SINKHOLE.x,
-    SINKHOLE.z,
-    SINKHOLE.radius,
-    kelpFloor,
-  );
   private readonly size = new THREE.Vector2();
   private ready = false;
   private disposed = false;
@@ -237,7 +227,6 @@ export class KelpForestScene implements WaterWorld {
       this.environment.root,
       this.stalks.root,
       this.grotto.root,
-      this.sinkholeRocks.root,
       this.dressing.root,
       this.light.root,
       this.snow.points,
@@ -250,7 +239,6 @@ export class KelpForestScene implements WaterWorld {
       new ColliderGrid([
         ...this.environment.colliders,
         ...this.grotto.colliders,
-        ...this.sinkholeRocks.colliders,
       ]),
       KELP_SWIM_BOUNDS,
       kelpSwimFloor,
@@ -452,7 +440,6 @@ export class KelpForestScene implements WaterWorld {
   dispose(): void {
     if (this.disposed) return;
     this.grottoLife?.dispose();
-    this.sinkholeRocks.dispose();
     this.disposed = true;
     this.preparation.dispose();
     this.ready = false;
