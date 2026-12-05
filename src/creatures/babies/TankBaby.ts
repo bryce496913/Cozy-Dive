@@ -14,6 +14,20 @@ const DT = 1 / 30;
  * steps. Counted in nodes, not time, so behaviour is identical at any frame rate.
  */
 export const PLAN_BUDGET = 60;
+/**
+ * Playtest: the large miniatures' open-water loop: half-widths across and along the tank (m),
+ * its centre along it, its height and swell (m), how far ahead the steering point leads
+ * (radians), and how long a body may be held before it slips free (s).
+ */
+const CRUISE = {
+  rx: 7.5,
+  rz: 4.4,
+  z: -0.5,
+  y: 8.2,
+  swell: 0.9,
+  lead: 0.35,
+  slip: 2,
+};
 /** While a route is being found, the current velocity eases off at this rate (1/s). */
 const COAST = 1.5;
 const v = (): Vec3 => ({ x: 0, y: 0, z: 0 });
@@ -48,6 +62,13 @@ export class TankBaby {
    * half-height (the eagle ray lies on the sand): both grow with its size.
    */
   private readonly growth: number;
+  /** Playtest: a large miniature that may fall back to the open-water loop. */
+  private readonly canCruise: boolean;
+  /** Cruising the loop: a route through the reef could not be found for it. */
+  private cruising = false;
+  /** Where round the loop it is (radians), and how long it has been unable to move (s). */
+  private loop = 0;
+  private stuck = 0;
   private readonly restHalf: number;
   private liftExtra = 0;
   private lifting = false;
@@ -67,6 +88,11 @@ export class TankBaby {
     this.smallMode = smallAnimalMode(definition);
     this.radius = definition.radius;
     this.growth = miniatureGrowth(definition.id);
+    this.canCruise =
+      this.growth > 1 &&
+      definition.motion !== 'crawl' &&
+      definition.motion !== 'still' &&
+      definition.id !== 'spotted-eagle-ray';
     this.restHalf = REST.half * this.growth;
     this.navigation = new BabyNavigation(definition, habitat);
     this.spawn.x = eye.x + 1.7;
@@ -177,6 +203,59 @@ export class TankBaby {
     this.next.y = p.y + this.velocity.y * DT;
     this.next.z = p.z + this.velocity.z * DT;
     if (this.navigation.clear(p, this.next)) {
+      p.x = this.next.x;
+      p.y = this.next.y;
+      p.z = this.next.z;
+    } else this.velocity.x = this.velocity.y = this.velocity.z = 0;
+  }
+  /**
+   * Playtest: swim the open-water loop: an ellipse high in the tank, inset by the body's radius,
+   * rising and falling gently. Steers at its own pace towards a point a little ahead on the loop;
+   * each step must keep the body clear (the reef, the glass, the surface). Blocked, it rises
+   * straight up to clear the reef; held a while, it slips free towards the loop.
+   */
+  private cruise(reduced: boolean): void {
+    const d = this.definition,
+      p = this.position,
+      r = this.radius,
+      rx = Math.max(2, CRUISE.rx - r),
+      rz = Math.max(1.5, CRUISE.rz - r),
+      ahead = this.loop + CRUISE.lead,
+      tx = Math.cos(ahead) * rx,
+      tz = CRUISE.z + Math.sin(ahead) * rz,
+      ty = CRUISE.y + CRUISE.swell * Math.sin(ahead * 2 + this.loop * 0.3),
+      dx = tx - p.x,
+      dy = ty - p.y,
+      dz = tz - p.z,
+      distance = Math.max(1e-6, Math.hypot(dx, dy, dz)),
+      speed = d.speed * (reduced ? 0.85 : 1),
+      blend = 1 - Math.exp(-1.5 * DT);
+    this.velocity.x += ((dx / distance) * speed - this.velocity.x) * blend;
+    this.velocity.y += ((dy / distance) * speed - this.velocity.y) * blend;
+    this.velocity.z += ((dz / distance) * speed - this.velocity.z) * blend;
+    // On the loop, the target moves on round it at the creature's pace.
+    if (distance < CRUISE.lead * Math.max(rx, rz) + 1)
+      this.loop += (speed * DT) / Math.max(rx, rz);
+    this.next.x = p.x + this.velocity.x * DT;
+    this.next.y = p.y + this.velocity.y * DT;
+    this.next.z = p.z + this.velocity.z * DT;
+    if (this.navigation.clear(p, this.next)) {
+      p.x = this.next.x;
+      p.y = this.next.y;
+      p.z = this.next.z;
+      this.stuck = 0;
+      return;
+    }
+    this.next.x = p.x;
+    this.next.y = p.y + speed * DT;
+    this.next.z = p.z;
+    this.stuck += DT;
+    if (this.navigation.clear(p, this.next) || this.stuck > CRUISE.slip) {
+      // Up and over the reef; or, held too long (placed tucked into it), slip free.
+      if (this.stuck > CRUISE.slip) {
+        this.next.x = p.x + (dx / distance) * speed * DT;
+        this.next.z = p.z + (dz / distance) * speed * DT;
+      }
       p.x = this.next.x;
       p.y = this.next.y;
       p.z = this.next.z;
@@ -357,6 +436,11 @@ export class TankBaby {
     this.effort = glide
       ? 0
       : Math.sin(this.time * Math.PI * 2 * d.strokeHz) * (reduced ? 0.3 : 0.75);
+    // Playtest: a large miniature with no route through the reef cruises the open-water loop.
+    if (this.cruising) {
+      this.cruise(reduced);
+      return;
+    }
     this.retry -= DT;
     const nav = this.navigation;
     if (nav.planning && nav.advance(PLAN_BUDGET) === 'pending') {
@@ -364,6 +448,12 @@ export class TankBaby {
       return;
     }
     if (!nav.length) {
+      // Playtest: too big for any route through the reef (it waited where it was placed): it
+      // cruises the open water instead.
+      if (this.canCruise) {
+        this.cruising = true;
+        return;
+      }
       if (this.retry <= 0) {
         this.goalIndex++;
         this.setGoal();
