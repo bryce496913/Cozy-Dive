@@ -591,7 +591,13 @@ function decks(): THREE.BufferGeometry {
     parts: THREE.BufferGeometry[] = [
       ...deckSurface(fc.aftZ, SHIP.sternZ, top, false),
       ...deckSurface(fc.aftZ, SHIP.sternZ, top, true),
-      ...deckSurface(SHIP.bowZ - 1, fc.aftZ, top + fc.rise, false),
+      // Out to the stem, which rakes forward of bowZ at this height.
+      ...deckSurface(
+        SHIP.bowZ - SHIP.rake * (top + fc.rise - SHIP.keel) - 0.2,
+        fc.aftZ,
+        top + fc.rise,
+        false,
+      ),
     ];
   // The forecastle's break: a bulkhead across the deck, with a dark doorway and portholes.
   const hw = hullX(fc.aftZ, top + fc.rise) - 0.05;
@@ -1291,9 +1297,11 @@ function fittings(): THREE.BufferGeometry {
     }
   }
   // Anchor chains from the windlass forward to the hawse pipes, and the anchors stowed below.
-  const bowAt = -47.4;
+  // On the forecastle, wherever the layout puts its after end.
+  const windlassZ = SHIP.forecastle.aftZ - 2,
+    bowAt = windlassZ - 1.2;
   for (const side of [-1, 1]) {
-    const from = new THREE.Vector3(side * 0.6, fcTop + 0.5, -46.2),
+    const from = new THREE.Vector3(side * 0.6, fcTop + 0.5, windlassZ),
       to = new THREE.Vector3(
         side * (hullX(bowAt, fcTop) - 0.25),
         fcTop + 0.02,

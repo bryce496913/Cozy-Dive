@@ -278,7 +278,11 @@ export const DECK_GEAR: readonly {
   readonly at: Vec3;
   readonly yaw: number;
 }[] = [
-  { kind: 'windlass', at: { x: 0, y: DECK_TOP + 2.2, z: -46.2 }, yaw: 0 },
+  {
+    kind: 'windlass',
+    at: { x: 0, y: DECK_TOP + 2.2, z: SHIP.forecastle.aftZ - 2 },
+    yaw: 0,
+  },
   { kind: 'winch', at: { x: -1.2, y: DECK_TOP, z: -34.6 }, yaw: 0 },
   { kind: 'winch', at: { x: 1.2, y: DECK_TOP, z: -27.4 }, yaw: Math.PI },
   { kind: 'vent', at: { x: -2.6, y: DECK_TOP, z: -36.5 }, yaw: 0.4 },
