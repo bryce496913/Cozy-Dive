@@ -8,10 +8,17 @@ import { SHIP } from '../src/environment/wreck/WreckLayout';
 describe('Playtest: the secret tunnel and the wreck maze', () => {
   const ready = { outer: true, kelp: false };
   it('swimming into the ice mouth comes out of the hole in the outer reef cliff', () => {
-    const inside = { x: SECRET.ice.x - 1, y: SECRET.ice.y, z: SECRET.ice.z };
+    // Playtest: just past the deep threshold, 2.4 m into the tunnel.
+    const inside = { x: SECRET.ice.x - 2.6, y: SECRET.ice.y, z: SECRET.ice.z };
     const c = crossing('ice', inside, ready);
     expect(c?.target).toBe('outer');
-    expect(c?.to.origin).toEqual(SECRET.outer);
+    // Arriving deep in the far tunnel (2.4 m into the cliff), facing out of it.
+    expect(c?.to.origin.z).toBeCloseTo(SECRET.outer.z + 2.4, 6);
+    expect(c?.to.forward).toEqual({ x: 0, z: -1 });
+    // Only deep inside: just within the mouth it is still the ice.
+    expect(
+      crossing('ice', { ...inside, x: SECRET.ice.x - 1 }, ready),
+    ).toBeNull();
     // Not from in front of the mouth, nor while the outer waters are not ready.
     expect(
       crossing('ice', { ...inside, x: SECRET.ice.x + 1 }, ready),
@@ -20,12 +27,12 @@ describe('Playtest: the secret tunnel and the wreck maze', () => {
   });
   it('the links are two-way, and only into a world that is ready', () => {
     const all = { outer: true, kelp: true, cave: true, ice: true, wreck: true };
-    const intoCliff = { ...SECRET.outer, z: SECRET.outer.z + 1 };
+    const intoCliff = { ...SECRET.outer, z: SECRET.outer.z + 2.6 };
     expect(crossing('outer', intoCliff, all)?.target).toBe('ice');
     expect(crossing('outer', intoCliff, { ...all, ice: false })).toBeNull();
-    const intoWreckWall = { ...WRECK_CAVE.wreck, x: WRECK_CAVE.wreck.x + 1 };
+    const intoWreckWall = { ...WRECK_CAVE.wreck, x: WRECK_CAVE.wreck.x + 2.6 };
     expect(crossing('wreck', intoWreckWall, all)?.target).toBe('cave');
-    const intoCaveWall = { ...WRECK_CAVE.cave, x: WRECK_CAVE.cave.x + 1 };
+    const intoCaveWall = { ...WRECK_CAVE.cave, x: WRECK_CAVE.cave.x + 2.6 };
     expect(crossing('cave', intoCaveWall, all)?.target).toBe('wreck');
     expect(crossing('cave', intoCaveWall, { ...all, wreck: false })).toBeNull();
   });
