@@ -1,3 +1,4 @@
+import { pushOutOfBlockers } from '../player/creatureBlock';
 import { Album } from '../ui/album/Album';
 import { TankEditor } from '../catalog/TankEditor';
 import { AudioSystem } from '../audio/AudioSystem';
@@ -1263,6 +1264,9 @@ export class Application {
         swim.bounds,
         swim.collision,
       );
+      // Playtest: large creatures are solid (pushed out of their bodies after the move).
+      const blockers = swim.blockers?.();
+      if (blockers?.length) pushOutOfBlockers(this.state, blockers);
       this.crossPassage();
     }
     const water = this.water();

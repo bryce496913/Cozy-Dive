@@ -1084,6 +1084,8 @@ export class AuthoredReef {
       },
     );
     this.root.add(this.gardens.root);
+    // Playtest: the gardens' boulders and larger colonies are solid in the tank too.
+    this.sectionSolids.push(...this.gardens.colliders);
   }
   /** Plan a section's coral fields together, attached to its visible rock (Pass 027C). */
   private attachCoral<

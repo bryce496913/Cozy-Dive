@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { ConvexCollider } from '../../player/collision';
 import { rockCollider } from '../rockCollider';
+import { boxCollider } from '../passage/Crevice';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 const IDENTITY = new THREE.Matrix4();
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -129,6 +130,8 @@ export const GARDEN_CANDIDATES_PER_COLONY = 7;
  * and menu) stays responsive while a world's gardens grow.
  */
 export const GARDEN_SLICE_MS = 12;
+/** Playtest: how much of a colony's width each side its collider leaves out (soft tips). */
+const CORAL_SOLID_TRIM = 0.15;
 /** Template seeds per family: geometry is shared by every colony drawn from one template. */
 const TEMPLATE_SEEDS = [11, 29, 47, 83, 131, 197] as const;
 
@@ -656,6 +659,24 @@ function* gardenSteps(
             const g = templates.get(family, seed, variant, detail).clone();
             g.applyMatrix4(m);
             list.push(g);
+            // Playtest: medium and large colonies are solid to the swimmer (a box round the
+            // drawn colony, trimmed a little so its tips can still be brushed past).
+            if (detail === 1 && size.name !== 'small') {
+              g.computeBoundingBox();
+              const b = g.boundingBox!,
+                tx = (b.max.x - b.min.x) * CORAL_SOLID_TRIM,
+                tz = (b.max.z - b.min.z) * CORAL_SOLID_TRIM;
+              colliders.push(
+                boxCollider(
+                  [b.min.x + tx, b.min.y, b.min.z + tz],
+                  [
+                    b.max.x - tx,
+                    b.max.y - (b.max.y - b.min.y) * 0.1,
+                    b.max.z - tz,
+                  ],
+                ),
+              );
+            }
           }
           used.add(placed.record.support);
           roots.push(placed.record.position.clone());
