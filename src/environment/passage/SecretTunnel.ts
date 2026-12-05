@@ -2,8 +2,6 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CREVICE, type PassageFrame } from '../../config/passage';
 import { Crevice } from './Crevice';
-import { createRockGeometry } from '../RockGeometry';
-import { rockCollider } from '../rockCollider';
 import type { ConvexCollider } from '../../player/collision';
 import { rockLibraryGeometry, type RockPalette } from '../shared/RockLibrary';
 import { rockMaterial } from '../shared/RockSurface';
@@ -199,87 +197,6 @@ export function secretMouth(
       tube.dispose();
       rock.dispose();
       dark.dispose();
-    },
-  };
-}
-
-/**
- * Playtest: the crevice's boulder formation round a vertical shaft (the kelp forest's sinkhole
- * down to the shipwreck): the same rock, stacked in a jumble round its rim with a low overhang
- * across one side, leaving the shaft itself open. Solid where drawn.
- */
-export function sinkholeFormation(
-  x: number,
-  z: number,
-  radius: number,
-  floor: (x: number, z: number) => number,
-): SecretMouth {
-  const root = new THREE.Group(),
-    rock = new THREE.MeshStandardMaterial({
-      color: 0x6f7f78,
-      roughness: 0.96,
-      vertexColors: true,
-      metalness: 0,
-    }),
-    geometries: THREE.BufferGeometry[] = [],
-    colliders: ConvexCollider[] = [],
-    box = new THREE.Box3(),
-    size = new THREE.Vector3(),
-    centre = new THREE.Vector3();
-  root.name = 'Sinkhole formation';
-  // Boulders round the rim: angle, distance out from the rim, footprint, height, how far up.
-  const ring = 9,
-    place = (
-      cx: number,
-      cz: number,
-      w: number,
-      h: number,
-      d: number,
-      y0: number,
-      seed: number,
-    ) => {
-      const g = createRockGeometry(seed, seed % 4);
-      g.computeBoundingBox();
-      box.copy(g.boundingBox!);
-      box.getSize(size);
-      box.getCenter(centre);
-      const mesh = new THREE.Mesh(g, rock);
-      mesh.scale.set(w / size.x, h / size.y, d / size.z);
-      mesh.rotation.y = seed * 1.3;
-      mesh.position.set(
-        cx - centre.x * mesh.scale.x,
-        y0 + h / 2 - centre.y * mesh.scale.y,
-        cz - centre.z * mesh.scale.z,
-      );
-      mesh.updateMatrix();
-      mesh.matrixAutoUpdate = false;
-      colliders.push(rockCollider(g, mesh.matrix));
-      geometries.push(g);
-      root.add(mesh);
-    };
-  for (let k = 0; k < ring; k++) {
-    const a = (k / ring) * Math.PI * 2 + 0.3,
-      out = radius + 1.0 + (k % 3) * 0.35,
-      cx = x + Math.cos(a) * out,
-      cz = z + Math.sin(a) * out,
-      base = floor(cx, cz) - 0.3,
-      h = 1.6 + ((k * 5) % 4) * 0.45;
-    place(cx, cz, 1.7, h, 1.4, base, 7301 + k);
-    // A second, smaller stone stacked on every other one.
-    if (k % 2 === 0) place(cx, cz, 1.2, 0.9, 1.1, base + h - 0.35, 7401 + k);
-  }
-  // A low overhang across one side, resting on two of the rim boulders, the shaft left open.
-  const a = 0.3 + (2 / ring) * Math.PI * 2,
-    ox = x + Math.cos(a) * (radius + 1.4),
-    oz = z + Math.sin(a) * (radius + 1.4);
-  place(ox, oz, 3.2, 0.9, 1.6, floor(ox, oz) + 2.1, 7501);
-  return {
-    root,
-    colliders,
-    dispose: () => {
-      root.removeFromParent();
-      geometries.forEach((g) => g.dispose());
-      rock.dispose();
     },
   };
 }
