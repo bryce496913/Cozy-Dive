@@ -284,17 +284,23 @@ function inBore(frame: PassageFrame, p: Vec3, radius: number): boolean {
  * swimmer arrives deep in the far tunnel, facing out, and swims out of the dark.
  */
 const LINK_DEPTH = CREVICE.mouthX - CREVICE_FRAME.origin.x;
+/** How far into the outer mouth the swap happens: clear of the cliff by a body and a margin. */
+export const OUTER_LINK_DEPTH = 0.8;
 interface LinkEnd {
   readonly inward: PassageFrame;
   readonly outward: PassageFrame;
 }
-function linkEnd(mouth: PassageFrame, inward: 1 | -1): LinkEnd {
+function linkEnd(
+  mouth: PassageFrame,
+  inward: 1 | -1,
+  depth = LINK_DEPTH,
+): LinkEnd {
   const fx = mouth.forward.x * inward,
     fz = mouth.forward.z * inward,
     origin = {
-      x: mouth.origin.x + fx * LINK_DEPTH,
+      x: mouth.origin.x + fx * depth,
       y: mouth.origin.y,
-      z: mouth.origin.z + fz * LINK_DEPTH,
+      z: mouth.origin.z + fz * depth,
     };
   return {
     inward: { origin, forward: { x: fx, z: fz } },
@@ -302,7 +308,9 @@ function linkEnd(mouth: PassageFrame, inward: 1 | -1): LinkEnd {
   };
 }
 const ICE_END = linkEnd(SECRET_ICE_FRAME, 1),
-  OUTER_END = linkEnd(SECRET_OUTER_FRAME, -1),
+  // The outer mouth stands only 1.6 m out from the solid cliff face, so its swap point must
+  // sit in the open channel short of the rock, or the swimmer meets the cliff first.
+  OUTER_END = linkEnd(SECRET_OUTER_FRAME, -1, OUTER_LINK_DEPTH),
   WRECK_END = linkEnd(WRECK_LINK_FRAME, 1),
   CAVE_END = linkEnd(CAVE_LINK_FRAME, -1);
 /** Just past a linking tunnel's deep threshold, inside its bore. */
