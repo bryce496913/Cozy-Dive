@@ -13,7 +13,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . && prettier --check .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "build:switch": "tsc --noEmit && vite build --mode switch && node switch/package.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"

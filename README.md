@@ -96,3 +96,5 @@ To test manually:
 - Browser coverage and performance claims are limited to the actual results in the validation record. Software-rendered Chromium does not establish ordinary-laptop GPU performance.
 
 The [roadmap](docs/ROADMAP.md) is provisional; future passes should preserve the quiet, low-pressure experience.
+
+Experimental Nintendo Switch (Brewser) investigation: see [`docs/switch/`](docs/switch/NX-001_FEASIBILITY_REPORT.md). `npm run build:switch` builds it; the browser build is unchanged.

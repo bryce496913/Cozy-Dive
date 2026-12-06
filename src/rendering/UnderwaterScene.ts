@@ -11,12 +11,15 @@ export class UnderwaterScene {
   constructor(
     private readonly host: HTMLElement,
     onContextLost: () => void,
+    private readonly maxPixelRatio = 1.75,
   ) {
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    this.renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, this.maxPixelRatio),
+    );
     this.renderer.setClearColor(0x17555b);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -58,7 +61,9 @@ export class UnderwaterScene {
       height = this.host.clientHeight;
     this.camera.aspect = width / Math.max(1, height);
     this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    this.renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, this.maxPixelRatio),
+    );
     this.renderer.setSize(width, height);
   };
   render(time: number, reducedMotion: boolean): void {

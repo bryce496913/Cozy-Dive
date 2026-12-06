@@ -5,3 +5,6 @@ playwright-report/
 test-results/
 .DS_Store
 *.local
+dist-switch/
+dist-switch-package/
+CozyDiver-Switch-*.zip

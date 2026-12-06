@@ -69,6 +69,14 @@ export class SwimControls {
     this.targetYaw = this.yaw;
     this.targetPitch = this.pitch;
   }
+  /** Rate-based look (gamepad sticks); deltas are radians already scaled by dt. */
+  look(yawDelta: number, pitchDelta: number): void {
+    this.targetYaw += yawDelta;
+    this.targetPitch = Math.max(
+      -PITCH_LIMIT,
+      Math.min(PITCH_LIMIT, this.targetPitch + pitchDelta),
+    );
+  }
   update(dt: number): void {
     const blend = this.reducedMotion ? 1 : -Math.expm1(-22 * dt);
     this.yaw += (this.targetYaw - this.yaw) * blend;
