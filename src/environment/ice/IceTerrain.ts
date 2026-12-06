@@ -1,4 +1,4 @@
-import { ICE } from '../../config/passage';
+import { ICE, inLinkApproach, SECRET_ICE_FRAME } from '../../config/passage';
 import type { Vec3 } from '../../config/world';
 import { easeFactor } from '../outer/OuterTerrain';
 
@@ -61,7 +61,7 @@ export function inIceTunnelReach(p: Readonly<Vec3>): boolean {
  * to a hover, short of it (outward movement only, scaled in place).
  */
 export function easeInIce(p: Readonly<Vec3>, dir: Vec3): Vec3 {
-  if (inIceTunnelReach(p)) return dir;
+  if (inIceTunnelReach(p) || inLinkApproach(SECRET_ICE_FRAME, 1, p)) return dir;
   const e = ICE.ease,
     w = ICE.walls;
   if (dir.x * p.x > 0)

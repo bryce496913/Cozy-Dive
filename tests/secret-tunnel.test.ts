@@ -61,3 +61,31 @@ describe('Playtest: the outer end of the ice tunnel is reachable', () => {
     expect(swapZ + 0.05 + 0.28).toBeLessThan(OUTER.cliffZ);
   });
 });
+
+describe('Playtest: every linking tunnel can be swum to its swap point', () => {
+  it('wall easing stands down along each tunnel past its deep swap point', async () => {
+    const P = await import('../src/config/passage');
+    const { easeInWreck } =
+      await import('../src/environment/wreck/WreckLayout');
+    const { easeInIce } = await import('../src/environment/ice/IceTerrain');
+    const { easeInCave } = await import('../src/environment/cave/CaveTerrain');
+    const ends = [
+      { frame: P.WRECK_LINK_FRAME, inward: 1, ease: easeInWreck },
+      { frame: P.CAVE_LINK_FRAME, inward: -1, ease: easeInCave },
+      { frame: P.SECRET_ICE_FRAME, inward: 1, ease: easeInIce },
+    ] as const;
+    for (const { frame, inward, ease } of ends) {
+      const fx = frame.forward.x * inward,
+        fz = frame.forward.z * inward;
+      for (const d of [0, 1.5, 2.6]) {
+        const p = {
+          x: frame.origin.x + fx * d,
+          y: frame.origin.y,
+          z: frame.origin.z + fz * d,
+        };
+        const dir = ease(p, { x: fx, y: 0, z: fz });
+        expect(dir.x * fx + dir.z * fz).toBeCloseTo(1, 6);
+      }
+    }
+  });
+});

@@ -456,3 +456,24 @@ export const CAVE_LINK_FRAME: PassageFrame = {
   origin: WRECK_CAVE.cave,
   forward: { x: -1, z: 0 },
 };
+
+/**
+ * Playtest: true near a linking tunnel's bore, from 3.5 m in front of its mouth to 3.6 m inside
+ * (past its deep swap point). The worlds' soft wall easing stands down here, so a swimmer is not
+ * held to a hover short of the swap. `inward` is +1 when the tunnel runs along the frame's forward.
+ */
+export function inLinkApproach(
+  frame: PassageFrame,
+  inward: 1 | -1,
+  p: Readonly<{ x: number; y: number; z: number }>,
+): boolean {
+  const fx = frame.forward.x * inward,
+    fz = frame.forward.z * inward,
+    dx = p.x - frame.origin.x,
+    dz = p.z - frame.origin.z,
+    along = dx * fx + dz * fz,
+    side = dx * fz - dz * fx;
+  return (
+    along > -3.5 && along < 3.6 && Math.hypot(side, p.y - frame.origin.y) < 2.1
+  );
+}
