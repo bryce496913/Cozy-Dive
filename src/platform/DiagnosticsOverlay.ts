@@ -18,6 +18,10 @@ export class DiagnosticsOverlay {
   private readonly abort = new AbortController();
   private lastAt = 0;
   private errors = 0;
+  /** First JS error and first shader failure, kept verbatim for on-device triage. */
+  private firstError = '';
+  private shaderErrors = 0;
+  private firstShaderError = '';
   private readonly state: DiagnosticsSnapshot = {
     frame: null,
     world: 'starting',
@@ -49,15 +53,37 @@ export class DiagnosticsOverlay {
       background: 'rgba(4, 30, 34, 0.72)',
       zIndex: '1000',
       pointerEvents: 'none',
-      whiteSpace: 'pre',
+      whiteSpace: 'pre-wrap',
+      maxWidth: '90vw',
     });
     host.append(this.element);
-    const count = (): void => {
-      this.errors++;
-    };
     const signal = this.abort.signal;
-    window.addEventListener('error', count, { signal });
-    window.addEventListener('unhandledrejection', count, { signal });
+    window.addEventListener(
+      'error',
+      (event) => this.noteError(event.message || String(event.error)),
+      { signal },
+    );
+    window.addEventListener(
+      'unhandledrejection',
+      (event) => this.noteError(`unhandled: ${String(event.reason)}`),
+      { signal },
+    );
+    // Replaces three's console report (console output can switch Brewser to text rendering).
+    renderer.debug.checkShaderErrors = true;
+    renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
+      this.shaderErrors++;
+      if (this.firstShaderError) return;
+      const log = (text: string | null, label: string): string =>
+        text?.trim() ? `${label}: ${text.trim()}` : '';
+      this.firstShaderError = [
+        log(gl.getProgramInfoLog(program), 'program'),
+        log(gl.getShaderInfoLog(vertex), 'vertex'),
+        log(gl.getShaderInfoLog(fragment), 'fragment'),
+      ]
+        .filter(Boolean)
+        .join('\n')
+        .slice(0, 600);
+    };
   }
   set bootMs(ms: number) {
     this.state.bootMs = ms;
@@ -86,7 +112,15 @@ export class DiagnosticsOverlay {
     } catch {
       s.glErrors = null;
     }
-    this.element.textContent = formatSnapshot(s);
+    let text = formatSnapshot(s);
+    text += `\nshader errors ${this.shaderErrors}`;
+    if (this.firstShaderError) text += `\n${this.firstShaderError}`;
+    if (this.firstError) text += `\nfirst error: ${this.firstError}`;
+    this.element.textContent = text;
+  }
+  private noteError(message: string): void {
+    this.errors++;
+    if (!this.firstError) this.firstError = message.slice(0, 300);
   }
   dispose(): void {
     this.abort.abort();
