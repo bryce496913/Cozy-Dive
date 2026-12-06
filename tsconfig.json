@@ -12,5 +12,12 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "tests", "switch", "vite.config.ts", "validation/**/*.ts"]
+  "include": [
+    "src",
+    "tests",
+    "switch/*.ts",
+    "switch/compat/*.ts",
+    "vite.config.ts",
+    "validation/**/*.ts"
+  ]
 }

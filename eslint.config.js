@@ -10,6 +10,7 @@ export default tseslint.config(
       'dist-benchmark/**',
       'dist-switch/**',
       'dist-switch-package/**',
+      'switch/switch/**',
       'node_modules/**',
       'public/assets/draco/**',
       'public/assets/basis/**',
