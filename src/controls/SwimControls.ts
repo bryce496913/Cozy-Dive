@@ -15,6 +15,9 @@ export class SwimControls {
   private targetYaw = 0;
   private targetPitch = -0.06;
   private keys = new Set<string>();
+  /** NX-001: engaged by a non-pointer-lock input (the Switch gamepad), counted as locked. */
+  private engaged = false;
+  private analog: SwimInput | null = null;
   private readonly abort = new AbortController();
   readonly input: SwimInput = { forward: 0, right: 0 };
   sensitivity = 1;
@@ -33,7 +36,37 @@ export class SwimControls {
     window.addEventListener('blur', this.blur, options);
   }
   get locked(): boolean {
-    return document.pointerLockElement === this.canvas;
+    return this.engaged || document.pointerLockElement === this.canvas;
+  }
+  /**
+   * NX-001: enter or leave swimming without pointer lock (gamepad platforms). Reports through
+   * the same callback as a pointer-lock change, so the game pauses and resumes identically.
+   */
+  engage(active: boolean): void {
+    if (this.engaged === active) return;
+    this.engaged = active;
+    this.clear();
+    this.onLock(this.locked);
+  }
+  /**
+   * NX-001: analog look (a rate, so the deltas are already scaled by dt) and movement for the
+   * next update(). Movement replaces the keys' for that frame; null returns to keys.
+   */
+  steer(
+    yawDelta: number,
+    pitchDelta: number,
+    movement: SwimInput | null,
+  ): void {
+    if (!this.locked) return;
+    this.targetYaw += yawDelta;
+    this.targetPitch = Math.max(
+      -PITCH_LIMIT,
+      Math.min(
+        PITCH_LIMIT,
+        this.targetPitch + pitchDelta * (this.invertLook ? -1 : 1),
+      ),
+    );
+    this.analog = movement;
   }
   private keyDown = (event: KeyboardEvent): void => {
     if (this.locked && event.code === 'Escape') {
@@ -68,12 +101,14 @@ export class SwimControls {
     this.onLock(this.locked);
   };
   private blur = (): void => {
+    if (this.engaged) this.engage(false);
     this.clear();
     if (this.locked) document.exitPointerLock();
   };
   clear(): void {
     this.keys.clear();
     this.input.forward = this.input.right = 0;
+    this.analog = null;
     this.targetYaw = this.yaw;
     this.targetPitch = this.pitch;
   }
@@ -90,9 +125,15 @@ export class SwimControls {
     this.yaw += (this.targetYaw - this.yaw) * blend;
     this.pitch += (this.targetPitch - this.pitch) * blend;
     inputFromKeys(this.keys, this.input);
+    if (this.analog && (this.analog.forward || this.analog.right)) {
+      this.input.forward = this.analog.forward;
+      this.input.right = this.analog.right;
+    }
+    this.analog = null;
   }
   dispose(): void {
     this.abort.abort();
+    this.engaged = false;
     this.clear();
     if (this.locked) document.exitPointerLock();
   }

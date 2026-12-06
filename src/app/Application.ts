@@ -92,6 +92,10 @@ import {
   saveSettings,
   type Settings,
 } from '../ui/settings';
+import { DiagnosticsOverlay } from '../platform/DiagnosticsOverlay';
+import { diagnosticsEnabled } from '../platform/diagnostics';
+import { GamepadControls } from '../platform/GamepadControls';
+import { platformProfile, resolvePlatform } from '../platform/platform';
 
 export interface ApplicationOptions {
   /** Where the start screen opens (v0.3 default: the office). */
@@ -226,11 +230,18 @@ export class Application {
   /** V0.8 Pass 099: the field album. */
   album?: Album;
   private readonly abort = new AbortController();
+  /** NX-001: browser unless built with `--mode switch` (explicit, never sniffed). */
+  private readonly profile = platformProfile(
+    resolvePlatform(import.meta.env.VITE_PLATFORM),
+  );
+  private gamepad?: GamepadControls;
+  private diagnostics?: DiagnosticsOverlay;
   constructor(
     root: HTMLElement,
     configureWorld?: (world: UnderwaterScene, state: SwimState) => void,
     options: ApplicationOptions = {},
   ) {
+    const booted = performance.now();
     // Pass 026: before anything compiles (the outer waters share the tank's programs).
     installDeepFog();
     this.mode = options.startMode ?? 'office';
@@ -277,7 +288,10 @@ export class Application {
     this.tracker = new SightingTracker(this.sightings);
     this.ui.setSeen(seenList(this.sightings));
     // v0.6 Pass 056: try what the page needs before building anything (no browser sniffing).
-    const notice = capabilityNotice(detectCapabilities(browserProbe()));
+    const capabilities = detectCapabilities(browserProbe());
+    // NX-001: a gamepad platform swims without pointer lock, so its absence is not news there.
+    if (!this.profile.pointerLock) capabilities.pointerLock = true;
+    const notice = capabilityNotice(capabilities);
     if (notice?.fatal) {
       this.ui.showError(notice.message, true);
       return;
@@ -351,6 +365,13 @@ export class Application {
       this.controls.clear();
       this.ui.setMode(this.mode);
       this.applySettings();
+      if (this.profile.gamepadControls) this.gamepad = new GamepadControls();
+      if (
+        diagnosticsEnabled(location.search, this.profile.diagnosticsByDefault)
+      ) {
+        this.diagnostics = new DiagnosticsOverlay(root, this.world.renderer);
+        this.diagnostics.bootMs = performance.now() - booted;
+      }
       document.addEventListener('pointerlockerror', this.lockError, {
         signal: this.abort.signal,
       });
@@ -368,6 +389,10 @@ export class Application {
           stopWalking(this.walk);
           if (document.hidden && this.controls?.locked)
             document.exitPointerLock();
+          if (document.hidden) {
+            this.controls?.engage(false);
+            this.gamepad?.clear();
+          }
         },
         { signal: this.abort.signal },
       );
@@ -477,6 +502,13 @@ export class Application {
         splashed: false,
       };
     }
+    if (!this.profile.pointerLock) {
+      // NX-001: gamepad platforms engage directly (the press itself is the gesture).
+      if (mode === 'office') this.officeAudio?.unlockFromGesture();
+      else this.audio?.unlockFromGesture();
+      this.controls.engage(true);
+      return;
+    }
     if (!canvas.requestPointerLock) {
       this.ui.showError(
         'Mouse capture is unavailable. Open this page in a supported desktop browser.',
@@ -567,16 +599,12 @@ export class Application {
     out.pitch = c.pitch;
     return out;
   }
-  /** E: dive in at the tank, or return to the office near the surface. */
   private action = (event: KeyboardEvent): void => {
-    if (
-      event.code !== 'KeyE' ||
-      event.repeat ||
-      this.dive ||
-      !this.controls?.locked ||
-      document.hidden
-    )
-      return;
+    if (event.code === 'KeyE' && !event.repeat) this.act(event);
+  };
+  /** E (or gamepad A, NX-001): dive in at the tank, or return to the office near the surface. */
+  private act(event?: KeyboardEvent): void {
+    if (this.dive || !this.controls?.locked || document.hidden) return;
     let pose = this.pose();
     const kind =
       this.mode === 'office' && canDive(pose)
@@ -599,7 +627,7 @@ export class Application {
       pose = this.pose();
     }
     this.tankEditor?.suspend();
-    event.preventDefault();
+    event?.preventDefault();
     // The key press is a user gesture: unlock the destination's audio now.
     if (kind === 'dive') this.audio?.unlockFromGesture();
     else this.officeAudio?.unlockFromGesture();
@@ -624,7 +652,7 @@ export class Application {
     };
     // Both soundscapes play through the transition, crossfaded frame by frame.
     this.updateAudio(this.controls.locked);
-  };
+  }
   /** Advance and draw the dive; hand control back at its end. */
   private tickDive(dt: number): void {
     const dive = this.dive!,
@@ -1115,6 +1143,28 @@ export class Application {
     }
   }
   /** Pass 022: feed the optional frame-time readout with real frame intervals. */
+  /**
+   * NX-001: the Switch gamepad. A enters (or resumes) and, while swimming, acts like E; PLUS or
+   * B pauses. Sticks steer through SwimControls, which applies them on its next update.
+   */
+  private pollGamepad(dt: number): void {
+    if (!this.gamepad || !this.controls) return;
+    const pad = this.gamepad.poll(document.hidden ? 0 : dt);
+    if (!pad.connected) return;
+    const controls = this.controls;
+    if (controls.locked) {
+      if (pad.pressed.has('plus') || pad.pressed.has('bottom')) {
+        controls.engage(false);
+        return;
+      }
+      if (pad.pressed.has('right')) this.act();
+      controls.steer(pad.yawDelta, pad.pitchDelta, pad.input);
+    } else if (
+      (pad.pressed.has('right') || pad.pressed.has('plus')) &&
+      !this.halted
+    )
+      this.enter(this.mode);
+  }
   private measureFrame(now: number): void {
     if (!this.settings.frameTime) {
       this.ui.setFrameTime(null);
@@ -1197,6 +1247,14 @@ export class Application {
       : 0;
     this.previous = now;
     this.measureFrame(now);
+    this.pollGamepad(dt);
+    this.diagnostics?.frame(
+      now,
+      this.mode === 'office' ? 'office' : this.waterWorld,
+      this.mode === 'office'
+        ? null
+        : (this.buildTimes[this.waterWorld]?.elapsed ?? null),
+    );
     // v0.6 Pass 057: the field-of-view preference, on whichever cameras may draw this frame
     // (worlds load later with their own cameras; this only touches one that differs).
     const fov = this.settings.fieldOfView;
@@ -1367,6 +1425,8 @@ export class Application {
     this.audio?.dispose();
     this.officeAudio?.dispose();
     this.controls?.dispose();
+    this.gamepad?.clear();
+    this.diagnostics?.dispose();
     this.office?.dispose();
     this.kelp?.dispose();
     this.kelp = undefined;

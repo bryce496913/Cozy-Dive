@@ -8,6 +8,8 @@ export default tseslint.config(
     ignores: [
       'dist/**',
       'dist-benchmark/**',
+      'dist-switch/**',
+      'dist-switch-package/**',
       'node_modules/**',
       'public/assets/draco/**',
       'public/assets/basis/**',

@@ -36,3 +36,8 @@ tools/art/pass092/out/
 
 # Pass 102 intermediate; regenerated from the retained Spanish-shawl source.
 /tools/art/pass102/spanish-source.json
+
+# NX-001: experimental Switch (Brewser) build outputs.
+dist-switch/
+dist-switch-package/
+CozyDiver-Switch-*.zip

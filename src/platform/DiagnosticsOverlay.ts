@@ -1,0 +1,95 @@
+import type { WebGLRenderer } from 'three';
+import { FrameMeter } from '../ui/frameMeter';
+import {
+  formatSnapshot,
+  heapMegabytes,
+  rendererCounts,
+  type DiagnosticsSnapshot,
+} from './diagnostics';
+
+/**
+ * NX-001: on-screen diagnostics. Owns its element and listeners; refreshes twice a second (the
+ * FrameMeter's summary interval), so the per-frame cost is one ring-buffer write. No console
+ * output: Brewser notes console writes can switch a canvas into text rendering.
+ */
+export class DiagnosticsOverlay {
+  private readonly meter = new FrameMeter();
+  private readonly element = document.createElement('pre');
+  private readonly abort = new AbortController();
+  private lastAt = 0;
+  private errors = 0;
+  private readonly state: DiagnosticsSnapshot = {
+    frame: null,
+    world: 'starting',
+    drawCalls: null,
+    triangles: null,
+    geometries: null,
+    textures: null,
+    programs: null,
+    heapMb: null,
+    bootMs: null,
+    lastWorldMs: null,
+    errors: 0,
+    glErrors: null,
+  };
+  constructor(
+    host: HTMLElement,
+    private readonly renderer: WebGLRenderer,
+  ) {
+    this.element.className = 'nx-diagnostics';
+    this.element.setAttribute('aria-hidden', 'true');
+    Object.assign(this.element.style, {
+      position: 'fixed',
+      left: '8px',
+      top: '8px',
+      margin: '0',
+      padding: '6px 8px',
+      font: '12px/1.35 monospace',
+      color: '#d8f5ea',
+      background: 'rgba(4, 30, 34, 0.72)',
+      zIndex: '1000',
+      pointerEvents: 'none',
+      whiteSpace: 'pre',
+    });
+    host.append(this.element);
+    const count = (): void => {
+      this.errors++;
+    };
+    const signal = this.abort.signal;
+    window.addEventListener('error', count, { signal });
+    window.addEventListener('unhandledrejection', count, { signal });
+  }
+  set bootMs(ms: number) {
+    this.state.bootMs = ms;
+  }
+  /**
+   * Call once per animation frame: the space shown and how long its world took to build
+   * (null when it was never built, e.g. the tank).
+   */
+  frame(now: number, world: string, worldMs: number | null): void {
+    const summary = this.meter.record(this.lastAt ? now - this.lastAt : 0);
+    this.lastAt = now;
+    if (!summary) return;
+    const s = this.state;
+    s.frame = summary;
+    s.world = world;
+    s.lastWorldMs = worldMs;
+    Object.assign(s, rendererCounts(this.renderer.info));
+    s.heapMb = heapMegabytes(performance);
+    s.errors = this.errors;
+    try {
+      const gl = this.renderer.getContext();
+      // Bounded drain: getError is a synchronous GPU round-trip, so only on refresh.
+      let errors = 0;
+      while (errors < 8 && gl.getError() !== gl.NO_ERROR) errors++;
+      s.glErrors = errors;
+    } catch {
+      s.glErrors = null;
+    }
+    this.element.textContent = formatSnapshot(s);
+  }
+  dispose(): void {
+    this.abort.abort();
+    this.element.remove();
+  }
+}
