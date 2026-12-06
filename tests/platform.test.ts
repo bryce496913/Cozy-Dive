@@ -4,7 +4,12 @@ import {
   missingRequirements,
   probeCapabilities,
 } from '../switch/compat/runtimeReport';
-import { brewserManifest, sdCardAppPath } from '../switch/app-manifest';
+import {
+  BREWSER_TESTS_APP_DIR,
+  brewserManifest,
+  brewserTestsManifest,
+  sdCardAppPath,
+} from '../switch/app-manifest';
 import { COMPAT_STAGES, switchBuildOptions } from '../switch/build-config';
 
 describe('platform selection', () => {
@@ -103,5 +108,15 @@ describe('switch build configuration', () => {
     expect(m.exitGame).toBe('MINUS');
     expect(m.hideMouseDocked && m.hideMouseUndocked).toBe(true);
     expect(sdCardAppPath()).toBe('switch/brewser/apps/cozy-diver/');
+  });
+  it('adds a separate test-menu app that keeps the cursor for links', () => {
+    const t = brewserTestsManifest('0.1.0');
+    expect(t.entry).toBe('switch-compat.html');
+    expect(t.id).not.toBe(brewserManifest('0.1.0').id);
+    expect(t.hideMouseDocked || t.hideMouseUndocked).toBe(false);
+    expect(t.permissions).not.toContain('network');
+    expect(sdCardAppPath(BREWSER_TESTS_APP_DIR)).toBe(
+      'switch/brewser/apps/cozy-diver-nx-tests/',
+    );
   });
 });

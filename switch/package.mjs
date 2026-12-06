@@ -14,7 +14,12 @@ import {
   existsSync,
 } from 'node:fs';
 import { join, relative } from 'node:path';
-import { brewserManifest, sdCardAppPath } from './app-manifest.ts';
+import {
+  BREWSER_TESTS_APP_DIR,
+  brewserManifest,
+  brewserTestsManifest,
+  sdCardAppPath,
+} from './app-manifest.ts';
 
 const root = join(import.meta.dirname, '..');
 const dist = join(root, 'dist-switch');
@@ -31,6 +36,14 @@ writeFileSync(
   join(appDir, 'manifest.json'),
   JSON.stringify(brewserManifest(version), null, 2) + '\n',
 );
+// The test-menu app: the same files, a manifest whose entry is the test menu.
+const testsDir = join(stage, sdCardAppPath(BREWSER_TESTS_APP_DIR));
+mkdirSync(testsDir, { recursive: true });
+cpSync(dist, testsDir, { recursive: true, filter: (p) => !p.endsWith('.map') });
+writeFileSync(
+  join(testsDir, 'manifest.json'),
+  JSON.stringify(brewserTestsManifest(version), null, 2) + '\n',
+);
 
 const walk = (dir) =>
   readdirSync(dir)
@@ -39,7 +52,7 @@ const walk = (dir) =>
       const p = join(dir, n);
       return statSync(p).isDirectory() ? walk(p) : [p];
     });
-const files = walk(appDir);
+const files = walk(join(stage, 'switch'));
 const inventory = files.map((p) => ({
   path: relative(stage, p).replaceAll('\\', '/'),
   bytes: statSync(p).size,

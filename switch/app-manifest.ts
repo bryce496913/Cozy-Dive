@@ -5,6 +5,9 @@
  */
 export const BREWSER_APP_ID = 'io.github.bryce496913.cozydiver';
 export const BREWSER_APP_DIR = 'cozy-diver';
+/** A second app (same files) that opens on the compatibility test menu. */
+export const BREWSER_TESTS_APP_ID = 'io.github.bryce496913.cozydiver.nxtests';
+export const BREWSER_TESTS_APP_DIR = 'cozy-diver-nx-tests';
 
 export interface BrewserManifest {
   id: string;
@@ -41,7 +44,24 @@ export function brewserManifest(version: string): BrewserManifest {
   };
 }
 
-/** SD-card relative path of the installed app directory. */
-export function sdCardAppPath(): string {
-  return `switch/brewser/apps/${BREWSER_APP_DIR}/`;
+/**
+ * The test-menu app: opens switch-compat.html, and keeps Brewser's software
+ * cursor so the menu's links can be followed (this costs A/B/ZR to the cursor,
+ * so use the game app for controller tests).
+ */
+export function brewserTestsManifest(version: string): BrewserManifest {
+  return {
+    ...brewserManifest(version),
+    id: BREWSER_TESTS_APP_ID,
+    name: 'Cozy Diver NX Tests (NX-001)',
+    description: 'Progressive Switch compatibility tests. Not a release.',
+    entry: 'switch-compat.html',
+    hideMouseDocked: false,
+    hideMouseUndocked: false,
+  };
+}
+
+/** SD-card relative path of an installed app directory. */
+export function sdCardAppPath(dir: string = BREWSER_APP_DIR): string {
+  return `switch/brewser/apps/${dir}/`;
 }

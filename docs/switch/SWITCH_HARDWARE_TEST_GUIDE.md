@@ -24,10 +24,11 @@ sd:/
     └── brewser/
         └── apps/
             └── cozy-diver/
-                ├── manifest.json
+                ├── manifest.json        (game app: opens index.html)
                 ├── index.html
                 ├── assets/…
                 └── switch-compat.html, switch-stage*.html   (test pages)
+            └── cozy-diver-nx-tests/  (same files; manifest opens switch-compat.html)
 ```
 
 Launch Brewser once _before_ copying Cozy Diver, so it creates `sd:/switch/brewser/`. Do not overwrite or delete anything else in that folder.
@@ -41,7 +42,9 @@ Launch Brewser once _before_ copying Cozy Diver, so it creates `sd:/switch/brews
 
 ## 4. Progressive tests (run in order, stop at the first failure)
 
-Open `switch-compat.html` (the test menu). For each stage, **photograph the screen**: the log is on screen because the runtime's console is unreliable.
+The test pages are **not** visible in the homebrew menu (hbmenu lists only `.nro` programs). Open them inside Brewser: launch the **Cozy Diver NX Tests** app from Brewser's apps list. It opens on the test menu, and you move the cursor with the left stick and press A to follow a link. Use the plain **Cozy Diver** app for the controller tests (stages 5 and 6), because it hides the cursor so A/B reach the game.
+
+In the test menu (`switch-compat.html`) For each stage, **photograph the screen**: the log is on screen because the runtime's console is unreliable.
 
 | Stage | Page              | Pass looks like                                                                                                                                                                                                                                                                                              |
 | ----- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
