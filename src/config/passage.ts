@@ -417,8 +417,9 @@ export const SECRET = {
   // Playtest: each mouth 1.6 m over its floor, like the tank's crevice, so the formation sits
   // on the sand (ice floor 0.4 here, outer -0.6, wreck 1.3, cave -0.45).
   ice: { x: -19, y: 2.0, z: -46 },
-  // Out from the cliff face (at z -30), so its dark tube shows rather than sitting in the rock.
-  outer: { x: 12, y: 1.0, z: -31.6 },
+  // Out from the cliff face (at z -30) by the formation's whole length (3.4 m), so the swimmer
+  // swims as far into it as at the other ends before the swap, and its back rests on the cliff.
+  outer: { x: 12, y: 1.0, z: -33.6 },
   radius: 1.1,
   /** Load the outer waters' way back within this distance of the ice mouth (m). */
   reach: 2.4,

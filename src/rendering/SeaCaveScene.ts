@@ -1,4 +1,7 @@
-import { creviceMouth } from '../environment/passage/SecretTunnel';
+import {
+  clearApproach,
+  creviceMouth,
+} from '../environment/passage/SecretTunnel';
 import { CAVE_LINK_FRAME } from '../config/passage';
 import {
   attachCaveGrowth,
@@ -216,11 +219,20 @@ export class SeaCaveScene implements WaterWorld {
     this.scene.add(sky, sun, fill);
     this.nooks = caveNooks(this.environment.skylightTop);
     this.world = new TerrainCollisionWorld(
-      new ColliderGrid([
-        ...this.environment.colliders,
-        ...ledgeColliders(this.nooks),
-        ...this.link.colliders,
-      ]),
+      new ColliderGrid(
+        // Playtest: nothing scattered in the cave blocks the way into the tunnel to the wreck.
+        clearApproach(
+          this.scene,
+          [
+            ...this.environment.colliders,
+            ...ledgeColliders(this.nooks),
+            ...this.link.colliders,
+          ],
+          this.link,
+          CAVE_LINK_FRAME,
+          -1,
+        ),
+      ),
       CAVE.bounds,
       caveFloor,
     );

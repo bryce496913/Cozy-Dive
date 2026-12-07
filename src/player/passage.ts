@@ -283,9 +283,7 @@ function inBore(frame: PassageFrame, p: Vec3, radius: number): boolean {
  * same point facing out; a crossing maps from one end's way in to the other end's way out, so the
  * swimmer arrives deep in the far tunnel, facing out, and swims out of the dark.
  */
-const LINK_DEPTH = CREVICE.mouthX - CREVICE_FRAME.origin.x;
-/** How far into the outer mouth the swap happens: clear of the cliff by a body and a margin. */
-export const OUTER_LINK_DEPTH = 0.8;
+export const LINK_DEPTH = CREVICE.mouthX - CREVICE_FRAME.origin.x;
 interface LinkEnd {
   readonly inward: PassageFrame;
   readonly outward: PassageFrame;
@@ -308,9 +306,7 @@ function linkEnd(
   };
 }
 const ICE_END = linkEnd(SECRET_ICE_FRAME, 1),
-  // The outer mouth stands only 1.6 m out from the solid cliff face, so its swap point must
-  // sit in the open channel short of the rock, or the swimmer meets the cliff first.
-  OUTER_END = linkEnd(SECRET_OUTER_FRAME, -1, OUTER_LINK_DEPTH),
+  OUTER_END = linkEnd(SECRET_OUTER_FRAME, -1),
   WRECK_END = linkEnd(WRECK_LINK_FRAME, 1),
   CAVE_END = linkEnd(CAVE_LINK_FRAME, -1);
 /** Just past a linking tunnel's deep threshold, inside its bore. */

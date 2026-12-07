@@ -1,6 +1,9 @@
 import { BlockerPool, type Blocker } from '../player/creatureBlock';
 import { WreckInteriorLife } from '../environment/wreck/WreckInteriorLife';
-import { creviceMouth } from '../environment/passage/SecretTunnel';
+import {
+  clearApproach,
+  creviceMouth,
+} from '../environment/passage/SecretTunnel';
 import { WRECK_LINK_FRAME } from '../config/passage';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../config/waterProfiles';
@@ -165,7 +168,16 @@ export class ShipwreckScene implements WaterWorld {
     this.base.push(sky.intensity, sun.intensity, fill.intensity);
     this.scene.add(sky, sun, fill, this.torch, this.torch.target);
     this.world = new TerrainCollisionWorld(
-      new ColliderGrid([...environment.colliders, ...this.link.colliders]),
+      new ColliderGrid(
+        // Playtest: nothing in the cavern blocks the way into the tunnel to the cave.
+        clearApproach(
+          this.scene,
+          [...environment.colliders, ...this.link.colliders],
+          this.link,
+          WRECK_LINK_FRAME,
+          1,
+        ),
+      ),
       WRECK.bounds,
       wreckFloor,
     );

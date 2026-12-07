@@ -5,7 +5,10 @@ import { createLightRig } from './atmosphere/lightRig';
 import { advanceCaustics } from './atmosphere/Caustics';
 import type { AssetLoader } from '../assets/AssetLoader';
 import { OUTER, SECRET_OUTER_FRAME } from '../config/passage';
-import { creviceMouth } from '../environment/passage/SecretTunnel';
+import {
+  clearApproach,
+  creviceMouth,
+} from '../environment/passage/SecretTunnel';
 import type { Bounds, Vec3 } from '../config/world';
 import type { SightCandidate } from '../discovery/journal';
 import { boxCollider } from '../environment/passage/Crevice';
@@ -235,7 +238,16 @@ export class OuterWatersScene implements WaterWorld {
     colliders: readonly ConvexCollider[],
   ): TerrainCollisionWorld {
     return new TerrainCollisionWorld(
-      new ColliderGrid(colliders),
+      // Playtest: nothing scattered on the reef blocks the way into the tunnel to the ice.
+      new ColliderGrid(
+        clearApproach(
+          this.scene,
+          colliders,
+          this.secret,
+          SECRET_OUTER_FRAME,
+          -1,
+        ),
+      ),
       {
         ...OUTER.bounds,
         // v0.6 Pass 036: the swimmer stops at the tank's glass (back and sides); the fish and

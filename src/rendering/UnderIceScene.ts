@@ -9,7 +9,10 @@ import { WATER_PROFILES } from '../config/waterProfiles';
 import { createLightRig } from './atmosphere/lightRig';
 import type { AssetLoader } from '../assets/AssetLoader';
 import { ICE, ICE_FRAME, SECRET_ICE_FRAME } from '../config/passage';
-import { creviceMouth } from '../environment/passage/SecretTunnel';
+import {
+  clearApproach,
+  creviceMouth,
+} from '../environment/passage/SecretTunnel';
 import type { Bounds, Vec3 } from '../config/world';
 import type { SightCandidate } from '../discovery/journal';
 import { ICE_SIGHTS } from '../discovery/sights';
@@ -187,10 +190,16 @@ export class UnderIceScene implements WaterWorld {
     this.lights.push(sky, sun, fill);
     this.scene.add(sky, sun, fill);
     this.world = new TerrainCollisionWorld(
-      new ColliderGrid([
-        ...this.environment.colliders,
-        ...this.secret.colliders,
-      ]),
+      new ColliderGrid(
+        // Playtest: no ice-world rock stands in front of the tunnel to the outer reef.
+        clearApproach(
+          this.scene,
+          [...this.environment.colliders, ...this.secret.colliders],
+          this.secret,
+          SECRET_ICE_FRAME,
+          1,
+        ),
+      ),
       ICE.bounds,
       iceFloor,
     );

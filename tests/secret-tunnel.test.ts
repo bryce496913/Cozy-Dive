@@ -12,8 +12,8 @@ describe('Playtest: the secret tunnel and the wreck maze', () => {
     const inside = { x: SECRET.ice.x - 2.6, y: SECRET.ice.y, z: SECRET.ice.z };
     const c = crossing('ice', inside, ready);
     expect(c?.target).toBe('outer');
-    // Arriving deep in the far tunnel (0.8 m into its mouth), facing out of it.
-    expect(c?.to.origin.z).toBeCloseTo(SECRET.outer.z + 0.8, 6);
+    // Arriving deep in the far tunnel (2.4 m in), facing out of it.
+    expect(c?.to.origin.z).toBeCloseTo(SECRET.outer.z + 2.4, 6);
     expect(c?.to.forward).toEqual({ x: 0, z: -1 });
     // Only deep inside: just within the mouth it is still the ice.
     expect(
@@ -27,7 +27,7 @@ describe('Playtest: the secret tunnel and the wreck maze', () => {
   });
   it('the links are two-way, and only into a world that is ready', () => {
     const all = { outer: true, kelp: true, cave: true, ice: true, wreck: true };
-    const intoCliff = { ...SECRET.outer, z: SECRET.outer.z + 1.0 };
+    const intoCliff = { ...SECRET.outer, z: SECRET.outer.z + 2.6 };
     expect(crossing('outer', intoCliff, all)?.target).toBe('ice');
     expect(crossing('outer', intoCliff, { ...all, ice: false })).toBeNull();
     const intoWreckWall = { ...WRECK_CAVE.wreck, x: WRECK_CAVE.wreck.x + 2.6 };
@@ -54,9 +54,9 @@ describe('Playtest: the secret tunnel and the wreck maze', () => {
 
 describe('Playtest: the outer end of the ice tunnel is reachable', () => {
   it('swaps in the open channel, short of the solid cliff face', async () => {
-    const { OUTER_LINK_DEPTH } = await import('../src/player/passage');
+    const { LINK_DEPTH } = await import('../src/player/passage');
     const { SECRET, OUTER } = await import('../src/config/passage');
-    const swapZ = SECRET.outer.z + OUTER_LINK_DEPTH;
+    const swapZ = SECRET.outer.z + LINK_DEPTH;
     // A swimmer of radius 0.28 must get 0.05 m past it before touching the cliff.
     expect(swapZ + 0.05 + 0.28).toBeLessThan(OUTER.cliffZ);
   });
@@ -87,5 +87,39 @@ describe('Playtest: every linking tunnel can be swum to its swap point', () => {
         expect(dir.x * fx + dir.z * fz).toBeCloseTo(1, 6);
       }
     }
+  });
+});
+
+describe('Playtest: nothing scattered blocks the way into a linking tunnel', () => {
+  it('drops small colliders in front of the mouth, keeps walls and the formation', async () => {
+    const THREE = await import('three');
+    const P = await import('../src/config/passage');
+    const { creviceMouth, clearApproach } =
+      await import('../src/environment/passage/SecretTunnel');
+    const f = P.SECRET_ICE_FRAME;
+    const mouth = creviceMouth(f, 1);
+    const at = (x: number, half: number) => ({
+      planes: [],
+      min: { x: x - half, y: f.origin.y - half, z: f.origin.z - half },
+      max: { x: x + half, y: f.origin.y + half, z: f.origin.z + half },
+    });
+    // The ice tunnel runs -x: a rock 3 m out in front (+x), a wall far bigger, one well aside.
+    const rock = at(f.origin.x + 3, 1),
+      wall = at(f.origin.x + 3, 20),
+      aside = { ...at(f.origin.x + 3, 1) };
+    aside.min = { ...aside.min, z: aside.min.z + 10 };
+    aside.max = { ...aside.max, z: aside.max.z + 10 };
+    const kept = clearApproach(
+      new THREE.Group(),
+      [rock, wall, aside, ...mouth.colliders],
+      mouth,
+      f,
+      1,
+    );
+    expect(kept).not.toContain(rock);
+    expect(kept).toContain(wall);
+    expect(kept).toContain(aside);
+    for (const c of mouth.colliders) expect(kept).toContain(c);
+    mouth.dispose();
   });
 });
