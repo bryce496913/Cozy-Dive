@@ -51,6 +51,9 @@ function colourBy(
   g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
 }
 
+/** How far the rock collar round the shaft's mouth reaches out past the shaft (m). */
+const COLLAR_WIDTH = 1.4;
+
 export class WreckEnvironment {
   readonly root = new THREE.Group();
   /**
@@ -158,6 +161,28 @@ export class WreckEnvironment {
     ceiling.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
     ceiling.computeVertexNormals();
     add(ceiling, rock, 'Wreck roof');
+    // Playtest: dropping whole roof triangles left a jagged, gappy edge round the shaft's mouth.
+    // A collar of the same rock, a hair below the roof, runs from the shaft's lining out past the
+    // cut, so the roof meets the shaft cleanly.
+    const collar = new THREE.RingGeometry(
+      SHAFT_RADIUS - 0.05,
+      SHAFT_RADIUS + COLLAR_WIDTH,
+      40,
+      4,
+    );
+    collar.rotateX(Math.PI / 2);
+    const cp = collar.getAttribute('position');
+    for (let i = 0; i < cp.count; i++) {
+      const x = cp.getX(i) + s.x,
+        z = cp.getZ(i) + s.z;
+      cp.setXYZ(i, x, wreckRoof(x, z) - 0.06, z);
+    }
+    colourBy(collar, (x, y) => {
+      const k = 0.2 + 0.05 * Math.sin(x * 1.7 + y * 3);
+      return [k, k * 0.95, k * 0.9];
+    });
+    collar.computeVertexNormals();
+    add(collar, rock, 'Wreck shaft collar');
 
     // The walls: four lumpy rock faces from below the sand to above the roof.
     const wall = (
