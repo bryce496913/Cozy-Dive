@@ -29,3 +29,17 @@ describe('Playtest: large creatures are solid', () => {
     expect(state.position.x).toBe(3);
   });
 });
+
+describe('Playtest: the ice garden glass sponges are solid', () => {
+  it('gives each tall sponge a box round its trunk', async () => {
+    const { IceGarden } = await import('../src/environment/ice/IceGarden');
+    const garden = new IceGarden([]);
+    const solids = garden.solids();
+    expect(solids.length).toBeGreaterThan(5);
+    for (const c of solids) {
+      expect(c.max.y - c.min.y).toBeGreaterThan(0.4);
+      expect(c.max.x).toBeGreaterThan(c.min.x);
+    }
+    garden.dispose();
+  });
+});

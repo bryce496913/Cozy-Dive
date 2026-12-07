@@ -133,7 +133,11 @@ export class UnderIceScene implements WaterWorld {
         attachment = await stage.step('attachment', () => {
           const a = attachIceGrowth(environment.root, garden);
           // Playtest: the gardens' boulders are solid.
-          environment.colliders.push(...(a.gardens?.colliders ?? []));
+          environment.colliders.push(
+            ...(a.gardens?.colliders ?? []),
+            // Playtest: and so are the glass sponges.
+            ...garden.solids(),
+          );
           return a;
         }),
         // v0.6 Pass 052: more detail and life (brinicles, seabed life, jellyfish, salps).
