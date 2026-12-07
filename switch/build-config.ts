@@ -3,6 +3,7 @@ export const COMPAT_STAGES = [
   'stage1-boot',
   'stage2-three',
   'stage3-assets',
+  'stage3-probe',
   'stage4-underwater',
   'stage5-aquarium',
 ] as const;

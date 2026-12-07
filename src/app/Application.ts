@@ -96,6 +96,7 @@ import { DiagnosticsOverlay } from '../platform/DiagnosticsOverlay';
 import { diagnosticsEnabled } from '../platform/diagnostics';
 import { GamepadControls } from '../platform/GamepadControls';
 import { platformProfile, resolvePlatform } from '../platform/platform';
+import { installSwitchShims } from '../platform/switchShims';
 
 export interface ApplicationOptions {
   /** Where the start screen opens (v0.3 default: the office). */
@@ -242,6 +243,8 @@ export class Application {
     options: ApplicationOptions = {},
   ) {
     const booted = performance.now();
+    // NX-001: Brewser's fetch/stream quirks (see switchShims); before any loader runs.
+    if (this.profile.id === 'switch') installSwitchShims();
     // Pass 026: before anything compiles (the outer waters share the tank's programs).
     installDeepFog();
     this.mode = options.startMode ?? 'office';

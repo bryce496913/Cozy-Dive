@@ -94,9 +94,23 @@ Draw calls, shader count and memory vary by space and must be measured per space
 
 ## 11. Highest compatibility stage reached
 
-- **On Switch:** not run.
-- **In desktop Chromium:** see the PR description.
-- **Packaged for hardware:** stages 1–6.
+**First hardware run (Bryce, 6 Dec 2026, Brewser full app, handheld):**
+
+| Stage             | Result                                                                                                                                                                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 Runtime boot    | **Pass.** WebGL2 on `NV120`, `OpenGL ES 3.2 Mesa 20.1.0-rc3`, max texture 16384, 1280×720 at DPR 1. Gamepad, Web Audio, Worker, WebAssembly, localStorage, IndexedDB, ResizeObserver and matchMedia are all present. Pointer lock is reported as present too. |
+| 2 Basic Three.js  | **Pass.** 51.4 FPS average, depth test correct.                                                                                                                                                                                                               |
+| 3 Assets          | **Stalled.** The generated fish loaded (212 ms); the first GLB (sea turtle) never settled, with no error.                                                                                                                                                     |
+| 4 Underwater tank | **Renders.** Fog, light beams, low-poly rocks, plants, coral and fish schools are all visible, so the custom shaders compile and draw. The build took 9.8 s, and the "Preparing aquarium details…" message stayed up.                                         |
+| 5/6 Game          | A greenish clear colour plus the HTML depth readout: the world never appears.                                                                                                                                                                                 |
+
+**Reading:** risk 2 (custom shaders) is largely cleared. The blocker is loading: three's `FileLoader` never settles under Brewser, which matches the "r184-fetch-hang" in Brewser's own Three.js notes. The game's start screen presumably waits on those loads.
+
+**Response (second hardware build):**
+
+- A Switch-only `FileLoader` patch (`src/platform/switchShims.ts`): a plain `fetch(url)` and a whole-body read, with no `Request` options and no stream.
+- Stage 3 now times out to a visible `FAIL` instead of stalling.
+- A new stage 3P probes each loading layer separately (fetch, a `?v=` query, the body stream, three's `Request` options, the decoder files, WASM compile, and Blob-URL workers with transfer).
 
 ## 12. NX-002 recommendation
 

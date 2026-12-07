@@ -1,4 +1,5 @@
 import { probeCapabilities } from './runtimeReport';
+import { installSwitchShims } from '../../src/platform/switchShims';
 
 /** Tiny shared harness for the progressive compatibility pages. */
 export interface Harness {
@@ -22,6 +23,11 @@ export function createHarness(title: string): Harness {
     write(`FAIL unhandled rejection: ${String(e.reason)}`),
   );
   write(`${title}`);
+  // As in the game's Switch build; `?shim=0` tests three's unpatched loader.
+  if (new URLSearchParams(location.search).get('shim') !== '0') {
+    installSwitchShims();
+    write('fetch shim: on (?shim=0 to test without)');
+  } else write('fetch shim: OFF');
   return {
     log: write,
     pass: (line) => write(`PASS ${line}`),

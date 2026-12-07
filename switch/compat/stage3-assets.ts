@@ -16,6 +16,27 @@ const SAMPLES: readonly { id: AssetId; label: string }[] = [
   { id: 'geology', label: 'rock formation (GLB)' },
 ];
 
+const ASSET_TIMEOUT_MS = 20000;
+/** A hang becomes a visible FAIL instead of a silent stop. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`TIMEOUT after ${ms / 1000} s (never settled)`)),
+      ms,
+    );
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      },
+    );
+  });
+}
+
 const h = createHarness('Stage 3 — Representative Cozy Diver assets');
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(1);
@@ -43,7 +64,7 @@ async function run(): Promise<void> {
   for (const { id, label } of SAMPLES) {
     const begun = performance.now();
     try {
-      const lease = await loader.acquire(id);
+      const lease = await withTimeout(loader.acquire(id), ASSET_TIMEOUT_MS);
       leases.push(lease);
       const box = new THREE.Box3().setFromObject(lease.model);
       const size = box.getSize(new THREE.Vector3());
