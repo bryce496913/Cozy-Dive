@@ -33,7 +33,9 @@ export const WRECK = {
   bounds: {
     // Short of the rock walls (their faces bulge outwards from x ±26, z -1 and -63).
     min: { x: -25.4, y: -2, z: -62.4 },
-    max: { x: 25.4, y: 30, z: -1.6 },
+    // Playtest: +x reaches into the cave tunnel's bore (its swap is at x 24.85); the walls' easing
+    // still holds the swimmer short of the rock everywhere else.
+    max: { x: 26.4, y: 30, z: -1.6 },
     clearance: 0.65,
   } satisfies Bounds,
   /** The cavern: rock walls at x ±`walls.x` and z `walls.nearZ` / `walls.farZ`; its roof. */
