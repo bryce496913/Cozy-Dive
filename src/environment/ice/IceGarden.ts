@@ -8,6 +8,12 @@ import { ICE } from '../../config/passage';
 import type { Vec3 } from '../../config/world';
 import { seaStarShape } from '../kelp/KelpShapes';
 import { iceFloor } from './IceTerrain';
+import type { ConvexCollider } from '../../player/collision';
+import { boxCollider } from '../passage/Crevice';
+
+/** Sponges at least this tall (m) are solid; their boxes are trimmed in this far each side. */
+const SPONGE_SOLID_HEIGHT = 0.6;
+const SPONGE_SOLID_TRIM = 0.15;
 import { ICE_GROWTH_MULTIPLIER } from '../shared/GardenConfig';
 import { coralGeometry } from '../shared/CoralLibrary';
 
@@ -250,6 +256,7 @@ export class IceGarden {
     feather: [],
   };
   private readonly geometries: THREE.BufferGeometry[] = [];
+  private sponges?: THREE.InstancedMesh;
   private readonly materials: THREE.Material[] = [];
   private readonly feathers: THREE.InstancedMesh;
   private readonly featherBase: THREE.Matrix4[] = [];
@@ -330,6 +337,7 @@ export class IceGarden {
       GARDEN.sponges,
       'Glass sponges',
     );
+    this.sponges = sponges;
     // V0.7 Pass 079: sponges stand in clumps of six with a clear hierarchy: one tall barrel at
     // the heart, smaller vases round it (were loose groups of four of random height).
     let at = spot();
@@ -540,6 +548,38 @@ export class IceGarden {
     });
     this.feathers.instanceMatrix.needsUpdate = true;
   }
+  /**
+   * Playtest: the barrels and tall vases are solid (the swimmer passed through them). A box per
+   * sponge taller than `SPONGE_SOLID_HEIGHT`, read from where it stands now (after attachment),
+   * trimmed in from its widest outline so the swimmer can still brush the rim.
+   */
+  solids(): ConvexCollider[] {
+    const mesh = this.sponges;
+    if (!mesh) return [];
+    mesh.geometry.computeBoundingBox();
+    const local = mesh.geometry.boundingBox!,
+      box = new THREE.Box3(),
+      m = new THREE.Matrix4(),
+      out: ConvexCollider[] = [];
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, m);
+      box.copy(local).applyMatrix4(m);
+      if (box.max.y - box.min.y < SPONGE_SOLID_HEIGHT) continue;
+      const t = Math.min(
+        SPONGE_SOLID_TRIM,
+        (box.max.x - box.min.x) * 0.2,
+        (box.max.z - box.min.z) * 0.2,
+      );
+      out.push(
+        boxCollider(
+          [box.min.x + t, box.min.y, box.min.z + t],
+          [box.max.x - t, box.max.y - 0.1, box.max.z - t],
+        ),
+      );
+    }
+    return out;
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
