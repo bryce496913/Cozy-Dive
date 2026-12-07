@@ -1,3 +1,5 @@
+import { GROUND_PROFILES } from '../ground/GroundProfile';
+import { GroundSurface } from '../ground/GroundSurface';
 import { attachWreckGrowth, type WorldAttachment } from '../EnvironmentGrowth';
 import { terrainSurface } from '../shared/TerrainFacets';
 import * as THREE from 'three';
@@ -69,7 +71,10 @@ export class WreckEnvironment {
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
   private readonly stone = new HabitatSurface('limestone');
-  private readonly sediment = new HabitatSurface('sediment');
+  private readonly ground = new GroundSurface(
+    GROUND_PROFILES.wreck.surface,
+    GROUND_PROFILES.wreck.relief.seed,
+  );
 
   constructor(ship = new ShipwreckModel()) {
     this.ship = ship;
@@ -88,7 +93,8 @@ export class WreckEnvironment {
         roughness: 0.9,
         side: THREE.BackSide,
       }),
-      sand = this.sediment.material({
+      // Playtest: the shared ground system's rough sand, stone and pebble mix.
+      sand = this.ground.material({
         name: 'Wreck sand',
         vertexColors: true,
         roughness: 1,
@@ -110,20 +116,27 @@ export class WreckEnvironment {
       midZ = (w.nearZ + w.farZ) / 2;
 
     // The sandy floor, pale where it is open, greyer where the scour runs along the hull.
-    const floor = new THREE.PlaneGeometry(width, depth, 60, 70);
+    // Playtest: about 0.6 m between vertices, for the ground system's bumps.
+    const floor = new THREE.PlaneGeometry(
+      width,
+      depth,
+      Math.ceil(width / 0.6),
+      Math.ceil(depth / 0.6),
+    );
     floor.rotateX(-Math.PI / 2);
     floor.translate(0, 0, midZ);
     const fp = floor.getAttribute('position');
     for (let i = 0; i < fp.count; i++)
       fp.setY(i, wreckFloor(fp.getX(i), fp.getZ(i)));
     colourBy(floor, (x, _y, z) => {
+      // The ground texture carries the sand's colour; this only shades it.
       const k =
-        0.42 +
+        0.85 +
         0.06 * Math.sin(x * 2.7 + z * 1.9) * Math.sin(x * 1.3 - z * 2.2) -
         (Math.abs(x) < SHIP.half + 2 && z > SHIP.bowZ - 2 && z < SHIP.sternZ + 2
-          ? 0.08
+          ? 0.12
           : 0);
-      return [k * 0.95, k * 0.88, k * 0.74];
+      return [k, k * 0.97, k * 0.93];
     });
     floor.computeVertexNormals();
     add(floor, sand, 'Wreck sand');
@@ -376,6 +389,6 @@ export class WreckEnvironment {
     this.geometries.forEach((g) => g.dispose());
     this.materials.forEach((m) => m.dispose());
     this.stone.dispose();
-    this.sediment.dispose();
+    this.ground.dispose();
   }
 }
