@@ -73,7 +73,8 @@ export const CAVE_ROCKS: readonly CaveRock[] = [
   { x: -11, z: -15, size: 3.2, height: 1.8, yaw: 0.4 },
   { x: 12, z: -14.5, size: 2.6, height: 1.6, yaw: 1.9 },
   { x: -14, z: -26, size: 3.6, height: 2.4, yaw: 2.7 },
-  { x: 14, z: -28, size: 3.2, height: 2.0, yaw: 0.9 },
+  // Playtest: clear of the tunnel to the wreck (z -25).
+  { x: 14, z: -28.8, size: 3.2, height: 2.0, yaw: 0.9 },
   { x: -6, z: -33, size: 3.0, height: 2.2, yaw: 4.1 },
   { x: 6.5, z: -33.5, size: 3.4, height: 1.9, yaw: 5.2 },
   { x: -4.5, z: -27, size: 2.2, height: 1.3, yaw: 3.3 },
@@ -712,7 +713,8 @@ export class CaveEnvironment {
     };
     [
       [-15.3, -22.6],
-      [15.4, -25],
+      // Playtest: off the tunnel to the wreck (its bore runs east at z -25, from x 13.2).
+      [15.6, -31.5],
     ].forEach(([x, z], i) => {
       const floor = caveFloor(x, z),
         roof = this.roofAt(x, z),
