@@ -1,3 +1,5 @@
+import { GROUND_PROFILES } from '../ground/GroundProfile';
+import { groundRelief } from '../ground/GroundRelief';
 import { OUTER } from '../../config/passage';
 import type { Vec3 } from '../../config/world';
 
@@ -64,7 +66,15 @@ export function seabedHeight(x: number, z: number): number {
     sides -
     OUTER.channel.depth * channelWeight(x, z) -
     fall(z) -
-    sideFall
+    sideFall +
+    // Playtest: the shared ground system's mounds and bumps, heaped by the open sea's swell, on
+    // the reef top only (they fade out before the lip).
+    groundRelief(
+      GROUND_PROFILES.outer.relief,
+      x,
+      z,
+      smooth((z - OUTER.dropOff.start) / 4) * (1 - 0.6 * channelWeight(x, z)),
+    )
   );
 }
 

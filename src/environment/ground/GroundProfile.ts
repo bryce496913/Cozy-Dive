@@ -90,7 +90,7 @@ export const GROUND_PROFILES: Readonly<Record<GroundArea, GroundProfile>> = {
     area: 'outer',
     relief: {
       mound: { height: 0.6, spacing: 7 },
-      bump: { height: 0.15, spacing: 1.8 },
+      bump: { height: 0.22, spacing: 2.4 },
       seed: 23,
     },
     surface: {
