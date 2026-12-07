@@ -20,6 +20,9 @@ export const CAVE_LIFE = {
   sweepers: [
     { x: -7.5, y: 3.2, z: -33, count: 26 },
     { x: 9, y: 2.8, z: -20.5, count: 16 },
+    // Playtest: two schools greet the swimmer at the mouth of the kelp tunnel.
+    { x: -4.5, y: 3.4, z: -13, count: 18 },
+    { x: 4.5, y: 2.6, z: -14, count: 14 },
   ],
   /** How much smaller than a chromis (body length). */
   sweeperSize: 0.75,
@@ -188,7 +191,7 @@ export function caveHabitat(): FishHabitat {
     // The box inside the dome where the fish may go.
     bounds: {
       min: { x: c.x - c.rx * 0.7, y: 0.4, z: c.z - c.rz * 0.7 },
-      max: { x: c.x + c.rx * 0.7, y: c.y + c.ry * 0.45, z: c.z + c.rz * 0.6 },
+      max: { x: c.x + c.rx * 0.7, y: c.y + c.ry * 0.45, z: c.z + c.rz * 0.85 },
       clearance: 0.3,
     },
     rocks: caveFishRocks(),

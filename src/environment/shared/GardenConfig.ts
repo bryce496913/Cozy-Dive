@@ -196,6 +196,27 @@ export const CAVE_CENTRE_GARDENS = centreGardens(
   27461,
   CAVE_GARDENS.formations.mixes,
   CAVE_GARDENS.formations.tones,
+).concat(
+  // Playtest: a welcome of coral and plants either side of the kelp tunnel's mouth (x 0, z -9.5).
+  [
+    [-5, -12.5],
+    [5, -12.5],
+    [-8.5, -15.5],
+    [8.5, -15.5],
+  ].map(([x, z], k) => ({
+    id: `cave-welcome-${k}`,
+    x,
+    z,
+    radius: 2.8,
+    families:
+      CAVE_GARDENS.formations.mixes[k % CAVE_GARDENS.formations.mixes.length],
+    tone: CAVE_GARDENS.formations.tones[
+      k % CAVE_GARDENS.formations.tones.length
+    ],
+    colonies: 30,
+    foundations: 7,
+    seed: 27811 + k * 89,
+  })),
 );
 export const ICE_CENTRE_GARDENS = centreGardens(
   'ice',
