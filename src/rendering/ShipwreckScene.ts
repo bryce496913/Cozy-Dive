@@ -350,12 +350,14 @@ export class ShipwreckScene implements WaterWorld {
         b.foreZ + b.wall + 0.05,
         b.aftZ - b.wall - 0.05,
       );
+      // Playtest: set well back from the wheelhouse windows, so the panes are not flush with
+      // the darkness (it flickered against them).
       piece(
-        wh.half - 0.25,
-        b.top + 0.3,
-        wh.top - 0.05,
-        wh.foreZ + 0.25,
-        wh.aftZ - 0.25,
+        wh.half - 0.6,
+        b.top + 0.4,
+        wh.top - 0.3,
+        wh.foreZ + 0.6,
+        wh.aftZ - 0.6,
       );
       group.name = 'Wreck hold darkness';
       group.matrixAutoUpdate = false;
