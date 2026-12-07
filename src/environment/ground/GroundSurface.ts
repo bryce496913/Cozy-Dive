@@ -41,11 +41,27 @@ export function groundTexels(
   // Each grain: a cell with its own tone. Cells divide the tile exactly so it stays seamless.
   const grainTone = new Float32Array(cells * cells);
   for (let i = 0; i < grainTone.length; i++) grainTone[i] = rnd();
+  const speckle = new Float32Array(n * n);
+  for (let i = 0; i < speckle.length; i++) speckle[i] = rnd();
   for (let y = 0; y < n; y++)
     for (let x = 0; x < n; x++) {
-      const gx = Math.floor((x * cells) / n),
-        gy = Math.floor((y * cells) / n),
-        g = grainTone[gy * cells + gx] - 0.5,
+      // Smoothly blended grains (bilinear between grain centres, wrapping), with a little
+      // per-texel speckle: rounded grains rather than square blocks when seen up close.
+      const fx = (x * cells) / n,
+        fy = (y * cells) / n,
+        x0 = Math.floor(fx),
+        y0 = Math.floor(fy),
+        tx = fx - x0,
+        ty = fy - y0,
+        at = (i: number, j: number) =>
+          grainTone[(((j % cells) + cells) % cells) * cells + (i % cells)],
+        smooth = (t: number) => t * t * (3 - 2 * t),
+        sx = smooth(tx),
+        sy = smooth(ty),
+        top = at(x0, y0) + (at(x0 + 1, y0) - at(x0, y0)) * sx,
+        bottom = at(x0, y0 + 1) + (at(x0 + 1, y0 + 1) - at(x0, y0 + 1)) * sx,
+        speck = speckle[y * n + x] - 0.5,
+        g = top + (bottom - top) * sy - 0.5 + speck * 0.35,
         u = (x / n) * Math.PI * 2,
         v = (y / n) * Math.PI * 2,
         ripple =
