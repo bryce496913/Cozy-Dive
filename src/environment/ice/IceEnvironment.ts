@@ -1,3 +1,5 @@
+import { approachBox } from '../passage/SecretTunnel';
+import { SECRET_ICE_FRAME } from '../../config/passage';
 import { naturalMaterial } from '../shared/NaturalMaterials';
 import { terrainSurface } from '../shared/TerrainFacets';
 import { HabitatSurface } from '../shared/HabitatSurface';
@@ -44,6 +46,8 @@ import { mouthArch } from '../shared/MouthArch';
  * swimmer a little short of it. One draw per material (ice, rock, seabed, light). Owns its GPU
  * resources.
  */
+/** The way into the secret tunnel to the outer reef, kept clear of stones. */
+const ICE_TUNNEL_WAY = approachBox(SECRET_ICE_FRAME, 1);
 /** V0.8 Pass 093: the geology variants used for the dropstones and the outcrops. */
 const DROPSTONE_ROCKS = [
   'KelpRock_1',
@@ -612,8 +616,15 @@ export class IceEnvironment {
       const x = (rand() * 2 - 1) * (w.x - 4),
         z = t.wallZ - 4 + rand() * (w.farZ - t.wallZ + 6);
       if (Math.abs(x) < 4 && z > t.wallZ - 7) continue;
-      const s = 0.5 + rand() * rand() * 2.2,
-        y = iceFloor(x, z),
+      const s = 0.5 + rand() * rand() * 2.2;
+      // Playtest: none in front of the secret tunnel to the outer reef.
+      if (
+        ICE_TUNNEL_WAY.distanceToPoint(
+          new THREE.Vector3(x, ICE_TUNNEL_WAY.min.y, z),
+        ) < s
+      )
+        continue;
+      const y = iceFloor(x, z),
         yaw = rand() * Math.PI,
         // V0.8 Pass 093: glacial erratics, rounded and subangular (the Pass 091 worn, split,
         // dome and block variants), in the same box; they carry their own collision.
@@ -769,7 +780,8 @@ export class IceEnvironment {
     for (const [cx, cz] of [
       [-6.5, -17],
       [6.5, -32],
-      [-17.5, -46],
+      // Playtest: moved off the secret tunnel's mouth (-19, -46), which it hid and blocked.
+      [-17.5, -38.5],
       [17.5, -31],
     ] as const) {
       for (let k = 0; k < 4; k++) {
