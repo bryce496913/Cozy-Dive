@@ -36,6 +36,7 @@ import { ReefMinis } from '../environment/outer/ReefMinis';
 import { OUTER_SIGHTS } from '../discovery/sights';
 import { PassingLanes } from '../environment/outer/PassingLanes';
 import { WallVisitors } from '../environment/outer/WallVisitors';
+import { SideVisitors } from '../environment/outer/SideVisitors';
 import { TankGlass } from '../environment/shared/TankGlass';
 import { createOuterHorizon } from '../environment/outer/OuterHorizon';
 import { WATER_LIGHT, WaterDome } from '../environment/outer/WaterDome';
@@ -117,6 +118,8 @@ export class OuterWatersScene implements WaterWorld {
   private lanes?: PassingLanes;
   /** v0.6 Pass 033: big animals passing along the wall, more the longer you stay at the edge. */
   visitors?: WallVisitors;
+  /** Playtest: big animals looping past outside the side glass. */
+  sides?: SideVisitors;
   /** v0.6 Pass 042 */
   barracuda?: BarracudaSchool;
   /** v0.6 Pass 043 */
@@ -366,6 +369,9 @@ export class OuterWatersScene implements WaterWorld {
     this.visitors = visitors;
     visitors.arrive(this.visit);
     this.scene.add(visitors.root);
+    const sides = new SideVisitors(obstacles, fishLoader);
+    this.sides = sides;
+    this.scene.add(sides.root);
     const barracuda = new BarracudaSchool(fishLoader);
     this.barracuda = barracuda;
     this.scene.add(barracuda.root);
@@ -390,10 +396,11 @@ export class OuterWatersScene implements WaterWorld {
     );
     this.minis = minis;
     const prep = this.preparation;
-    const [, loaded, visiting, schooling, living, small] = await Promise.all([
+    const [, loaded, visiting, , schooling, living, small] = await Promise.all([
       prep.track('schools', this.schools.ready),
       prep.track('cruisers', creatures.ready),
       prep.track('wall visitors', visitors.ready),
+      prep.track('side visitors', sides.ready),
       prep.track('barracuda', barracuda.ready),
       prep.track('reef life', life.ready),
       prep.track('rare miniatures', minis.load(fishLoader)),
@@ -487,6 +494,8 @@ export class OuterWatersScene implements WaterWorld {
       pool.add(c.position, c.species.radius);
     for (const c of this.visitors?.creatures.cruisers ?? [])
       pool.add(c.position, c.species.radius);
+    for (const c of this.sides?.creatures.cruisers ?? [])
+      pool.add(c.position, c.species.radius);
     return pool.list;
   }
   render(
@@ -529,6 +538,13 @@ export class OuterWatersScene implements WaterWorld {
       this.life?.update(dt, active, reducedMotion, player, this.camera);
       if (active) this.minis?.update(dt, reducedMotion, player);
     }
+    this.sides?.update(
+      dt,
+      active && this.reefReady,
+      reducedMotion,
+      player,
+      this.camera,
+    );
     this.visitors?.update(
       dt,
       active && this.reefReady,
@@ -552,6 +568,7 @@ export class OuterWatersScene implements WaterWorld {
     this.schools?.dispose();
     this.creatures?.dispose();
     this.visitors?.dispose();
+    this.sides?.dispose();
     this.barracuda?.dispose();
     this.life?.dispose();
     this.minis?.dispose();
