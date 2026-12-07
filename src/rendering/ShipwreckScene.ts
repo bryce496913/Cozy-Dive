@@ -22,6 +22,7 @@ import {
   DECK_TOP,
   easeInWreck,
   fromShip,
+  hullX,
   wreckFloor,
   wreckShade,
   SHIP,
@@ -293,7 +294,8 @@ export class ShipwreckScene implements WaterWorld {
       const dark = new THREE.MeshBasicMaterial({
           color: 0x010406,
           side: THREE.FrontSide,
-          fog: false,
+          // Playtest: fogged like everything else, so the openings fade into the murk with
+          // distance instead of showing black from across the cavern.
           transparent: true,
           opacity: DARK_SHELL.opacity,
           depthWrite: false,
@@ -306,6 +308,9 @@ export class ShipwreckScene implements WaterWorld {
           z0: number,
           z1: number,
         ) => {
+          // Playtest: kept inside the hull, which rounds in at the bilge and narrows to the bow
+          // (the shells' corners showed through its bottom plating).
+          half = Math.min(half, hullX(z0, y0) - 0.35, hullX(z1, y0) - 0.35);
           for (let i = 0; i < DARK_SHELL.layers; i++) {
             const inset = i * DARK_SHELL.step,
               w = 2 * (half - inset),
@@ -318,7 +323,7 @@ export class ShipwreckScene implements WaterWorld {
             group.add(m);
           }
         };
-      const lo = SHIP.keel + 0.15;
+      const lo = SHIP.hold.floor;
       piece(
         SHIP.half - 0.2,
         lo,
