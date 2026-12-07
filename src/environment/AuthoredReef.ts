@@ -1,5 +1,5 @@
 import { debrisMaterial, naturalMaterial } from './shared/NaturalMaterials';
-import { facetMaterial, SAND_TONE } from './shared/TerrainFacets';
+import { facetMaterial } from './shared/TerrainFacets';
 import { rockMaterial } from './shared/RockSurface';
 import * as THREE from 'three';
 import {
@@ -9,6 +9,8 @@ import {
 } from './shared/CoralGardens';
 import { AQUARIUM_GARDENS, GARDEN_BOULDERS } from './shared/GardenConfig';
 import { WATER_PROFILES } from '../config/waterProfiles';
+import { GROUND_PROFILES } from './ground/GroundProfile';
+import { GroundSurface } from './ground/GroundSurface';
 import { addCaustics } from '../rendering/atmosphere/Caustics';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { AssetLoader, type AssetLease } from '../assets/AssetLoader';
@@ -205,6 +207,8 @@ export class AuthoredReef {
     authored: readonly ConvexCollider[];
   }[] = [];
   private sandMaterial?: THREE.Material;
+  /** The tank's sand texture (shared ground system). */
+  private ground?: GroundSurface;
   /** V0.8 Pass 082: the reef benchmark section (absent under `?reef=original` or if it fails). */
   private benchLease?: AssetLease;
   /** V0.8 Pass 083: the whole-tank habitat (absent unless asked for, or if it fails). */
@@ -685,26 +689,14 @@ export class AuthoredReef {
     });
   }
   private buildSubstrate(): void {
-    const sand = this.standard('Sand_Material'),
-      m = this.own(sand.clone());
-    for (const texture of [m.map, m.normalMap, m.roughnessMap]) {
-      if (!texture) throw Error('Sand material lost a PBR map');
-      const t = texture.clone();
-      t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.repeat.set(REEF_LAYOUT.sandRepeat[0], REEF_LAYOUT.sandRepeat[1]);
-      t.needsUpdate = true;
-      this.textures.push(t);
-    }
-    m.map = this.textures[0];
-    m.normalMap = this.textures[1];
-    m.roughnessMap = this.textures[2];
-    m.normalScale.set(0.9, 0.9);
-    m.vertexColors = true;
-    m.roughness = 1;
-    // Pass 024b: faceted sand in colour blocks, no photographic maps.
-    facetMaterial(m);
-    // The sand map's mean tone, which it used to multiply in.
-    m.color.setHex(SAND_TONE);
+    // Playtest: the shared ground system's fine white sand with tiny pebbles, in world space.
+    this.ground = new GroundSurface(
+      GROUND_PROFILES.tank.surface,
+      GROUND_PROFILES.tank.relief.seed,
+    );
+    const m = this.own(
+      this.ground.material({ name: 'Tank sand', roughness: 1 }),
+    );
     // V0.7 Pass 064: surface caustics on the tank sand.
     const caustics = WATER_PROFILES.tank.caustics;
     if (caustics) addCaustics(m, caustics);
@@ -1480,6 +1472,8 @@ export class AuthoredReef {
     this.hidden.length = 0;
     this.hulls.length = 0;
     this.sandMaterial = undefined;
+    this.ground?.dispose();
+    this.ground = undefined;
     this.originalSandMaterial = undefined;
     this.lease?.release();
     this.lease = undefined;
