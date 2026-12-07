@@ -404,9 +404,7 @@ export class KelpEnvironment {
       colliders.push(rockCollider(g, m));
       rocks.push(g.applyMatrix4(m));
     });
-    // The sinkhole's hiding place: a ledge of rock reaching out from the boulder beside it over
-    // half its mouth, with a complete grounded rock frame round the rim like the other passages.
-    // It is entered from under the ledge's lip.
+    // The sinkhole's hiding place: a stone hut beside the boulder, entered from its open side.
     const beside = this.boulders.reduce((best, b) =>
         Math.hypot(b.x - SINKHOLE.x, b.z - SINKHOLE.z) <
         Math.hypot(best.x - SINKHOLE.x, best.z - SINKHOLE.z)
@@ -414,8 +412,6 @@ export class KelpEnvironment {
           : best,
       ),
       away = Math.atan2(SINKHOLE.z - beside.z, SINKHOLE.x - beside.x),
-      dx = Math.cos(away),
-      dz = Math.sin(away),
       lip = kelpFloor(SINKHOLE.x, SINKHOLE.z);
     const stone = (
       seed: number,
@@ -443,54 +439,72 @@ export class KelpEnvironment {
       colliders.push(rockCollider(g, m));
       rocks.push(g.applyMatrix4(m));
     };
-    // The ledge: long across the boulder's face, tipped down a little towards the hole.
-    stone(
-      41011,
-      SINKHOLE.x - dx * 0.5,
-      lip + 1.35,
-      SINKHOLE.z - dz * 0.5,
-      new THREE.Vector3(2.9, 0.6, 3.2),
-      -away,
-      -0.12,
-    );
-    // Playtest: the ledge read as floating. Pillars of the same rock rise from the sand into its
-    // underside at the back and both sides (along the ledge, across it), so it rests on them; the
-    // front, over the hole, stays open for the way in.
-    const ledgeUnder = lip + 1.35 - 0.3 + 0.2;
-    for (const [along, across, seed] of [
-      [-1.55, -1.05, 41201],
-      [-1.55, 1.05, 41202],
-      [-0.35, -2.05, 41203],
-      [-0.35, 2.05, 41204],
-    ] as const) {
-      const x = SINKHOLE.x + dx * (along - 0.5) - dz * across,
-        z = SINKHOLE.z + dz * (along - 0.5) + dx * across,
-        foot = kelpFloor(x, z) - 0.25,
-        height = ledgeUnder - foot;
+    // Playtest: a stone hut over the sinkhole. A wall of stacked stones rings the hole, open on
+    // the side facing away from the boulder (the way in), and a roof of large slabs rests on top
+    // of the wall all round, so nothing floats.
+    const WALL_R = SINKHOLE.radius + 0.75,
+      WALL_TOP = lip + 2.7,
+      DOOR_HALF = 0.62,
+      COURSES = 3,
+      STONES = 16;
+    for (let k = 0; k < STONES; k++) {
+      const off = (k / STONES) * Math.PI * 2 - Math.PI;
+      if (Math.abs(off) < DOOR_HALF) continue;
+      const ang = away + off,
+        x = SINKHOLE.x + Math.cos(ang) * WALL_R,
+        z = SINKHOLE.z + Math.sin(ang) * WALL_R,
+        foot = kelpFloor(x, z) - 0.3,
+        course = (WALL_TOP + 0.25 - foot) / COURSES;
+      for (let c = 0; c < COURSES; c++)
+        stone(
+          41300 + k * 7 + c,
+          x,
+          foot + course * (c + 0.5),
+          z,
+          new THREE.Vector3(1.05, course * 1.3, 1.25),
+          -ang + c * 0.4,
+          (c % 2 ? 1 : -1) * 0.05,
+        );
+    }
+    // Door posts either side of the way in, tall and solid.
+    for (const side of [-1, 1]) {
+      const ang = away + side * (DOOR_HALF + 0.12),
+        x = SINKHOLE.x + Math.cos(ang) * WALL_R,
+        z = SINKHOLE.z + Math.sin(ang) * WALL_R,
+        foot = kelpFloor(x, z) - 0.3,
+        height = WALL_TOP + 0.3 - foot;
       stone(
-        seed,
+        41390 + side,
         x,
         foot + height / 2,
         z,
-        new THREE.Vector3(0.95, height, 0.85),
-        -away + seed * 0.7,
+        new THREE.Vector3(1.2, height, 1.2),
+        -ang,
         0,
       );
     }
-    for (let k = 0; k < 12; k++) {
-      const a = away + (k / 12) * Math.PI * 2,
-        size = 0.65 + 0.22 * (0.5 + 0.5 * Math.sin(k * 2.7 + 0.4)),
-        r = SINKHOLE.radius + 0.3 + size * 0.42,
-        x = SINKHOLE.x + Math.cos(a) * r,
-        z = SINKHOLE.z + Math.sin(a) * r;
+    // The roof: one big capstone across the middle, and slabs round it overlapping the wall.
+    stone(
+      41011,
+      SINKHOLE.x,
+      WALL_TOP + 0.35,
+      SINKHOLE.z,
+      new THREE.Vector3(WALL_R * 2 + 0.6, 0.8, WALL_R * 2 - 0.4),
+      -away,
+      0.04,
+    );
+    for (let k = 0; k < 5; k++) {
+      const ang = away + Math.PI + (k - 2) * 0.75,
+        x = SINKHOLE.x + Math.cos(ang) * WALL_R * 0.7,
+        z = SINKHOLE.z + Math.sin(ang) * WALL_R * 0.7;
       stone(
-        41100 + k * 13,
+        41020 + k * 11,
         x,
-        kelpFloor(x, z) + size * 0.12,
+        WALL_TOP + 0.55,
         z,
-        new THREE.Vector3(size * 1.45, size * 0.72, size * 1.12),
-        a,
-        (k % 2 ? 1 : -1) * 0.06,
+        new THREE.Vector3(2.1, 0.6, 1.7),
+        -ang,
+        0.1,
       );
     }
     const merged = mergeGeometries(rocks, false);

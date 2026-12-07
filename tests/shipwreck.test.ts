@@ -123,7 +123,7 @@ describe('the sinkhole passage', () => {
       6,
     );
   });
-  it('can be swum into from its open side, under the ledge', () => {
+  it('can be swum into from its open side, through the hut doorway', () => {
     const kelp = new KelpEnvironment(testGeology()),
       ground = new TerrainCollisionWorld(
         new ColliderGrid(kelp.colliders),
