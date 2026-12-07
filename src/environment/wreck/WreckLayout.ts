@@ -1,3 +1,4 @@
+import { inLinkApproach, WRECK_LINK_FRAME } from '../../config/passage';
 import * as THREE from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { WRECK } from '../../config/wreck';
@@ -640,6 +641,7 @@ export function easeInWreck(p: Readonly<Vec3>, dir: Vec3): Vec3 {
   const e = WRECK.ease,
     w = WRECK.walls,
     s = WRECK.shaft;
+  if (inLinkApproach(WRECK_LINK_FRAME, 1, p)) return dir;
   if (dir.x * p.x > 0) dir.x *= ease(Math.abs(p.x) - (w.x - e.inset), e.band);
   if (dir.z < 0) dir.z *= ease(w.farZ + e.inset - p.z, e.band);
   if (dir.z > 0) dir.z *= ease(p.z - (w.nearZ - e.inset), e.band);
