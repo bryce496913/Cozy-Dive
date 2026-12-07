@@ -284,7 +284,12 @@ export const DECK_GEAR: readonly {
     at: { x: 0, y: DECK_TOP + 2.2, z: SHIP.forecastle.aftZ - 2 },
     yaw: 0,
   },
-  { kind: 'winch', at: { x: -1.2, y: DECK_TOP, z: -34.6 }, yaw: 0 },
+  // Playtest: forward of the cargo hatch (z -37 to -31.8); it stood over the opening.
+  {
+    kind: 'winch',
+    at: { x: -1.2, y: DECK_TOP, z: SHIP.hatch.foreZ - 1.6 },
+    yaw: 0,
+  },
   { kind: 'winch', at: { x: 1.2, y: DECK_TOP, z: -27.4 }, yaw: Math.PI },
   { kind: 'vent', at: { x: -2.6, y: DECK_TOP, z: -36.5 }, yaw: 0.4 },
   { kind: 'vent', at: { x: 2.6, y: DECK_TOP, z: -25.5 }, yaw: Math.PI - 0.5 },
