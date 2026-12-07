@@ -453,6 +453,30 @@ export class KelpEnvironment {
       -away,
       -0.12,
     );
+    // Playtest: the ledge read as floating. Pillars of the same rock rise from the sand into its
+    // underside at the back and both sides (along the ledge, across it), so it rests on them; the
+    // front, over the hole, stays open for the way in.
+    const ledgeUnder = lip + 1.35 - 0.3 + 0.2;
+    for (const [along, across, seed] of [
+      [-1.55, -1.05, 41201],
+      [-1.55, 1.05, 41202],
+      [-0.35, -2.05, 41203],
+      [-0.35, 2.05, 41204],
+    ] as const) {
+      const x = SINKHOLE.x + dx * (along - 0.5) - dz * across,
+        z = SINKHOLE.z + dz * (along - 0.5) + dx * across,
+        foot = kelpFloor(x, z) - 0.25,
+        height = ledgeUnder - foot;
+      stone(
+        seed,
+        x,
+        foot + height / 2,
+        z,
+        new THREE.Vector3(0.95, height, 0.85),
+        -away + seed * 0.7,
+        0,
+      );
+    }
     for (let k = 0; k < 12; k++) {
       const a = away + (k / 12) * Math.PI * 2,
         size = 0.65 + 0.22 * (0.5 + 0.5 * Math.sin(k * 2.7 + 0.4)),
