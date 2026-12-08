@@ -122,4 +122,37 @@ describe('Playtest: nothing scattered blocks the way into a linking tunnel', () 
     for (const c of mouth.colliders) expect(kept).toContain(c);
     mouth.dispose();
   });
+  it('instanced rocks in the approach are hidden along with their colliders', async () => {
+    const THREE = await import('three');
+    const P = await import('../src/config/passage');
+    const { creviceMouth, clearApproach } =
+      await import('../src/environment/passage/SecretTunnel');
+    const f = P.SECRET_OUTER_FRAME;
+    const mouth = creviceMouth(f, -1);
+    const root = new THREE.Group(),
+      rocks = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(1, 1, 1),
+        new THREE.MeshBasicMaterial(),
+        2,
+      ),
+      m = new THREE.Matrix4(),
+      scale = new THREE.Vector3();
+    // One rock in the tunnel's approach (+z of the outer mouth), one far aside.
+    rocks.setMatrixAt(
+      0,
+      m.makeTranslation(f.origin.x, f.origin.y, f.origin.z + 1.5),
+    );
+    rocks.setMatrixAt(
+      1,
+      m.makeTranslation(f.origin.x + 30, f.origin.y, f.origin.z),
+    );
+    root.add(rocks, mouth.root);
+    clearApproach(root, [], mouth, f, -1);
+    rocks.getMatrixAt(0, m);
+    expect(scale.setFromMatrixScale(m).length()).toBe(0);
+    rocks.getMatrixAt(1, m);
+    expect(scale.setFromMatrixScale(m).length()).toBeGreaterThan(1);
+    rocks.geometry.dispose();
+    mouth.dispose();
+  });
 });
