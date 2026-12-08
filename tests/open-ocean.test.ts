@@ -220,3 +220,31 @@ describe('outer reef back wall', () => {
     env.dispose();
   });
 });
+
+describe('playtest: the wall is drawn where its rocks are set', () => {
+  it('the drawn shelf reaches its true edge and drops there', async () => {
+    const { OuterEnvironment } =
+      await import('../src/environment/outer/OuterEnvironment');
+    const { SHELF_EDGE_Z, seabedHeight } =
+      await import('../src/environment/outer/OuterTerrain');
+    const env = new OuterEnvironment();
+    const wall = env.root.getObjectByName('Outer wall');
+    if (!(wall instanceof THREE.Mesh)) throw Error('no wall');
+    const p = wall.geometry.getAttribute('position');
+    let onShelf = false,
+      below = false;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i),
+        z = p.getZ(i);
+      if (Math.abs(x) > 15) continue;
+      if (z > SHELF_EDGE_Z && z - SHELF_EDGE_Z < 0.05)
+        onShelf ||=
+          Math.abs(p.getY(i) - seabedHeight(x, z)) < 0.1 && p.getY(i) > -5;
+      if (z < SHELF_EDGE_Z && SHELF_EDGE_Z - z < 0.05)
+        below ||= p.getY(i) < -20;
+    }
+    expect(onShelf).toBe(true);
+    expect(below).toBe(true);
+    env.dispose();
+  });
+});

@@ -6,7 +6,11 @@ import { OUTER, TUNNEL_FRAME } from '../../config/passage';
 import type { ConvexCollider } from '../../player/collision';
 import { boxCollider } from '../passage/Crevice';
 import { rockCollider } from '../rockCollider';
-import { channelWeight, seabedHeight } from './OuterTerrain';
+import { SHELF_EDGE_Z, channelWeight, seabedHeight } from './OuterTerrain';
+/** How far either side of a step its two rows sit (m). */
+const EDGE_SPLIT = 0.01;
+/** Playtest: metres between the outer wall's rows of vertices (the drop-off is steep). */
+export const WALL_ROW = 0.5;
 
 /**
  * v0.4 Pass 023: the outer waters, first version. A dark winding tunnel through a cliff, starting
@@ -387,6 +391,7 @@ export class OuterEnvironment {
     depthSegments: number,
     tone: (x: number, y: number, z: number) => number,
     widthSegments = 75,
+    edge?: number,
   ): THREE.BufferGeometry {
     const b = OUTER.bounds,
       w = b.max.x - b.min.x + 60,
@@ -401,6 +406,15 @@ export class OuterEnvironment {
     g.translate(0, 0, from - d / 2);
     const pos = g.getAttribute('position'),
       colors: number[] = [];
+    // A sharp step at z `edge`: the rows either side of it move onto it, so it is drawn upright
+    // where it is rather than as a slope spread over a row.
+    const rowStep = d / Math.ceil(depthSegments / 2),
+      edgeRow = edge === undefined ? -1 : Math.floor((from - edge) / rowStep);
+    for (let i = 0; i < pos.count && edge !== undefined; i++) {
+      const row = Math.round((from - pos.getZ(i)) / rowStep);
+      if (row === edgeRow) pos.setZ(i, edge + EDGE_SPLIT);
+      else if (row === edgeRow + 1) pos.setZ(i, edge - EDGE_SPLIT);
+    }
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i),
         z = pos.getZ(i),
@@ -431,7 +445,11 @@ export class OuterEnvironment {
     return this.terrainMesh(
       lip + 1.5,
       OUTER.bounds.min.z - 30,
-      120,
+      // Playtest: rows about 0.5 m apart (were 1.9 m), and one on each side of the shelf's edge.
+      // The shelf runs level to just short of the glass and then falls away at once; coarse rows
+      // drew that edge sloping away up to 1.9 m early, so rocks and corals set on the true edge
+      // hung in open water past it.
+      Math.ceil(((lip + 1.5 - (OUTER.bounds.min.z - 30)) / WALL_ROW) * 2),
       (x, y, z) => {
         const deep = Math.max(0, Math.min(1, -y / OUTER.dropOff.depth));
         return (
@@ -439,6 +457,8 @@ export class OuterEnvironment {
           (1 - 0.88 * deep * deep * (3 - 2 * deep))
         );
       },
+      undefined,
+      SHELF_EDGE_Z,
     );
   }
 

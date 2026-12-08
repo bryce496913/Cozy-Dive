@@ -664,9 +664,9 @@ export function* gardenSteps(
             const g = templates.get(family, seed, variant, detail).clone();
             g.applyMatrix4(m);
             list.push(g);
-            // Playtest: medium and large colonies are solid to the swimmer (a box round the
-            // drawn colony, trimmed a little so its tips can still be brushed past).
-            if (detail === 1 && size.name !== 'small') {
+            // Playtest: every hard colony is solid to the swimmer (a box round the drawn colony,
+            // trimmed a little so its tips can still be brushed past); small ones were not.
+            if (detail === 1) {
               g.computeBoundingBox();
               const b = g.boundingBox!,
                 tx = (b.max.x - b.min.x) * CORAL_SOLID_TRIM,
