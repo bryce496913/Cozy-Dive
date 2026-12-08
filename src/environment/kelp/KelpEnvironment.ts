@@ -153,8 +153,12 @@ export function openTunnelMouth(g: THREE.BufferGeometry): void {
   g.setIndex(keep);
 }
 
-/** v0.6 Pass 052B: how far inside the side and far walls' line their colliders start (m). */
-export const KELP_WALL_FACE = 1.2;
+/**
+ * v0.6 Pass 052B: how far inside the side and far walls' line their colliders start (m). The rocky
+ * face bulges up to 1.1 + 0.25 = 1.35 m out from the line (see tankWalls), so the solid starts just
+ * past its deepest lump and none of the rock can be swum into.
+ */
+export const KELP_WALL_FACE = 1.4;
 
 /** The seabed's colour at (x, z): pale sand in the lane, darker rubble elsewhere, dark in the sinkhole's funnel. */
 function sandColour(x: number, z: number): [number, number, number] {
