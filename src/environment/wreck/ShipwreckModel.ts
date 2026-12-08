@@ -620,9 +620,16 @@ function decks(): THREE.BufferGeometry {
     block(-h.half - 0.15, top, h.foreZ, -h.half, top + c, h.aftZ),
     block(h.half, top, h.foreZ, h.half + 0.15, top + c, h.aftZ),
   );
-  const cover = new THREE.BoxGeometry(1.5, 0.1, 2.2);
-  cover.rotateZ(0.5);
-  cover.translate(1.9, 1.75, -31.5);
+  // Playtest: it hung 0.34 m above the floor at a steep tilt; now it lies on the floor, one edge
+  // just raised, its lower edge touching the floor.
+  const cover = new THREE.BoxGeometry(1.5, 0.1, 2.2),
+    tilt = 0.06;
+  cover.rotateZ(tilt);
+  cover.translate(
+    1.9,
+    SHIP.hold.floor + 0.75 * Math.sin(tilt) + 0.05 * Math.cos(tilt) - 0.01,
+    -31.5,
+  );
   parts.push(painted(cover, weathered(STEEL)));
   return merge(parts);
 }
