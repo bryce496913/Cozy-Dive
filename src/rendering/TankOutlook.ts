@@ -21,8 +21,11 @@ export const OUTLOOK = {
   water: 0x2b6f83,
   /** Just outside the glass (aquarium units). */
   margin: 0.04,
-  /** Below the sand's lowest reference height (-0.06), so the box cannot cut through ripples. */
-  floorMargin: 0.1,
+  /**
+   * Below the sand's lowest height (the reference ripples' -0.06 and the ground system's gentle
+   * hollows), so the box cannot cut through the sand.
+   */
+  floorMargin: 0.16,
 } as const;
 
 const VERTEX = /* glsl */ `
