@@ -1,6 +1,10 @@
 import { GROUND_PROFILES } from '../ground/GroundProfile';
 import { GroundSurface } from '../ground/GroundSurface';
-import { attachWreckGrowth, type WorldAttachment } from '../EnvironmentGrowth';
+import {
+  attachWreckGrowthSteps,
+  type WorldAttachment,
+} from '../EnvironmentGrowth';
+import { drain } from '../shared/AttachmentPlacement';
 import { terrainSurface } from '../shared/TerrainFacets';
 import * as THREE from 'three';
 import { WRECK } from '../../config/wreck';
@@ -66,8 +70,8 @@ export class WreckEnvironment {
   readonly colliders: ConvexCollider[];
   private readonly maze: WreckMaze;
   readonly ship: ShipwreckModel;
-  /** Pass 027C.2: the hull growth's placement (diagnostics). */
-  readonly attachment: WorldAttachment;
+  /** Pass 027C.2: the hull growth's placement (diagnostics); set once `grow` has finished. */
+  attachment?: WorldAttachment;
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
   private readonly stone = new HabitatSurface('limestone');
@@ -76,7 +80,11 @@ export class WreckEnvironment {
     GROUND_PROFILES.wreck.relief.seed,
   );
 
-  constructor(ship = new ShipwreckModel()) {
+  /**
+   * `deferGrowth`: leave the growth's placement (seconds of work) to `grow()`, so a staged build
+   * can spread it over frames; otherwise it is placed here, at once.
+   */
+  constructor(ship = new ShipwreckModel(), deferGrowth = false) {
     this.ship = ship;
     this.root.name = 'Wreck cavern';
     // V0.7 Pass 081: the cavern's sand, walls, roof and fallen rock were plain vertex colour, the
@@ -346,8 +354,6 @@ export class WreckEnvironment {
     }
     for (const form of forms) form.instanceMatrix.needsUpdate = true;
     this.root.add(...forms, this.ship.root);
-    // Pass 027C.2: the hull's growth attached to the visible plating, decks and rock.
-    this.attachment = attachWreckGrowth(this.root, this.ship.growthMeshes);
 
     // Solid: the ship, the roof (open at the shaft), the shaft's rock, and its cap.
     const R = SHAFT_RADIUS + 0.2,
@@ -359,10 +365,8 @@ export class WreckEnvironment {
       y1 = WRECK.ceiling + 6;
     // Playtest: the maze through the hold, from the cargo hatch to the breach.
     this.maze = wreckMaze();
-    this.root.add(this.maze.mesh);
     this.colliders = [
       ...this.maze.colliders,
-      ...(this.attachment.gardens?.colliders ?? []),
       ...wreckColliders(),
       ...rockColliders,
       boxCollider([x0, y0, z0], [x1, y1, s.z - R]),
@@ -372,6 +376,24 @@ export class WreckEnvironment {
       ...shaftColliders({ ...shaft, bottom: y0, top: s.top + 1 }, 1.2),
       boxCollider([s.x - 3, s.top, s.z - 3], [s.x + 3, s.top + 1, s.z + 3]),
     ];
+    if (!deferGrowth) drain(this.grow());
+  }
+  /**
+   * Pass 027C.2: the hull's growth attached to the visible plating, decks and rock, as steps (see
+   * `attachEnvironmentSteps`). The maze joins the cavern only afterwards, as before, so the growth
+   * never takes it for hull. Gives the environment back, grown.
+   */
+  *grow(): Generator<void, WreckEnvironment> {
+    if (this.attachment) return this;
+    const attachment = yield* attachWreckGrowthSteps(
+      this.root,
+      this.ship.growthMeshes,
+    );
+    this.attachment = attachment;
+    // Playtest: the gardens' boulders are solid.
+    this.colliders.push(...(attachment.gardens?.colliders ?? []));
+    this.root.add(this.maze.mesh);
+    return this;
   }
   /** Fade the shaft's glow with the eye's distance (every frame, any motion setting). */
   updatePassages(eye: THREE.Vector3Like): void {

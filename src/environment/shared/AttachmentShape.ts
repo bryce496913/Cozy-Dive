@@ -252,17 +252,45 @@ export function sphereOverlap(
   depth = 0.35,
 ): number {
   if (!a.length || !b.length) return 0;
+  // A sphere of `a` can only sink into `b` if it reaches `b`'s bounds (grown by `b`'s largest
+  // radius); most pairs of neighbours fail this, so the pairwise test below runs rarely. The test
+  // itself compares squared distances (Math.hypot is slow): sink > depth·min(ra, rb) is
+  // d < ra + rb − depth·min(ra, rb).
+  let x0 = Infinity,
+    y0 = Infinity,
+    z0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity,
+    z1 = -Infinity,
+    rMax = 0;
+  for (let j = 0; j < b.length; j += 4) {
+    x0 = Math.min(x0, b[j]);
+    x1 = Math.max(x1, b[j]);
+    y0 = Math.min(y0, b[j + 1]);
+    y1 = Math.max(y1, b[j + 1]);
+    z0 = Math.min(z0, b[j + 2]);
+    z1 = Math.max(z1, b[j + 2]);
+    rMax = Math.max(rMax, b[j + 3]);
+  }
   let hit = 0;
   for (let i = 0; i < a.length; i += 4) {
-    const ra = a[i + 3];
+    const ax = a[i],
+      ay = a[i + 1],
+      az = a[i + 2],
+      ra = a[i + 3],
+      reach = ra + rMax,
+      ox = ax < x0 ? x0 - ax : ax > x1 ? ax - x1 : 0,
+      oy = ay < y0 ? y0 - ay : ay > y1 ? ay - y1 : 0,
+      oz = az < z0 ? z0 - az : az > z1 ? az - z1 : 0;
+    if (ox * ox + oy * oy + oz * oz >= reach * reach) continue;
     for (let j = 0; j < b.length; j += 4) {
-      const d = Math.hypot(
-          a[i] - b[j],
-          a[i + 1] - b[j + 1],
-          a[i + 2] - b[j + 2],
-        ),
-        sink = ra + b[j + 3] - d;
-      if (sink > depth * Math.min(ra, b[j + 3])) {
+      const rb = b[j + 3],
+        m = ra + rb - depth * Math.min(ra, rb);
+      if (m <= 0) continue;
+      const dx = ax - b[j],
+        dy = ay - b[j + 1],
+        dz = az - b[j + 2];
+      if (dx * dx + dy * dy + dz * dz < m * m) {
         hit++;
         break;
       }

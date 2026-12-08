@@ -63,6 +63,43 @@ export class Staging {
     this.record(name, ms);
     return v;
   }
+  /**
+   * Build one piece from steps that yield (see `attachEnvironmentSteps`), waiting a frame at each
+   * `yield`, so a long placement spreads over many frames instead of holding one. Its total time
+   * is recorded under `name`, and `longest` takes its longest slice (what one frame carried).
+   * Stopped (its `finally` run) if the world is no longer wanted.
+   */
+  async run<T extends { dispose(): void }>(
+    name: string,
+    steps: Generator<void, T>,
+  ): Promise<T> {
+    let total = 0,
+      longest = 0;
+    for (;;) {
+      await this.frame();
+      if (!this.wanted()) {
+        // Thrown into the steps so their `finally` frees what they made.
+        try {
+          steps.throw(Staging.cancelled);
+        } catch (error) {
+          if (error !== Staging.cancelled) throw error;
+        }
+        this.cancel();
+      }
+      const t0 = performance.now(),
+        next = steps.next(),
+        ms = performance.now() - t0;
+      total += ms;
+      longest = Math.max(longest, ms);
+      if (next.done) {
+        if (!this.built.includes(next.value)) this.built.push(next.value);
+        this.stats.pieces[name] = total;
+        this.stats.longest = Math.max(this.stats.longest, longest);
+        this.stats.total += total;
+        return next.value;
+      }
+    }
+  }
   private cancel(): never {
     for (const b of this.built.splice(0)) b.dispose();
     throw Staging.cancelled;
