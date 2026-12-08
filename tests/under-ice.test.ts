@@ -218,3 +218,19 @@ describe('the way home from under the ice (playtest fix)', () => {
     env.dispose();
   });
 });
+
+describe('fish near the way in from the cave', () => {
+  it('has a silverfish shoal just inside the tunnel wall', async () => {
+    const { iceSpecies, iceHabitat } =
+      await import('../src/environment/ice/IceSchools');
+    const { ICE } = await import('../src/config/passage');
+    const near = iceSpecies().filter((s) => s.region.z > ICE.tunnel.wallZ - 12);
+    expect(near.length).toBeGreaterThan(0);
+    for (const s of near) {
+      expect(s.id).toBe('antarctic-silverfish');
+      expect(s.region.z + s.spread.z).toBeLessThanOrEqual(
+        iceHabitat().bounds.max.z,
+      );
+    }
+  });
+});
