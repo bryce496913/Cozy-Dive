@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { describe, it, expect } from 'vitest';
-import { TANK_BABIES } from '../src/config/babies';
+import { TANK_BABIES, isLargeMiniature } from '../src/config/babies';
 import {
   TankCatalog,
   TANK_KEY,
@@ -33,6 +33,13 @@ const decoration: TankItem = {
   rotation: 0,
 };
 const ids = TANK_BABIES.map((b) => b.id);
+/**
+ * A small swimming miniature for route planning (the large ones, at their grown size, mostly
+ * cruise the open water instead: a 2 m gap in a test wall is too narrow for them).
+ */
+const SMALL_BABY = TANK_BABIES.find(
+  (b) => !isLargeMiniature(b) && b.motion !== 'crawl' && b.motion !== 'still',
+)!;
 function store(initial?: string) {
   let value = initial ?? null;
   return {
@@ -202,7 +209,7 @@ describe('pure body-aware navigation', () => {
   it('spreads route planning over steps, so no step pays for a whole route (Pass 031)', () => {
     const solids = [boxCollider([-1, 0, -6], [1, 10, 6])],
       eye = { x: -9, y: 4.6, z: 0 },
-      b = new TankBaby(TANK_BABIES[0], { solids, floor: () => 0 }, eye),
+      b = new TankBaby(SMALL_BABY, { solids, floor: () => 0 }, eye),
       nav = b.navigation,
       advance = nav.advance.bind(nav);
     let calls = 0,
@@ -213,7 +220,8 @@ describe('pure body-aware navigation', () => {
       return advance(budget);
     };
     const start = { ...b.position };
-    for (let i = 0; i < 30 * 60; i++) b.update(1 / 30, true, false);
+    // Three minutes: a small swimmer's first loop takes most of one.
+    for (let i = 0; i < 30 * 180; i++) b.update(1 / 30, true, false);
     // Routes were found a slice at a time, never with an unbounded budget, and the pup kept
     // swimming its loops.
     expect(calls).toBeGreaterThan(0);
@@ -321,8 +329,19 @@ describe('pure body-aware navigation', () => {
         results: ReturnType<typeof pose>[][] = [];
       let rests = 0;
       for (const fps of [30, 60, 120]) {
-        const animals = TANK_BABIES.slice(0, 3).map(
-          (d) => new TankBaby(d, h, eye),
+        // A small swimmer, the eagle ray (which settles on the sand), and a large miniature (at 4x it
+        // cruises the open water when no route fits it).
+        const animals = [
+          'moray-eel',
+          'spotted-eagle-ray',
+          'blacktip-reef-shark',
+        ].map(
+          (id) =>
+            new TankBaby(
+              TANK_BABIES.find((d) => d.id === id)!,
+              h,
+              eye,
+            ),
         );
         for (const baby of animals)
           expect(baby.navigation.safe(hinge.x, hinge.y + 1, hinge.z)).toBe(
@@ -347,7 +366,10 @@ describe('pure body-aware navigation', () => {
         results.push(animals.map(pose));
         for (const b of animals) {
           expect(b.time).toBeCloseTo(1800, 8);
-          expect(b.replans).toBeGreaterThan(5);
+          // The routed swimmer keeps planning new routes (the ray rests now and then, and the
+          // large one cruises its open-water loop).
+          if (b.definition.id === 'moray-eel')
+            expect(b.replans).toBeGreaterThan(5);
         }
       }
       expect(results[1]).toEqual(results[0]);
