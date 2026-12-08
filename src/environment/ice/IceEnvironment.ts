@@ -6,6 +6,7 @@ import { naturalMaterial } from '../shared/NaturalMaterials';
 import { terrainSurface } from '../shared/TerrainFacets';
 import { HabitatSurface } from '../shared/HabitatSurface';
 import * as THREE from 'three';
+import { drain } from '../shared/AttachmentPlacement';
 import {
   type Geology,
   type GeologyPlacement,
@@ -294,22 +295,38 @@ export class IceEnvironment {
   readonly stones: { x: number; y: number; z: number; size: number }[] = [];
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
-  private readonly shafts: THREE.MeshBasicMaterial;
+  private shafts!: THREE.MeshBasicMaterial;
   private time = 0;
   private disposed = false;
   /**
    * V0.8 Pass 091: dim cave light seeping out of the tunnel home, so it stays findable from across
    * the ice field through the shared dense murk.
    */
-  private readonly homeGlow: PassageGlow;
+  // Unset until assembled (a build let go part-way disposes without it).
+  private homeGlow?: PassageGlow;
+  private readonly steps: Generator<void, void>;
   /** V0.7 Pass 079: the giant strap algae and bushy algae, swaying. */
   private readonly algae: SwayingAlgae[] = [];
 
   /**
    * @param geology V0.8 Pass 093: the authored rock (the Pass 091 coastal and limestone variants,
    *   darkened); without it the dropstones and outcrops are the code-built lumps.
+   * @param deferred Leave the assembly to `build()`, so a staged build can spread it over frames;
+   *   otherwise it is all done here.
    */
-  constructor(private geology?: Geology) {
+  constructor(
+    private geology?: Geology,
+    deferred = false,
+  ) {
+    this.steps = this.assemble();
+    if (!deferred) drain(this.steps);
+  }
+  /** The assembly as steps (each `yield` a point where a frame may be drawn); gives it back built. */
+  *build(): Generator<void, IceEnvironment> {
+    yield* this.steps;
+    return this;
+  }
+  private *assemble(): Generator<void, void> {
     this.root.name = 'Under the ice';
     const rand = random(ICE_LAYOUT.seed),
       w = ICE.walls,
@@ -405,6 +422,7 @@ export class IceEnvironment {
     const caustics = WATER_PROFILES.ice.caustics;
     if (caustics) addCaustics(seabed, caustics);
     this.add(bed, seabed, 'Ice seabed');
+    yield;
 
     // The rock wall at the near end, with the tunnel's hole through it.
     const wall = new THREE.PlaneGeometry(60, top + 6, 60, 22);
@@ -504,7 +522,7 @@ export class IceEnvironment {
     );
     // V0.7 Pass 079: the tunnel's start (behind the swap) recedes into darkness, not a flat disc.
     this.add(tunnelThroat(tube, t.startZ + 0.25, 1), rock, 'Ice tunnel cap');
-    this.homeGlow = new PassageGlow({
+    const homeGlow = new PassageGlow({
       name: 'Ice tunnel glow',
       at: { x: 0, y: t.y, z: t.wallZ + 2.5 },
       facing: { x: 0, y: 0, z: -1 },
@@ -512,7 +530,8 @@ export class IceEnvironment {
       tint: [0.45, 0.72, 0.68],
       peak: 0.35,
     });
-    this.root.add(this.homeGlow.mesh);
+    this.homeGlow = homeGlow;
+    this.root.add(homeGlow.mesh);
     const d = ICE_LAYOUT.duct;
     this.colliders.push(
       ...rockTubeColliders(tube, d, ICE_LAYOUT.wall),
@@ -532,6 +551,7 @@ export class IceEnvironment {
       boxCollider([-40, top, -80], [40, top + 8, t.wallZ]),
     );
 
+    yield;
     // The icebergs: great faceted blocks along the sides and the far end, rooted below the seabed
     // and rising up through the sea ice.
     const blocks: THREE.BufferGeometry[] = [];
@@ -558,10 +578,12 @@ export class IceEnvironment {
       for (const side of [-1, 1]) {
         const sx = 7 + rand() * 4;
         block(side * (w.x + sx * 0.55 + rand()), z, sx, 7 + rand() * 4, k++);
+        yield;
       }
     for (let x = -w.x - 4; x < w.x + 5; x += 5 + rand() * 3) {
       const sz = 7 + rand() * 4;
       block(x, w.farZ - sz * 0.55 - rand(), 7 + rand() * 4, sz, k++);
+      yield;
     }
     // The underside of the sea ice: a lumpy sheet, its breathing holes open.
     blocks.push(seaIceSheet(top));
@@ -613,13 +635,16 @@ export class IceEnvironment {
         this.add(shaft, this.shafts, 'Breathing hole light').renderOrder = 2;
       }
     }
+    yield;
     blocks.push(...this.iceFormations());
+    yield;
     const merged = mergeGeometries(blocks, false);
     blocks.forEach((g) => g.dispose());
     if (merged) {
       // Each part keeps its own normals (recomputing after the merge shaded every facet flat).
       this.add(merged, ice, 'Icebergs and sea ice');
     }
+    yield;
     // Dropstones: dark boulders carried out by the ice and dropped on the seabed.
     const stones: THREE.BufferGeometry[] = [];
     for (let i = 0; i < ICE_LAYOUT.stones; i++) {
@@ -665,6 +690,7 @@ export class IceEnvironment {
           ),
         );
     }
+    yield;
     stones.push(...this.outcrops());
     const rocks = mergeGeometries(stones, false);
     stones.forEach((g) => g.dispose());
@@ -672,6 +698,7 @@ export class IceEnvironment {
       // Pass 024: faceted Blender rock in clean colour blocks.
       this.add(rocks, this.own(naturalMaterial('glacialStone')), 'Dropstones');
     }
+    yield;
     this.plantAlgae();
     // The geology is only needed while building (pieces are copied out).
     this.geology = undefined;
@@ -926,7 +953,7 @@ export class IceEnvironment {
   /** The light shafts shimmer slowly, on simulation time only. */
   /** Fade the tunnel's glow with the eye's distance (every frame, any motion setting). */
   updatePassages(eye: THREE.Vector3Like): void {
-    this.homeGlow.update(eye);
+    this.homeGlow?.update(eye);
   }
   update(dt: number, active: boolean, reducedMotion: boolean): void {
     if (this.disposed || !active || reducedMotion || !(dt > 0)) return;
@@ -939,7 +966,7 @@ export class IceEnvironment {
     this.disposed = true;
     this.root.removeFromParent();
     this.algae.forEach((a) => a.dispose());
-    this.homeGlow.dispose();
+    this.homeGlow?.dispose();
     this.root.clear();
     this.geometries.forEach((g) => g.dispose());
     this.materials.forEach((m) => m.dispose());

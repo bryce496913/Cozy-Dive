@@ -117,3 +117,53 @@ describe('tunnel approach: no long frames while the next world is built', () => 
     expect(drain(steps())).toBe(10);
   });
 });
+
+describe('the kelp, cave and ice builds run as steps', () => {
+  it('builds the same world at once or step by step', async () => {
+    const THREE = await import('three');
+    const { testGeology } = await import('../validation/geologyModel');
+    const { KelpEnvironment } =
+      await import('../src/environment/kelp/KelpEnvironment');
+    const { CaveEnvironment } =
+      await import('../src/environment/cave/CaveEnvironment');
+    const { IceEnvironment } =
+      await import('../src/environment/ice/IceEnvironment');
+    const shape = (root: InstanceType<typeof THREE.Object3D>) => {
+      let n = 0;
+      root.traverse((o) => {
+        if (o instanceof THREE.Mesh)
+          n += o.geometry.getAttribute('position').count;
+      });
+      return n;
+    };
+    const worlds = [
+      (d: boolean) => new KelpEnvironment(testGeology(), d),
+      (d: boolean) => new CaveEnvironment(testGeology(), d),
+      (d: boolean) => new IceEnvironment(undefined, d),
+    ];
+    for (const make of worlds) {
+      const once = make(false),
+        later = make(true);
+      // Nothing is built until its steps run.
+      expect(shape(later.root)).toBe(0);
+      let steps = 0;
+      const build = later.build();
+      while (!build.next().done) steps++;
+      expect(steps).toBeGreaterThan(3);
+      expect(shape(later.root)).toBe(shape(once.root));
+      expect(later.colliders.length).toBe(once.colliders.length);
+      once.dispose();
+      later.dispose();
+    }
+  }, 120000);
+
+  it('disposes a world let go part-way through its build', async () => {
+    const { IceEnvironment } =
+      await import('../src/environment/ice/IceEnvironment');
+    const env = new IceEnvironment(undefined, true),
+      build = env.build();
+    build.next();
+    build.next();
+    expect(() => env.dispose()).not.toThrow();
+  }, 60000);
+});

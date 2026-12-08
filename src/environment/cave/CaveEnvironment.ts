@@ -6,6 +6,7 @@ import { limestoneGeometry } from '../shared/LimestoneGeometry';
 import { type Geology, placeGeology } from '../shared/Geology';
 import { HabitatSurface } from '../shared/HabitatSurface';
 import * as THREE from 'three';
+import { drain } from '../shared/AttachmentPlacement';
 import {
   mergeGeometries,
   mergeVertices,
@@ -127,13 +128,15 @@ export class CaveEnvironment {
     GROUND_PROFILES.cave.surface,
     GROUND_PROFILES.cave.relief.seed,
   );
-  readonly colliders: ConvexCollider[];
-  readonly rock: THREE.MeshStandardMaterial;
+  // Set as the cave is assembled (see `build`); read them once it is built.
+  colliders!: ConvexCollider[];
+  rock!: THREE.MeshStandardMaterial;
   /** Where the lobsters' cracks are: low against boulders and the wall (with their outward facing). */
-  readonly cracks: readonly { x: number; y: number; z: number; yaw: number }[];
+  cracks!: readonly { x: number; y: number; z: number; yaw: number }[];
   /** The light shaft and pool's material (their brightness breathes gently). */
-  private readonly shaft: THREE.MeshBasicMaterial;
-  private readonly glow: THREE.MeshBasicMaterial;
+  private shaft!: THREE.MeshBasicMaterial;
+  private glow!: THREE.MeshBasicMaterial;
+  private readonly steps: Generator<void, void>;
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
   private time = 0;
@@ -143,7 +146,7 @@ export class CaveEnvironment {
   /** V0.8 Pass 089: light seeping in from beyond each tunnel, a landmark through the murk. */
   private readonly passages: PassageGlow[] = [];
   /** The roof's height at the skylight (where the sunbeam starts). */
-  readonly skylightTop: number;
+  skylightTop!: number;
   /** v0.6 Pass 035: the pool of light's resting colours, and its geometry (it shimmers). */
   private poolBase?: Float32Array;
   private poolGeometry?: THREE.BufferGeometry;
@@ -151,8 +154,19 @@ export class CaveEnvironment {
   /**
    * @param geology V0.8 Pass 091: the authored limestone boulders and pillars; without it they are
    *   the code-built rock.
+   * @param deferred Leave the assembly to `build()`, so a staged build can spread it over frames;
+   *   otherwise it is all done here.
    */
-  constructor(geology?: Geology) {
+  constructor(geology?: Geology, deferred = false) {
+    this.steps = this.assemble(geology);
+    if (!deferred) drain(this.steps);
+  }
+  /** The assembly as steps (each `yield` a point where a frame may be drawn); gives it back built. */
+  *build(): Generator<void, CaveEnvironment> {
+    yield* this.steps;
+    return this;
+  }
+  private *assemble(geology?: Geology): Generator<void, void> {
     this.root.name = 'Sea cave';
     this.rock = this.own(
       this.stoneSurface.material({
@@ -210,8 +224,11 @@ export class CaveEnvironment {
     );
     const mouthZ = tunnelMouthZ();
     this.add(this.shellMesh(), wall, 'Cave wall');
+    yield;
     this.add(this.floorMesh(), sand, 'Cave sand');
+    yield;
     this.add(this.tunnelMesh(mouthZ), tunnel, 'Cave tunnel');
+    yield;
     // V0.8 Pass 086: one sculpted arch of bedded limestone round each tunnel mouth, growing out of
     // the dome's own wall (Pass 052's heaped boulders read as an assembled ring).
     this.add(
@@ -299,6 +316,7 @@ export class CaveEnvironment {
       tunnel,
       'Cave back tunnel end',
     );
+    yield;
     const s = CAVE.skylight,
       top = this.roofAt(s.x, s.z);
     this.skylightTop = top;
@@ -385,13 +403,17 @@ export class CaveEnvironment {
         yaw: a,
       });
     });
+    yield;
     rocks.push(...this.skylightRubble(), ...this.pillars(colliders, geology));
+    yield;
     const merged = mergeGeometries(rocks, false);
     rocks.forEach((g) => g.dispose());
     // Pass 024: the boulders and pillars are faceted Blender rock in clean colour blocks.
     if (merged)
       this.add(merged, this.own(naturalMaterial('volcanic')), 'Cave boulders');
+    yield;
     this.largeLife();
+    yield;
     this.add(this.sponges(), this.glow, 'Cave glowing sponges');
     // A crack low in the wall at the back, too.
     for (const a of [2.6, 3.4, -2.5]) {
