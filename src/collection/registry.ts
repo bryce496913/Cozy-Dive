@@ -270,7 +270,6 @@ const RARITY: Readonly<Record<string, Rarity>> = {
   'species:killer-whale': 'rare',
   'species:antarctic-toothfish': 'rare',
   'species:colossal-squid': 'rare',
-  'species:polar-bear': 'rare',
   'species:sea-angel': 'rare',
   'species:giant-isopod': 'rare',
   'species:tritoniella-belli': 'rare',

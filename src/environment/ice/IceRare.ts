@@ -23,7 +23,6 @@ const LOOK: Record<
   'leopard-seal': { asset: 'leopardSeal', scale: 1, name: 'Leopard seal' },
   'minke-whale': { asset: 'minkeWhale', scale: 2.5, name: 'Minke whale' },
   'killer-whales': { asset: 'killerWhale', scale: 2.3, name: 'Killer whale' },
-  'polar-bear': { asset: 'polarBear', scale: 1, name: 'Polar bear' },
 };
 /** How far (beyond its size) each can be seen from (m): the big ones and the squid from afar. */
 const SEEN: Record<RareId, number> = {
@@ -32,7 +31,6 @@ const SEEN: Record<RareId, number> = {
   'killer-whales': 5,
   toothfish: 2,
   'colossal-squid': 22,
-  'polar-bear': 2,
 };
 const SIGHT: Record<RareId, { readonly id: string; readonly label: string }> = {
   'leopard-seal': ICE_SIGHTS.leopardSeal,
@@ -40,7 +38,6 @@ const SIGHT: Record<RareId, { readonly id: string; readonly label: string }> = {
   'killer-whales': ICE_SIGHTS.orca,
   toothfish: ICE_SIGHTS.toothfish,
   'colossal-squid': ICE_SIGHTS.squid,
-  'polar-bear': ICE_SIGHTS.polarBear,
 };
 
 export class IceRare {

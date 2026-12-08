@@ -9,7 +9,10 @@ import {
 import { hullDepth } from '../src/creatures/MorayDen';
 import { SEAHORSE_SCALE } from '../src/creatures/discoveries/Seahorse';
 import { Aquarium } from '../src/environment/Aquarium';
-import { FILTER_MOUNT_Y } from '../src/environment/ornaments/OrnamentPlacement';
+import {
+  FILTER_MOUNT_Y,
+  FILTER_SCALE,
+} from '../src/environment/ornaments/OrnamentPlacement';
 import { FISH_SPECIES } from '../src/fish/FishSpecies';
 import { revealLodLevels, sceneTextures } from '../src/rendering/warmUp';
 
@@ -58,8 +61,11 @@ describe('Pass 019 playtest fixes', () => {
     expect(filter.root.position.z).toBeLessThan(-11);
     // Return pipe rises out over the rim; the filter body itself is submerged near the top.
     expect(box.max.y).toBeGreaterThan(AQUARIUM.max.y);
-    expect(filter.root.position.y + 1.31).toBeLessThan(AQUARIUM.max.y);
-    expect(box.min.y).toBeGreaterThan(AQUARIUM.max.y - 3);
+    expect(filter.root.position.y + 1.31 * FILTER_SCALE).toBeLessThan(
+      AQUARIUM.max.y,
+    );
+    // Playtest: twice its modelled size, so it reaches twice as far down.
+    expect(box.min.y).toBeGreaterThan(AQUARIUM.max.y - 3 * FILTER_SCALE);
     expect(box.max.z).toBeLessThan(AQUARIUM.max.z);
     expect(box.min.z).toBeGreaterThan(AQUARIUM.min.z);
   });

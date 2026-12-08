@@ -275,14 +275,6 @@ export const RARE_CREATURES = [
     motion: 'swim',
     disposition: 'reused',
   },
-  {
-    id: 'species:polar-bear',
-    name: 'Polar bear',
-    habitat: 'antarctic',
-    source: 'polarBear',
-    motion: 'surface-patrol',
-    disposition: 'reused',
-  },
 ] as const satisfies readonly RareCreatureRecord[];
 
 export const RARE_CREATURE_IDS = RARE_CREATURES.map(({ id }) => id);

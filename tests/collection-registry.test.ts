@@ -63,7 +63,7 @@ describe('collection registry: identities', () => {
       'kelp-forest': 17,
       shipwreck: 5,
       'sea-cave': 18,
-      antarctic: 33,
+      antarctic: 32, // Playtest: the polar bear was removed.
     });
     for (const s of ALBUM_SECTIONS) {
       const orders = COLLECTION.filter((e) => e.section === s).map(
@@ -73,7 +73,7 @@ describe('collection registry: identities', () => {
     }
     // The first and last of each page are pinned, so a reorder is a deliberate change.
     expect(collectionEntry('species:blue-green-chromis')?.order).toBe(0);
-    expect(collectionEntry('species:polar-bear')?.order).toBe(31);
+    expect(collectionEntry('species:tritoniella-belli')?.order).toBe(31);
   });
 
   it('keeps one entry per animal, with every other area it lives in listed (shown on those pages too)', () => {
@@ -133,7 +133,7 @@ describe('collection registry: identities', () => {
     expect(collectionEntry('species:blacktip-reef-shark')?.name).toBe(
       'Blacktip reef shark',
     );
-    expect(collectionEntry('species:polar-bear')?.rarity).toBe('rare');
+    expect(collectionEntry('species:colossal-squid')?.rarity).toBe('rare');
     expect(collectionEntry('species:manta-ray')?.rarity).toBe('uncommon');
   });
 });
@@ -187,7 +187,7 @@ describe('collection registry: discovery and the tank', () => {
 
   it('tells nothing about an unseen slot', () => {
     const page = albumPage('antarctic', []);
-    expect(page).toHaveLength(33);
+    expect(page).toHaveLength(32);
     for (const slot of page) {
       expect(slot.kind).toBe('mystery');
       expect(Object.keys(slot).sort()).toEqual(['kind', 'order']);

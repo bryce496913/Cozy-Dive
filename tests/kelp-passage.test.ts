@@ -138,9 +138,16 @@ describe('Pass 032 the cleft to the kelp forest', () => {
         `${p.family} ${p.position.x},${p.position.z}`,
       ).toBe(false);
     }
-    // The bommie that screens the cleft from the reef top is still there.
+    // A bommie still screens the cleft from the reef top: in front of it, within a few metres
+    // (playtest: the narrower reef moved it from about (-9.7, -37.5) to (-8.9, -41.1)).
     expect(
-      layout.heads.some((h) => Math.hypot(h.x + 9.67, h.z + 37.5) < 0.05),
+      layout.heads.some(
+        (h) =>
+          h.x > CLEFT_CLEAR.minX - 3 &&
+          h.x < CLEFT_CLEAR.maxX + 3 &&
+          h.z < CLEFT_CLEAR.z &&
+          h.z > CLEFT_CLEAR.z - 8,
+      ),
     ).toBe(true);
   });
   it('crosses to the kelp forest only past the threshold, when it is ready, and back', () => {

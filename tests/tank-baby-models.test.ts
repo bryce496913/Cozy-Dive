@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { TANK_BABIES, isLargeMiniature } from '../src/config/babies';
+import { TANK_BABIES } from '../src/config/babies';
 import { ASSET_REGISTRY } from '../src/assets/AssetRegistry';
 import { ReefAsset } from '../validation/ReefAsset';
 
@@ -54,11 +54,10 @@ it('encloses both shipped detail levels, tail tips and every authored stroke at 
       expect(height, `${d.id} vertical envelope`).toBeLessThan(
         d.halfHeight - 0.02,
       );
-      // The eagle ray lies flat on the sand at its (grown) resting half-height.
+      // The eagle ray lies flat on the sand: its resting half-height is a small part of its
+      // half-span (Pass B3's Blender ray is flat at about 7%; a fixed height predated it).
       if (d.id === 'spotted-eagle-ray')
-        expect(neutralHeight).toBeLessThan(
-          0.045 * (isLargeMiniature(d) ? 2 : 1) - 0.02,
-        );
+        expect(neutralHeight).toBeLessThan(0.1 * radius);
     }
   }
 }, 60000);

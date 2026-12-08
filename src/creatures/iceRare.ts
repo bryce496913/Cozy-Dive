@@ -36,8 +36,7 @@ export type RareId =
   | 'minke-whale'
   | 'killer-whales'
   | 'toothfish'
-  | 'colossal-squid'
-  | 'polar-bear';
+  | 'colossal-squid';
 export const RARE_IDS: readonly RareId[] = [
   'leopard-seal',
   'minke-whale',
@@ -546,104 +545,6 @@ class SquidEyes implements Encounter {
 
 // ------------------------------------------------------------------ polar bear
 
-class PolarBear implements Encounter {
-  readonly id = 'polar-bear' as const;
-  active = false;
-  readonly swim: Swim;
-  readonly poses: FishPose[];
-  private mood: 'paddle' | 'dive' | 'look' | 'climb' = 'paddle';
-  private clock = 0;
-  private hole = 0;
-  private readonly low: Vec3 = { x: 0, y: 0, z: 0 };
-  constructor(
-    pose: FishPose,
-    private readonly l: IceLimits,
-  ) {
-    this.swim = createSwim(pose);
-    this.poses = [pose];
-    pose.position.y = ICE.ceiling + 6;
-  }
-  begin(e: Readonly<Vec3>): boolean {
-    // A hole in view, but not right overhead.
-    let pick = -1;
-    ICE.holes.forEach((h, i) => {
-      const d = Math.hypot(h.x - e.x, h.z - e.z);
-      if (d > 8 && d < 22 && pick < 0) pick = i;
-    });
-    if (pick < 0) return false;
-    this.hole = pick;
-    const h = hole(pick),
-      p = this.swim.pose.position;
-    p.x = h.x;
-    p.y = ICE.ceiling + 0.35;
-    p.z = h.z;
-    this.low.x = h.x + (e.x - h.x) * 0.3;
-    this.low.z = h.z + (e.z - h.z) * 0.3;
-    this.low.y = this.l.ceiling - 5;
-    keepInIce(this.l, this.low, 2, 2);
-    this.mood = 'paddle';
-    this.clock = 0;
-    this.active = true;
-    return true;
-  }
-  update(dt: number, player: PlayerPresence, reducedMotion: boolean): void {
-    if (!this.active) return;
-    this.clock += dt;
-    const h = hole(this.hole),
-      pose = this.swim.pose;
-    if (this.mood === 'paddle') {
-      // At the surface in the hole: head up, paws paddling below.
-      pose.position.y = ICE.ceiling + 0.35 + 0.05 * Math.sin(this.clock * 1.4);
-      pose.pitch = 0.15;
-      pose.effort = Math.sin(this.clock * (reducedMotion ? 1.6 : 2.6));
-      pose.yaw += dt * 0.15;
-      if (this.clock > 16) {
-        this.mood = 'dive';
-        this.clock = 0;
-      }
-    } else if (this.mood === 'dive') {
-      if (
-        swimTo(this.swim, this.low.x, this.low.y, this.low.z, 0.9, dt, 1.4, 1) <
-        0.6
-      ) {
-        this.mood = 'look';
-        this.clock = 0;
-      }
-    } else if (this.mood === 'look') {
-      pose.effort = 0.5 * Math.sin(this.clock * 2);
-      turnTo(
-        this.swim,
-        Math.atan2(
-          -(player.position.z - pose.position.z),
-          player.position.x - pose.position.x,
-        ),
-        dt,
-        0.8,
-      );
-      if (this.clock > 8) {
-        this.mood = 'climb';
-        this.clock = 0;
-      }
-    } else {
-      swimTo(this.swim, h.x, ICE.ceiling + 3, h.z, 1, dt, 1.6, 1);
-      if (pose.position.y > ICE.ceiling + 2 || this.clock > 60) this.end();
-    }
-    if (pose.position.y < this.l.ceiling - 1)
-      keepInIce(this.l, pose.position, 1.5, 1);
-    if (player.active && dist(pose.position, player.position) < 4) {
-      const k = 4 / Math.max(1e-6, dist(pose.position, player.position));
-      pose.position.x =
-        player.position.x + (pose.position.x - player.position.x) * k;
-      pose.position.z =
-        player.position.z + (pose.position.z - player.position.z) * k;
-    }
-  }
-  end(): void {
-    this.active = false;
-    this.swim.pose.position.y = ICE.ceiling + 6;
-  }
-}
-
 // ------------------------------------------------------------------ the director
 
 export class RareDirector {
@@ -689,7 +590,6 @@ export class RareDirector {
       ),
       toothfish: new Toothfish(makePose(), limits),
       'colossal-squid': this.squid,
-      'polar-bear': new PolarBear(makePose(), limits),
     };
     this.wait = this.rand.between(RARE.first);
   }

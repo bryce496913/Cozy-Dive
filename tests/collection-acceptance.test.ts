@@ -50,8 +50,9 @@ describe('Pass 107 acceptance inventory', () => {
         checked.add(r.file);
       }
     }
-    expect(COLLECTION).toHaveLength(116);
-    expect(new Set(COLLECTION.map((e) => e.id)).size).toBe(116);
+    // Playtest: the polar bear was removed.
+    expect(COLLECTION).toHaveLength(115);
+    expect(new Set(COLLECTION.map((e) => e.id)).size).toBe(115);
     const counts = Object.fromEntries(
       ALBUM_SECTIONS.map((s) => [s, sectionProgress(s, []).total]),
     );
@@ -61,7 +62,7 @@ describe('Pass 107 acceptance inventory', () => {
       'kelp-forest': 17,
       shipwreck: 5,
       'sea-cave': 18,
-      antarctic: 33,
+      antarctic: 32,
     });
     const output = process.env.COZY_ACCEPTANCE_OUTPUT;
     if (output) {

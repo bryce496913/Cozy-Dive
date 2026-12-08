@@ -22,7 +22,8 @@ export const BARRACUDA = {
     { x: -14, y: 1.5 },
     { x: -3, y: 4 },
     { x: 7, y: 0 },
-    { x: 16, y: 3 },
+    // Playtest: 14 (was 16), so the widest column stays inside the narrower side glass's span.
+    { x: 14, y: 3 },
   ],
   /** It comes in from, and goes back out to, this far beyond the glass (m), drifting (m/s). */
   hidden: 36,

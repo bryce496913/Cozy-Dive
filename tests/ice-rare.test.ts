@@ -163,7 +163,6 @@ describe('v0.6 Pass 048: rare encounters under the ice', () => {
       'species:killer-whale',
       'species:antarctic-toothfish',
       'species:colossal-squid',
-      'species:polar-bear',
     ])
       expect(SIGHTS.some((s) => s.id === id)).toBe(true);
     expect(new Set(SIGHTS.map((s) => s.id)).size).toBe(SIGHTS.length);

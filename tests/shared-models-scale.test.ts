@@ -55,7 +55,6 @@ const LARGE = [
   'leopard-seal',
   'minke-whale',
   'killer-whale',
-  'polar-bear',
   'colossal-squid',
 ];
 
