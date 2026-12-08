@@ -134,13 +134,16 @@ export class KelpForestScene implements WaterWorld {
       libraries.geologyWaitMs,
     );
     try {
-      const environment = await stage.step(
+      const ground = await stage.step(
           'environment',
           () =>
             new KelpEnvironment(
               geology ? new Geology(geology.model) : undefined,
+              true,
             ),
         ),
+        // Spread over frames: the seabed, walls, rocks and hut, a piece at a time.
+        environment = await stage.run('environment pieces', ground.build()),
         stalks = await stage.step(
           'kelp',
           () =>

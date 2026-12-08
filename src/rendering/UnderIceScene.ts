@@ -119,13 +119,16 @@ export class UnderIceScene implements WaterWorld {
       if (!(await prepareIceForms(frame, wanted))) {
         return undefined;
       }
-      const environment = await stage.step(
+      const waters = await stage.step(
           'ice and rock',
           () =>
             new IceEnvironment(
               geology ? new Geology(geology.model) : undefined,
+              true,
             ),
         ),
+        // Spread over frames: the seabed, icebergs, sea ice and stones, a piece at a time.
+        environment = await stage.run('ice and rock pieces', waters.build()),
         garden = await stage.step(
           'garden',
           () => new IceGarden(environment.stones),

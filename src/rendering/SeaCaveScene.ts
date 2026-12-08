@@ -136,13 +136,16 @@ export class SeaCaveScene implements WaterWorld {
       libraries.geologyWaitMs,
     );
     try {
-      const environment = await stage.step(
+      const cavern = await stage.step(
           'environment',
           () =>
             new CaveEnvironment(
               geology ? new Geology(geology.model) : undefined,
+              true,
             ),
         ),
+        // Spread over frames: the dome, floor, tunnels, rocks and life, a piece at a time.
+        environment = await stage.run('environment pieces', cavern.build()),
         lobsters = await stage.step(
           'lobsters',
           () => new CaveLobsters(environment.cracks),
