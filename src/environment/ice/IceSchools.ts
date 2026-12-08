@@ -7,10 +7,13 @@ import { iceFloor } from './IceTerrain';
  * v0.6 Pass 052 (playtest: "there are no creatures"): fish schooling in mid-water under the ice,
  * where the swimmer is, on the ordinary fish simulation (drawn on the chromis rig in silver, as
  * the other worlds' recoloured schools are).
- *   - Antarctic silverfish: one big, shimmering school wheeling through the open water.
+ *   - Antarctic silverfish: one big, shimmering school wheeling through the open water,
+ *   - and (playtest) a smaller shoal just inside the tunnel's rock wall, so fish greet the swimmer
+ *     coming through from the sea cave (the habitat keeps them 4 m off the wall itself).
  */
 export const ICE_SCHOOLS = {
-  silverfish: { count: 110, x: 2, y: 7, z: -34, size: 1.15 },
+  silverfish: { count: 110, x: 2, y: 7, z: -34, size: 1.15, spread: 5 },
+  entrance: { count: 45, x: 0, y: 5, z: -16, size: 1.15, spread: 3 },
 } as const;
 
 /** The open water the schools may use: inside the icebergs, above the seabed, below the ice. */
@@ -29,11 +32,10 @@ export function iceHabitat(): FishHabitat {
 
 export function iceSpecies(): FishSpecies[] {
   const chromis = FISH_SPECIES.find((f) => f.id === 'blue-green-chromis')!,
-    s = ICE_SCHOOLS.silverfish,
-    silver = 0xc3d3dc,
-    k = s.size;
-  return [
-    {
+    silver = 0xc3d3dc;
+  return Object.values(ICE_SCHOOLS).map((s) => {
+    const k = s.size;
+    return {
       ...chromis,
       id: 'antarctic-silverfish',
       name: 'Antarctic silverfish',
@@ -53,11 +55,11 @@ export function iceSpecies(): FishSpecies[] {
       },
       speed: chromis.speed * 1.1,
       region: { x: s.x, y: s.y, z: s.z },
-      spread: { x: 5, y: 2, z: 5 },
+      spread: { x: s.spread, y: 2, z: s.spread },
       depth: [3.5, ICE.ceiling - 4],
       individualScale: undefined,
       habitatKinds: undefined,
       substrateOffset: undefined,
-    },
-  ];
+    };
+  });
 }
