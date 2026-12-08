@@ -1,5 +1,4 @@
 import { debrisMaterial, naturalMaterial } from '../shared/NaturalMaterials';
-import { facetMaterial, SAND_TONE } from '../shared/TerrainFacets';
 import type { SightCandidate } from '../../discovery/journal';
 import {
   areaGardens,
@@ -12,8 +11,6 @@ import { GARDEN_BOULDERS, OUTER_GARDENS } from '../shared/GardenConfig';
 import { OUTER } from '../../config/passage';
 import * as THREE from 'three';
 import { nextFrame, type FrameWait } from '../../rendering/StagedBuild';
-import { WATER_PROFILES } from '../../config/waterProfiles';
-import { addCaustics } from '../../rendering/atmosphere/Caustics';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import type { AssetLease, AssetLoader } from '../../assets/AssetLoader';
 import { isCollisionNode } from '../../assets/AssetValidation';
@@ -42,6 +39,8 @@ import {
 } from '../shared/SurfaceAttachment';
 import { LevelInstances, type DetailLevel } from './LevelInstances';
 import { seabedHeight } from './OuterTerrain';
+import { GROUND_PROFILES } from '../ground/GroundProfile';
+import { GroundSurface } from '../ground/GroundSurface';
 import { ChristmasTreeWorms } from './ChristmasTreeWorms';
 import {
   outerReefLayout,
@@ -180,6 +179,8 @@ export class OuterReef {
   readonly colliders: ConvexCollider[] = [];
   /** Coarse obstacles for fish (one box per rock or colony). */
   readonly fishObstacles: ConvexCollider[] = [];
+  /** The seabed's sand texture (shared ground system). */
+  private ground?: GroundSurface;
   /** The seabed's authored sand material, once ready (for the terrain mesh). */
   sand?: THREE.MeshStandardMaterial;
   /** The reef rock material, once ready (for the tunnel and cliff). */
@@ -611,29 +612,18 @@ export class OuterReef {
           matrices,
         );
       }
-    // The seabed's sand.
-    const sand = this.standard('Sand_Material'),
-      m = this.own(sand.clone());
-    for (const slot of ['map', 'normalMap', 'roughnessMap'] as const) {
-      const texture = m[slot];
-      if (!texture) continue;
-      const t = texture.clone();
-      t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.repeat.set(36, 36);
-      t.needsUpdate = true;
-      this.textures.push(t);
-      m[slot] = t;
-    }
-    m.normalScale.set(0.9, 0.9);
-    m.vertexColors = true;
-    m.roughness = 1;
-    // Pass 024b: faceted sand in colour blocks, no photographic maps.
-    facetMaterial(m);
-    // The sand map's mean tone, which it used to multiply in.
-    m.color.setHex(SAND_TONE);
-    // V0.7 Pass 064: surface caustics on the shallow reef-top sand.
-    const caustics = WATER_PROFILES.outer.caustics;
-    if (caustics) addCaustics(m, caustics);
+    // Playtest: the shared ground system's coarse white sand; no surface caustics.
+    this.ground = new GroundSurface(
+      GROUND_PROFILES.outer.surface,
+      GROUND_PROFILES.outer.relief.seed,
+    );
+    const m = this.own(
+      this.ground.material({
+        name: 'Outer seabed',
+        vertexColors: true,
+        roughness: 1,
+      }),
+    );
     this.sand = m;
   }
 
@@ -1006,6 +996,8 @@ export class OuterReef {
     this.root.removeFromParent();
     this.gardens?.dispose();
     this.gardens = undefined;
+    this.ground?.dispose();
+    this.ground = undefined;
     this.clear();
     this.release();
   }

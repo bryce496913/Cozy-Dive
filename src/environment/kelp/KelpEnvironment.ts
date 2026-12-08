@@ -1,3 +1,5 @@
+import { GROUND_PROFILES } from '../ground/GroundProfile';
+import { GroundSurface } from '../ground/GroundSurface';
 import { naturalMaterial } from '../shared/NaturalMaterials';
 import { terrainSurface } from '../shared/TerrainFacets';
 import * as THREE from 'three';
@@ -160,9 +162,10 @@ function sandColour(x: number, z: number): [number, number, number] {
     speck = 0.08 * Math.sin(x * 3.1 + z * 2.3) * Math.sin(x * 1.7 - z * 2.9),
     // Darker rubble and shell grit between the rocks, paler sand in the lane.
     k =
-      (0.3 + 0.26 * lane + speck) *
+      // Playtest: the ground texture now carries the golden sand; the vertex colour only shades it.
+      (0.8 + 0.16 * lane + speck) *
       (1 - 0.85 * (sinkholeDip(x, z) / SINKHOLE.funnel.depth));
-  return [k * 0.98, k * 0.86, k * 0.64];
+  return [k, k * 0.97, k * 0.93];
 }
 /** Sand within this distance of the sinkhole's centre is drawn by its finer collar (m). */
 const COLLAR = SINKHOLE.radius + SINKHOLE.funnel.width + 0.6;
@@ -177,7 +180,10 @@ export class KelpEnvironment {
   readonly rock: THREE.MeshStandardMaterial;
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
-  private readonly sediment = new HabitatSurface('sediment');
+  private readonly ground = new GroundSurface(
+    GROUND_PROFILES.kelp.surface,
+    GROUND_PROFILES.kelp.relief.seed,
+  );
   private readonly stone = new HabitatSurface('limestone');
   private disposed = false;
   /**
@@ -207,8 +213,9 @@ export class KelpEnvironment {
     this.rock.normalScale.setScalar(1.4);
     // V0.7 Pass 075: the shared sediment surface (wandering ripples, grain and grit, world-space
     // triplanar), tinted by the seabed's vertex colours; it was a plain colour field.
+    // Playtest: the shared ground system's fine golden sand with pebbles.
     const sand = this.own(
-        this.sediment.material({
+        this.ground.material({
           name: 'Kelp seabed',
           vertexColors: true,
           roughness: 1,
@@ -532,7 +539,8 @@ export class KelpEnvironment {
     const b = KELP.bounds,
       w = b.max.x - b.min.x + 40,
       d = KELP.tunnel.wallZ + 4 - (b.min.z - 10),
-      g = new THREE.PlaneGeometry(w, d, 60, 70);
+      // Playtest: about 0.6 m between vertices, for the ground system's bumps.
+      g = new THREE.PlaneGeometry(w, d, Math.ceil(w / 0.6), Math.ceil(d / 0.6));
     g.rotateX(-Math.PI / 2);
     g.translate(0, 0, KELP.tunnel.wallZ + 4 - d / 2);
     const pos = g.getAttribute('position'),
@@ -916,9 +924,9 @@ export class KelpEnvironment {
     this.disposed = true;
     this.root.removeFromParent();
     this.root.clear();
+    this.ground.dispose();
     this.geometries.forEach((g) => g.dispose());
     this.materials.forEach((m) => m.dispose());
-    this.sediment.dispose();
     this.stone.dispose();
   }
 }

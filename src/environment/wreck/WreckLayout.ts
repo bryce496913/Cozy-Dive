@@ -1,3 +1,5 @@
+import { GROUND_PROFILES } from '../ground/GroundProfile';
+import { groundRelief } from '../ground/GroundRelief';
 import { inLinkApproach, WRECK_LINK_FRAME } from '../../config/passage';
 import * as THREE from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
@@ -163,8 +165,17 @@ export function wreckFloor(x: number, z: number): number {
         : 0,
     sides = 3 * smooth((Math.abs(x) - (w.x - 7)) / 7),
     far = 3 * smooth((w.farZ + 7 - z) / 7),
-    near = 2.5 * smooth((z - (w.nearZ - 6)) / 6);
-  return ripple + heap + sides + far + near;
+    near = 2.5 * smooth((z - (w.nearZ - 6)) / 6),
+    // Playtest: the shared ground system's mounds and bumps, rising away from the hull (the
+    // scour beside the ship stays level, so it still sits in its sand).
+    clear = Math.max(Math.abs(x) - SHIP.half, SHIP.bowZ - z, z - SHIP.sternZ),
+    rough = groundRelief(
+      GROUND_PROFILES.wreck.relief,
+      x,
+      z,
+      smooth((clear - 2) / 6),
+    );
+  return ripple + heap + sides + far + near + rough;
 }
 
 /** The roof's underside (m) at (x, z): rumpled rock, rising into the shaft's mouth. */

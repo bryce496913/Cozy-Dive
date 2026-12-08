@@ -1,3 +1,5 @@
+import { GROUND_PROFILES } from '../ground/GroundProfile';
+import { groundRelief } from '../ground/GroundRelief';
 import { ICE, inLinkApproach, SECRET_ICE_FRAME } from '../../config/passage';
 import type { Vec3 } from '../../config/world';
 import { easeFactor } from '../outer/OuterTerrain';
@@ -21,7 +23,9 @@ export function iceFloor(x: number, z: number): number {
     // A little rise to the rock wall the tunnel comes through.
     1.2 *
       smooth(ICE.tunnel.wallZ - 5, ICE.tunnel.wallZ, z) *
-      smooth(2.5, 6, Math.abs(x))
+      smooth(2.5, 6, Math.abs(x)) +
+    // Playtest: the shared ground system's gentle mounds and bumps.
+    groundRelief(GROUND_PROFILES.ice.relief, x, z)
   );
 }
 

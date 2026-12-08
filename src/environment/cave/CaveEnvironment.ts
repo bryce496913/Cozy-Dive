@@ -1,3 +1,5 @@
+import { GROUND_PROFILES } from '../ground/GroundProfile';
+import { GroundSurface } from '../ground/GroundSurface';
 import { naturalMaterial } from '../shared/NaturalMaterials';
 import { terrainSurface } from '../shared/TerrainFacets';
 import { limestoneGeometry } from '../shared/LimestoneGeometry';
@@ -121,7 +123,10 @@ export function tunnelMouthZ(): number {
 export class CaveEnvironment {
   readonly root = new THREE.Group();
   private readonly stoneSurface = new HabitatSurface('limestone');
-  private readonly sandSurface = new HabitatSurface('sediment');
+  private readonly ground = new GroundSurface(
+    GROUND_PROFILES.cave.surface,
+    GROUND_PROFILES.cave.relief.seed,
+  );
   readonly colliders: ConvexCollider[];
   readonly rock: THREE.MeshStandardMaterial;
   /** Where the lobsters' cracks are: low against boulders and the wall (with their outward facing). */
@@ -166,7 +171,8 @@ export class CaveEnvironment {
         }),
       ),
       sand = this.own(
-        this.sandSurface.material({
+        // Playtest: the shared ground system's rough sand, stone and pebble mix.
+        this.ground.material({
           name: 'Cave sand',
           vertexColors: true,
           roughness: 1,
@@ -565,7 +571,13 @@ export class CaveEnvironment {
   private floorMesh(): THREE.BufferGeometry {
     const c = CAVE.chamber,
       s = CAVE.skylight,
-      g = new THREE.PlaneGeometry(c.rx * 2 + 4, c.rz * 2 + 4, 55, 55),
+      // Playtest: about 0.6 m between vertices, for the ground system's bumps.
+      g = new THREE.PlaneGeometry(
+        c.rx * 2 + 4,
+        c.rz * 2 + 4,
+        Math.ceil((c.rx * 2 + 4) / 0.6),
+        Math.ceil((c.rz * 2 + 4) / 0.6),
+      ),
       // Where the sunbeam's pool falls (as in poolMesh) and its radius.
       poolX = s.x - 0.12 * (this.roofAt(s.x, s.z) - caveFloor(s.x, s.z)),
       poolR = s.radius * 2.2;
@@ -589,7 +601,8 @@ export class CaveEnvironment {
       const lit = 1 - smooth(2, 9, Math.hypot(x - s.x, z - s.z)),
         speck =
           0.04 * Math.sin(x * 0.9 + z * 0.6) * Math.sin(x * 0.5 - z * 1.1),
-        k = 0.36 + 0.22 * lit + speck;
+        // The ground texture carries the sand's colour; this shades it, brighter in the light.
+        k = 0.68 + 0.3 * lit + speck;
       // V0.7 Pass 079: the floor under the sunbeam reads as grown and settled, not plain sand: a
       // patchy green-gold diatom film where the light falls, a bleached centre, silt darkening
       // round the pool's edge, and gravel flecks, all in colour (the floor's height is unchanged).
@@ -1069,7 +1082,7 @@ export class CaveEnvironment {
     this.geometries.forEach((g) => g.dispose());
     this.materials.forEach((m) => m.dispose());
     this.stoneSurface.dispose();
-    this.sandSurface.dispose();
+    this.ground.dispose();
   }
 }
 

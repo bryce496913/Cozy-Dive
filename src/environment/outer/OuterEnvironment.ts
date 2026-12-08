@@ -381,11 +381,17 @@ export class OuterEnvironment {
     to: number,
     depthSegments: number,
     tone: (x: number, y: number, z: number) => number,
+    widthSegments = 75,
   ): THREE.BufferGeometry {
     const b = OUTER.bounds,
       w = b.max.x - b.min.x + 60,
       d = from - to,
-      g = new THREE.PlaneGeometry(w, d, 75, Math.ceil(depthSegments / 2));
+      g = new THREE.PlaneGeometry(
+        w,
+        d,
+        widthSegments,
+        Math.ceil(depthSegments / 2),
+      );
     g.rotateX(-Math.PI / 2);
     g.translate(0, 0, from - d / 2);
     const pos = g.getAttribute('position'),
@@ -406,10 +412,12 @@ export class OuterEnvironment {
     return this.terrainMesh(
       OUTER.cliffZ + 2,
       OUTER.dropOff.start - 1,
-      44,
+      // Playtest: about 0.6 m between vertices, fine enough for the ground system's bumps.
+      Math.ceil(((OUTER.cliffZ + 3 - OUTER.dropOff.start) / 0.6) * 2),
       (x, _y, z) =>
-        (0.78 + 0.1 * smoothNoise(x * 0.4, z * 0.4, 4.2)) *
-        (1 - 0.18 * channelWeight(x, z)),
+        (0.95 + 0.06 * smoothNoise(x * 0.4, z * 0.4, 4.2)) *
+        (1 - 0.12 * channelWeight(x, z)),
+      Math.ceil((OUTER.bounds.max.x - OUTER.bounds.min.x + 60) / 0.6),
     );
   }
   /** The wall below the lip and the deep beyond it, fading to near-black with depth. */

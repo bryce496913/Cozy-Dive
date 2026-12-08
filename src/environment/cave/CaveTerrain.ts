@@ -1,3 +1,5 @@
+import { GROUND_PROFILES } from '../ground/GroundProfile';
+import { groundRelief } from '../ground/GroundRelief';
 import { CAVE, CAVE_LINK_FRAME, inLinkApproach } from '../../config/passage';
 import type { Vec3 } from '../../config/world';
 
@@ -107,7 +109,16 @@ export function caveFloor(x: number, z: number): number {
       0.035 * Math.sin(x * 1.3 + z * 0.5) +
       0.25 * Math.sin(x * 0.31 - z * 0.23 + 1.3) +
       0.18 * Math.sin(x * 0.17 + z * 0.41);
-  return ripple + 2.2 * smooth((rim - 0.72) / 0.3);
+  // Playtest: the shared ground system's mounds and bumps across the floor, eased flat at the
+  // kelp tunnel's mouth so the way in stays clear.
+  const mouth = Math.hypot(x, z - CAVE.tunnel.openZ),
+    rough = groundRelief(
+      GROUND_PROFILES.cave.relief,
+      x,
+      z,
+      smooth((mouth - 2) / 4),
+    );
+  return ripple + rough + 2.2 * smooth((rim - 0.72) / 0.3);
 }
 
 /** How far swimming has eased off at a limit: 1 inside it, a slow crawl over its band, then 0. */

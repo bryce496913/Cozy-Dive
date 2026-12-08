@@ -1,3 +1,5 @@
+import { GROUND_PROFILES } from './ground/GroundProfile';
+import { groundRelief } from './ground/GroundRelief';
 import { reefSurfaceHeight } from './MarineHabitat';
 import { insideRock } from '../fish/FishHabitat';
 import { AQUARIUM, SPAWN, type Vec3, type Bounds } from '../config/world';
@@ -59,7 +61,12 @@ export const HABITAT_REGIONS = {
 } as const;
 /** Matches the procedural sand surface, so fine roots meet rather than float over the ripples. */
 export function substrateHeight(x: number, z: number): number {
-  return 0.035 * Math.sin(x * 2.6 + z * 0.65) + 0.025 * Math.sin(z * 4);
+  return (
+    0.035 * Math.sin(x * 2.6 + z * 0.65) +
+    0.025 * Math.sin(z * 4) +
+    // Playtest: the shared ground system's gentle mounds and bumps.
+    groundRelief(GROUND_PROFILES.tank.relief, x, z)
+  );
 }
 /** Visual-only sand relief above `substrateHeight`, in [0, SAND_RELIEF_MAX] world units.
  *

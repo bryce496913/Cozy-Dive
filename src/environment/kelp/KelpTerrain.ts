@@ -1,3 +1,5 @@
+import { GROUND_PROFILES } from '../ground/GroundProfile';
+import { groundRelief } from '../ground/GroundRelief';
 import { GROTTO, KELP } from '../../config/passage';
 import type { Bounds, Vec3 } from '../../config/world';
 import { SINKHOLE } from '../../config/wreck';
@@ -40,7 +42,9 @@ export function kelpFloor(x: number, z: number): number {
     0.5 * laneWeight(x, z) +
     wall +
     sides +
-    far
+    far +
+    // Playtest: the shared ground system's gentle mounds and bumps.
+    groundRelief(GROUND_PROFILES.kelp.relief, x, z)
   );
 }
 
