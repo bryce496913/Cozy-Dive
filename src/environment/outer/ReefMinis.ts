@@ -82,6 +82,13 @@ export interface ReefMiniHome {
 
 /** Height (m) of the drawn sand's ripples above the terrain function. */
 export const SAND_LIFT = 0.02;
+/** Directions sand is looked for in: towards the open water first. */
+const TOWARDS_OPEN = [0, 0.7, -0.7, 1.4, -1.4] as const;
+/**
+ * Playtest: the narrower reef left no open sand on the open-water side of any seagrass patch far
+ * from the day octopus, so the mimic also looks all the way round its patch.
+ */
+const ALL_ROUND = [...TOWARDS_OPEN, 2.1, -2.1, 2.8, -2.8, Math.PI] as const;
 /** The reef top inside the glass, away from its edges (where the swimmer explores). */
 function inside(p: Readonly<Vec3>): boolean {
   const g = OUTER.glass;
@@ -181,8 +188,8 @@ export function reefMiniHomes(
     );
   };
   /** Open sand stepping out from `p` (towards the open water), within a few metres. */
-  const sandBeside = (p: Readonly<Vec3>, from = 0.9) => {
-    for (const angle of [0, 0.7, -0.7, 1.4, -1.4])
+  const sandBeside = (p: Readonly<Vec3>, from = 0.9, all = false) => {
+    for (const angle of all ? ALL_ROUND : TOWARDS_OPEN)
       for (let r = from; r < 4; r += 0.25) {
         const q = out(p, r, angle);
         if (open(q)) return q;
@@ -249,7 +256,9 @@ export function reefMiniHomes(
   const d = t.dayOctopus;
   const mimic = pick('mimic', ['grass', 'blade'], 0.8, (p) => {
     const sand =
-      flat(p.position, d) > d.clearance ? sandBeside(p.position) : undefined;
+      flat(p.position, d) > d.clearance
+        ? sandBeside(p.position, 0.9, true)
+        : undefined;
     return sand ? { at: onSand(sand), yaw: -0.6 } : undefined;
   });
   return { harlequin, pipefish, frogfish, mimic };
