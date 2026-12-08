@@ -239,6 +239,4 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
     'A clever, social predator travelling in family pods.',
   'species:minke-whale':
     'A small, quick baleen whale, often curious about what it meets.',
-  'species:polar-bear':
-    'A powerful swimmer that paddles with its broad front paws.',
 };

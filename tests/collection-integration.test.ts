@@ -110,7 +110,7 @@ describe('Pass 106 complete collection', () => {
       ['kelp-forest', 17],
       ['shipwreck', 5],
       ['sea-cave', 18],
-      ['antarctic', 33],
+      ['antarctic', 32],
     ]);
     for (const d of TANK_BABIES) {
       const e = collectionEntry(d.sighting);

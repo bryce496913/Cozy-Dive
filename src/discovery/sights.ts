@@ -133,7 +133,6 @@ export const ICE_SIGHTS = {
     label: 'Antarctic toothfish',
   },
   squid: { id: 'species:colossal-squid', label: 'Colossal squid' },
-  polarBear: { id: 'species:polar-bear', label: 'Polar bear' },
   // v0.6 Pass 052: more life under the ice
   jellyfish: {
     id: 'species:antarctic-jellyfish',
