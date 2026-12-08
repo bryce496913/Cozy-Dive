@@ -63,9 +63,11 @@ describe('v0.6 Pass 046: the way under the ice', () => {
     expect(out.z).toBeCloseTo(-0.2, 6);
     expect(out.y).toBeCloseTo(ICE.tunnel.y, 6);
     // And back again, out of the ice tunnel's start.
+    // (Only into a cave that is ready: the swap waits for the world it enters.)
     const back = crossing('ice', v(0, ICE.tunnel.y, 0.2), {
       outer: true,
       kelp: true,
+      cave: true,
     });
     expect(back?.target).toBe('cave');
     // Darkest at each threshold.

@@ -224,11 +224,13 @@ describe('V0.7 Pass 079 follow-up: large life, formations and tunnels', () => {
   it('makes the cave pillars solid from sand to roof', async () => {
     const { CaveEnvironment } =
       await import('../src/environment/cave/CaveEnvironment');
+    const { caveFloor } = await import('../src/environment/cave/CaveTerrain');
     const env = new CaveEnvironment(testGeology());
     try {
       for (const [x, z] of [
         [-15.3, -22.6],
-        [15.4, -25],
+        // Playtest: moved off the tunnel to the wreck (was 15.4, -25).
+        [15.6, -31.5],
       ]) {
         const solid = (y: number) =>
           env.colliders.some((c) =>
@@ -236,8 +238,10 @@ describe('V0.7 Pass 079 follow-up: large life, formations and tunnels', () => {
               (pl) => pl.x * x + pl.y * y + pl.z * z - pl.offset < 0.05,
             ),
           );
-        expect(solid(1)).toBe(true);
-        expect(solid(5)).toBe(true);
+        // Just above the sand and higher up the shaft (the sand now lies 1.5-2 m up here).
+        const floor = caveFloor(x, z);
+        expect(solid(floor + 0.5)).toBe(true);
+        expect(solid(floor + 4)).toBe(true);
       }
     } finally {
       env.dispose();

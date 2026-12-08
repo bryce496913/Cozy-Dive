@@ -141,7 +141,9 @@ describe.each(SECTIONS)(
     });
 
     it('places most colonies, reports every skip with a reason, and stays bounded', () => {
-      expect(report.accepted / report.evaluated).toBeGreaterThan(0.78);
+      // Playtest (16faac9): growth now needs the support's outward face, so spots on culled
+      // undersides (where coral floated) are refused: about 77% (was over 78%).
+      expect(report.accepted / report.evaluated).toBeGreaterThan(0.75);
       const reasons = Object.values(report.reasons).reduce((a, b) => a + b, 0);
       expect(reasons).toBe(report.skipped);
       // Two sizes per colony at most, each a bounded candidate ring.

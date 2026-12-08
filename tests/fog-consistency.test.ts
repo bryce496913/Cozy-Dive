@@ -138,5 +138,6 @@ describe('V0.8 Pass 089 passage glows', () => {
     } finally {
       wreck.dispose();
     }
-  });
+    // Building the wreck takes several seconds (its hull, growth and gardens).
+  }, 60000);
 });
