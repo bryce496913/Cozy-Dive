@@ -358,6 +358,7 @@ export function outerReefLayout(seed = OUTER_REEF.seed): ReefLayout {
         (p.family === 'rock' || p.family === 'backdrop' ? ROCK_HALF : 0.7) *
         Math.max(p.scale.x, p.scale.z);
       return (
+        !reachesGully(p) &&
         insideOuterContent(p.position.x, p.position.z, footprint) &&
         !inCleftClear(
           p.position.x,
@@ -371,6 +372,28 @@ export function outerReefLayout(seed = OUTER_REEF.seed): ReefLayout {
     }),
     heads: heads.map((h) => ({ x: h.x, y: seabedHeight(h.x, h.z), z: h.z })),
   };
+}
+
+/** Playtest: how far round a branching colony (× its scale) is kept off the sand gully. */
+const COLONY_GULLY_REACH = 0.75;
+/**
+ * Whether a branching colony's branches would reach into the sand gully (the narrower reef packs
+ * its rocks closer to the gully, and a colony on a rock's edge could spread over it).
+ */
+function reachesGully(p: ReefPlacement): boolean {
+  if (p.family !== 'branching') return false;
+  const r = COLONY_GULLY_REACH * Math.max(p.scale.x, p.scale.z);
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    if (
+      channelWeight(
+        p.position.x + Math.cos(a) * r,
+        p.position.z + Math.sin(a) * r,
+      ) >= 0.5
+    )
+      return true;
+  }
+  return channelWeight(p.position.x, p.position.z) >= 0.5;
 }
 
 /** Whether `p` is below the drop-off's lip (deep water). */
