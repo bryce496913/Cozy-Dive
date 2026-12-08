@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import {
   attachEnvironment,
+  attachEnvironmentSteps,
+  drain,
   environmentQuery,
   type EnvironmentAttachment,
   type InstancedAttachment,
@@ -13,7 +15,7 @@ import {
 import type { GrowthMode } from './wreck/WreckGrowth';
 import { SHIP, wreckShade } from './wreck/WreckLayout';
 import {
-  buildCoralGardens,
+  gardenSteps,
   areaGardens,
   type CoralGardens,
 } from './shared/CoralGardens';
@@ -85,6 +87,13 @@ export function attachCaveGrowth(
   environment: THREE.Object3D,
   growth: THREE.Object3D,
 ): WorldAttachment {
+  return drain(attachCaveGrowthSteps(environment, growth));
+}
+/** `attachCaveGrowth` as steps (yielding while its gardens grow), for a staged build. */
+export function* attachCaveGrowthSteps(
+  environment: THREE.Object3D,
+  growth: THREE.Object3D,
+): Generator<void, WorldAttachment> {
   const query = environmentQuery([environment], (n) =>
     n === 'Cave wall' || n === 'Cave chimney'
       ? 'caveWall'
@@ -103,15 +112,15 @@ export function attachCaveGrowth(
     requireFacing: false,
   });
   let gardens: CoralGardens | undefined;
-  const result = attachEnvironment(
+  const result = yield* attachEnvironmentSteps(
     query,
     [wall('Encrusting sponges'), wall('Tube sponges'), wall('Sea squirts')],
     undefined,
     // Pass 027D.2: localised sponge gardens on the boulders and the floor around them.
-    (q, index, report) => {
+    function* (q, index, report) {
       const boulders = meshesNamed(environment, /^Cave boulders$/);
       if (!boulders.length) return;
-      gardens = buildCoralGardens(
+      gardens = yield* gardenSteps(
         [
           ...areaGardens(boulders, CAVE_GARDENS.cell, CAVE_GARDENS.formations),
           ...CAVE_CENTRE_GARDENS,
@@ -138,6 +147,13 @@ export function attachWreckGrowth(
   cavern: THREE.Object3D,
   growth: readonly { mesh: THREE.InstancedMesh; mode: GrowthMode }[],
 ): WorldAttachment {
+  return drain(attachWreckGrowthSteps(cavern, growth));
+}
+/** `attachWreckGrowth` as steps (yielding while its gardens grow), for a staged build. */
+export function* attachWreckGrowthSteps(
+  cavern: THREE.Object3D,
+  growth: readonly { mesh: THREE.InstancedMesh; mode: GrowthMode }[],
+): Generator<void, WorldAttachment> {
   const own = new Set<THREE.Object3D>(growth.map((g) => g.mesh)),
     query = environmentQuery(
       [cavern],
@@ -154,7 +170,7 @@ export function attachWreckGrowth(
       own,
     );
   let gardens: CoralGardens | undefined;
-  const result = attachEnvironment(
+  const result = yield* attachEnvironmentSteps(
     query,
     growth.map(({ mesh, mode }) => ({
       mesh,
@@ -172,7 +188,7 @@ export function attachWreckGrowth(
     undefined,
     // Pass 027D.2: coral gardens on the cavern's rock and the seabed around it, clear of the
     // hull (its sides, openings and the swim around it) and of the shaft down from the kelp.
-    (q, index, report) => {
+    function* (q, index, report) {
       const rocks = meshesNamed(
         cavern,
         /^Wreck (rocks|far wall|near wall|west wall|east wall)/,
@@ -183,7 +199,7 @@ export function attachWreckGrowth(
       ];
       for (let z = SHIP.bowZ - 4; z <= SHIP.sternZ + 4; z += 4)
         keepOut.push({ x: 0, z, r: SHIP.half + WRECK_GARDENS.hullClearance });
-      gardens = buildCoralGardens(
+      gardens = yield* gardenSteps(
         areaGardens(rocks, WRECK_GARDENS.cell, WRECK_GARDENS.formations),
         {
           query: q,
@@ -216,7 +232,7 @@ export function attachWreckGrowth(
           ship.push(o);
       });
       if (!ship.length) return;
-      const deck = buildCoralGardens(
+      const deck = yield* gardenSteps(
         areaGardens(
           ship,
           WRECK_DECK_GARDENS.cell,
@@ -268,6 +284,19 @@ export function attachIceGrowth(
     rebase(): void;
   },
 ): WorldAttachment {
+  return drain(attachIceGrowthSteps(environment, garden));
+}
+/** `attachIceGrowth` as steps (yielding while its gardens grow), for a staged build. */
+export function* attachIceGrowthSteps(
+  environment: THREE.Object3D,
+  garden: {
+    readonly attachable: Record<
+      'sponges' | 'corals' | 'columns' | 'crowns' | 'feathers',
+      THREE.InstancedMesh
+    >;
+    rebase(): void;
+  },
+): Generator<void, WorldAttachment> {
   const query = environmentQuery([environment], (n) =>
       n === 'Ice seabed'
         ? 'sediment'
@@ -280,7 +309,7 @@ export function attachIceGrowth(
     g = garden.attachable,
     mud: SurfaceKind[] = ['sediment'];
   let gardens: CoralGardens | undefined;
-  const result = attachEnvironment(
+  const result = yield* attachEnvironmentSteps(
     query,
     [
       // Largest first: the glass sponges, then the soft corals, anemones and feather stars.
@@ -309,10 +338,10 @@ export function attachIceGrowth(
     undefined,
     // Playtest: cold-water gardens and boulders on the stones and the mud, and an arch to swim
     // through over a sand lane (after the garden's own life, in the same occupancy).
-    (q, index, report) => {
+    function* (q, index, report) {
       const stones = meshesNamed(environment, /^(Dropstones|Ice rock wall)$/);
       if (!stones.length) return;
-      gardens = buildCoralGardens(
+      gardens = yield* gardenSteps(
         [
           ...areaGardens(stones, ICE_GARDENS.cell, ICE_GARDENS.formations),
           ...ICE_CENTRE_GARDENS,

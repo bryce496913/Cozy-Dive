@@ -4,7 +4,7 @@ import {
 } from '../environment/passage/SecretTunnel';
 import { CAVE_LINK_FRAME } from '../config/passage';
 import {
-  attachCaveGrowth,
+  attachCaveGrowthSteps,
   type WorldAttachment,
 } from '../environment/EnvironmentGrowth';
 import { CaveMinis } from '../environment/cave/CaveMinis';
@@ -160,22 +160,21 @@ export class SeaCaveScene implements WaterWorld {
             ),
         ),
         // Pass 027C.2: the walls' growth attached to the visible walls (shared system).
-        attachment = await stage.step('attachment', () => {
-          const a = attachCaveGrowth(environment.root, dressing.root);
+        // Spread over frames: the gardens' placement is the longest part of the build.
+        attachment = await stage.run(
+          'attachment',
+          attachCaveGrowthSteps(environment.root, dressing.root),
+        ),
+        scene = await stage.step('scene', () => {
           // Playtest: the gardens' boulders are solid.
-          environment.colliders.push(...(a.gardens?.colliders ?? []));
-          return a;
-        }),
-        scene = await stage.step(
-          'scene',
-          () =>
-            new SeaCaveScene(renderer, libraries, {
-              environment,
-              lobsters,
-              crabs,
-              dressing,
-            }),
-        );
+          environment.colliders.push(...(attachment.gardens?.colliders ?? []));
+          return new SeaCaveScene(renderer, libraries, {
+            environment,
+            lobsters,
+            crabs,
+            dressing,
+          });
+        });
       scene.buildStats = stage.stats;
       scene.attachment = attachment;
       return scene;

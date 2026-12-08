@@ -235,22 +235,57 @@ export interface EnvironmentAttachment {
  * first), against `query`, in one occupancy context. Disposes the query (its triangle copies)
  * when done; the occupancy is returned for audits and later placements.
  */
+/** Run placement steps to the end at once, returning their result. */
+export function drain<T>(steps: Generator<void, T>): T {
+  for (;;) {
+    const next = steps.next();
+    if (next.done) return next.value;
+  }
+}
+
+/** Placement steps that may yield between pieces of work (further placements, `after`). */
+export type AfterPlacement = (
+  query: SurfaceQuery,
+  index: OccupancyIndex,
+  report: PlacementReport,
+) => Generator<void, void> | void;
+
 export function attachEnvironment(
   query: SurfaceQuery,
   specs: readonly InstancedAttachment[],
   index = new OccupancyIndex(),
   /** Pass 027D.2: further placements in the same context (coral gardens), before release. */
-  after?: (
-    query: SurfaceQuery,
-    index: OccupancyIndex,
-    report: PlacementReport,
-  ) => void,
+  after?: AfterPlacement,
 ): EnvironmentAttachment {
+  return drain(attachEnvironmentSteps(query, specs, index, after));
+}
+
+/**
+ * The same placement as `attachEnvironment`, as steps: it yields after each instanced set and
+ * wherever `after` yields (the coral gardens, about every few milliseconds), so a world's build
+ * can let frames be drawn while its growth is placed. Identical placements.
+ */
+export function* attachEnvironmentSteps(
+  query: SurfaceQuery,
+  specs: readonly InstancedAttachment[],
+  index = new OccupancyIndex(),
+  after?: AfterPlacement,
+): Generator<void, EnvironmentAttachment> {
   const report = new PlacementReport(),
     start = performance.now(),
-    results = specs.map((spec) => attachInstances(spec, query, index, report));
-  after?.(query, index, report);
-  query.dispose();
+    results: InstancedResult[] = [];
+  try {
+    // A frame after the query's surfaces are gathered (itself a few hundred ms in a big world).
+    yield;
+    for (const spec of specs) {
+      results.push(attachInstances(spec, query, index, report));
+      yield;
+    }
+    const more = after?.(query, index, report);
+    if (more) yield* more;
+  } finally {
+    query.dispose();
+  }
   return {
     report,
     index,

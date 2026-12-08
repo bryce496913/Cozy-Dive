@@ -128,10 +128,12 @@ export class ShipwreckScene implements WaterWorld {
         stage.record(`wreck ${name}`, ms),
       );
       if (!ship) return undefined;
-      const environment = await stage.step(
+      const cavern = await stage.step(
           'cavern',
-          () => new WreckEnvironment(ship),
+          () => new WreckEnvironment(ship, true),
         ),
+        // Spread over frames: the growth's placement is most of the wreck's build.
+        environment = await stage.run('growth', cavern.grow()),
         scene = await stage.step(
           'scene',
           () => new ShipwreckScene(renderer, libraries, environment),

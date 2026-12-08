@@ -371,7 +371,12 @@ export async function buildCoralGardensAsync(
 /** Pass 029B: thrown into a garden build to stop it (its `finally` frees what it made). */
 const GARDEN_CANCELLED = new Error('Coral garden build cancelled');
 
-function* gardenSteps(
+/**
+ * The gardens' placement as steps: each `yield` is a point where a caller may let a frame be
+ * drawn (about every `GARDEN_SLICE_MS` of work). Run to the end it gives the same placements as
+ * `buildCoralGardens`; abandoned early (`return()`), its `finally` frees what it made.
+ */
+export function* gardenSteps(
   specs: readonly GardenSpec[],
   world: GardenWorld,
 ): Generator<void, CoralGardens> {

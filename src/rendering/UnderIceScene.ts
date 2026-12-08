@@ -1,5 +1,5 @@
 import {
-  attachIceGrowth,
+  attachIceGrowthSteps,
   type WorldAttachment,
 } from '../environment/EnvironmentGrowth';
 import { IceMinis } from '../environment/ice/IceMinis';
@@ -131,21 +131,20 @@ export class UnderIceScene implements WaterWorld {
           () => new IceGarden(environment.stones),
         ),
         // Pass 027C.2: the garden attached to the visible mud and stone (shared system).
-        attachment = await stage.step('attachment', () => {
-          const a = attachIceGrowth(environment.root, garden);
-          // Playtest: the gardens' boulders are solid.
+        // Spread over frames: the gardens' placement is the longest part of the build.
+        attachment = await stage.run(
+          'attachment',
+          attachIceGrowthSteps(environment.root, garden),
+        ),
+        // v0.6 Pass 052: more detail and life (brinicles, seabed life, jellyfish, salps).
+        extras = await stage.step('detail', () => {
+          // Playtest: the gardens' boulders are solid, and so are the glass sponges.
           environment.colliders.push(
-            ...(a.gardens?.colliders ?? []),
-            // Playtest: and so are the glass sponges.
+            ...(attachment.gardens?.colliders ?? []),
             ...garden.solids(),
           );
-          return a;
+          return new IceExtras(environment.stones);
         }),
-        // v0.6 Pass 052: more detail and life (brinicles, seabed life, jellyfish, salps).
-        extras = await stage.step(
-          'detail',
-          () => new IceExtras(environment.stones),
-        ),
         scene = await stage.step(
           'scene',
           () =>
