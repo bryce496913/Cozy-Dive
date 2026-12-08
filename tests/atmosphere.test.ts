@@ -95,9 +95,11 @@ describe('V0.7 Pass 064 water atmosphere', () => {
     }
     // The tank profile is the tank rig (also the style benchmark's baseline).
     expect(WATER_PROFILES.tank.hemisphere).toBe(TANK_LIGHTING.hemisphere);
-    // Deep, dark or ice-covered worlds have no surface caustics.
+    // Deep, dark worlds have no surface caustics; under the ice they are faint and slow.
     expect(WATER_PROFILES.wreck.caustics).toBeNull();
-    expect(WATER_PROFILES.ice.caustics).toBeNull();
+    const ice = WATER_PROFILES.ice.caustics!;
+    expect(ice.strength).toBeLessThan(WATER_PROFILES.kelp.caustics!.strength);
+    expect(ice.speed).toBeLessThan(WATER_PROFILES.kelp.caustics!.speed);
   });
 
   it('runs caustics on simulation time and freezes them under reduced motion', () => {

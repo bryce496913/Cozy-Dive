@@ -1,3 +1,5 @@
+import { GROUND_PROFILES } from '../ground/GroundProfile';
+import { GroundSurface } from '../ground/GroundSurface';
 import { approachBox } from '../passage/SecretTunnel';
 import { SECRET_ICE_FRAME } from '../../config/passage';
 import { naturalMaterial } from '../shared/NaturalMaterials';
@@ -10,6 +12,7 @@ import {
   placeGeology,
 } from '../shared/Geology';
 import { WATER_PROFILES } from '../../config/waterProfiles';
+import { addCaustics } from '../../rendering/atmosphere/Caustics';
 import { beamGeometry, beamMaterial } from '../shared/LightBeam';
 import { PassageGlow } from '../shared/PassageGlow';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -281,7 +284,10 @@ export function seaIceSheet(top: number): THREE.BufferGeometry {
 export class IceEnvironment {
   private readonly iceSurface = new HabitatSurface('ice');
   private readonly rockSurface = new HabitatSurface('limestone');
-  private readonly sandSurface = new HabitatSurface('sediment');
+  private readonly ground = new GroundSurface(
+    GROUND_PROFILES.ice.surface,
+    GROUND_PROFILES.ice.relief.seed,
+  );
   readonly root = new THREE.Group();
   readonly colliders: ConvexCollider[] = [];
   /** Dropstones on the seabed (x, z, size), for the garden to settle round. */
@@ -342,12 +348,12 @@ export class IceEnvironment {
       }),
     );
     const seabed = this.own(
-      this.sandSurface.material({
+      // Playtest: the shared ground system's fine white sand, pebbles and sea glass. (V0.8 Pass
+      // 087: kept a step darker and cooler than the ice, so the bergs stand out against it.)
+      this.ground.material({
         name: 'Ice seabed',
         vertexColors: true,
-        // V0.8 Pass 087: the seabed shared the ice's near-white value range, so the bergs had
-        // nothing to stand out against; a cool grey-blue silt a step darker separates them.
-        color: 0xc6ced6,
+        color: 0xd4dbe1,
         roughness: 0.95,
       }),
     );
@@ -363,7 +369,8 @@ export class IceEnvironment {
     );
 
     // The seabed.
-    const bed = new THREE.PlaneGeometry(60, 74, 75, 90);
+    // Playtest: about 0.6 m between vertices, for the ground system's bumps.
+    const bed = new THREE.PlaneGeometry(60, 74, 100, 124);
     bed.rotateX(-Math.PI / 2);
     bed.translate(0, 0, -33);
     const bp = bed.getAttribute('position'),
@@ -377,7 +384,8 @@ export class IceEnvironment {
           0.5 * Math.sin(x * 0.4 + Math.sin(z * 0.3) * 2) * Math.sin(z * 0.35),
         speck =
           0.06 * Math.sin(x * 7.1 + z * 3.3) * Math.sin(x * 2.3 - z * 5.9),
-        k = 0.4 + 0.12 * silt + speck,
+        // The ground texture carries the sand's colour; this only shades it.
+        k = 0.78 + 0.12 * silt + speck,
         lit = ICE.holes.reduce(
           (m, h) =>
             Math.max(
@@ -394,6 +402,8 @@ export class IceEnvironment {
     }
     bed.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3));
     bed.computeVertexNormals();
+    const caustics = WATER_PROFILES.ice.caustics;
+    if (caustics) addCaustics(seabed, caustics);
     this.add(bed, seabed, 'Ice seabed');
 
     // The rock wall at the near end, with the tunnel's hole through it.
@@ -935,6 +945,6 @@ export class IceEnvironment {
     this.materials.forEach((m) => m.dispose());
     this.iceSurface.dispose();
     this.rockSurface.dispose();
-    this.sandSurface.dispose();
+    this.ground.dispose();
   }
 }

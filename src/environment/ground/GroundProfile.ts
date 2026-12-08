@@ -12,7 +12,7 @@ export type GroundArea = 'tank' | 'outer' | 'kelp' | 'wreck' | 'cave' | 'ice';
 export type Rgb = readonly [number, number, number];
 
 export interface GroundRelief {
-  /** Broad mounds: height (m) and spacing (m). */
+  /** Broad mounds: height scale (m; the rounded peaks reach about twice it) and spacing (m). */
   readonly mound: { readonly height: number; readonly spacing: number };
   /** Smaller bumps over the mounds: height (m) and spacing (m). */
   readonly bump: { readonly height: number; readonly spacing: number };
