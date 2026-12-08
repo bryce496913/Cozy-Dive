@@ -242,6 +242,31 @@ export function approachBox(frame: PassageFrame, inward: 1 | -1): THREE.Box3 {
  * small collider in the tunnel's approach is dropped, and every small mesh there hidden (it
  * stays owned, and disposed, by whatever built it). The tunnel's own formation is left alone.
  */
+/** Hide (scale to nothing) each small instance of `o` whose bounds reach into `box`. */
+function hideInstancesIn(o: THREE.InstancedMesh, box: THREE.Box3): void {
+  if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+  const local = o.geometry.boundingBox!,
+    m = new THREE.Matrix4(),
+    world = new THREE.Box3(),
+    size = new THREE.Vector3(),
+    none = new THREE.Matrix4().makeScale(0, 0, 0);
+  let changed = false;
+  for (let i = 0; i < o.count; i++) {
+    o.getMatrixAt(i, m);
+    m.premultiply(o.matrixWorld);
+    world.copy(local).applyMatrix4(m);
+    if (world.isEmpty() || world.getSize(size).length() > APPROACH_SMALL * 1.5)
+      continue;
+    if (!world.intersectsBox(box)) continue;
+    o.setMatrixAt(i, none);
+    changed = true;
+  }
+  if (changed) {
+    o.instanceMatrix.needsUpdate = true;
+    o.computeBoundingSphere();
+  }
+}
+
 export function clearApproach(
   root: THREE.Object3D,
   colliders: readonly ConvexCollider[],
@@ -256,13 +281,18 @@ export function clearApproach(
   root.updateMatrixWorld(true);
   root.traverse((o) => {
     if (o === mouth.root || !(o instanceof THREE.Mesh)) return;
-    if (o instanceof THREE.InstancedMesh || o instanceof THREE.SkinnedMesh)
-      return;
+    if (o instanceof THREE.SkinnedMesh) return;
     let inside = false;
     mouth.root.traverse((m) => {
       if (m === o) inside = true;
     });
     if (inside) return;
+    if (o instanceof THREE.InstancedMesh) {
+      // Instanced rocks lose their colliders in the approach like any other small piece, so the
+      // instances there go too (one left drawn would be a rock the swimmer passes straight through).
+      hideInstancesIn(o, box);
+      return;
+    }
     mesh.setFromObject(o);
     if (mesh.isEmpty() || mesh.getSize(size).length() > APPROACH_SMALL * 1.5)
       return;
