@@ -206,3 +206,17 @@ describe('Pass 052B: the walled worlds let the swimmer reach their walls', () =>
     expect(ICE.ease.inset).toBeLessThan(4);
   });
 });
+
+describe('outer reef back wall', () => {
+  it('the cliff face reaches every corner of the ocean behind it, hiding the tunnel', async () => {
+    const { CLIFF_REACH, OuterEnvironment } =
+      await import('../src/environment/outer/OuterEnvironment');
+    const env = new OuterEnvironment(),
+      b = OUTER.bounds,
+      e = env.exit;
+    for (const x of [b.min.x, b.max.x])
+      for (const y of [b.min.y, b.max.y])
+        expect(Math.hypot(x - e.x, y - e.y)).toBeLessThan(CLIFF_REACH);
+    env.dispose();
+  });
+});

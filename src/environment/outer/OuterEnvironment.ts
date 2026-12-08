@@ -54,6 +54,9 @@ function smoothNoise(x: number, y: number, z: number): number {
   return sum;
 }
 
+/** How far out from the tunnel mouth the cliff face reaches: past every corner of the volume. */
+export const CLIFF_REACH = 82;
+
 /** The tunnel centreline. */
 export function tunnelCurve(): THREE.CatmullRomCurve3 {
   return new THREE.CatmullRomCurve3(
@@ -321,7 +324,9 @@ export class OuterEnvironment {
     const R = OUTER.tunnelRadius + 0.15,
       // The irregular boulders provide the silhouette; the backing wall only needs enough facets
       // to carry its broad noise, not the former ~10k-triangle grid.
-      g = new THREE.RingGeometry(R, 42, 24, 12),
+      // Out to every corner of the ocean volume (the mouth sits near the top centre), so the face
+      // hides the tunnel and covers the solid rock behind it everywhere, down to the deepest water.
+      g = new THREE.RingGeometry(R, CLIFF_REACH, 32, 20),
       pos = g.getAttribute('position'),
       colors: number[] = [];
     for (let i = 0; i < pos.count; i++) {
