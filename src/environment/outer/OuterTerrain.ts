@@ -44,9 +44,11 @@ function abyssFall(z: number): number {
 // Playtest: the ground runs level to the glass at the main area's depth; only past it does the
 // bottom fall away.
 const SHELF_DEPTH = 0;
+/** Where the level shelf ends and the bottom falls away at once (just short of the glass). */
+export const SHELF_EDGE_Z = OUTER.glass.z - 0.3;
 function fall(z: number): number {
   const drop = OUTER.dropOff.depth * dropWeight(z) + abyssFall(z);
-  return z > OUTER.glass.z - 0.3 ? Math.min(drop, SHELF_DEPTH) : drop;
+  return z > SHELF_EDGE_Z ? Math.min(drop, SHELF_DEPTH) : drop;
 }
 /** Seabed height (m) at (x, z). */
 export function seabedHeight(x: number, z: number): number {
