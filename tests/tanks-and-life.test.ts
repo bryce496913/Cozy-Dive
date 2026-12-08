@@ -329,6 +329,8 @@ describe('v0.6 Pass 043: the outer reef’s newer life', () => {
       ...OUTER_CRUISERS,
       ...WALL_VISITOR_IDS.map((id) => WALL_VISITORS[id]),
     ]) {
+      // Open-water passes beyond the glass keep their authored depth bands (8ec224b).
+      if (g.openWater) continue;
       const low = Math.min(...g.members.map((m) => m.up));
       for (const w of g.waypoints)
         expect(w.y + low, g.species).toBeGreaterThanOrEqual(PASSING_DEEPEST);
