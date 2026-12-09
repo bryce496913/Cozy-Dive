@@ -1511,3 +1511,73 @@ button.album-card:hover {
     rgb(40 30 10 / 25%)
   );
 }
+
+/* Discovery hints on empty card spaces: a small button and a speech bubble. */
+.album-card-mystery {
+  position: relative;
+}
+.card-hint {
+  margin-top: 10px;
+  padding: 3px 14px;
+  border: 1px solid rgb(120 100 60 / 40%);
+  border-radius: 999px;
+  background: rgb(255 250 235 / 60%);
+  color: var(--album-ink-soft);
+  font: inherit;
+  font-size: 0.82rem;
+}
+.card-hint:hover,
+.card-hint[aria-expanded='true'] {
+  background: var(--album-sea);
+  border-color: var(--album-sea);
+  color: #f1ead9;
+}
+.card-hint:focus-visible {
+  outline: 2px solid var(--album-gold);
+  outline-offset: 2px;
+}
+.card-hint-bubble {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: calc(100% - 26px);
+  z-index: 4;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fffaf0;
+  color: var(--album-ink);
+  font-size: 0.86rem;
+  font-style: italic;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 22%);
+  animation: card-hint-pop 180ms ease-out;
+}
+.card-hint-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+}
+.card-hint-bubble[hidden] {
+  display: none;
+}
+.album-card.is-hinting {
+  z-index: 4;
+}
+@keyframes card-hint-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-hint-bubble {
+    animation: none;
+  }
+}

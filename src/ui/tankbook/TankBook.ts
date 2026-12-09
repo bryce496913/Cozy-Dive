@@ -16,6 +16,7 @@ import type { Sighting } from '../../discovery/journal';
 import type { AlbumTank } from '../album/Album';
 import { keepFocusIn } from '../focus';
 import { turnPage } from '../pageTurn';
+import { addHint } from '../hintBubble';
 
 /**
  * The "For your tank" book: a companion to the field album, bound the same way. One tab for each
@@ -321,6 +322,7 @@ export class TankBook {
         el('span', 'album-mystery-mark', '?'),
         el('span', 'album-mystery-label', 'Not yet found'),
       );
+      addHint(gap, slot.hint);
       return gap;
     }
     const card = el('article', 'album-card tank-card');

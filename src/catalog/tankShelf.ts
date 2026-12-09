@@ -8,6 +8,7 @@ import {
 } from '../collection/registry';
 import type { Sighting } from '../discovery/journal';
 import { TANK_ITEMS, type TankKind } from './catalog';
+import { discoveryHint, itemHint } from '../collection/hints';
 
 /**
  * The "For your tank" book's contents: what can join the aquarium, by tab, in a stable slot
@@ -43,7 +44,12 @@ export type ShelfSlot =
       | { readonly type: 'item'; readonly kind: TankKind }
       | { readonly type: 'entry'; readonly entry: CollectionEntry }
     ))
-  | { readonly found: false; readonly key: string };
+  | {
+      readonly found: false;
+      readonly key: string;
+      /** A gentle clue to where it is found (never its name). */
+      readonly hint: string;
+    };
 
 /** The tab a decoration kind sits under. */
 export function itemTab(kind: TankKind): ShelfTab {
@@ -79,7 +85,7 @@ export function shelf(
     return TANK_ITEMS.filter((i) => itemTab(i.kind) === tab).map((i) => {
       const key = `item-${i.kind}`;
       if (i.sighting !== '' && !seen.some((s) => s.id === i.sighting))
-        return { found: false, key };
+        return { found: false, key, hint: itemHint(i.sighting) };
       const preview = itemPreview(i.kind);
       return {
         found: true,
@@ -106,7 +112,7 @@ export function shelf(
           entry,
           preview: entry,
         }
-      : { found: false, key: entry.id },
+      : { found: false, key: entry.id, hint: discoveryHint(entry) },
   );
 }
 
