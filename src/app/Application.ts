@@ -17,6 +17,7 @@ import { UNDERWATER_HAZE, UnderwaterScene } from '../rendering/UnderwaterScene';
 import {
   DivePath,
   canDive,
+  facingTank,
   canSurfaceAt,
   interruptedChoice,
   tankDistance,
@@ -1225,6 +1226,16 @@ export class Application {
               ? 'swim'
               : null,
     );
+    // Playtest: the quiet line fades while swimming and back in when still; in the office it shows
+    // only while looking at the tank.
+    if (this.controls.locked) {
+      const input = this.controls.input;
+      this.ui.setQuietLine(
+        this.mode === 'office'
+          ? facingTank(pose)
+          : input.forward === 0 && input.right === 0,
+      );
+    }
     if (this.controls.locked) this.remember();
     this.manageOuter(dt);
     this.manageKelp(dt);

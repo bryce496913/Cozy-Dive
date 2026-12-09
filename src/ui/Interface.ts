@@ -41,6 +41,7 @@ export class Interface {
   private readonly depth: HTMLElement;
   private lastDepth = '';
   private prompt: Prompt | null = null;
+  private quietShown = true;
   private frameText = '';
   private veil = 0;
   private darkness = 0;
@@ -356,6 +357,8 @@ export class Interface {
       const inOffice = this.mode === 'office';
       this.office.innerHTML = `${inOffice ? 'Return to the Office' : 'Enter the Office'} ${arrow}`;
       this.enter.innerHTML = `${inOffice ? 'Dive In' : 'Return to the Water'} ${arrow}`;
+      // Once in, both ways are offered (the first menu showed only the office).
+      this.enter.closest<HTMLElement>('.entry-choice')!.hidden = false;
       // The captions describe a first choice; on the pause screen the labels say it all.
       this.get('office-note').hidden = true;
       this.get('enter-note').hidden = true;
@@ -368,6 +371,17 @@ export class Interface {
     if (!reload.hidden) reload.focus();
     else if (!locked && entered)
       (this.mode === 'office' ? this.office : this.enter).focus();
+  }
+  /**
+   * Playtest: the quiet line ("You have nowhere else to be.") shows only while the player is still
+   * in the water, or looking at the tank in the office; it fades out and back in (CSS).
+   */
+  setQuietLine(shown: boolean): void {
+    if (shown === this.quietShown) return;
+    this.quietShown = shown;
+    this.root
+      .querySelector('.hud-message')!
+      .classList.toggle('is-faded', !shown);
   }
   /**
    * v0.3 Pass 021: the in-world action offered right now (E key), or none. Pass 022 adds a
@@ -405,6 +419,9 @@ export class Interface {
     this.root.querySelector('.intro')!.innerHTML = welcome.intro;
     // v0.6 Pass 057: the corner label no longer calls a return visit a "first dive".
     this.root.querySelector('.scene-label small')!.textContent = welcome.label;
+    // Playtest: the first visit's menu is the office alone (the tank waits inside it).
+    this.enter.closest<HTMLElement>('.entry-choice')!.hidden =
+      welcome.officeOnly;
     const water = welcome.primary === 'aquarium';
     this.enter.classList.toggle('secondary', !water);
     this.office.classList.toggle('secondary', water);
