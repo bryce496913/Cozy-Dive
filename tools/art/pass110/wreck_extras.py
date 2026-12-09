@@ -1,0 +1,484 @@
+"""Pass 110: ten new shipwreck creatures (and the remora that also rides the big animals of other
+worlds), authored in Blender in the same low-poly, vertex-coloured style as the wreck minis.
+
+    python3 tools/art/pass110/wreck_extras.py      (needs the `bpy` module, Blender 4.2+)
+
++Y up, +Z forward (head), metres, at the animal's own size. One mesh and one vertex-colour
+material per animal. Every pose is a deformation of the same rest mesh, exported as shape keys:
+
+* `Stroke_Left` / `Stroke_Right`: the swimming stroke (a body wave, the ray's and cuttlefish's fin
+  ripple, the sea star's arm curl, the anemone's sway), played as a sine by the runtime.
+* Extras per animal: `Retract` (anemone), `Retreat` (conger, mantis shrimp), `Strike` (mantis),
+  `Flare` (scorpionfish), `Settle` (ray).
+
+Writes public/assets/models/creatures/wreck-extras.glb and tools/art/pass110/wreck-extras.blend.
+"""
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parent / 'v07'), str(HERE.parent / 'pass100'), str(HERE.parent / 'pass101')]
+import cozy_art as ca  # noqa: E402
+from rare_minis import Part, blob, hexc, tube, vertex_material  # noqa: E402
+from reef_minis import welded  # noqa: E402
+
+TAU = math.pi * 2
+
+
+def fin(p: Part, points, colour) -> None:
+    """A flat fin from an outline fan (first point is the root), drawn on both sides."""
+    pts = np.asarray(points, float)
+    n = len(pts)
+    faces = [(0, j, j + 1) for j in range(1, n - 1)]
+    p.add(pts, faces, np.zeros((n, 2)), np.tile(colour, (n, 1)))
+    p.add(pts.copy(), [(0, j + 1, j) for j in range(1, n - 1)], np.zeros((n, 2)), np.tile(colour, (n, 1)))
+
+
+def body(p: Part, length: float, profile, colour, *, seg=12, flat=1.0, wide=1.0, z0=None, y=0.0, n=24):
+    """A fish body along +Z: `profile(t)` gives (height radius, width radius) at t in 0..1."""
+    z0 = -length / 2 if z0 is None else z0
+    ts = np.linspace(0, 1, n)
+    path = np.array([[0, y, z0 + length * t] for t in ts])
+    r = np.array([profile(t) for t in ts])
+    tube(p, path, r[:, 1] * wide, colour, seg=seg, ry=r[:, 0] * flat)
+    return path, r
+
+
+def blunt(t: float, peak: float, nose: float = 0.12, tail: float = 0.03) -> float:
+    """A fish-body radius: thin at the tail, full through the body, rounding off at a blunt nose."""
+    body_ = math.sin(math.pi * min(1.0, t * 0.62 + 0.04)) ** 0.75 if t < 0.8 else 1.0
+    if t > 1 - nose:
+        body_ *= math.sqrt(max(0.0, 1 - ((t - (1 - nose)) / nose) ** 2)) * 0.85 + 0.15
+    return tail * peak + (1 - tail) * peak * body_
+
+
+# ------------------------------------------------------------------ the animals
+
+
+def anemone() -> Part:
+    """Plumose anemone: a tall smooth column, a flared collar and a frilly, lobed crown of many
+    fine white tentacles."""
+    p = Part()
+    col = hexc(0xeee5d2)
+    ts = np.linspace(0, 1, 12)
+    path = np.array([[0.006 * math.sin(t * 3), 0.34 * t, 0] for t in ts])
+    r = 0.05 - 0.016 * np.sin(ts * math.pi) + 0.012 * ts ** 6
+    tube(p, path, r, lambda t, j, q: col * (0.86 + 0.14 * t), seg=12)
+    top = path[-1]
+    tube(p, np.array([top - [0, 0.04, 0], top, top + [0, 0.03, 0]]), np.array([0.05, 0.08, 0.12]), hexc(0xf3ecdf),
+         seg=16)
+    for lobe in range(7):
+        a0 = lobe * TAU / 7
+        for k in range(26):
+            a = a0 + (k - 12.5) * 0.034
+            rr = 0.025 + 0.085 * ((k % 5) / 4)
+            lift = 0.035 * math.sin(math.pi * (k % 13) / 12)
+            base = top + [math.cos(a) * rr, 0.02 + lift + 0.008 * math.sin(k), math.sin(a) * rr]
+            out = np.array([math.cos(a) * 1.2, 0.8 + 0.5 * (k % 3) / 2, math.sin(a) * 1.2])
+            tip = base + out / np.linalg.norm(out) * (0.05 + 0.02 * math.sin(k * 1.7 + lobe))
+            tube(p, np.array([base, (base + tip) / 2 + [0, 0.006, 0], tip]), np.array([0.0032, 0.0022, 0.0006]),
+                 hexc(0xfbf7ef), seg=4)
+    return p
+
+
+def sea_star() -> Part:
+    """Sunflower sea star: a broad soft disc and twenty tapering arms, purple centre to orange tips."""
+    p = Part()
+    blob(p, [0, 0.025, 0], [0.085, 0.03, 0.085],
+         lambda d, q: hexc(0x8d4c86) * (0.9 + 0.1 * math.sin(q[0] * 90) ** 2), seg=20, rings=6)
+    for k in range(20):
+        a = k * TAU / 20
+        d = np.array([math.cos(a), 0, math.sin(a)])
+        ts = np.linspace(0, 1, 9)
+        path = np.array([d * (0.06 + 0.24 * t) + [0, 0.022 - 0.012 * t + 0.01 * math.sin(t * 3), 0] for t in ts])
+        r = 0.022 * (1 - 0.72 * ts)
+
+        def arm(t, j, q):
+            return hexc(0x9c5486) * (1 - t) ** 2 + hexc(0xe7823e) * (1 - (1 - t) ** 2)
+
+        tube(p, path, r, arm, seg=6, ry=r * 0.6)
+    return p
+
+
+def scorpionfish() -> Part:
+    """Scorpionfish: a heavy, mottled ambush fish with a big spiny head, skin flaps, fan pectorals and
+    a spiny dorsal fin, resting on its pelvic fins."""
+    p = Part()
+
+    def skin(*a):
+        q = a[-1]
+        v = math.sin(q[2] * 70 + math.sin(q[1] * 60) * 2) * math.sin(q[0] * 50 + q[2] * 30)
+        base = hexc(0xa8452f) if v > 0.25 else hexc(0xc98b62) if v > -0.3 else hexc(0x6e3a2a)
+        return base * (1.08 if q[1] < 0.05 else 1.0)
+
+    path, r = body(p, 0.3, lambda t: (0.012 + 0.06 * math.sin(math.pi * min(1, t * 1.15)) ** 0.7,
+                                       0.01 + 0.05 * math.sin(math.pi * min(1, t * 1.1)) ** 0.8),
+                   skin, seg=12, y=0.07, n=18)
+    head = np.array([0, 0.08, 0.12])
+    blob(p, head, [0.05, 0.05, 0.05], skin, seg=12, rings=8)
+    blob(p, head + [0, -0.03, 0.035], [0.042, 0.018, 0.02], hexc(0xb86a4a), seg=10, rings=6)
+    for s in (-1, 1):
+        blob(p, head + [s * 0.035, 0.03, 0.005], [0.012, 0.012, 0.012], hexc(0xd8b070), seg=8, rings=6)
+        blob(p, head + [s * 0.042, 0.032, 0.008], [0.005, 0.006, 0.005], hexc(0x1d1815), seg=6, rings=4)
+        for k in range(3):  # skin flaps and spines on the head
+            b = head + [s * (0.02 + 0.01 * k), 0.045, -0.01 + 0.02 * k]
+            tube(p, np.array([b, b + [s * 0.008, 0.02, 0.004]]), np.array([0.004, 0.0008]), hexc(0x8e3a28), seg=4)
+        root = np.array([s * 0.04, 0.06, 0.05])
+        fin(p, [root] + [root + [s * (0.06 + 0.02 * math.sin(a)), -0.05 * math.cos(a) + 0.01, -0.05 * math.sin(a) - 0.02]
+                         for a in np.linspace(0.2, 2.6, 8)], hexc(0xb5603e))
+        fin(p, [[s * 0.025, 0.03, 0.06], [s * 0.05, 0.0, 0.07], [s * 0.045, 0.0, 0.02], [s * 0.02, 0.025, 0.03]],
+            hexc(0x9b4a32))
+    spines = [[0, 0.12, 0.09]]
+    for k, z in enumerate(np.linspace(0.08, -0.08, 9)):
+        h = 0.05 if k < 6 else 0.035
+        spines.append([0, 0.1 + h * (1 if k % 2 == 0 else 0.7), z])
+    spines.append([0, 0.1, -0.1])
+    fin(p, spines, hexc(0x8f3b2a))
+    fin(p, [[0, 0.07, -0.13], [0, 0.12, -0.2], [0, 0.07, -0.21], [0, 0.02, -0.2]], hexc(0xa24a33))
+    return p
+
+
+def tiger_shark() -> Part:
+    """Tiger shark: a big, blunt-snouted shark, grey-brown with dark tiger bars on the back, a pale
+    belly, tall first dorsal and a long upper tail lobe."""
+    p = Part()
+
+    def skin(*a):
+        q = a[-1]
+        belly = q[1] < 0.42
+        if belly:
+            return hexc(0xd9d6c8)
+        bar = math.sin(q[2] * 9 + math.sin(q[0] * 8)) > 0.55 and q[2] < 1.3
+        return hexc(0x4d4a40) if bar else hexc(0x7d7766)
+
+    def prof(t):
+        h = blunt(t, 0.34, nose=0.1)
+        return (h * 0.95, h * 1.08)
+
+    path, r = body(p, 3.6, prof, skin, seg=16, y=0.5, n=36, z0=-1.9)
+    for s in (-1, 1):
+        blob(p, [s * 0.255, 0.56, 1.42], [0.03, 0.03, 0.03], hexc(0x16191a), seg=8, rings=5)
+        for k in range(5):
+            z = 1.18 - k * 0.07
+            tube(p, np.array([[s * 0.27, 0.36, z], [s * 0.29, 0.52, z - 0.02]]), 0.008, hexc(0x5d594d), seg=4)
+        fin(p, [[s * 0.25, 0.38, 0.9], [s * 0.85, 0.12, 0.55], [s * 0.8, 0.14, 0.42], [s * 0.27, 0.36, 0.55]],
+            hexc(0x6e6a5c))
+        fin(p, [[s * 0.15, 0.32, -0.75], [s * 0.36, 0.2, -0.9], [s * 0.15, 0.32, -0.95]], hexc(0x6e6a5c))
+    fin(p, [[0, 0.82, 0.45], [0, 1.32, 0.05], [0, 1.22, -0.05], [0, 0.82, -0.12]], hexc(0x5e594c))
+    fin(p, [[0, 0.62, -0.95], [0, 0.78, -1.05], [0, 0.6, -1.12]], hexc(0x5e594c))
+    fin(p, [[0, 0.5, -1.55], [0, 1.12, -2.35], [0, 1.0, -2.4], [0, 0.55, -1.8], [0, 0.18, -2.05], [0, 0.24, -1.95],
+            [0, 0.45, -1.62]], hexc(0x5b564a))
+    return p
+
+
+def batfish() -> Part:
+    """Batfish (teira): a tall, flat disc of a fish, silver with two dark bands, very tall dorsal and
+    anal fins and long yellow-tinged pelvic fins."""
+    p = Part()
+
+    def skin(*a):
+        q = a[-1]
+        if 0.075 < q[2] < 0.1 or -0.03 < q[2] < 0.0:
+            return hexc(0x2e2f33)
+        return hexc(0xc9ccc8) * (0.9 + 0.1 * math.sin(q[1] * 40))
+
+    body(p, 0.26, lambda t: (0.02 + 0.11 * math.sin(math.pi * t) ** 0.6, 0.006 + 0.03 * math.sin(math.pi * t) ** 0.7),
+         skin, seg=12, y=0.2, n=18, z0=-0.13)
+    blob(p, [0, 0.21, 0.11], [0.03, 0.06, 0.05], skin, seg=12, rings=8)
+    for s in (-1, 1):
+        blob(p, [s * 0.026, 0.235, 0.13], [0.008, 0.009, 0.008], hexc(0x141516), seg=8, rings=5)
+        fin(p, [[s * 0.02, 0.2, 0.06], [s * 0.05, 0.19, 0.0], [s * 0.04, 0.17, 0.02]], hexc(0xd8cfa2))
+        fin(p, [[s * 0.01, 0.12, 0.07], [s * 0.02, -0.05, 0.02], [s * 0.012, -0.04, 0.05]], hexc(0xc9b058))
+    fin(p, [[0, 0.3, 0.06], [0, 0.48, -0.05], [0, 0.44, -0.12], [0, 0.29, -0.1]], hexc(0x8f8f82))
+    fin(p, [[0, 0.1, 0.05], [0, -0.08, -0.06], [0, -0.03, -0.12], [0, 0.11, -0.1]], hexc(0x8f8f82))
+    fin(p, [[0, 0.2, -0.12], [0, 0.27, -0.19], [0, 0.13, -0.19]], hexc(0xd9d4b0))
+    return p
+
+
+def cuttlefish() -> Part:
+    """Broadclub cuttlefish: a broad, flattened mantle edged by a rippling fin skirt, a short head
+    with big W-pupil eyes and a bundle of arms; mottled brown and cream bands."""
+    p = Part()
+
+    def skin(*a):
+        q = a[-1]
+        band = math.sin(q[2] * 55 + math.sin(q[0] * 40) * 1.5)
+        return hexc(0x8a6346) if band > 0.2 else hexc(0xd9c3a0) if band > -0.4 else hexc(0x5c4232)
+
+    path, r = body(p, 0.3, lambda t: (0.02 + 0.045 * math.sin(math.pi * t) ** 0.6, 0.02 + 0.075 * math.sin(math.pi * t) ** 0.5),
+                   skin, seg=14, y=0.08, n=18, z0=-0.2)
+    for s in (-1, 1):  # the fin skirt along each side
+        pts, faces = [], []
+        for i, t in enumerate(np.linspace(0.04, 0.96, 16)):
+            z = -0.2 + 0.3 * t
+            w = 0.02 + 0.075 * math.sin(math.pi * t) ** 0.5
+            pts += [[s * (w - 0.004), 0.08, z], [s * (w + 0.03), 0.075, z]]
+        for i in range(15):
+            a = i * 2
+            faces += [(a, a + 1, a + 3), (a, a + 3, a + 2)]
+        for rev in (False, True):
+            p.add(pts, [(f[0], f[2], f[1]) for f in faces] if rev else faces, np.zeros((len(pts), 2)),
+                  np.tile(hexc(0xe3d2b0), (len(pts), 1)))
+    blob(p, [0, 0.08, 0.13], [0.05, 0.04, 0.05], skin, seg=12, rings=8)
+    for s in (-1, 1):
+        blob(p, [s * 0.045, 0.1, 0.13], [0.014, 0.016, 0.016], hexc(0xd7c98e), seg=8, rings=6)
+        blob(p, [s * 0.056, 0.1, 0.13], [0.004, 0.009, 0.007], hexc(0x161412), seg=6, rings=4)
+    for k in range(8):
+        a = k * TAU / 8
+        b = np.array([math.cos(a) * 0.025, 0.08 + math.sin(a) * 0.02, 0.17])
+        tip = b + [math.cos(a) * 0.012, math.sin(a) * 0.01 - 0.01, 0.07 + 0.01 * (k % 2)]
+        tube(p, np.array([b, (b + tip) / 2, tip]), np.array([0.008, 0.006, 0.0015]), hexc(0xb38a66), seg=5)
+    return p
+
+
+def conger() -> Part:
+    """Conger eel: a long, thick grey body with a pale belly, a continuous dorsal fin edged dark,
+    big eyes, a heavy jaw and small pectoral fins."""
+    p = Part()
+    ts = np.linspace(0, 1, 40)
+    path = np.array([[0.03 * math.sin(t * 7), 0.06, -0.7 + 1.2 * t] for t in ts])
+    r = 0.004 + 0.045 * np.sin(ts * math.pi * 0.62) ** 0.7
+
+    def skin(*a):
+        q = a[-1]
+        return hexc(0xc9c6b8) if q[1] < 0.045 else hexc(0x5f6260) * (0.92 + 0.08 * math.sin(q[2] * 20))
+
+    tube(p, path, r, skin, seg=12, ry=r * 1.05)
+    head = path[-1] + [0, 0.002, 0.03]
+    blob(p, head, [0.045, 0.045, 0.07], skin, seg=14, rings=8)
+    blob(p, head + [0, -0.022, 0.04], [0.035, 0.014, 0.04], hexc(0x8d8c84), seg=10, rings=6)
+    for s in (-1, 1):
+        blob(p, head + [s * 0.03, 0.022, 0.035], [0.012, 0.013, 0.012], hexc(0xc7c0a0), seg=8, rings=6)
+        blob(p, head + [s * 0.037, 0.024, 0.038], [0.005, 0.007, 0.006], hexc(0x101212), seg=6, rings=4)
+        c = path[-8] + [s * 0.04, 0, 0]
+        fin(p, [c, c + [s * 0.05, 0.02, -0.03], c + [s * 0.05, -0.02, -0.05], c + [s * 0.01, -0.01, -0.04]],
+            hexc(0x8a8a80))
+    pts, faces = [], []
+    for i, q in enumerate(path[4:-6]):
+        h = 0.025 * min(1, i / 6)
+        pts += [q + [0, r[i + 4], 0], q + [0, r[i + 4] + h, 0]]
+    for i in range(len(pts) // 2 - 1):
+        a = i * 2
+        faces += [(a, a + 1, a + 3), (a, a + 3, a + 2)]
+    cols = [hexc(0x6d706c) if k % 2 == 0 else hexc(0x2f3230) for k in range(len(pts))]
+    p.add(pts, faces, np.zeros((len(pts), 2)), cols)
+    p.add([list(q) for q in pts], [(f[0], f[2], f[1]) for f in faces], np.zeros((len(pts), 2)), cols)
+    return p
+
+
+def mantis() -> Part:
+    """Peacock mantis shrimp: a segmented green body, orange legs, red-orange raptorial clubs, blue
+    eyes on stalks, a spotted carapace and a blue-and-orange tail fan."""
+    p = Part()
+    ts = np.linspace(0, 1, 22)
+    path = np.array([[0, 0.022 + 0.004 * math.sin(t * 3), -0.095 + 0.19 * t] for t in ts])
+    rad = 0.012 + 0.011 * np.sin(ts * math.pi * 0.9 + 0.2)
+
+    def seg_col(t, j, q):
+        k = int((q[2] + 0.1) / 0.021)
+        return (hexc(0x45924c) if k % 2 == 0 else hexc(0x2c6b3d)) * (0.85 if q[1] < 0.016 else 1.0)
+
+    tube(p, path, rad, seg_col, seg=10, ry=rad * 0.72)
+    blob(p, [0, 0.026, 0.085], [0.022, 0.018, 0.025], lambda d, q: hexc(0x59a04e) if math.sin(q[0] * 400) > 0.6 else hexc(0x2e7a3f),
+         seg=12, rings=7)
+    for s in (-1, 1):
+        tube(p, np.array([[s * 0.006, 0.035, 0.105], [s * 0.012, 0.052, 0.118]]), 0.0025, hexc(0x6aa65a), seg=5)
+        blob(p, [s * 0.013, 0.056, 0.12], [0.006, 0.006, 0.006], hexc(0x3e8fd0), seg=8, rings=5)
+        blob(p, [s * 0.013, 0.056, 0.124], [0.0035, 0.0035, 0.0035], hexc(0x1d2440), seg=6, rings=4)
+        a = np.array([s * 0.014, 0.018, 0.1])
+        b = a + [s * 0.015, 0.012, 0.025]
+        c = b + [s * 0.004, -0.02, 0.006]
+        tube(p, np.array([a, b]), 0.0045, hexc(0x3f8a4a), seg=6)
+        blob(p, (b + c) / 2, [0.007, 0.013, 0.007], hexc(0xe0532e), seg=8, rings=6)
+        for k in range(4):
+            z = 0.05 - k * 0.016
+            tube(p, np.array([[s * 0.018, 0.016, z], [s * 0.028, 0.006, z + 0.004], [s * 0.032, 0.0, z]]),
+                 np.array([0.002, 0.0016, 0.0008]), hexc(0xef8a3a), seg=4)
+        tube(p, np.array([[s * 0.01, 0.03, 0.105], [s * 0.03, 0.045, 0.14], [s * 0.045, 0.04, 0.16]]),
+             np.array([0.0015, 0.001, 0.0004]), hexc(0xee7a52), seg=4)
+    fin(p, [[0, 0.018, -0.095], [-0.03, 0.014, -0.125], [-0.012, 0.016, -0.135], [0.012, 0.016, -0.135],
+            [0.03, 0.014, -0.125]], hexc(0x3c6fc6))
+    blob(p, [0, 0.02, -0.1], [0.014, 0.008, 0.012], hexc(0xe7823e), seg=8, rings=5)
+    return p
+
+
+def ribbontail() -> Part:
+    """Bluespotted ribbontail ray: a rounded, olive-tan disc covered in electric-blue spots, raised
+    eyes and a short tail with two blue side stripes."""
+    p = Part()
+
+    rng = np.random.default_rng(7)
+    spots = rng.uniform([-0.11, -0.12], [0.11, 0.12], (34, 2))
+
+    def skin(d, q):
+        if q[1] < 0.012:
+            return hexc(0xe8e1d0)
+        return hexc(0xa58a52)
+
+    blob(p, [0, 0.018, 0], [0.12, 0.022, 0.14], skin, seg=24, rings=10)
+    for x, z in spots:  # crisp electric-blue spots, set just proud of the back
+        k = 1 - (x / 0.12) ** 2 - (z / 0.14) ** 2
+        if k < 0.08:
+            continue
+        blob(p, [x, 0.018 + 0.022 * math.sqrt(k) + 0.0005, z], [0.009, 0.0016, 0.009], hexc(0x2f9cf0), seg=8, rings=3)
+    for s in (-1, 1):
+        blob(p, [s * 0.03, 0.04, 0.07], [0.01, 0.012, 0.012], hexc(0x8c7a4a), seg=8, rings=5)
+        blob(p, [s * 0.031, 0.048, 0.074], [0.004, 0.004, 0.004], hexc(0x141414), seg=6, rings=4)
+    ts = np.linspace(0, 1, 10)
+    path = np.array([[0.004 * math.sin(t * 4), 0.016, -0.13 - 0.22 * t] for t in ts])
+    tube(p, path, 0.012 * (1 - 0.8 * ts), lambda t, j, q: hexc(0x2f8ee0) if j in (0.25, 0.75) else hexc(0xa58a52),
+         seg=8, ry=0.008 * (1 - 0.6 * ts))
+    for s in (-1, 1):
+        fin(p, [[0, 0.016, -0.2], [s * 0.016, 0.016, -0.24], [0, 0.016, -0.3]], hexc(0x2f8ee0))
+    return p
+
+
+def remora() -> Part:
+    """Remora: a slender dark-grey fish with a bold dark stripe edged pale, an underslung jaw and the
+    flat, ridged sucking disc on top of its head that it rides with."""
+    p = Part()
+
+    def skin(t, j, q):
+        if abs(q[1] - 0.03) < 0.006 and t > 0.05:
+            return hexc(0x1f2224)
+        if abs(abs(q[1] - 0.03) - 0.009) < 0.003:
+            return hexc(0xbfc4c2)
+        return hexc(0x51585a) if q[1] > 0.03 else hexc(0x8e9493)
+
+    body(p, 0.42, lambda t: (blunt(t, 0.028, nose=0.14), blunt(t, 0.031, nose=0.14)), skin, seg=12, y=0.03, n=24,
+         z0=-0.21)
+    disc = np.array([0, 0.056, 0.11])
+    blob(p, disc, [0.02, 0.006, 0.06], hexc(0x6a6f6d), seg=12, rings=5)
+    for k in range(9):
+        z = 0.06 + k * 0.012
+        tube(p, np.array([[-0.016, 0.062, z], [0.016, 0.062, z]]), 0.0016, hexc(0x2d3132), seg=4)
+    for s in (-1, 1):
+        blob(p, [s * 0.017, 0.04, 0.16], [0.005, 0.005, 0.005], hexc(0x111313), seg=6, rings=4)
+        fin(p, [[s * 0.02, 0.025, 0.09], [s * 0.05, 0.015, 0.05], [s * 0.025, 0.02, 0.06]], hexc(0x5b6163))
+    blob(p, [0, 0.019, 0.185], [0.014, 0.006, 0.02], hexc(0x5b6163), seg=8, rings=5)  # jutting lower jaw
+    fin(p, [[0, 0.05, -0.04], [0, 0.075, -0.12], [0, 0.05, -0.15]], hexc(0x4a5052))
+    fin(p, [[0, 0.01, -0.04], [0, -0.012, -0.12], [0, 0.01, -0.15]], hexc(0x4a5052))
+    fin(p, [[0, 0.03, -0.19], [0, 0.07, -0.25], [0, 0.03, -0.22], [0, -0.01, -0.25]], hexc(0x3d4244))
+    return p
+
+
+# ------------------------------------------------------------------ poses (deformations)
+
+
+def wave(pos, side, amount, length):
+    """A lateral body wave, growing towards the tail (z negative is the tail)."""
+    z = pos[:, 2] / (length / 2)
+    out = pos.copy()
+    out[:, 0] += side * amount * (np.sin(z * 1.6) * 0.6 + 0.4 * z * z * np.sign(-z))
+    return out
+
+
+def flap(pos, side, amount, half):
+    out = pos.copy()
+    out[:, 1] += side * amount * (np.abs(pos[:, 0]) / half) ** 1.6
+    return out
+
+
+def ripple(pos, side, amount, inner):
+    out = pos.copy()
+    edge = np.clip((np.abs(pos[:, 0]) - inner) / 0.04, 0, 1)
+    out[:, 1] += side * amount * edge * np.sin(pos[:, 2] * 40)
+    return out
+
+
+def sway(pos, side, amount, height):
+    out = pos.copy()
+    out[:, 0] += side * amount * (pos[:, 1] / height) ** 2
+    return out
+
+
+def curl(pos, side, amount):
+    out = pos.copy()
+    r = np.hypot(pos[:, 0], pos[:, 2])
+    a = np.arctan2(pos[:, 2], pos[:, 0])
+    out[:, 1] += amount * np.clip(r - 0.08, 0, None) * np.sin(a * 2 + side) * 2
+    return out
+
+
+def shift(pos, d):
+    return pos + np.asarray(d, float)
+
+
+def scale_from(pos, y0, k):
+    out = pos.copy()
+    above = pos[:, 1] > y0
+    out[above, 1] = y0 + (pos[above, 1] - y0) * k
+    out[above, 0] *= 0.6 + 0.4 * k
+    out[above, 2] *= 0.6 + 0.4 * k
+    return out
+
+
+SPECIES = [
+    ('Plumose_Anemone', anemone, 0.8, {
+        'Stroke_Left': lambda q: sway(q, 1, 0.035, 0.42), 'Stroke_Right': lambda q: sway(q, -1, 0.035, 0.42),
+        'Retract': lambda q: scale_from(q, 0.06, 0.45)}),
+    ('Sunflower_Sea_Star', sea_star, 0.7, {
+        'Stroke_Left': lambda q: curl(q, 1, 0.12), 'Stroke_Right': lambda q: curl(q, -1, 0.12)}),
+    ('Scorpionfish', scorpionfish, 0.75, {
+        'Stroke_Left': lambda q: wave(q, 1, 0.012, 0.42), 'Stroke_Right': lambda q: wave(q, -1, 0.012, 0.42),
+        'Flare': lambda q: np.where((np.abs(q[:, :1]) > 0.05) & (q[:, 1:2] > 0.0), q * [1.25, 1.0, 1.0], q)}),
+    ('Tiger_Shark', tiger_shark, 0.6, {
+        'Stroke_Left': lambda q: wave(q, 1, 0.16, 4.8), 'Stroke_Right': lambda q: wave(q, -1, 0.16, 4.8)}),
+    ('Batfish', batfish, 0.55, {
+        'Stroke_Left': lambda q: wave(q, 1, 0.012, 0.36), 'Stroke_Right': lambda q: wave(q, -1, 0.012, 0.36)}),
+    ('Broadclub_Cuttlefish', cuttlefish, 0.6, {
+        'Stroke_Left': lambda q: ripple(q, 1, 0.008, 0.06), 'Stroke_Right': lambda q: ripple(q, -1, 0.008, 0.06)}),
+    ('Conger_Eel', conger, 0.7, {
+        'Stroke_Left': lambda q: wave(q, 1, 0.05, 1.4), 'Stroke_Right': lambda q: wave(q, -1, 0.05, 1.4),
+        'Retreat': lambda q: shift(q, [0, 0, -0.35])}),
+    ('Peacock_Mantis_Shrimp', mantis, 0.55, {
+        'Stroke_Left': lambda q: wave(q, 1, 0.006, 0.26), 'Stroke_Right': lambda q: wave(q, -1, 0.006, 0.26),
+        'Strike': lambda q: np.where(q[:, 2:3] > 0.1, q + [0, 0.01, 0.03], q),
+        'Retreat': lambda q: shift(q, [0, -0.03, -0.1])}),
+    ('Bluespotted_Ribbontail_Ray', ribbontail, 0.65, {
+        'Stroke_Left': lambda q: flap(q, 1, 0.03, 0.12), 'Stroke_Right': lambda q: flap(q, -1, 0.03, 0.12),
+        'Settle': lambda q: shift(q * [1, 0.85, 1], [0, -0.004, 0])}),
+    ('Remora', remora, 0.55, {
+        'Stroke_Left': lambda q: wave(q, 1, 0.012, 0.5), 'Stroke_Right': lambda q: wave(q, -1, 0.012, 0.5)}),
+]
+
+
+def build() -> None:
+    import bpy  # noqa: PLC0415
+    import bmesh  # noqa: PLC0415, I001
+
+    ca.reset_scene()
+    root = ca.create_root('WreckExtras_Root', 'library')
+    for i, (name, builder, rough, keys) in enumerate(SPECIES):
+        pos, faces, uvs, cols, _ = welded(builder())
+        obj = ca.mesh_from_arrays(name, pos, faces, uvs, cols, vertex_material(name + '_Skin', rough), root)
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(obj.data)
+        bm.free()
+        obj.shape_key_add(name='Basis', from_mix=False)
+        for key, pose in keys.items():
+            moved = np.asarray(pose(pos), float)
+            assert moved.shape == pos.shape, name
+            sk = obj.shape_key_add(name=key, from_mix=False)
+            sk.value = 0
+            for v, q in zip(sk.data, ca.to_blender(moved)):
+                v.co = q
+        obj.location = ca.to_blender(np.array([i * 0.8, 0, 0]))
+        print(name, len(pos), 'vertices', len(faces), 'triangles')
+    bpy.context.view_layer.update()
+    ca.save_blend(HERE / 'wreck-extras.blend')
+    allowed = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
+    settings = {k: v for k, v in ca.EXPORT_SETTINGS.items() if k in allowed}
+    bpy.ops.export_scene.gltf(filepath=str(ca.ROOT / 'public/assets/models/creatures/wreck-extras.glb'),
+                              export_animations=False, export_morph_normal=False, **settings)
+
+
+if __name__ == '__main__':
+    build()
