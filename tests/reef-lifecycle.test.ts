@@ -96,7 +96,9 @@ describe('AuthoredReef presentation lifecycle', () => {
     expect(q.hardscape.formations.every((f) => !f.mesh.visible)).toBe(true);
     expect(q.sand.material).not.toBe(sandMaterial);
     expect(colliders).toBe(q.collision.colliders);
-    expect(colliders.length).toBe(original.length + 34);
+    // The authored rock parts, plus a solid per redrawn coral colony and sea fan / soft coral.
+    expect(colliders.length).toBeGreaterThan(original.length + 34);
+    const enabledCount = colliders.length;
     for (const rock of q.rocks.filter((r) => r.solid))
       expect(colliders.includes(rock.collider!)).toBe(false);
     q.plants.batches.forEach((b, i) => {
@@ -116,7 +118,7 @@ describe('AuthoredReef presentation lifecycle', () => {
       expect(b.mesh.geometry).toBe(plantGeometry[i]),
     );
     reef.setEnabled(true);
-    expect(colliders.length).toBe(original.length + 34);
+    expect(colliders.length).toBe(enabledCount);
 
     reef.dispose();
     reef.dispose();

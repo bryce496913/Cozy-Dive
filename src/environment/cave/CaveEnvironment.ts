@@ -25,6 +25,7 @@ import {
 import { createRockGeometry, rockShape } from '../RockGeometry';
 import { rockCollider } from '../rockCollider';
 import { faceByBisection, mouthArch } from '../shared/MouthArch';
+import { instanceSolids } from '../shared/InstanceSolids';
 import { PassageGlow } from '../shared/PassageGlow';
 import { seaFan } from '../wreck/WreckGrowth';
 import {
@@ -412,7 +413,8 @@ export class CaveEnvironment {
     if (merged)
       this.add(merged, this.own(naturalMaterial('volcanic')), 'Cave boulders');
     yield;
-    this.largeLife();
+    // Playtest: the big sea fans are solid to the swimmer.
+    colliders.push(...this.largeLife());
     yield;
     this.add(this.sponges(), this.glow, 'Cave glowing sponges');
     // A crack low in the wall at the back, too.
@@ -807,7 +809,7 @@ export class CaveEnvironment {
    * facing into the cavern's slow current (one instanced draw), and a ring of strap kelp round the
    * edge of the sunbeam's pool with a few stands by the entrance, swaying (one draw).
    */
-  private largeLife(): void {
+  private largeLife(): ConvexCollider[] {
     const rand = random(79700),
       fanGeometry = seaFan(11),
       fans = new THREE.InstancedMesh(
@@ -865,6 +867,7 @@ export class CaveEnvironment {
     }
     fans.count = n;
     this.root.add(fans);
+    const fanSolids = instanceSolids(fans);
     // Kelp: round the sunbeam's pool (in its light) and in the entrance's light.
     const s = CAVE.skylight,
       poolX = s.x - 0.12 * (this.roofAt(s.x, s.z) - caveFloor(s.x, s.z)),
@@ -909,6 +912,7 @@ export class CaveEnvironment {
     );
     this.algae.push(algae);
     this.root.add(algae.mesh);
+    return fanSolids;
   }
   /** Inside-facing tube from just behind its start to the dome, black at the start, lit at the end. */
   private tunnelMesh(mouthZ: number): THREE.BufferGeometry {

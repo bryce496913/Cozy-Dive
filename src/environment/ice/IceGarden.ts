@@ -10,6 +10,7 @@ import { seaStarShape } from '../kelp/KelpShapes';
 import { iceFloor } from './IceTerrain';
 import type { ConvexCollider } from '../../player/collision';
 import { boxCollider } from '../passage/Crevice';
+import { instanceSolids } from '../shared/InstanceSolids';
 
 /** Sponges at least this tall (m) are solid; their boxes are trimmed in this far each side. */
 const SPONGE_SOLID_HEIGHT = 0.6;
@@ -257,6 +258,7 @@ export class IceGarden {
   };
   private readonly geometries: THREE.BufferGeometry[] = [];
   private sponges?: THREE.InstancedMesh;
+  private corals?: THREE.InstancedMesh;
   private readonly materials: THREE.Material[] = [];
   private readonly feathers: THREE.InstancedMesh;
   private readonly featherBase: THREE.Matrix4[] = [];
@@ -380,6 +382,7 @@ export class IceGarden {
       GARDEN.corals,
       'Soft corals',
     );
+    this.corals = corals;
     const coralColours = [
       [0.96, 0.94, 0.92],
       [0.95, 0.6, 0.66],
@@ -577,6 +580,8 @@ export class IceGarden {
         ),
       );
     }
+    // Playtest: the soft corals are solid too.
+    if (this.corals) out.push(...instanceSolids(this.corals, 0.5));
     return out;
   }
 
