@@ -1342,38 +1342,7 @@ button.album-card:hover {
   margin: 0;
   font-style: italic;
 }
-/* Page turns: the spread swings a little about its spine. */
-.album-spread.turn-next {
-  animation: album-turn-next 420ms ease-out;
-}
-.album-spread.turn-prev {
-  animation: album-turn-prev 420ms ease-out;
-}
-@keyframes album-turn-next {
-  from {
-    transform: rotateY(-14deg) translateX(18px);
-    opacity: 0.4;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
-@keyframes album-turn-prev {
-  from {
-    transform: rotateY(14deg) translateX(-18px);
-    opacity: 0.4;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .album-spread.turn-next,
-  .album-spread.turn-prev {
-    animation: none;
-  }
   button.album-card:hover {
     transform: none;
   }
@@ -1461,8 +1430,13 @@ button.album-card:hover {
   outline-offset: 2px;
 }
 
-/* A real page turn (both books): the page lifts at its edge and swings over the spine. */
+/* A real page turn (both books): the page lifts at its edge, swings over the spine in
+   perspective, and settles; its shadow sweeps across the pages beneath it. */
+.album-spread {
+  perspective: 2400px;
+}
 .page-turn-under,
+.page-turn-reveal,
 .page-turn-leaf {
   position: absolute;
   top: 0;
@@ -1471,17 +1445,31 @@ button.album-card:hover {
   z-index: 2;
   pointer-events: none;
 }
-.page-turn-under.is-left,
-.page-turn-leaf.is-left {
+:is(.page-turn-under, .page-turn-reveal, .page-turn-leaf).is-left {
   left: 0;
 }
-.page-turn-under.is-right,
-.page-turn-leaf.is-right {
+:is(.page-turn-under, .page-turn-reveal, .page-turn-leaf).is-right {
   left: 50%;
 }
+.page-turn-reveal {
+  z-index: 2;
+  background: linear-gradient(90deg, rgb(40 30 10 / 45%), rgb(40 30 10 / 8%));
+}
+.page-turn-reveal.is-left {
+  background: linear-gradient(270deg, rgb(40 30 10 / 45%), rgb(40 30 10 / 8%));
+}
+.page-turn-cast {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent 30%, rgb(40 30 10 / 40%));
+}
+.page-turn-under.is-right .page-turn-cast {
+  background: linear-gradient(270deg, transparent 30%, rgb(40 30 10 / 40%));
+}
 .page-turn-leaf {
-  transform-style: preserve-3d;
   z-index: 3;
+  transform-style: preserve-3d;
 }
 .page-turn-leaf.is-right {
   transform-origin: left center;
@@ -1498,7 +1486,7 @@ button.album-card:hover {
 }
 .page-turn-face {
   backface-visibility: hidden;
-  box-shadow: 0 0 18px rgb(0 0 0 / 18%);
+  box-shadow: 0 0 22px rgb(0 0 0 / 22%);
 }
 .page-turn-back {
   transform: rotateY(180deg);
@@ -1507,6 +1495,19 @@ button.album-card:hover {
   position: absolute;
   inset: 0;
   opacity: 0;
-  background: linear-gradient(90deg, rgb(40 30 10 / 60%), transparent 70%);
-  backface-visibility: hidden;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgb(40 30 10 / 55%),
+    rgb(255 250 235 / 10%) 60%,
+    rgb(40 30 10 / 25%)
+  );
+}
+.page-turn-leaf.is-left .page-turn-shade {
+  background: linear-gradient(
+    270deg,
+    rgb(40 30 10 / 55%),
+    rgb(255 250 235 / 10%) 60%,
+    rgb(40 30 10 / 25%)
+  );
 }
