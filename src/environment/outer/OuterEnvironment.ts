@@ -392,6 +392,14 @@ export class OuterEnvironment {
       colors.push(tone * 0.86, tone * 0.92, tone * 0.88);
     }
     g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    // Playtest: wound to face the open water. The ring faced into the rock, so once the reef's
+    // single-sided stone dressed it the face was culled and the back wall read as empty blue.
+    const index = g.getIndex()!;
+    for (let f = 0; f < index.count; f += 3) {
+      const b = index.getX(f + 1);
+      index.setX(f + 1, index.getX(f + 2));
+      index.setX(f + 2, b);
+    }
     g.computeVertexNormals();
     return g;
   }
