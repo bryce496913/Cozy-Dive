@@ -1581,3 +1581,46 @@ button.album-card:hover {
     animation: none;
   }
 }
+
+/* Photo mode: everything but the view is hidden, with a brief reminder of the key. */
+.photo-mode
+  :is(
+    .topbar,
+    .swim-hud,
+    .bottom-bar,
+    .dive-prompt,
+    .sighting-note,
+    .frame-time
+  ) {
+  visibility: hidden;
+}
+.photo-note {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 12;
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgb(4 24 30 / 55%);
+  color: #e7f1ec;
+  font-size: 0.85rem;
+  letter-spacing: 0.03em;
+  transform: translateX(-50%);
+  pointer-events: none;
+  transition: opacity 0.9s ease;
+}
+.photo-note.is-faded {
+  opacity: 0;
+}
+.photo-note kbd {
+  font: inherit;
+  padding: 0 5px;
+  border: 1px solid rgb(231 241 236 / 45%);
+  border-radius: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo-note {
+    transition: none;
+  }
+}

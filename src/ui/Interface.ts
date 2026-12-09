@@ -24,6 +24,23 @@ export function isAudioMuteShortcut(
     !event.altKey
   );
 }
+/** Photo mode: P while playing hides the HUD for a clean view (P again shows it). */
+export function isPhotoShortcut(
+  event: Pick<
+    KeyboardEvent,
+    'code' | 'repeat' | 'ctrlKey' | 'metaKey' | 'altKey'
+  >,
+): boolean {
+  return (
+    event.code === 'KeyP' &&
+    !event.repeat &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey
+  );
+}
+/** How long the photo-mode reminder stays before it fades (ms). */
+export const PHOTO_NOTE_MS = 2600;
 /** v0.4 Pass 025: how long the "New sighting" note stays, then fades (ms). */
 export const SIGHTING_NOTE = { shown: 4200, fade: 900 } as const;
 /** Where the player is: the office (v0.3) or inside the aquarium. */
@@ -72,7 +89,7 @@ export class Interface {
         <p class="eyebrow" id="eyebrow"><span></span> YOUR FIRST DIVE</p>
         <h1>Let the world<br>drift <em>away.</em></h1>
         <p class="intro">A quiet room, a little tank, and a whole reef inside it.<br>No rush. No destination. Just you and the water.</p>
-        <div class="entry-actions"><div class="entry-choice"><button class="enter" id="office" aria-describedby="office-note">Enter the Office ${arrow}</button><small id="office-note">Walk around the room, then dive into the tank.</small></div><div class="entry-choice"><button class="enter" id="enter" aria-describedby="enter-note">Dive In ${arrow}</button><small id="enter-note">Go straight into the water.</small></div><button class="enter secondary" id="return-tank" hidden>Return to the tank ${arrow}</button></div>
+        <div class="entry-actions"><div class="entry-choice"><button class="enter" id="office" aria-describedby="office-note">Enter the Office ${arrow}</button><small id="office-note">Walk around the room, then dive into the tank.</small></div><div class="entry-choice"><button class="enter" id="enter" aria-describedby="enter-note">Dive In ${arrow}</button><small id="enter-note">Go straight into the water.</small></div><button class="enter secondary" id="photo-mode" type="button" hidden>Photo mode <span aria-hidden="true">◎</span></button><button class="enter secondary" id="return-tank" hidden>Return to the tank ${arrow}</button></div>
         <p class="entry-note" id="entry-note">Walk with W A S D and look around with the mouse.</p>
         <p class="load-note" id="load-note" aria-live="polite" hidden>Settling the water…</p>
         <button class="seen-toggle" id="seen-toggle" type="button" aria-expanded="false" aria-controls="seen-panel" hidden>Field album</button>
@@ -109,6 +126,7 @@ export class Interface {
       <div class="dive-veil" aria-hidden="true"></div><div class="passage-veil" aria-hidden="true"></div><div class="dive-bubbles" aria-hidden="true"></div>
       <p class="dive-prompt" id="dive-prompt" role="status" aria-live="polite" hidden></p>
       <p class="frame-time" id="frame-readout" aria-hidden="true" hidden></p>
+      <p class="photo-note" id="photo-note" role="status" hidden>Photo mode · <kbd>P</kbd> to show the HUD</p>
       <div class="swim-hud" hidden><span class="crosshair" aria-hidden="true">·</span><span class="hud-message">You have nowhere else to be.</span></div>
       <footer class="bottom-bar"><div class="controls" id="controls" aria-label="Controls"></div><span class="depth" id="depth">↓ 9.4 m <span>BELOW THE SURFACE</span></span></footer>`;
     this.overlay = this.get('overlay');
@@ -131,6 +149,28 @@ export class Interface {
     const signal = this.abort.signal;
     this.enter.addEventListener('click', () => onEnter('aquarium'), { signal });
     this.office.addEventListener('click', () => onEnter('office'), { signal });
+    // Photo mode from the pause menu: return to the game with the HUD hidden.
+    this.get('photo-mode').addEventListener(
+      'click',
+      () => {
+        this.photoNext = true;
+        onEnter(this.mode);
+      },
+      { signal },
+    );
+    document.addEventListener(
+      'keydown',
+      (event) => {
+        if (
+          isPhotoShortcut(event) &&
+          this.root.classList.contains('is-swimming')
+        ) {
+          event.preventDefault();
+          this.setPhoto(!this.photo);
+        }
+      },
+      { signal },
+    );
     this.get('return-tank').addEventListener('click', () => onReturnToTank(), {
       signal,
     });
@@ -331,14 +371,39 @@ export class Interface {
     this.root.dataset.mode = mode;
     this.get('controls').innerHTML =
       mode === 'office'
-        ? '<span><kbd>W A S D</kbd> walk</span><span><kbd>MOUSE</kbd> look</span><span><kbd>ESC</kbd> pause</span>'
-        : '<span><kbd>W A S D</kbd> swim</span><span><kbd>MOUSE</kbd> look</span><span>Look up/down + <kbd>W / S</kbd> change depth</span><span><kbd>M</kbd> mute</span><span><kbd>ESC</kbd> pause</span>';
+        ? '<span><kbd>W A S D</kbd> walk</span><span><kbd>MOUSE</kbd> look</span><span><kbd>P</kbd> photo</span><span><kbd>ESC</kbd> pause</span>'
+        : '<span><kbd>W A S D</kbd> swim</span><span><kbd>MOUSE</kbd> look</span><span>Look up/down + <kbd>W / S</kbd> change depth</span><span><kbd>M</kbd> mute</span><span><kbd>P</kbd> photo</span><span><kbd>ESC</kbd> pause</span>';
     this.get('entry-note').textContent =
       mode === 'office'
         ? 'Walk with W A S D and look around with the mouse.'
         : 'Look up or down and swim to change depth.';
   }
+  private photo = false;
+  private photoNext = false;
+  private photoTimer?: ReturnType<typeof setTimeout>;
+  /** Whether photo mode (HUD hidden) is on. */
+  get photoMode(): boolean {
+    return this.photo;
+  }
+  /** Hide or show the HUD; a brief reminder of the key shows, then fades away. */
+  setPhoto(on: boolean): void {
+    this.photo = on;
+    this.root.classList.toggle('photo-mode', on);
+    const note = this.get('photo-note');
+    clearTimeout(this.photoTimer);
+    note.classList.remove('is-faded');
+    note.hidden = !on;
+    if (on)
+      this.photoTimer = setTimeout(
+        () => note.classList.add('is-faded'),
+        PHOTO_NOTE_MS,
+      );
+  }
   setLocked(locked: boolean, entered: boolean): void {
+    // Pausing always brings the HUD back; Photo mode on the pause menu re-enters with it hidden.
+    this.setPhoto(locked && this.photoNext);
+    this.photoNext = false;
+    this.get('photo-mode').hidden = locked || !entered;
     this.overlay.hidden = locked;
     this.root.querySelector<HTMLElement>('.swim-hud')!.hidden = !locked;
     this.root.classList.toggle('is-swimming', locked);
@@ -571,6 +636,7 @@ export class Interface {
   dispose(): void {
     clearTimeout(this.burstTimer);
     clearTimeout(this.noteTimer);
+    clearTimeout(this.photoTimer);
     this.abort.abort();
     this.root.replaceChildren();
   }
