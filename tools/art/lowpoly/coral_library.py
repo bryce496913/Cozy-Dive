@@ -484,7 +484,8 @@ def plates(shape, rnd, sides):
         # A broad, low encrusting core the shelves grow from (a base, not a stalk).
         core = Skeleton()
         b = core.add((0, 0, 0), 0.36)
-        core.limb(b, (0, 0, 1), 0.5, 0.27, 0.09, rnd, segments=2, curl=0.1)
+        # Tall and thick enough to reach every shelf root (the top shelves floated before).
+        core.limb(b, (0, 0, 1), 0.68, 0.3, 0.2, rnd, segments=2, curl=0.1)
         return verts, faces, part, core
     # Lettuce: one ruffled cup, its rim folded up and down in broad frills.
     ph = rnd.uniform(0, math.tau)
