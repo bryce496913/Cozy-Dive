@@ -26,8 +26,12 @@ import { seabedHeight } from './OuterTerrain';
 import { createPose, PosedFish, type FishPose } from './PosedFish';
 import { SandPuffs } from './SandPuffs';
 import { SoloCreature } from './SoloCreature';
+
 import { ReefCleaningStation } from '../../creatures/reefCleaners';
 import { Pufferfish } from '../../creatures/pufferfish';
+
+/** Share of a coral colony's scale that is its height to the grazed top (m per scale unit). */
+const CORAL_TOP = 0.75;
 
 /**
  * v0.6 Pass 043: the outer reef's newer life, beyond its simulated schools:
@@ -133,11 +137,25 @@ export class ReefLife {
             p.family === 'plate') &&
           inside(p.position.x, p.position.z),
       )
-      .map((p) => ({
-        x: p.position.x,
-        y: top(p.position.x, p.position.z, 0.3),
-        z: p.position.z,
-      }));
+      .map((p) => {
+        // The coral's own top: its root plus most of its drawn height (the colonies are
+        // about one scale unit tall), never below the rock or sand it grows on.
+        const height = p.attached
+          ? new THREE.Vector3(
+              p.attached[4],
+              p.attached[5],
+              p.attached[6],
+            ).length()
+          : p.scale.y;
+        return {
+          x: p.position.x,
+          y: Math.max(
+            top(p.position.x, p.position.z, 0.3),
+            p.position.y + CORAL_TOP * height,
+          ),
+          z: p.position.z,
+        };
+      });
     this.grazers = new ParrotGrazers(corals, createPose);
     this.wrasse = new CuriousWrasse(createPose(), {
       ground: top,
