@@ -16,9 +16,9 @@ import {
 } from '../src/creatures/discoveries/Frogfish';
 
 describe('Pass 021 rare and secret creature migration', () => {
-  it('accounts for all 30 identities once with stable album and discovery contracts', () => {
-    expect(RARE_CREATURES).toHaveLength(30); // Playtest: the polar bear was removed.
-    expect(new Set(RARE_CREATURE_IDS).size).toBe(30);
+  it('accounts for all 40 identities once with stable album and discovery contracts', () => {
+    expect(RARE_CREATURES).toHaveLength(40); // Playtest: the polar bear was removed. V0.9: +10 wreck creatures.
+    expect(new Set(RARE_CREATURE_IDS).size).toBe(40);
 
     const album = new Map(COLLECTION.map((entry) => [entry.id, entry]));
     const sights = new Set(SIGHTS.map(({ id }) => id));

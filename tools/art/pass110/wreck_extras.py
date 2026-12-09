@@ -466,6 +466,8 @@ def build() -> None:
         for key, pose in keys.items():
             moved = np.asarray(pose(pos), float)
             assert moved.shape == pos.shape, name
+            # No pose may push below the resting body: seated animals never sink into sand.
+            moved[:, 1] = np.maximum(moved[:, 1], pos[:, 1].min())
             sk = obj.shape_key_add(name=key, from_mix=False)
             sk.value = 0
             for v, q in zip(sk.data, ca.to_blender(moved)):

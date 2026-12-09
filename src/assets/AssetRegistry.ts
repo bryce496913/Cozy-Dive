@@ -225,6 +225,25 @@ export const ASSET_REGISTRY = {
     maxDimension: 3,
     requireMorphs: false,
   },
+  // V0.9: ten more wreck creatures (the remora also rides big animals elsewhere).
+  wreckExtras: {
+    path: 'assets/models/creatures/wreck-extras.glb',
+    requiredNodes: [
+      'Plumose_Anemone',
+      'Sunflower_Sea_Star',
+      'Scorpionfish',
+      'Tiger_Shark',
+      'Batfish',
+      'Broadclub_Cuttlefish',
+      'Conger_Eel',
+      'Peacock_Mantis_Shrimp',
+      'Bluespotted_Ribbontail_Ray',
+      'Remora',
+    ],
+    minDimension: 0.3,
+    maxDimension: 5,
+    requireMorphs: false,
+  },
   // V0.8 Pass 102: four rare kelp discoveries, including the existing Spanish shawl.
   kelpMinis: {
     path: 'assets/models/creatures/kelp-minis.glb',

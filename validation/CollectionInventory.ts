@@ -1,4 +1,6 @@
 import { TANK_BABIES } from '../src/config/babies';
+import { WRECK_SIGHTS } from '../src/discovery/sights';
+import { WRECK_EXTRA_NODES } from '../src/environment/wreck/WreckExtras';
 import { ASSET_REGISTRY, type AssetId } from '../src/assets/AssetRegistry';
 import {
   COLLECTION,
@@ -30,6 +32,60 @@ import {
   ICE_MINI_SIGHTS,
 } from '../src/environment/ice/IceMinis';
 const NOTES: Record<string, readonly [string, string, string, string]> = {
+  'plumose-anemone': [
+    'Metridium senile',
+    'Crown sway, slow fold and reopen',
+    'Along the port bulwark on the wreck deck',
+    'Look along the deck rail for a white feathery crown.',
+  ],
+  'sunflower-sea-star': [
+    'Pycnopodia helianthoides',
+    'Arm ripple, slow creep',
+    'On the main deck plates, aft of the hatch',
+    'Many-armed and orange: scan the open deck.',
+  ],
+  scorpionfish: [
+    'Scorpaenopsis oxycephala',
+    'Still rest, periodic fin flare',
+    'Beside the cargo hatch coaming',
+    'A mottled lump beside the hatch may be watching you.',
+  ],
+  batfish: [
+    'Platax teira',
+    'Gentle hover, fin scull',
+    'In the shade off the stern',
+    'Tall fish hang together behind the ship.',
+  ],
+  'broadclub-cuttlefish': [
+    'Sepia latimanus',
+    'Fin-skirt ripple while hovering',
+    'Over the raised forecastle',
+    'Something hovers above the bow.',
+  ],
+  'conger-eel': [
+    'Conger conger',
+    'Breathing sway, pulls back when approached',
+    'In the hull breach aft, starboard side',
+    'Approach the smaller breach slowly.',
+  ],
+  'peacock-mantis-shrimp': [
+    'Odontodactylus scyllarus',
+    'Club strikes, retreats when approached',
+    'On the sand beside the port hull',
+    'Bright colours on the sand beside the hull.',
+  ],
+  'bluespotted-ribbontail-ray': [
+    'Taeniura lymma',
+    'Rests, swims off when approached, settles again',
+    'Open sand off the reef, away from the hull',
+    'Search the open sand; it will not stay put.',
+  ],
+  remora: [
+    'Echeneis naucrates',
+    'Tail beat while riding its host',
+    'On the tiger shark, manta, whale shark and great white',
+    'Look closely at the backs of the biggest animals.',
+  ],
   'pikachu-nudibranch': [
     'Thecacera pacifica',
     'Slow rock-face crawl, mantle flex',
@@ -203,6 +259,34 @@ const groups: readonly Group[] = [
     nodes: WRECK_MINI_NODES,
     sights: WRECK_MINI_SIGHTS,
     test: 'wreck-minis.test.ts',
+  },
+  {
+    asset: 'wreckExtras',
+    section: 'shipwreck',
+    // The tiger shark is a large tank animal, not one of the small discoveries.
+    nodes: {
+      anemone: WRECK_EXTRA_NODES.anemone,
+      star: WRECK_EXTRA_NODES.star,
+      scorpion: WRECK_EXTRA_NODES.scorpion,
+      batfish: WRECK_EXTRA_NODES.batfish,
+      cuttlefish: WRECK_EXTRA_NODES.cuttlefish,
+      conger: WRECK_EXTRA_NODES.conger,
+      mantis: WRECK_EXTRA_NODES.mantis,
+      ray: WRECK_EXTRA_NODES.ray,
+      remora: WRECK_EXTRA_NODES.remora,
+    },
+    sights: {
+      anemone: WRECK_SIGHTS.anemone,
+      star: WRECK_SIGHTS.sunflower,
+      scorpion: WRECK_SIGHTS.scorpionfish,
+      batfish: WRECK_SIGHTS.batfish,
+      cuttlefish: WRECK_SIGHTS.cuttlefish,
+      conger: WRECK_SIGHTS.conger,
+      mantis: WRECK_SIGHTS.mantis,
+      ray: WRECK_SIGHTS.ribbontail,
+      remora: WRECK_SIGHTS.remora,
+    },
+    test: 'wreck-extras.test.ts',
   },
   {
     asset: 'caveMinis',

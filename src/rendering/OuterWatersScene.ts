@@ -1,3 +1,4 @@
+import { RemoraRiders } from '../environment/shared/RemoraRiders';
 import { BlockerPool, type Blocker } from '../player/creatureBlock';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../config/waterProfiles';
@@ -126,6 +127,7 @@ export class OuterWatersScene implements WaterWorld {
   life?: ReefLife;
   /** V0.8 Pass 101: the reef's four rare miniatures. */
   minis?: ReefMinis;
+  riders?: RemoraRiders;
   /** This visit's number (see `arrive`), kept until the visitors exist. */
   private visit = 0;
   /** What can be seen here: the reef's corals and seagrass, and its big creatures. */
@@ -399,6 +401,7 @@ export class OuterWatersScene implements WaterWorld {
     const [, loaded, visiting, , schooling, living, small] = await Promise.all([
       prep.track('schools', this.schools.ready),
       prep.track('cruisers', creatures.ready),
+      this.ridersFor(fishLoader),
       prep.track('wall visitors', visitors.ready),
       prep.track('side visitors', sides.ready),
       prep.track('barracuda', barracuda.ready),
@@ -537,6 +540,7 @@ export class OuterWatersScene implements WaterWorld {
       this.barracuda?.update(dt, active, reducedMotion);
       this.life?.update(dt, active, reducedMotion, player, this.camera);
       if (active) this.minis?.update(dt, reducedMotion, player);
+      this.riders?.update(dt, active, reducedMotion);
     }
     this.sides?.update(
       dt,
@@ -555,6 +559,15 @@ export class OuterWatersScene implements WaterWorld {
     );
     this.renderer.render(this.scene, this.camera);
   }
+  /** Remoras on the whale shark, the manta and the great white, seated once each appears. */
+  private ridersFor(loader: AssetLoader): Promise<boolean> {
+    this.riders = new RemoraRiders(
+      this.scene,
+      ['Whale shark', 'Reef manta ray', 'Great white shark'],
+      this.sightings,
+    );
+    return this.riders.load(loader);
+  }
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
@@ -572,6 +585,7 @@ export class OuterWatersScene implements WaterWorld {
     this.barracuda?.dispose();
     this.life?.dispose();
     this.minis?.dispose();
+    this.riders?.dispose();
     this.sightings.length = 0;
     this.reef.dispose();
     this.environment.dispose();

@@ -61,7 +61,7 @@ describe('collection registry: identities', () => {
       // V0.8 Pass 101: + the harlequin shrimp, ghost pipefish, hairy frogfish and mimic octopus.
       'outer-reef': 31,
       'kelp-forest': 17,
-      shipwreck: 5,
+      shipwreck: 15, // V0.9: + ten wreck creatures.
       'sea-cave': 18,
       antarctic: 32, // Playtest: the polar bear was removed.
     });

@@ -29,6 +29,8 @@ import type { JournalStore } from '../src/discovery/journal';
 /** V0.8 Pass 096: shared creature models and the doubled aquarium miniatures. */
 
 const LARGE = [
+  // V0.9: the tiger shark from the wreck.
+  'tiger-shark',
   'blacktip-reef-shark',
   'spotted-eagle-ray',
   'green-sea-turtle',
