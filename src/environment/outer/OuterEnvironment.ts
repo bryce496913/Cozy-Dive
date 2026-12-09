@@ -373,7 +373,8 @@ export class OuterEnvironment {
       // Out to every corner of the ocean volume (the mouth sits near the top centre), so the face
       // hides the tunnel and covers the solid rock behind it everywhere, down to the deepest water.
       // Playtest: enough facets for bulging rock and bedding from top to bottom (as under the ice).
-      g = new THREE.RingGeometry(R, CLIFF_REACH, 96, 64),
+      // A regular grid like the wall under the ice (a ring's radial facets drew as spokes).
+      g = new THREE.PlaneGeometry(CLIFF_REACH * 2, CLIFF_REACH * 2, 110, 110),
       pos = g.getAttribute('position'),
       colors: number[] = [];
     for (let i = 0; i < pos.count; i++) {
@@ -394,12 +395,20 @@ export class OuterEnvironment {
     g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     // Playtest: wound to face the open water. The ring faced into the rock, so once the reef's
     // single-sided stone dressed it the face was culled and the back wall read as empty blue.
-    const index = g.getIndex()!;
+    // The mouth is cut out (the arch's lip covers the cut).
+    const index = g.getIndex()!,
+      kept: number[] = [];
     for (let f = 0; f < index.count; f += 3) {
-      const b = index.getX(f + 1);
-      index.setX(f + 1, index.getX(f + 2));
-      index.setX(f + 2, b);
+      let cx = 0,
+        cy = 0;
+      for (let k = 0; k < 3; k++) {
+        cx += (pos.getX(index.getX(f + k)) - this.exit.x) / 3;
+        cy += (pos.getY(index.getX(f + k)) - this.exit.y) / 3;
+      }
+      if (Math.hypot(cx, cy) > R)
+        kept.push(index.getX(f), index.getX(f + 2), index.getX(f + 1));
     }
+    g.setIndex(kept);
     g.computeVertexNormals();
     return g;
   }
