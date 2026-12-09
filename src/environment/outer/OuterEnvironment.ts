@@ -6,6 +6,7 @@ import { OUTER, TUNNEL_FRAME } from '../../config/passage';
 import type { ConvexCollider } from '../../player/collision';
 import { boxCollider } from '../passage/Crevice';
 import { rockCollider } from '../rockCollider';
+import { mouthArch } from '../shared/MouthArch';
 import { SHELF_EDGE_Z, channelWeight, seabedHeight } from './OuterTerrain';
 /** How far either side of a step its two rows sit (m). */
 const EDGE_SPLIT = 0.01;
@@ -60,6 +61,30 @@ function smoothNoise(x: number, y: number, z: number): number {
 
 /** How far out from the tunnel mouth the cliff face reaches: past every corner of the volume. */
 export const CLIFF_REACH = 82;
+
+/**
+ * The cliff face (z) at (x, y) relative to the tunnel's exit: recessed round the mouth, rougher further
+ * out, bulging like the rock wall under the ice, leaning back slightly with height. Shared with the
+ * mouth's sculpted arch, which grows out of it.
+ */
+export function cliffFace(x: number, y: number): number {
+  const r = Math.hypot(x, y),
+    R = OUTER.tunnelRadius + 0.15,
+    rough = smoothNoise(x * 0.25, y * 0.25, 3.1),
+    fine = smoothNoise(x * 1.3, y * 1.3, 7.7),
+    // The mouth stays a clean round hole; the bulges grow in over the next metre or so.
+    k = Math.min(1, Math.max(0, (r - R - 0.2) / 1.2)),
+    bulge =
+      0.6 * Math.sin(x * 0.7 + y * 0.4) * Math.sin(y * 0.9 - x * 0.3) +
+      0.25 * Math.sin(x * 2.1 + y * 1.7),
+    depth =
+      Math.min(1.2, (r - R) * 0.6) +
+      rough * 2.4 +
+      fine * 0.45 +
+      y * 0.05 +
+      k * (0.4 + bulge);
+  return OUTER.cliffZ + Math.max(0, depth);
+}
 
 /** The tunnel centreline. */
 export function tunnelCurve(): THREE.CatmullRomCurve3 {
@@ -130,6 +155,25 @@ export class OuterEnvironment {
       this.add(this.tunnelMesh(curve, end), rock, 'Passage tunnel'),
       this.add(this.cliffMesh(), rock, 'Cliff face'),
       this.add(this.wallMesh(), rock, 'Outer wall'),
+      // Playtest (as under the ice): one sculpted arch of bedded rock growing out of the cliff round
+      // the tunnel's mouth, rather than a plain round hole in the face.
+      this.add(
+        mouthArch(
+          { x: this.exit.x, y: this.exit.y, radius: OUTER.tunnelRadius },
+          OUTER.cliffZ,
+          -1,
+          {
+            face: (x, y) => cliffFace(x - this.exit.x, y - this.exit.y),
+            stone: [0.3, 0.32, 0.3],
+            silt: 0.25,
+            reach: 2.5,
+            proud: 0.8,
+            seed: 86050,
+          },
+        ),
+        rock,
+        'Outer tunnel arch',
+      ),
     ];
     colliders.push(...this.tunnelColliders(curve, end));
     colliders.push(...this.cliffColliders());
@@ -326,29 +370,25 @@ export class OuterEnvironment {
   /** The cliff: a rough rock face across the whole width, open only at the tunnel mouth. */
   private cliffMesh(): THREE.BufferGeometry {
     const R = OUTER.tunnelRadius + 0.15,
-      // The irregular boulders provide the silhouette; the backing wall only needs enough facets
-      // to carry its broad noise, not the former ~10k-triangle grid.
       // Out to every corner of the ocean volume (the mouth sits near the top centre), so the face
       // hides the tunnel and covers the solid rock behind it everywhere, down to the deepest water.
-      g = new THREE.RingGeometry(R, CLIFF_REACH, 32, 20),
+      // Playtest: enough facets for bulging rock and bedding from top to bottom (as under the ice).
+      g = new THREE.RingGeometry(R, CLIFF_REACH, 96, 64),
       pos = g.getAttribute('position'),
       colors: number[] = [];
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i),
         y = pos.getY(i),
-        r = Math.hypot(x, y),
         rough = smoothNoise(x * 0.25, y * 0.25, 3.1),
         fine = smoothNoise(x * 1.3, y * 1.3, 7.7);
-      // Recessed around the mouth, rougher further out, leaning back slightly with height.
-      const depth =
-        Math.min(1.2, (r - R) * 0.6) + rough * 2.4 + fine * 0.45 + y * 0.05;
-      pos.setXYZ(
-        i,
-        this.exit.x + x,
-        this.exit.y + y,
-        OUTER.cliffZ + Math.max(0, depth),
-      );
-      const tone = 0.32 + rough * 0.22 + fine * 0.08;
+      pos.setXYZ(i, this.exit.x + x, this.exit.y + y, cliffFace(x, y));
+      // Bedded rock: bands of lighter and darker stone across the face, broken by the bulges,
+      // lighter on the upper rock and darkening into the deep.
+      const bed =
+          0.07 * Math.sin(y * 1.7 + rough * 4) +
+          0.04 * Math.sin(y * 4.3 + x * 0.2 + fine * 3),
+        lit = Math.max(0, Math.min(1, (y + 30) / 40)),
+        tone = (0.24 + rough * 0.2 + fine * 0.08 + bed) * (0.6 + 0.4 * lit);
       colors.push(tone * 0.86, tone * 0.92, tone * 0.88);
     }
     g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
