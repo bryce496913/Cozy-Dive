@@ -21,6 +21,7 @@ import {
 } from '../../collection/registry';
 import type { Sighting } from '../../discovery/journal';
 import { keepFocusIn } from '../focus';
+import { turnPage } from '../pageTurn';
 
 /**
  * V0.8 Pass 099: the field album. One bound book of collectible cards, a spread at a time: a
@@ -83,7 +84,6 @@ const button = (className: string, text: string, label?: string) => {
 /** Card canvases (CSS pixels); the detail view is larger. */
 const CARD = { w: 200, h: 140 } as const,
   DETAIL = { w: 520, h: 360 } as const;
-const TURN_MS = 420;
 
 export class Album {
   readonly root = el('div', 'album-backdrop');
@@ -109,7 +109,6 @@ export class Album {
   private actions?: HTMLElement;
   private actionKey: string | undefined = '';
   private nextActions = 0;
-  private turning?: ReturnType<typeof setTimeout>;
 
   constructor(
     host: HTMLElement,
@@ -227,7 +226,6 @@ export class Album {
     if (!this.open_) return;
     this.open_ = false;
     cancelAnimationFrame(this.frame);
-    clearTimeout(this.turning);
     this.remembered = this.selected
       ? { entry: this.selected, page: this.index }
       : undefined;
@@ -251,18 +249,12 @@ export class Album {
     this.index = to;
     rememberSpread(to);
     this.closeDetail(false);
-    this.render();
-    if (!this.options.reducedMotion()) {
-      this.spread.classList.remove('turn-next', 'turn-prev');
-      // Restart the animation.
-      void this.spread.offsetWidth;
-      this.spread.classList.add(forward ? 'turn-next' : 'turn-prev');
-      clearTimeout(this.turning);
-      this.turning = setTimeout(
-        () => this.spread.classList.remove('turn-next', 'turn-prev'),
-        TURN_MS,
-      );
-    }
+    turnPage(
+      this.spread,
+      forward,
+      () => this.render(),
+      !this.options.reducedMotion(),
+    );
   }
   private key(e: KeyboardEvent): void {
     if (e.key === 'Escape') {

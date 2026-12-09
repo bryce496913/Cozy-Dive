@@ -14,6 +14,8 @@ import {
   saveTank,
   itemCollider,
   targetTankItem,
+  TANK_CAP,
+  tankDefinition,
   type TankKind,
 } from './catalog';
 import { tankContext } from './TankContext';
@@ -21,6 +23,7 @@ import { TankFish } from '../environment/TankFish';
 import type { FishEntity } from '../fish/FishEntity';
 import { renderCatalog } from './TankCatalogPanel';
 import type { AlbumTank } from '../ui/album/Album';
+import type { TankBookActions } from '../ui/tankbook/TankBook';
 import { canAddToTank } from '../collection/registry';
 import { BABY_CAP } from '../config/babies';
 import { fishDefinition, fishRoom } from './fishCatalog';
@@ -50,6 +53,8 @@ export class TankEditor {
   private current?: EditorState;
   /** V0.8 Pass 099: opens the field album with this aquarium's actions (set by the application). */
   onAlbum?: (tank: AlbumTank, returnFocus: HTMLElement) => void;
+  /** Opens the "For your tank" book with this aquarium's actions (set by the application). */
+  onBook?: (actions: TankBookActions, returnFocus: HTMLElement) => void;
   private selected?: string;
   private artReady = false;
   private disposed = false;
@@ -209,6 +214,11 @@ export class TankEditor {
     if (!this.current?.eligible || this.current.active || !this.model) return;
     this.root.querySelector<HTMLElement>('#settings-panel')!.hidden = true;
     this.root.querySelector<HTMLElement>('#seen-panel')!.hidden = true;
+    if (this.onBook) {
+      this.panel.hidden = true;
+      this.onBook(this.bookActions(), this.toggle);
+      return;
+    }
     const focus = renderCatalog(
       this.panel,
       this.model,
@@ -360,6 +370,47 @@ export class TankEditor {
         if (!m.removeFish(t.key)) return '';
         this.fishChanged();
         return `A ${entry.name.toLowerCase()} returns to the sea.`;
+      },
+    };
+  }
+  /** The aquarium's side of the "For your tank" book: the same catalog rules and saving. */
+  bookActions(): TankBookActions {
+    const here = () =>
+      !!(this.current?.eligible && !this.current.active && this.model);
+    return {
+      tank: this.albumTank(),
+      count: (kind) =>
+        this.model?.items.filter((i) => i.kind === kind).length ?? 0,
+      placeable: () =>
+        !here()
+          ? {
+              ok: false,
+              reason: 'Visit your aquarium to add or remove things.',
+            }
+          : !this.artReady
+            ? { ok: false, reason: 'The tank’s decorations are still loading.' }
+            : this.model!.items.length >= TANK_CAP
+              ? {
+                  ok: false,
+                  reason: 'The tank feels full. Remove something first.',
+                }
+              : { ok: true },
+      place: (kind) => this.choose(kind),
+      removeOne: (kind) => {
+        const m = this.model;
+        if (!here() || !m) return '';
+        const last = [...m.items].reverse().find((i) => i.kind === kind);
+        if (!last) return '';
+        m.remove(last.id);
+        if (this.selected === last.id) this.selected = undefined;
+        this.changed();
+        return `${tankDefinition(kind).label} removed from your tank.`;
+      },
+      canUndo: () => !!this.model?.canUndo,
+      undo: () => {
+        if (!this.model?.canUndo) return '';
+        this.undo();
+        return 'Undone.';
       },
     };
   }

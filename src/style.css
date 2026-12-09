@@ -1386,3 +1386,127 @@ button.album-card:hover {
     display: none;
   }
 }
+
+/* The "For your tank" book: the field album's binding in a warmer sea-green, with plain in-tank
+   badges and add/remove on every card. */
+.tank-book {
+  --album-cover: #2d5a4c;
+  --album-cover-dark: #1d4034;
+}
+.tank-card {
+  grid-template-rows: auto auto auto 1fr auto;
+}
+.tank-card.is-in-tank {
+  box-shadow:
+    inset 0 0 0 3px #fbf6ea,
+    inset 0 0 0 5px var(--album-sea),
+    0 2px 4px rgb(0 0 0 / 12%);
+}
+.tank-card-blank {
+  background:
+    radial-gradient(
+      circle at 50% 60%,
+      rgb(47 111 120 / 25%) 0 22%,
+      transparent 23%
+    ),
+    radial-gradient(ellipse at 50% 35%, #cfe3e3, #8fb4b7 75%);
+}
+.album-card-name {
+  margin: 4px 0 0;
+  font-weight: 400;
+}
+.tank-card-state {
+  justify-self: start;
+  align-self: end;
+  white-space: nowrap;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgb(120 100 60 / 12%);
+  color: var(--album-ink-soft);
+}
+.tank-card-state.is-in {
+  background: var(--album-sea);
+  color: #f1ead9;
+}
+.tank-book .album-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.tank-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 8px;
+}
+.tank-card-actions .album-action {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 6px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tank-card-remove {
+  background: transparent;
+  color: var(--album-sea);
+}
+.album-action:focus-visible,
+.album-tab:focus-visible,
+.album-close:focus-visible,
+.album-turn:focus-visible {
+  outline: 2px solid var(--album-gold);
+  outline-offset: 2px;
+}
+
+/* A real page turn (both books): the page lifts at its edge and swings over the spine. */
+.page-turn-under,
+.page-turn-leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  z-index: 2;
+  pointer-events: none;
+}
+.page-turn-under.is-left,
+.page-turn-leaf.is-left {
+  left: 0;
+}
+.page-turn-under.is-right,
+.page-turn-leaf.is-right {
+  left: 50%;
+}
+.page-turn-leaf {
+  transform-style: preserve-3d;
+  z-index: 3;
+}
+.page-turn-leaf.is-right {
+  transform-origin: left center;
+}
+.page-turn-leaf.is-left {
+  transform-origin: right center;
+}
+.page-turn-under > .album-page,
+.page-turn-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: var(--album-paper);
+}
+.page-turn-face {
+  backface-visibility: hidden;
+  box-shadow: 0 0 18px rgb(0 0 0 / 18%);
+}
+.page-turn-back {
+  transform: rotateY(180deg);
+}
+.page-turn-shade {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: linear-gradient(90deg, rgb(40 30 10 / 60%), transparent 70%);
+  backface-visibility: hidden;
+}
