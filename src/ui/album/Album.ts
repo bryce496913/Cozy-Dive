@@ -22,6 +22,8 @@ import {
 import type { Sighting } from '../../discovery/journal';
 import { keepFocusIn } from '../focus';
 import { turnPage } from '../pageTurn';
+import { addHint } from '../hintBubble';
+import { discoveryHint } from '../../collection/hints';
 
 /**
  * V0.8 Pass 099: the field album. One bound book of collectible cards, a spread at a time: a
@@ -383,6 +385,7 @@ export class Album {
         el('span', 'album-mystery-mark', '?'),
         el('span', 'album-mystery-label', 'Not yet found'),
       );
+      addHint(slot, discoveryHint(entry));
       return slot;
     }
     const card = button(`album-card album-card-${entry.rarity}`, ''),

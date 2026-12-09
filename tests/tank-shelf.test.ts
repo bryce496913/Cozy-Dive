@@ -34,3 +34,18 @@ describe('the For your tank book', () => {
     expect(small.some((k) => large.includes(k))).toBe(false);
   });
 });
+
+describe('discovery hints', () => {
+  it('gives every empty space a hint that never names the creature', async () => {
+    const { discoveryHint } = await import('../src/collection/hints');
+    for (const e of COLLECTION) {
+      const hint = discoveryHint(e);
+      expect(hint.length).toBeGreaterThan(20);
+      expect(hint.toLowerCase()).not.toContain(e.name.toLowerCase());
+      expect(discoveryHint(e)).toBe(hint);
+    }
+    for (const t of SHELF_TABS)
+      for (const s of shelf(t.id, []))
+        if (!s.found) expect(s.hint).toBeTruthy();
+  });
+});
