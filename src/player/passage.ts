@@ -153,17 +153,24 @@ export function passageDarkness(world: WaterWorldId, p: Vec3): number {
       inGrotto(p) ? darkness(GROTTO_FRAME, p) : 0,
       sinkholeDarkness(p),
     );
-  if (world === 'wreck') return wreckShaftDarkness(p);
+  if (world === 'wreck')
+    return Math.max(wreckShaftDarkness(p), linkDarkness(WRECK_END, p));
   if (world === 'cave')
     return Math.max(
       inCaveTunnel(p) ? darkness(CAVE_FRAME, p) : 0,
       inBackTunnel(p) ? darkness(ICE_GATE_FRAME, p) : 0,
+      linkDarkness(CAVE_END, p),
     );
-  if (world === 'ice') return inIceTunnel(p) ? darkness(ICE_FRAME, p) : 0;
+  if (world === 'ice')
+    return Math.max(
+      inIceTunnel(p) ? darkness(ICE_FRAME, p) : 0,
+      linkDarkness(ICE_END, p),
+    );
   // The outer waters have two: the tunnel from the tank, and the cleft to the kelp forest.
   return Math.max(
     darkness(TUNNEL_FRAME, p),
     inCleft(p) ? darkness(CLEFT_FRAME, p) : 0,
+    linkDarkness(OUTER_END, p),
   );
 }
 function darkness(frame: PassageFrame, p: Vec3): number {
@@ -309,6 +316,18 @@ const ICE_END = linkEnd(SECRET_ICE_FRAME, 1),
   OUTER_END = linkEnd(SECRET_OUTER_FRAME, -1),
   WRECK_END = linkEnd(WRECK_LINK_FRAME, 1),
   CAVE_END = linkEnd(CAVE_LINK_FRAME, -1);
+/**
+ * The linking tunnels darken like the others: deepest at the swap point inside the formation and
+ * clearing towards its mouth, the same on both sides, so the change of world is never seen.
+ */
+function linkDarkness(end: LinkEnd, p: Vec3): number {
+  const d = depthPast(end.inward, p);
+  return d > -PASSAGE.darkReach &&
+    d < LINK_DEPTH &&
+    inBore(end.inward, p, SECRET.radius + 0.5)
+    ? darkness(end.inward, p)
+    : 0;
+}
 /** Just past a linking tunnel's deep threshold, inside its bore. */
 function through(end: LinkEnd, p: Vec3): boolean {
   const d = depthPast(end.inward, p);
