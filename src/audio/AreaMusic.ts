@@ -5,7 +5,15 @@ import { unit, volumeGain } from './AudioTuning';
 
 /** Each place has its own backing loop; the office is the city, the waters each their own mood. */
 export type MusicArea =
-  'office' | 'tank' | 'outer' | 'kelp' | 'cave' | 'wreck' | 'ice';
+  | 'office'
+  | 'tank'
+  | 'outer'
+  | 'kelp'
+  | 'cave'
+  | 'wreck'
+  | 'ice'
+  /** The main menu and both books (field guide, For your tank); never the pause menu. */
+  | 'menu';
 
 /**
  * Pass: area music. The loops are rendered offline (tools/audio) as seamless, sample-exact Ogg
@@ -20,6 +28,7 @@ export const MUSIC = {
     cave: 'cave.ogg',
     wreck: 'shipwreck.ogg',
     ice: 'ice.ogg',
+    menu: 'menu.ogg',
   } satisfies Record<MusicArea, string>,
   discovery: 'discovery.ogg',
   /** Music sits under the soundscape: a share of the master volume. */

@@ -349,6 +349,13 @@ export class Application {
       this.audio.setVisible(!document.hidden);
       this.music = new AreaMusic();
       this.music.setVisible(!document.hidden);
+      // Browsers only start sound from a gesture: the menu music begins with the first click or
+      // key on the page (each later gesture just keeps the context running).
+      const music = this.music;
+      for (const type of ['pointerdown', 'keydown'] as const)
+        document.addEventListener(type, () => music.unlockFromGesture(), {
+          signal: this.abort.signal,
+        });
       this.office = new OfficeScene(this.world);
       this.officeAudio = new OfficeAmbience({
         onStatus: (status) => this.ui.audioStatus(status),
@@ -542,7 +549,7 @@ export class Application {
     this.officeAudio?.setActive(
       audible && (crossfading || this.mode === 'office'),
     );
-    this.music?.setActive(audible);
+    this.musicAudible = audible;
     this.syncMusic();
     if (!crossfading) {
       this.audio?.setMix(1);
@@ -550,12 +557,22 @@ export class Application {
     }
   }
   /** The loop for where the player is now; switching areas crossfades. */
+  private musicAudible = false;
+  /**
+   * The menu loop plays on the main menu before first entry and while either book is open; the
+   * area's loop plays while swimming or walking; the pause menu is silent.
+   */
   private syncMusic(): void {
-    this.music?.setArea(musicArea(this.mode, this.waterWorld));
+    if (!this.music) return;
+    const menu =
+      !this.entered || !!this.album?.isOpen || !!this.tankBook?.isOpen;
+    this.music.setArea(menu ? 'menu' : musicArea(this.mode, this.waterWorld));
+    this.music.setActive(menu ? !document.hidden : this.musicAudible);
   }
   private lockError = (): void => {
     this.audio?.setActive(false);
-    this.music?.setActive(false);
+    this.musicAudible = false;
+    this.syncMusic();
     this.officeAudio?.setActive(false);
     this.ui.showError(
       'Mouse capture was not granted. Choose Enter the Office or Dive In again, or allow mouse capture for this page in your browser.',
@@ -1206,6 +1223,7 @@ export class Application {
    */
   private tick = (now: number): void => {
     try {
+      this.syncMusic();
       this.frameStep(now);
     } catch (error) {
       this.halt(error);
