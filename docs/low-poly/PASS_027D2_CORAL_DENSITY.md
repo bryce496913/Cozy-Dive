@@ -37,6 +37,7 @@ are **not measured yet**. No human visual approval is claimed.
     rigid families are composed (soft corals and fans keep their own animated systems).
   - **Layout helpers.** `formationGardens` makes one garden per formation. `areaGardens` buckets
     the up-facing rock into cells, which works for one merged mesh or many rocks.
+
 - **`src/environment/shared/GardenConfig.ts`**: all per-world tuning in one place:
   - span;
   - density per m² of growing surface;
