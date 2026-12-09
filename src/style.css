@@ -434,6 +434,18 @@ kbd {
     serif;
   color: #c2d8c3;
   opacity: 0.8;
+  /* Playtest: fades away while swimming (or looking away from the tank), back in when still. */
+  transition: opacity 1.4s ease;
+}
+.hud-message.is-faded {
+  opacity: 0;
+  transition-duration: 0.8s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-message,
+  .hud-message.is-faded {
+    transition: none;
+  }
 }
 .is-swimming .vignette {
   opacity: 0.2;
@@ -571,7 +583,8 @@ kbd {
 .dive-prompt {
   position: fixed;
   left: 50%;
-  bottom: 96px;
+  /* Playtest: above the quiet line (bottom 110 px), never over it. */
+  bottom: 148px;
   transform: translateX(-50%);
   margin: 0;
   padding: 9px 16px;

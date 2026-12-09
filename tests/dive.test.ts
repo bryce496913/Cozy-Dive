@@ -12,6 +12,7 @@ import {
   DivePath,
   aquariumToOffice,
   canDive,
+  facingTank,
   canSurface,
   glassClarity,
   interruptedChoice,
@@ -208,6 +209,18 @@ describe('Pass 021 prompts', () => {
     );
     expect(canSurface(AQUARIUM.max.y - AQUARIUM.clearance)).toBe(true);
     expect(canSurface(SPAWN.y)).toBe(false);
+  });
+  it('knows when the office player is looking at the tank, from anywhere in the room', () => {
+    expect(facingTank(inFront)).toBe(true);
+    expect(facingTank({ ...inFront, yaw: inFront.yaw + Math.PI })).toBe(false);
+    // Further back than the dive's reach, still facing it: the quiet line shows.
+    const back = {
+      ...inFront,
+      x: inFront.x + Math.sin(inFront.yaw) * 4,
+      z: inFront.z + Math.cos(inFront.yaw) * 4,
+    };
+    expect(canDive(back)).toBe(false);
+    expect(facingTank(back)).toBe(true);
   });
 });
 

@@ -508,6 +508,22 @@ export function canDive(p: Pose): boolean {
     lookZ = -Math.cos(p.yaw) * Math.cos(p.pitch);
   return (lookX * dx + lookZ * dz) / d >= DIVE.promptFacing;
 }
+/**
+ * Playtest: whether the player in the office is looking at the tank, from anywhere in the room
+ * (for the quiet line; diving still needs `canDive`'s reach).
+ */
+export function facingTank(p: Pose): boolean {
+  const f = tankFront(),
+    dx = f.x - p.x,
+    dz = f.z - p.z,
+    d = Math.hypot(dx, dz);
+  if (d < 1e-6) return true;
+  const lookX = -Math.sin(p.yaw) * Math.cos(p.pitch),
+    lookZ = -Math.cos(p.yaw) * Math.cos(p.pitch);
+  return (lookX * dx + lookZ * dz) / d >= TANK_FACING;
+}
+/** How squarely the tank must be in view for `facingTank` (cosine of the angle off it). */
+const TANK_FACING = 0.85;
 /** Whether to offer surfacing: near the water's surface. */
 /**
  * Playtest: the ways back to the office from the worlds beyond the tank. Up at the outer reef's

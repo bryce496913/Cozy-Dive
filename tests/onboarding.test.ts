@@ -61,11 +61,14 @@ describe('the start screen (Pass 054)', () => {
     const w = welcomeFor(FIRST_VISIT);
     expect(w.eyebrow).toBe('YOUR FIRST DIVE');
     expect(w.primary).toBe('office');
+    // Playtest: the first menu offers the office alone.
+    expect(w.officeOnly).toBe(true);
   });
   it('welcomes a returning visitor back to where they last went', () => {
     const w = welcomeFor({ visited: true, last: 'aquarium', swimHint: true });
     expect(w.eyebrow).toBe('WELCOME BACK');
     expect(w.primary).toBe('aquarium');
+    expect(w.officeOnly).toBe(false);
     expect(
       welcomeFor({ visited: true, last: 'office', swimHint: true }).primary,
     ).toBe('office');
