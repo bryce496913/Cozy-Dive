@@ -1,3 +1,4 @@
+import { instanceSolids } from './shared/InstanceSolids';
 import { debrisMaterial, naturalMaterial } from './shared/NaturalMaterials';
 import { facetMaterial } from './shared/TerrainFacets';
 import { rockMaterial } from './shared/RockSurface';
@@ -66,6 +67,7 @@ import {
 } from './shared/SurfaceAttachment';
 import {
   fieldColonies,
+  colonySolid,
   patchVariant,
   libraryField,
   planCoralSection,
@@ -578,6 +580,22 @@ export class AuthoredReef {
         if (authored.length)
           this.hulls.push({ original: formation.colliders, authored });
       }
+      // Playtest: the library colony drawn here is solid where it is drawn (the authored parts
+      // above match the old asset, not this colony).
+      this.hulls.push({
+        original: [],
+        authored: [
+          colonySolid(
+            near
+              .clone()
+              .translate(
+                formation.position.x,
+                formation.position.y,
+                formation.position.z,
+              ),
+          ),
+        ],
+      });
     }
   }
   /**
@@ -649,6 +667,9 @@ export class AuthoredReef {
         geometry,
         batch.species.category === 'coral' ? tissue : algae,
       );
+      // Playtest: sea fans and soft corals are solid to the swimmer (algae and grass are not).
+      if (batch.species.category === 'coral')
+        this.sectionSolids.push(...instanceSolids(batch.mesh));
     }
     // V0.8 Pass 083: the habitat replaces the needle-blade meadows with beds of whole tufts.
     if (this.habitatLease) {
