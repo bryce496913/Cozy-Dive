@@ -53,11 +53,12 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 
 describe('area music', () => {
   it('maps each place to its own loop', () => {
+    expect(MUSIC.files.menu).toBe('menu.ogg');
     expect(musicArea('office', 'kelp')).toBe('office');
     expect(musicArea('aquarium', 'aquarium')).toBe('tank');
     for (const w of ['outer', 'kelp', 'cave', 'ice', 'wreck'] as const)
       expect(musicArea('aquarium', w)).toBe(w);
-    expect(new Set(Object.values(MUSIC.files)).size).toBe(7);
+    expect(new Set(Object.values(MUSIC.files)).size).toBe(8);
   });
   it('loops the area track and crossfades when the area changes', async () => {
     const { ctx, sources } = fakeContext();
