@@ -324,13 +324,14 @@ export class SeaCaveScene implements WaterWorld {
     }
     // The visitors' built-in-code parts are always there; each loaded part only if it loaded.
     this.scene.add(this.visitors.root);
-    this.sightings.push(...this.visitors.sightings);
+    // The flashlight fish's sightings come with their lights, so attach them before copying.
     if (schooled || visiting)
       this.visitors.attachGlows(
         this.schools.fish.simulation.fish.filter(
           (f) => f.species.id === 'flashlight-fish',
         ),
       );
+    this.sightings.push(...this.visitors.sightings);
     // A sweeper is seen by following one fish from each school.
     const sweepers = this.schools.fish.simulation.fish.filter(
       (f) => f.species.id === 'glassy-sweeper',
