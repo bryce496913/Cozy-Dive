@@ -245,7 +245,7 @@ export class ShipwreckScene implements WaterWorld {
     this.life = life;
     const minis = new WreckMinis(this.environment);
     this.minis = minis;
-    const extras = new WreckExtras();
+    const extras = new WreckExtras(this.environment.root);
     this.extras = extras;
     const riders = new RemoraRiders(
       this.scene,

@@ -241,7 +241,8 @@ export const ASSET_REGISTRY = {
       'Remora',
     ],
     minDimension: 0.3,
-    maxDimension: 5,
+    // The ten animals stand side by side in the library (about 7.5 m end to end).
+    maxDimension: 9,
     requireMorphs: false,
   },
   // V0.8 Pass 102: four rare kelp discoveries, including the existing Spanish shawl.

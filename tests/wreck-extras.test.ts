@@ -17,7 +17,9 @@ import { DESCRIPTIONS } from '../src/collection/descriptions';
 describe('wreck extras', () => {
   it('seats every animal inside the cavern', () => {
     const b = WRECK.bounds;
-    for (const s of wreckExtraSeats().filter((s) => s.kind !== 'tiger')) {
+    for (const s of wreckExtraSeats().filter(
+      (s) => s.kind !== 'tiger' && s.kind !== 'ray',
+    )) {
       expect(s.position.x).toBeGreaterThan(b.min.x);
       expect(s.position.x).toBeLessThan(b.max.x);
       expect(s.position.z).toBeGreaterThan(b.min.z);

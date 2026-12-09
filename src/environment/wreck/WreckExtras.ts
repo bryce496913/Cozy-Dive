@@ -39,16 +39,49 @@ export const WRECK_EXTRA_TUNING = {
   patrol: { rx: 14, rz: 25, y: 5.5, centreZ: -33, speed: 1.1 },
   /** The ray: how near the diver may come (m), its swimming speed (m/s), its arc's height. */
   ray: { flee: 2.5, speed: 1.3, arc: 0.9, settle: 1.5 },
+  /** Grown batfish stand taller than the library's juvenile proportions. */
+  batfishScale: 1.5,
   /** Conger and mantis shrimp: how near before they pull back, and how fast. */
   shy: { near: 1.6, rate: 2.2 },
 } as const;
 /** Where the ray rests: open sand off the reef, clear of the hull (world x, z). */
 export const RAY_SPOTS: readonly (readonly [number, number])[] = [
   [12, -20],
+  [13.5, -27],
   [14.5, -35],
+  [12.5, -42],
   [11.5, -49],
   [-13, -17],
+  [-12.5, -24],
 ];
+
+/** Round footprints (x, z, radius) of the scattered scenery on the cavern floor. */
+export function sceneryFootprints(root: THREE.Object3D): number[][] {
+  const out: number[][] = [],
+    m = new THREE.Matrix4(),
+    world = new THREE.Matrix4(),
+    p = new THREE.Vector3(),
+    q = new THREE.Quaternion(),
+    s = new THREE.Vector3();
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (!(o instanceof THREE.InstancedMesh)) return;
+    o.geometry.computeBoundingSphere();
+    const r = o.geometry.boundingSphere!.radius;
+    for (let i = 0; i < o.count; i++) {
+      o.getMatrixAt(i, m);
+      world.multiplyMatrices(o.matrixWorld, m).decompose(p, q, s);
+      out.push([p.x, p.z, r * Math.max(s.x, s.z)]);
+    }
+  });
+  return out;
+}
+const clearOf = (
+  footprints: readonly number[][],
+  x: number,
+  z: number,
+  room: number,
+) => footprints.every(([fx, fz, r]) => Math.hypot(fx - x, fz - z) > r + room);
 
 interface Seat {
   readonly kind: WreckExtraKind;
@@ -66,11 +99,16 @@ const onSand = (x: number, z: number): Vec3 => ({
 });
 
 /** Every fixed seat, deterministic. The shark and the ray move from theirs. */
-export function wreckExtraSeats(): readonly Seat[] {
+export function wreckExtraSeats(
+  footprints: readonly number[][] = [],
+): readonly Seat[] {
   const edge = SHIP.half - 0.75,
     breachZ = SHIP.serviceBreach.foreZ + 0.7,
     breachY = SHIP.serviceBreach.low + 0.35,
     mantis = ship(-7.4, 0, -27.5);
+  // Nudged along the hull until its patch of sand is clear of rock and growth.
+  for (let i = 0; i < 24 && !clearOf(footprints, mantis.x, mantis.z, 0.6); i++)
+    mantis.z += i % 2 ? -0.5 * (i + 1) : 0.5 * (i + 1);
   return [
     // Plumose anemones in a little stand along the port bulwark, one starboard.
     { kind: 'anemone', position: ship(-edge, DECK_TOP, -42.2), yaw: 0 },
@@ -85,7 +123,7 @@ export function wreckExtraSeats(): readonly Seat[] {
     { kind: 'batfish', position: ship(1.9, 3.9, SHIP.sternZ + 3.0), yaw: 3.0 },
     {
       kind: 'cuttlefish',
-      position: ship(0, DECK_TOP + SHIP.forecastle.rise + 1.7, -50.5),
+      position: ship(0, DECK_TOP + SHIP.forecastle.rise + 2.6, -50.5),
       yaw: 0.4,
     },
     // Its head out of the service breach, its body inside the hull.
@@ -107,7 +145,7 @@ export function wreckExtraSeats(): readonly Seat[] {
     },
     {
       kind: 'ray',
-      position: onSand(RAY_SPOTS[0][0], RAY_SPOTS[0][1]),
+      position: { x: 0, y: 0, z: 0 },
       yaw: 0.8,
     },
   ];
@@ -140,8 +178,10 @@ export class RayRest {
   private to: Vec3 = { x: 0, y: 0, z: 0 };
   private length = 1;
   settle = 1;
-  constructor() {
-    this.position = onSand(RAY_SPOTS[0][0], RAY_SPOTS[0][1]);
+  constructor(
+    readonly spots: readonly (readonly [number, number])[] = RAY_SPOTS,
+  ) {
+    this.position = onSand(spots[0][0], spots[0][1]);
   }
   update(dt: number, eye?: Readonly<Vec3>): void {
     const t = WRECK_EXTRA_TUNING.ray;
@@ -155,19 +195,20 @@ export class RayRest {
           eye.z - this.position.z,
         ) < t.flee
       ) {
-        // Away from the diver: the resting place farthest from them.
+        // The nearest other resting place that lies away from the diver.
         let best = this.spot,
-          far = -1;
-        RAY_SPOTS.forEach(([x, z], i) => {
-          const d = Math.hypot(eye.x - x, eye.z - z);
-          if (i !== this.spot && d > far) {
-            far = d;
+          near = Infinity;
+        this.spots.forEach(([x, z], i) => {
+          const d = Math.hypot(this.position.x - x, this.position.z - z),
+            clear = Math.hypot(eye.x - x, eye.z - z) > t.flee * 3;
+          if (i !== this.spot && clear && d < near) {
+            near = d;
             best = i;
           }
         });
         this.spot = best;
         this.from = { ...this.position };
-        this.to = onSand(RAY_SPOTS[best][0], RAY_SPOTS[best][1]);
+        this.to = onSand(this.spots[best][0], this.spots[best][1]);
         this.length = Math.hypot(
           this.to.x - this.from.x,
           this.to.z - this.from.z,
@@ -216,7 +257,7 @@ const SIGHT: Record<WreckExtraKind, { id: string; label: string }> = {
 export class WreckExtras {
   readonly root = new THREE.Group();
   readonly sightings: SightCandidate[] = [];
-  readonly ray = new RayRest();
+  readonly ray: RayRest;
   private readonly animals: Animal[] = [];
   private readonly shipRotation = new THREE.Quaternion().setFromRotationMatrix(
     SHIP_POSE,
@@ -229,12 +270,18 @@ export class WreckExtras {
   private readonly materials: THREE.Material[] = [];
   private disposed = false;
   private time = 0;
-  constructor() {
+  /** `scenery`: the cavern's floor dressing, which the sand dwellers keep clear of. */
+  constructor(scenery?: THREE.Object3D) {
     this.root.name = 'Wreck extra creatures';
-    wreckExtraSeats().forEach((seat, i) => {
+    const footprints = scenery ? sceneryFootprints(scenery) : [];
+    const spots = RAY_SPOTS.filter(([x, z]) => clearOf(footprints, x, z, 1));
+    this.ray = new RayRest(spots.length >= 2 ? spots : RAY_SPOTS);
+    wreckExtraSeats(footprints).forEach((seat, i) => {
       const root = new THREE.Group();
       root.name = seat.kind === 'tiger' ? TIGER_SHARK_NAME : seat.kind;
       root.visible = false;
+      if (seat.kind === 'batfish')
+        root.scale.setScalar(WRECK_EXTRA_TUNING.batfishScale);
       this.root.add(root);
       const big = seat.kind === 'tiger';
       const sight: Animal['sight'] = {
