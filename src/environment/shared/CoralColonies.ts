@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { ConvexCollider } from '../../player/collision';
+import { boxCollider } from '../passage/Crevice';
 import {
   coralGeometry,
   coralMotion,
@@ -350,6 +352,23 @@ export function planCoralSection(
  * re-randomises a colony). Soft colonies carry the shared anchored-base water motion: the root
  * stays fixed on its rock while the body sways. Caller-owned.
  */
+/** Playtest: how much of a colony's width each side its collider leaves out (soft tips). */
+export const CORAL_SOLID_TRIM = 0.15;
+/**
+ * Playtest: a drawn colony solid to the swimmer: a box round it, trimmed a little at the sides
+ * and top so its tips can still be brushed past.
+ */
+export function colonySolid(g: THREE.BufferGeometry): ConvexCollider {
+  g.computeBoundingBox();
+  const b = g.boundingBox!,
+    tx = (b.max.x - b.min.x) * CORAL_SOLID_TRIM,
+    tz = (b.max.z - b.min.z) * CORAL_SOLID_TRIM;
+  return boxCollider(
+    [b.min.x + tx, b.min.y, b.min.z + tz],
+    [b.max.x - tx, b.max.y - (b.max.y - b.min.y) * 0.1, b.max.z - tz],
+  );
+}
+
 export function libraryField(
   colonies: readonly Colony[],
   kind: FieldKind,
@@ -358,6 +377,8 @@ export function libraryField(
   /** The field mesh's world scale: the colony cap is a real size, not a model-unit size. */
   worldScale = 1,
   plans?: readonly ColonyPlan[],
+  /** Playtest: receives a solid per drawn colony, so no coral can be swum through. */
+  solids?: ConvexCollider[],
 ): THREE.BufferGeometry {
   const planned =
     plans ??
@@ -383,6 +404,7 @@ export function libraryField(
     scaleLibraryGeometry(g, plan.sxz, plan.sy, plan.sxz);
     g.applyQuaternion(plan.quaternion);
     g.translate(plan.position.x, plan.position.y, plan.position.z);
+    solids?.push(colonySolid(g));
     parts.push(g);
   }
   if (!planned.length) throw Error(`Empty ${kind} coral field`);

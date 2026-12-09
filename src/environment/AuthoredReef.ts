@@ -315,7 +315,18 @@ export class AuthoredReef {
     );
     const worldScale = Math.max(scale.x, scale.z),
       colonies = fieldColonies(field.geometry),
-      near = this.own(libraryField(colonies, kind, seed, 1, worldScale, plans)),
+      near = this.own(
+        libraryField(
+          colonies,
+          kind,
+          seed,
+          1,
+          worldScale,
+          plans,
+          // Playtest: every colony of the field is solid to the swimmer.
+          this.sectionSolids,
+        ),
+      ),
       far = this.own(libraryField(colonies, kind, seed, 0, worldScale, plans)),
       named = (g: THREE.BufferGeometry) => {
         const mesh = new THREE.Mesh(g);
