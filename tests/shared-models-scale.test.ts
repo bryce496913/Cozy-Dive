@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MINIATURES_BEFORE_096,
   MINIATURE_GROWTH,
+  MINIATURE_SPEED_GROWTH,
   TANK_BABIES,
   isLargeMiniature,
   miniatureGrowth,
@@ -126,6 +127,11 @@ describe('V0.8 Pass 096 doubled miniatures', () => {
         10,
       );
       expect(miniatureGrowth(before.id)).toBe(g);
+      // Playtest: grown bodies swim faster too, so they visibly travel rather than stroke in place.
+      expect(after.speed, before.id).toBeCloseTo(
+        before.speed * (g === 1 ? 1 : MINIATURE_SPEED_GROWTH),
+        10,
+      );
     }
   });
 

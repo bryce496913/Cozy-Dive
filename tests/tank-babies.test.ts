@@ -1,6 +1,10 @@
 import { Vector3 } from 'three';
 import { describe, it, expect } from 'vitest';
-import { TANK_BABIES, isLargeMiniature } from '../src/config/babies';
+import {
+  MINIATURE_SPEED_GROWTH,
+  TANK_BABIES,
+  isLargeMiniature,
+} from '../src/config/babies';
 import {
   TankCatalog,
   TANK_KEY,
@@ -249,7 +253,10 @@ describe('pure body-aware navigation', () => {
       previous = p;
     }
     const b = new TankBaby(TANK_BABIES[0], { solids, floor: () => 0 }, eye);
-    for (let i = 0; i < 600; i++) b.update(1 / 30, true, false);
+    // Swim the same distance as before the large animals' speed grew (20 s at the old pace), so the
+    // later addition still blocks its path rather than landing on it.
+    for (let i = 0; i < 600 / MINIATURE_SPEED_GROWTH; i++)
+      b.update(1 / 30, true, false);
     const p = { ...b.position },
       before = b.replans;
     solids.push(boxCollider([-1, 0, 3], [1, 9, 5]));
