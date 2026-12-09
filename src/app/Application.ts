@@ -1,5 +1,6 @@
 import { pushOutOfBlockers } from '../player/creatureBlock';
 import { Album } from '../ui/album/Album';
+import { TankBook } from '../ui/tankbook/TankBook';
 import { TankEditor } from '../catalog/TankEditor';
 import { AudioSystem } from '../audio/AudioSystem';
 import { AreaMusic, musicArea } from '../audio/AreaMusic';
@@ -229,6 +230,8 @@ export class Application {
   readonly tankEditor?: TankEditor;
   /** V0.8 Pass 099: the field album. */
   album?: Album;
+  /** The "For your tank" book. */
+  tankBook?: TankBook;
   private readonly abort = new AbortController();
   constructor(
     root: HTMLElement,
@@ -319,6 +322,17 @@ export class Application {
       const editor = this.tankEditor;
       this.ui.onAlbum = () => album.open({ tank: editor.albumTank() });
       editor.onAlbum = (tank, returnFocus) => album.open({ tank, returnFocus });
+      const tankBook = new TankBook(root, {
+        loaders: {
+          creatures: this.world.authored.loader,
+          reef: this.world.reefLoader,
+        },
+        seen: () => this.sightings,
+        reducedMotion: () => this.settings.reducedMotion,
+      });
+      this.tankBook = tankBook;
+      editor.onBook = (actions, returnFocus) =>
+        tankBook.open(actions, returnFocus);
       this.tankSoundSpots = [
         ...this.world.aquarium.hardscape.formations.map((f) => ({
           x: f.position.x,
@@ -435,6 +449,7 @@ export class Application {
       this.office?.dispose();
       this.office = undefined;
       this.album?.dispose();
+      this.tankBook?.dispose();
       this.tankEditor?.dispose();
       this.world?.dispose();
       this.world = undefined;
@@ -1270,7 +1285,12 @@ export class Application {
       this.frame = requestAnimationFrame(this.tick);
       return;
     }
-    if (!this.entered && !document.hidden && !this.album?.isOpen)
+    if (
+      !this.entered &&
+      !document.hidden &&
+      !this.album?.isOpen &&
+      !this.tankBook?.isOpen
+    )
       advanceHoverPreview(
         this.state,
         dt,
@@ -1339,7 +1359,7 @@ export class Application {
     if (this.controls.locked && !document.hidden) this.lookFor(water, dt);
     this.playerPresence.active = this.controls.locked && !document.hidden;
     // The modal album has its own renderer; retain the paused scene as a static background.
-    if (!document.hidden && !this.album?.isOpen)
+    if (!document.hidden && !this.album?.isOpen && !this.tankBook?.isOpen)
       water.render(
         this.elapsed,
         this.settings.reducedMotion,
@@ -1383,7 +1403,7 @@ export class Application {
     office.camera.rotation.set(controls.pitch, controls.yaw, 0, 'YXZ');
     this.officeAudio?.update(tankDistance(p));
     this.playerPresence.active = false;
-    if (!document.hidden && !this.album?.isOpen)
+    if (!document.hidden && !this.album?.isOpen && !this.tankBook?.isOpen)
       office.render(
         this.clockBase + this.officeTime,
         this.elapsed,
@@ -1414,6 +1434,7 @@ export class Application {
     this.outer?.dispose();
     this.outer = undefined;
     this.album?.dispose();
+    this.tankBook?.dispose();
     this.tankEditor?.dispose();
     this.world?.dispose();
     this.ui.dispose();
