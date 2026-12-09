@@ -454,6 +454,11 @@ export const MINIATURES_BEFORE_096: readonly BabyDefinition[] = [
  */
 // Playtest: doubled again (4x their pre-096 size).
 export const MINIATURE_GROWTH = 4;
+/**
+ * Playtest ("the large creatures just swim in place"): their swimming speed grows with them too,
+ * though less than their size, so a body four times as long still visibly travels while staying calm.
+ */
+export const MINIATURE_SPEED_GROWTH = 2.5;
 export function isLargeMiniature(d: BabyDefinition): boolean {
   return (
     (!!d.asset &&
@@ -476,6 +481,7 @@ function grown(d: BabyDefinition): BabyDefinition {
     ...(d.size !== undefined ? { size: d.size * g } : { scale: d.scale * g }),
     radius: d.radius * g,
     halfHeight: d.halfHeight * g,
+    speed: d.speed * MINIATURE_SPEED_GROWTH,
   };
 }
 export const TANK_BABIES: readonly BabyDefinition[] =
