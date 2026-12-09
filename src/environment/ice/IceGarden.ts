@@ -581,7 +581,7 @@ export class IceGarden {
       );
     }
     // Playtest: the soft corals are solid too.
-    if (this.corals) out.push(...instanceSolids(this.corals));
+    if (this.corals) out.push(...instanceSolids(this.corals, 0.5));
     return out;
   }
 
