@@ -1464,7 +1464,9 @@ export class OfficeEnvironment {
     for (let i = 0; i < 8; i++)
       b.add(
         'paper',
-        new THREE.BoxGeometry(0.05, 0.3, 0.24),
+        // Playtest: each binder is a 5 cm spine along the row (they were 24 cm along it, so
+        // all eight overlapped and their colours fought), standing 24 cm deep from the wall.
+        new THREE.BoxGeometry(0.24, 0.3, 0.05),
         [p.min.x + 0.3, 0.86, 4.8 + i * 0.07],
         hex(
           [
