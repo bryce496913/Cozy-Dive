@@ -248,14 +248,18 @@ def batfish() -> Part:
 
     def skin(*a):
         q = a[-1]
-        if 0.075 < q[2] < 0.115 or -0.015 < q[2] < 0.025:
-            return band
         return silver * (1.04 if q[1] > 0.2 else 0.94)
 
     def prof(t):
         h = 0.02 + 0.11 * math.sin(math.pi * min(1, t * 0.9 + 0.08)) ** 0.5
         return (h, 0.012 + 0.024 * math.sin(math.pi * t) ** 0.7)
     body(p, 0.27, prof, skin, seg=6, y=0.2, n=10, z0=-0.13)
+    # Two crisp black bands: thin shells a hair proud of the body, so their edges stay sharp.
+    for z0, z1 in ((0.098, 0.134), (-0.018, 0.024)):
+        def shell(t, z0=z0, z1=z1):
+            h, w = prof((z0 + (z1 - z0) * t + 0.13) / 0.27)
+            return (h * 1.02, w * 1.06)
+        body(p, z1 - z0, shell, band, seg=6, y=0.2, n=3, z0=z0)
     for s in (-1, 1):
         blob(p, [s * 0.022, 0.24, 0.115], [0.005, 0.01, 0.01], hexc(0x141516), seg=6, rings=3)
         fin(p, [[s * 0.025, 0.19, 0.06], [s * 0.06, 0.17, 0.0], [s * 0.05, 0.15, 0.03]], fins)
@@ -269,38 +273,40 @@ def batfish() -> Part:
     return p
 
 def cuttlefish() -> Part:
-    """Broadclub cuttlefish: a broad, flattened mantle edged by a rippling fin skirt, a short head
-    with big W-pupil eyes and a bundle of arms; mottled brown and cream bands."""
+    """Broadclub cuttlefish, faceted: a broad, flattened seven-sided mantle in warm brown with
+    crisp cream patches, a wavy cream fin skirt, a short head with big gold eyes and a bundle of
+    eight pointed arms."""
     p = Part()
+    brown, dark, cream, arm = hexc(0x86603f), hexc(0x5a4030), hexc(0xe8d6b2), hexc(0xa47a55)
 
-    def skin(*a):
-        q = a[-1]
-        band = math.sin(q[2] * 55 + math.sin(q[0] * 40) * 1.5)
-        return hexc(0x8a6346) if band > 0.2 else hexc(0xd9c3a0) if band > -0.4 else hexc(0x5c4232)
-
-    path, r = body(p, 0.3, lambda t: (0.02 + 0.045 * math.sin(math.pi * t) ** 0.6, 0.02 + 0.075 * math.sin(math.pi * t) ** 0.5),
-                   skin, seg=14, y=0.08, n=18, z0=-0.2)
-    for s in (-1, 1):  # the fin skirt along each side
-        pts, faces = [], []
-        for i, t in enumerate(np.linspace(0.04, 0.96, 16)):
-            z = -0.2 + 0.3 * t
-            w = 0.02 + 0.075 * math.sin(math.pi * t) ** 0.5
-            pts += [[s * (w - 0.004), 0.08, z], [s * (w + 0.03), 0.075, z]]
-        for i in range(15):
-            a = i * 2
-            faces += [(a, a + 1, a + 3), (a, a + 3, a + 2)]
-        for rev in (False, True):
-            p.add(pts, [(f[0], f[2], f[1]) for f in faces] if rev else faces, np.zeros((len(pts), 2)),
-                  np.tile(hexc(0xe3d2b0), (len(pts), 1)))
-    blob(p, [0, 0.08, 0.13], [0.05, 0.04, 0.05], skin, seg=12, rings=8)
+    def mantle(t):
+        return (0.02 + 0.045 * math.sin(math.pi * t) ** 0.6, 0.02 + 0.075 * math.sin(math.pi * t) ** 0.5)
+    body(p, 0.3, mantle, lambda *a: brown if a[-1][1] > 0.075 else brown * 1.15, seg=7, y=0.08, n=8, z0=-0.2)
+    # Crisp cream saddle patches and dark flecks over the back.
+    for k, (z, x, sz) in enumerate([(0.05, 0.0, 0.02), (-0.02, -0.03, 0.016), (-0.02, 0.03, 0.016),
+                                    (-0.09, 0.0, 0.018), (0.0, 0.0, 0.012), (-0.14, -0.02, 0.012),
+                                    (-0.14, 0.02, 0.012)]):
+        h, w = mantle((z + 0.2) / 0.3)
+        y = 0.08 + h * math.sqrt(max(0.0, 1 - (x / w) ** 2)) * 0.97
+        blob(p, [x, y, z], [sz, 0.004, sz * 1.3], cream if k < 4 else dark, seg=6, rings=2)
+    # The fin skirt: a wavy ribbon round each side, built panel by panel.
     for s in (-1, 1):
-        blob(p, [s * 0.045, 0.1, 0.13], [0.014, 0.016, 0.016], hexc(0xd7c98e), seg=8, rings=6)
-        blob(p, [s * 0.056, 0.1, 0.13], [0.004, 0.009, 0.007], hexc(0x161412), seg=6, rings=4)
+        ts = np.linspace(0.05, 0.95, 9)
+        for a, b in zip(ts[:-1], ts[1:]):
+            za, zb = -0.2 + 0.3 * a, -0.2 + 0.3 * b
+            wa, wb = mantle(a)[1], mantle(b)[1]
+            fin(p, [[s * (wa - 0.004), 0.08, za], [s * (wa + 0.028), 0.077 + 0.006 * math.sin(a * 20), za],
+                    [s * (wb + 0.028), 0.077 + 0.006 * math.sin(b * 20), zb], [s * (wb - 0.004), 0.08, zb]], cream)
+    blob(p, [0, 0.08, 0.125], [0.048, 0.038, 0.05], lambda *a: brown * 1.05, seg=7, rings=4)
+    for s in (-1, 1):
+        blob(p, [s * 0.044, 0.098, 0.13], [0.014, 0.016, 0.016], hexc(0xdcc06a), seg=6, rings=3)
+        blob(p, [s * 0.054, 0.098, 0.13], [0.004, 0.006, 0.01], hexc(0x161412), seg=5, rings=3)
     for k in range(8):
         a = k * TAU / 8
-        b = np.array([math.cos(a) * 0.025, 0.08 + math.sin(a) * 0.02, 0.17])
-        tip = b + [math.cos(a) * 0.012, math.sin(a) * 0.01 - 0.01, 0.07 + 0.01 * (k % 2)]
-        tube(p, np.array([b, (b + tip) / 2, tip]), np.array([0.008, 0.006, 0.0015]), hexc(0xb38a66), seg=5)
+        b = np.array([math.cos(a) * 0.024, 0.08 + math.sin(a) * 0.019, 0.165])
+        tip = b + [math.cos(a) * 0.014, math.sin(a) * 0.01 - 0.008, 0.075 + 0.012 * (k % 2)]
+        tube(p, np.array([b, (b + tip) / 2, tip]), np.array([0.009, 0.006, 0.0012]),
+             lambda t, j, q: arm * (1 - 0.3 * t) + cream * 0.3 * t, seg=4)
     return p
 
 
@@ -517,7 +523,7 @@ SPECIES = [
 
 
 # Redesigned in the game's faceted low-poly style (flat shaded, few bold facets).
-FACETED = {'Plumose_Anemone', 'Sunflower_Sea_Star', 'Scorpionfish', 'Tiger_Shark', 'Batfish'}
+FACETED = {'Plumose_Anemone', 'Sunflower_Sea_Star', 'Scorpionfish', 'Tiger_Shark', 'Batfish', 'Broadclub_Cuttlefish'}
 
 
 def build() -> None:
