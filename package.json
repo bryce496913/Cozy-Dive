@@ -16,7 +16,9 @@
     "format": "prettier --write .",
     "test:stress": "vitest run --config validation/vitest.config.ts --maxWorkers=1",
     "test:loading-profile": "vitest run --config validation/loading-profile.vitest.config.ts --maxWorkers=1",
-    "build:benchmark": "tsc --noEmit && vite build --mode benchmark"
+    "build:benchmark": "tsc --noEmit && vite build --mode benchmark",
+    "build:beta": "vite build --base /beta/",
+    "build:production": "vite build --base /"
   },
   "dependencies": {
     "three": "^0.187.0"
