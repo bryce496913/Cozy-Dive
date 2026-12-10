@@ -280,7 +280,8 @@ def cuttlefish() -> Part:
     brown, dark, cream, arm = hexc(0x86603f), hexc(0x5a4030), hexc(0xe8d6b2), hexc(0xa47a55)
 
     def mantle(t):
-        return (0.02 + 0.045 * math.sin(math.pi * t) ** 0.6, 0.02 + 0.075 * math.sin(math.pi * t) ** 0.5)
+        # Broad and flat, as a cuttlefish's mantle is.
+        return (0.013 + 0.027 * math.sin(math.pi * t) ** 0.6, 0.02 + 0.075 * math.sin(math.pi * t) ** 0.5)
     body(p, 0.3, mantle, lambda *a: brown if a[-1][1] > 0.075 else brown * 1.15, seg=7, y=0.08, n=8, z0=-0.2)
     # Crisp cream saddle patches and dark flecks over the back.
     for k, (z, x, sz) in enumerate([(0.05, 0.0, 0.02), (-0.02, -0.03, 0.016), (-0.02, 0.03, 0.016),
@@ -297,10 +298,10 @@ def cuttlefish() -> Part:
             wa, wb = mantle(a)[1], mantle(b)[1]
             fin(p, [[s * (wa - 0.004), 0.08, za], [s * (wa + 0.028), 0.077 + 0.006 * math.sin(a * 20), za],
                     [s * (wb + 0.028), 0.077 + 0.006 * math.sin(b * 20), zb], [s * (wb - 0.004), 0.08, zb]], cream)
-    blob(p, [0, 0.08, 0.125], [0.048, 0.038, 0.05], lambda *a: brown * 1.05, seg=7, rings=4)
+    blob(p, [0, 0.08, 0.125], [0.046, 0.03, 0.05], lambda *a: brown * 1.05, seg=7, rings=4)
     for s in (-1, 1):
-        blob(p, [s * 0.044, 0.098, 0.13], [0.014, 0.016, 0.016], hexc(0xdcc06a), seg=6, rings=3)
-        blob(p, [s * 0.054, 0.098, 0.13], [0.004, 0.006, 0.01], hexc(0x161412), seg=5, rings=3)
+        blob(p, [s * 0.044, 0.093, 0.13], [0.014, 0.016, 0.016], hexc(0xdcc06a), seg=6, rings=3)
+        blob(p, [s * 0.054, 0.093, 0.13], [0.004, 0.006, 0.01], hexc(0x161412), seg=5, rings=3)
     for k in range(8):
         a = k * TAU / 8
         b = np.array([math.cos(a) * 0.024, 0.08 + math.sin(a) * 0.019, 0.165])
@@ -311,37 +312,37 @@ def cuttlefish() -> Part:
 
 
 def conger() -> Part:
-    """Conger eel: a long, thick grey body with a pale belly, a continuous dorsal fin edged dark,
-    big eyes, a heavy jaw and small pectoral fins."""
+    """Conger eel, faceted: a long six-sided grey body with a pale belly that thickens into a
+    broad head and blunt snout, a heavy pale jaw, gold eyes, small pectorals and a continuous
+    dark-edged dorsal fin running back to a pointed tail."""
     p = Part()
-    ts = np.linspace(0, 1, 40)
-    path = np.array([[0.03 * math.sin(t * 7), 0.06, -0.7 + 1.2 * t] for t in ts])
-    r = 0.004 + 0.045 * np.sin(ts * math.pi * 0.62) ** 0.7
+    grey, pale, edge = hexc(0x5d605c), hexc(0xcfccbd), hexc(0x2e312f)
+    ts = np.linspace(0, 1, 14)
+    path = np.array([[0.03 * math.sin(t * 6), 0.06, -0.7 + 1.29 * t] for t in ts])
 
-    def skin(*a):
-        q = a[-1]
-        return hexc(0xc9c6b8) if q[1] < 0.045 else hexc(0x5f6260) * (0.92 + 0.08 * math.sin(q[2] * 20))
+    def radius(t):
+        r = 0.004 + 0.046 * math.sin(t * math.pi * 0.6) ** 0.7
+        return r * (1 - 0.55 * ((t - 0.9) / 0.1) ** 2) if t > 0.9 else r
 
-    tube(p, path, r, skin, seg=12, ry=r * 1.05)
-    head = path[-1] + [0, 0.002, 0.03]
-    blob(p, head, [0.045, 0.045, 0.07], skin, seg=14, rings=8)
-    blob(p, head + [0, -0.022, 0.04], [0.035, 0.014, 0.04], hexc(0x8d8c84), seg=10, rings=6)
+    r = np.array([radius(t) for t in ts])
+    tube(p, path, r, lambda *a: pale if a[-1][1] < 0.046 else grey, seg=6, ry=r * 1.08)
+    head = path[-1]
+    fin(p, [head + [0, -0.03, -0.09], head + [0.032, -0.03, -0.03], head + [0, -0.036, 0.015],
+            head + [-0.032, -0.03, -0.03]], pale)
     for s in (-1, 1):
-        blob(p, head + [s * 0.03, 0.022, 0.035], [0.012, 0.013, 0.012], hexc(0xc7c0a0), seg=8, rings=6)
-        blob(p, head + [s * 0.037, 0.024, 0.038], [0.005, 0.007, 0.006], hexc(0x101212), seg=6, rings=4)
-        c = path[-8] + [s * 0.04, 0, 0]
-        fin(p, [c, c + [s * 0.05, 0.02, -0.03], c + [s * 0.05, -0.02, -0.05], c + [s * 0.01, -0.01, -0.04]],
-            hexc(0x8a8a80))
-    pts, faces = [], []
-    for i, q in enumerate(path[4:-6]):
-        h = 0.025 * min(1, i / 6)
-        pts += [q + [0, r[i + 4], 0], q + [0, r[i + 4] + h, 0]]
-    for i in range(len(pts) // 2 - 1):
-        a = i * 2
-        faces += [(a, a + 1, a + 3), (a, a + 3, a + 2)]
-    cols = [hexc(0x6d706c) if k % 2 == 0 else hexc(0x2f3230) for k in range(len(pts))]
-    p.add(pts, faces, np.zeros((len(pts), 2)), cols)
-    p.add([list(q) for q in pts], [(f[0], f[2], f[1]) for f in faces], np.zeros((len(pts), 2)), cols)
+        re = radius(0.93)
+        eye = np.array([0.03 * math.sin(0.93 * 6) + s * re * 0.78, 0.06 + re * 0.55, -0.7 + 1.29 * 0.93])
+        blob(p, eye, [0.006, 0.011, 0.011], hexc(0xcbb36a), seg=6, rings=3)
+        blob(p, eye + [s * 0.004, 0, 0.001], [0.004, 0.006, 0.006], hexc(0x101212), seg=5, rings=3)
+        c = path[-4] + [s * 0.045, -0.005, 0]
+        fin(p, [c, c + [s * 0.05, 0.015, -0.03], c + [s * 0.045, -0.02, -0.055], c + [s * 0.005, -0.012, -0.04]],
+            hexc(0x7d7f78))
+    # The dorsal fin: panel by panel along the back, growing from behind the head to the tail.
+    for k in range(2, len(ts) - 4):
+        a, b = path[k], path[k + 1]
+        ha, hb = 0.03 * min(1, (len(ts) - 4 - k) / 4), 0.03 * min(1, (len(ts) - 5 - k) / 4)
+        fin(p, [a + [0, r[k] * 1.0, 0], a + [0, r[k] + max(ha, 0.006), 0], b + [0, r[k + 1] + max(hb, 0.006), 0],
+                b + [0, r[k + 1] * 1.0, 0]], edge)
     return p
 
 
@@ -523,7 +524,7 @@ SPECIES = [
 
 
 # Redesigned in the game's faceted low-poly style (flat shaded, few bold facets).
-FACETED = {'Plumose_Anemone', 'Sunflower_Sea_Star', 'Scorpionfish', 'Tiger_Shark', 'Batfish', 'Broadclub_Cuttlefish'}
+FACETED = {'Plumose_Anemone', 'Sunflower_Sea_Star', 'Scorpionfish', 'Tiger_Shark', 'Batfish', 'Broadclub_Cuttlefish', 'Conger_Eel'}
 
 
 def build() -> None:
