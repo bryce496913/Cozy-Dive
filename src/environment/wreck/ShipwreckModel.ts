@@ -604,9 +604,31 @@ function decks(): THREE.BufferGeometry {
   parts.push(
     block(-hw, top, fc.aftZ - 0.18, hw, top + fc.rise, fc.aftZ, PAINT),
   );
-  const doorway = new THREE.PlaneGeometry(0.9, 1.8);
-  doorway.translate(0, top + 0.9, fc.aftZ + 0.02);
-  parts.push(painted(doorway, () => DARK));
+  // Playtest ("the door needs a door texture"): a shut, watertight steel door instead of a flat
+  // dark plane: a rusty frame, a weathered slab with two raised panels, hinges on one side, and
+  // the clamping dogs and lever on the other, each a little proud of the one behind.
+  const z = fc.aftZ,
+    door: RGB = [0.5, 0.54, 0.5],
+    panel: RGB = [0.42, 0.46, 0.43];
+  parts.push(
+    block(-0.55, top, z, 0.55, top + 2.0, z + 0.05, RUST),
+    block(-0.45, top + 0.06, z + 0.05, 0.45, top + 1.88, z + 0.1, door),
+    block(-0.34, top + 1.0, z + 0.1, 0.34, top + 1.74, z + 0.13, panel),
+    block(-0.34, top + 0.2, z + 0.1, 0.34, top + 0.88, z + 0.13, panel),
+  );
+  for (const y of [0.35, 1.55]) {
+    parts.push(
+      block(-0.53, top + y, z + 0.05, -0.4, top + y + 0.14, z + 0.14, RUST),
+    );
+  }
+  for (const y of [0.3, 0.94, 1.6]) {
+    parts.push(
+      block(0.38, top + y, z + 0.1, 0.5, top + y + 0.06, z + 0.15, STEEL),
+    );
+  }
+  parts.push(
+    block(0.26, top + 0.86, z + 0.13, 0.32, top + 1.08, z + 0.2, STEEL),
+  );
   for (const x of [-2.2, 2.2]) {
     const port = new THREE.CircleGeometry(0.17, 12);
     port.translate(x, top + 1.3, fc.aftZ + 0.02);
