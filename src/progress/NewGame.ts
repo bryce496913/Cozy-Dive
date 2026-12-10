@@ -41,8 +41,10 @@ export function requestNewGame(session: Store): boolean {
 export function startNewGameIfRequested(session: Store, local: Store): boolean {
   try {
     if (session.getItem(NEW_GAME_FLAG) !== '1') return false;
-    session.removeItem(NEW_GAME_FLAG);
+    // The request stays pending until every key is gone: if a removal fails partway, the next
+    // load tries the whole wipe again rather than leaving a half-reset save.
     for (const key of PROGRESS_KEYS) local.removeItem(key);
+    session.removeItem(NEW_GAME_FLAG);
     return true;
   } catch {
     return false;
