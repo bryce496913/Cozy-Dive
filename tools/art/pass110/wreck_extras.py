@@ -127,49 +127,75 @@ def sea_star() -> Part:
 
 
 def scorpionfish() -> Part:
-    """Scorpionfish, faceted: a heavy seven-sided body with a big blunt head and wide mouth, bold
-    rust and sand mottling, a crest of spines over a membrane, fan pectorals and a tail fan."""
+    """Scorpionfish (weedy-scorpionfish look), faceted: a deep, side-flattened red body with pale
+    spots, a tall ragged sail of a dorsal fin, big hanging fan pectorals, a ragged tail fan, a pale
+    lip, a gold-ringed eye and branching tassels on the snout and brow."""
     p = Part()
-    rust, sand, dark, pale = hexc(0xa8452f), hexc(0xd29a6a), hexc(0x5e2e22), hexc(0xe6c39a)
+    red, deep, pale, lip = hexc(0xd8361f), hexc(0x9a1f14), hexc(0xf4c9a8), hexc(0xf0b4a4)
 
     def skin(*a):
         q = a[-1]
-        v = math.sin(q[2] * 38 + 1.3) * math.sin(q[0] * 30 + q[1] * 24)
-        base = rust if v > 0.2 else sand if v > -0.35 else dark
-        return pale if q[1] < 0.04 else base
+        v = math.sin(q[2] * 140 + q[1] * 60) * math.sin(q[1] * 120 - q[0] * 40)
+        return red * (1.06 if q[1] > 0.09 else 0.94)
 
     def prof(t):
-        # A deep, heavy body behind a big head, tapering to a slim tail.
-        h = blunt(t, 0.072, nose=0.28, tail=0.12)
-        return (h, h * 0.82)
-    body(p, 0.32, prof, skin, seg=7, y=0.075, n=9)
-    hh = prof(0.82)[0]
-    head = np.array([0, 0.075, 0.105])
-    # A wide down-turned mouth and big gold eyes high on the head.
-    tube(p, np.array([head + [0, -0.035, 0.03], head + [0, -0.03, 0.05]]), np.array([0.04, 0.03]),
-         lambda t, j, q: dark * 1.2, seg=6, ry=np.array([0.012, 0.008]))
+        h = blunt(t, 0.085, nose=0.3, tail=0.18)
+        return (h, h * 0.55)
+    body(p, 0.34, prof, skin, seg=7, y=0.09, n=9)
+    nose = np.array([0, 0.075, 0.17])
+    # Pale spots, scattered over both flanks.
+    for k in range(16):
+        z = -0.12 + 0.24 * ((k * 0.618 + 0.1) % 1)
+        t = (z + 0.17) / 0.34
+        h = prof(t)
+        y = 0.09 + h[0] * (0.65 * (2 * ((k * 0.7548 + 0.31) * 7 % 1) - 1))
+        x = h[1] * math.sqrt(max(0.05, 1 - ((y - 0.09) / h[0]) ** 2)) * 0.98
+        for s in (-1, 1):
+            blob(p, [s * x, y, z], [0.0025, 0.007, 0.008], pale, seg=5, rings=2)
+    fin(p, [nose + [0, -0.02, -0.03], nose + [0.02, -0.03, 0.0], nose + [0, -0.038, 0.012],
+            nose + [-0.02, -0.03, 0.0]], lip)
     for s in (-1, 1):
-        eye = head + [s * hh * 0.72, hh * 0.6, 0.0]
-        blob(p, eye, [0.016, 0.016, 0.016], hexc(0xe0b050), seg=6, rings=4)
-        blob(p, eye + [s * 0.01, 0.002, 0.004], [0.007, 0.008, 0.007], hexc(0x1d1815), seg=5, rings=3)
-        for k in range(3):  # spines and ragged skin flaps over the eye and cheek
-            b = eye + [s * (-0.008 + 0.004 * k), 0.012 - 0.018 * k, -0.012 + 0.012 * k]
-            tube(p, np.array([b, b + [s * 0.012, 0.022, 0.004]]), np.array([0.006, 0.001]),
-                 lambda t, j, q: rust * (1 - t) + pale * t, seg=4)
-        root = np.array([s * 0.05, 0.065, 0.06])
-        fin(p, [root] + [root + [s * (0.07 + 0.015 * math.sin(a * 3)), -0.06 * math.cos(a) + 0.015,
-                                 -0.06 * math.sin(a) - 0.015] for a in np.linspace(0.2, 2.6, 5)],
-            hexc(0xc06a40))
-        fin(p, [[s * 0.03, 0.03, 0.07], [s * 0.06, 0.0, 0.08], [s * 0.05, 0.0, 0.03]], hexc(0x8e3a28))
-    spines = [[0, 0.13, 0.08]]
-    for k, z in enumerate(np.linspace(0.07, -0.09, 7)):
-        tipy = 0.14 + 0.05 * (1 if k % 2 == 0 else 0.6) * (1 - 0.06 * k)
-        tube(p, np.array([[0, 0.125, z], [0, tipy, z - 0.008]]), np.array([0.006, 0.001]),
-             lambda t, j, q: dark * (1 - t) + pale * t, seg=4)
-        spines.append([0, tipy - 0.012, z - 0.006])
-    spines.append([0, 0.12, -0.11])
-    fin(p, spines, hexc(0x8f3b2a))
-    fin(p, [[0, 0.075, -0.15], [0, 0.13, -0.22], [0, 0.075, -0.24], [0, 0.02, -0.22]], hexc(0xa24a33))
+        eye = np.array([s * 0.042, 0.125, 0.11])
+        blob(p, eye, [0.006, 0.019, 0.019], hexc(0xe2a23a), seg=8, rings=3)
+        blob(p, eye + [s * 0.004, 0, 0], [0.004, 0.012, 0.012], hexc(0x161010), seg=8, rings=3)
+        # Big fan pectorals, hanging down and back, with a ragged spiny edge.
+        root = np.array([s * 0.045, 0.07, 0.05])
+        edge = [root + [s * (0.045 + 0.02 * math.sin(a)), -0.11 * math.cos(a) + 0.01,
+                        -0.1 * math.sin(a) + 0.01] * np.array([1, 1, 1]) + (
+                    [0, -0.012, -0.006] if k % 2 else [0, 0, 0]) for k, a in enumerate(np.linspace(0.05, 2.4, 11))]
+        fin(p, [root] + edge, deep)
+        fin(p, [[s * 0.02, 0.045, 0.06], [s * 0.04, -0.005, 0.07], [s * 0.035, 0.0, 0.03]], deep)
+    # The tall, ragged dorsal sail: spine tips standing proud of the webbing, then a soft lobe.
+    # Built panel by panel (spine to spine), so no fan triangles cross one another.
+    zs = np.linspace(0.095, -0.07, 10)
+    # Spine tips alternate high and low, a ragged crest.
+    tops = [0.25 - 0.06 * (k / 9) ** 1.4 - 0.035 * (k % 2) for k in range(10)]
+    def base(z):
+        return 0.09 + prof((z + 0.17) / 0.34)[0] * 0.92
+    for k in range(9):
+        z0, z1 = zs[k], zs[k + 1]
+        fin(p, [[0, base(z0), z0], [0, tops[k], z0], [0, tops[k + 1], z1], [0, base(z1), z1]], deep)
+    fin(p, [[0, base(-0.07), -0.07], [0, tops[-1], -0.07], [0, 0.19, -0.1], [0, 0.16, -0.125],
+            [0, base(-0.125), -0.125]], deep)
+    # Tail fan and anal fin, ragged.
+    tail = [[0, 0.09, -0.15]] + [[0, 0.09 + 0.075 * math.sin(a), -0.15 - 0.085 * math.cos(a) * (0.85 if k % 2 else 1)]
+                                  for k, a in enumerate(np.linspace(-1.35, 1.35, 9))]
+    fin(p, tail, deep)
+    fin(p, [[0, 0.03, -0.04], [0, -0.03, -0.06], [0, -0.01, -0.09], [0, -0.035, -0.11], [0, 0.03, -0.12]], deep)
+    # Branching tassels on the snout, chin and over the eyes.
+    def tassel(base, d, n=3):
+        d = np.asarray(d, float)
+        tip = base + d
+        tube(p, np.array([base, tip]), np.array([0.005, 0.0015]), lambda t, j, q: red * (1 - t) + pale * t, seg=4)
+        for k in range(n):
+            b = base + d * (0.45 + 0.2 * k)
+            side = np.array([0.4 * (-1) ** k, 0.5, 0.3 * (-1) ** (k + 1)]) * np.linalg.norm(d) * 0.5
+            tube(p, np.array([b, b + side]), np.array([0.003, 0.001]), lambda t, j, q: red * (1 - t) + pale * t,
+                 seg=4)
+    for s in (-1, 1):
+        tassel(np.array([s * 0.03, 0.14, 0.115]), [s * 0.02, 0.06, 0.015])
+        tassel(np.array([s * 0.015, 0.095, 0.17]), [s * 0.015, 0.035, 0.035], n=2)
+        tassel(np.array([s * 0.02, 0.045, 0.15]), [s * 0.02, -0.035, 0.02], n=2)
     return p
 
 
