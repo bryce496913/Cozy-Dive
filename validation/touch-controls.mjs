@@ -204,6 +204,43 @@ try {
     const yaw1 = await page.evaluate(() => window.__cozy.controls.yaw);
     check(yaw1 > yaw0 + 0.2, 'dragging left turns left', { yaw0, yaw1 });
   }
+  if (app) {
+    // Report finding 9: a gesture already in progress must survive the app's clear() (it runs at
+    // the end of every dive, switch and passage) instead of being ignored until lifted.
+    const input = () =>
+      page.evaluate(() => ({ ...window.__cozy.controls.input }));
+    await touch.start(1, pad.x, pad.y);
+    await touch.move(1, pad.x, pad.y - 60);
+    await page.evaluate(() => window.__cozy.controls.clear());
+    const cleared = await input();
+    await touch.move(1, pad.x, pad.y - 120);
+    const kept = await input();
+    await touch.end(1);
+    check(
+      cleared.forward === 0 && kept.forward > 0.5,
+      'a thumb held through a transition keeps working without lifting',
+      { cleared, kept },
+    );
+    // A finger already down when play starts (its pointerdown went to the pause screen) is adopted
+    // on its first move.
+    await tapOn('.touch-pause');
+    await page.waitForFunction(
+      () => !document.querySelector('#overlay').hidden,
+    );
+    await touch.start(1, pad.x, pad.y);
+    const office = await centre('#office');
+    await touch.start(4, office.x, office.y);
+    await touch.end(4);
+    await page.waitForFunction(() => document.querySelector('#overlay').hidden);
+    await touch.move(1, pad.x, pad.y - 70);
+    const adopted = await input();
+    await touch.end(1);
+    check(
+      adopted.forward > 0.5,
+      'a finger already down when play starts is adopted',
+      adopted,
+    );
+  }
   // Pause and resume into the water.
   await tapOn('.touch-pause');
   await page.waitForFunction(() => !document.querySelector('#overlay').hidden);

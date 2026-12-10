@@ -82,3 +82,14 @@ export function touchTransition(
   const next = event === 'engage';
   return { engaged: next, changed: next !== engaged, clear: true };
 }
+
+/**
+ * Whether a pointermove comes from a finger or pen in contact (touch never hovers; a mouse or pen
+ * hovering has no buttons pressed).
+ */
+export function fingerDown(event: {
+  pointerType: string;
+  buttons: number;
+}): boolean {
+  return event.pointerType === 'touch' || (event.buttons & 1) === 1;
+}

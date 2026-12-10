@@ -63,10 +63,18 @@ The pane only emulates touch below 768 px wide, so the tablet rows above are mou
 5. **`npm run lint` does not ignore local Switch build output.** Add `dist-switch*/` (and the zip) to `.gitignore` and to the ESLint and Prettier ignores.
 6. **Safari mouse look: resolved.** A sideways WebDriver move turned the view mostly upward, an artifact of WebDriver's synthetic `movementX/Y`. The developer checked Safari by hand and it passed.
 7. **iOS 16.1 shows a blank page with no explanation.** Vite 8 builds for `baseline-widely-available` (Safari/iOS 16.4 and later), so older iPads and iPhones get a teal screen and no message. Either set an explicit `build.target` and document it, or add a tiny non-module script that shows "This browser is too old" when the module bundle never starts.
-8. **Settings still say "Mouse sensitivity" on touch devices.** The slider sets drag-look speed there; "Look sensitivity" would be clearer.
-9. **A first look drag or thumb-pad hold was occasionally ignored** in the iPad simulator; the retry worked each time. This may be simulator input timing; check on a real iPad.
+8. **Settings still say "Mouse sensitivity" on touch devices.** The slider sets drag-look speed there; "Look sensitivity" would be clearer. _Resolved in the touch polish pass: the slider is now "Look sensitivity" everywhere._
+9. **A first look drag or thumb-pad hold was occasionally ignored** in the iPad simulator; the retry worked each time. This may be simulator input timing; check on a real iPad. _Likely cause fixed in the touch polish pass:_
+   - _The app clears input at the end of every dive, switch and passage. On touch, that used to forget any finger already on the screen until it was lifted. Now a clear stops movement but keeps following the finger._
+   - _A finger that came down before play started (on the pause screen) is adopted on its first move._
+
+   _Both are checked in Chromium emulation. Re-check on the iPad simulator or a real iPad._
+
 10. **iPhone simulator screen captures lag behind the game.** After tapping "Tap to dive in" the captures kept showing the office for several seconds although the dive had happened; it was only visible after pausing. This is a capture artifact, not a game bug, but it makes simulator results slow to confirm.
-11. **On iPhone, ▲ / ▼ sit over the middle of the view** and the "Mute audio" button stays visible during play; it is usable, but crowds a 402 pt screen.
+11. **On iPhone, ▲ / ▼ sit over the middle of the view** and the "Mute audio" button stays visible during play; it is usable, but crowds a 402 pt screen. _Addressed in the touch polish pass:_
+    - _▲ / ▼ now sit low in the bottom-right corner, under the thumb._
+    - _On phone-width touch screens, Mute and the wordmark are hidden during play (both are on the pause screen), and the quiet line is hidden too._
+    - _Measured with no overlapping controls in Chromium emulation (iPhone 17 portrait and landscape, iPad Pro 11 portrait and landscape, Pixel 7). Re-check in the simulator._
 
 ## Coverage notes
 
@@ -76,18 +84,18 @@ The pane only emulates touch below 768 px wide, so the tablet rows above are mou
 
 ## Touch controls (PR #301): iPad Pro 11-inch (M5), iOS 26.5 simulator, production build
 
-| Check                         | Result                                                                                            |
-| ----------------------------- | ------------------------------------------------------------------------------------------------- |
-| Start screen                  | Pass: touch guide shown, no "needs a mouse" notice; Mute and Settings are opaque and legible      |
-| Enter the Office              | Pass: a tap engages play                                                                          |
-| Thumb pad (walking)           | Pass: walks forward; input returns to zero on release                                             |
-| Drag to look                  | Pass: horizontal and vertical, same directions as the mouse (see finding 9)                       |
-| Tap to dive in                | Pass: the prompt appears facing the tank and dives in                                             |
-| ▲ / ▼ rise and sink           | Pass: ▲ for 1.5 s rose 2.7 m; ▼ sank 2.1 m                                                        |
-| Thumb pad (swimming)          | Pass                                                                                              |
-| ❚❚ pause                      | Pass: opens "Stay a little longer"; Photo mode is reachable                                       |
-| Settings by touch             | Pass: toggles work and survive a reload; the slider is still labelled "Mouse sensitivity"         |
-| Hidden passages / kelp forest | Pass: swam by touch through the crevice into the outer waters, then through the cleft to the kelp |
+| Check                         | Result                                                                                                      |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Start screen                  | Pass: touch guide shown, no "needs a mouse" notice; Mute and Settings are opaque and legible                |
+| Enter the Office              | Pass: a tap engages play                                                                                    |
+| Thumb pad (walking)           | Pass: walks forward; input returns to zero on release                                                       |
+| Drag to look                  | Pass: horizontal and vertical, same directions as the mouse (see finding 9)                                 |
+| Tap to dive in                | Pass: the prompt appears facing the tank and dives in                                                       |
+| ▲ / ▼ rise and sink           | Pass: ▲ for 1.5 s rose 2.7 m; ▼ sank 2.1 m                                                                  |
+| Thumb pad (swimming)          | Pass                                                                                                        |
+| ❚❚ pause                      | Pass: opens "Stay a little longer"; Photo mode is reachable                                                 |
+| Settings by touch             | Pass: toggles work and survive a reload; the slider was labelled "Mouse sensitivity" (now fixed, finding 8) |
+| Hidden passages / kelp forest | Pass: swam by touch through the crevice into the outer waters, then through the cleft to the kelp           |
 
 Placement at each passage mouth used the same temporary test hook as the Safari run; turning and swimming through were real touch input.
 

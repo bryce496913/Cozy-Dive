@@ -105,7 +105,7 @@ export class Interface {
       </div><div class="scene-label"><span class="label-line"></span><span>THE SUNLIT REEF AQUARIUM<small>01 / FIRST DIVE</small></span></div></main>
       <aside class="settings-panel" id="settings-panel" aria-label="Experience settings" hidden>
         <div class="panel-heading"><h2>Make yourself at home.</h2><button id="close-settings" aria-label="Close settings">×</button></div>
-        <label for="sensitivity">Mouse sensitivity <output id="sensitivity-value"></output></label><input id="sensitivity" type="range" min="0.25" max="2.5" step="0.05" />
+        <label for="sensitivity">Look sensitivity <output id="sensitivity-value"></output></label><input id="sensitivity" type="range" min="0.25" max="2.5" step="0.05" />
         <label for="speed">Swimming speed <output id="speed-value"></output></label><input id="speed" type="range" min="${SWIM_SPEED.min}" max="${SWIM_SPEED.max}" step="${SWIM_SPEED.step}" />
         <label for="swimming-feel">Swimming feel</label><select id="swimming-feel"><option value="relaxed">Relaxed</option><option value="natural">Natural</option><option value="responsive">Responsive</option></select>
         <label for="field-of-view">Field of view <output id="field-of-view-value"></output></label><input id="field-of-view" type="range" min="${FIELD_OF_VIEW.min}" max="${FIELD_OF_VIEW.max}" step="${FIELD_OF_VIEW.step}" aria-describedby="field-of-view-note" /><p id="field-of-view-note">A wider view can feel more comfortable if first-person motion makes you queasy.</p>

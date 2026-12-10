@@ -30,7 +30,7 @@ How input is mapped:
   is a deadzone. The result never goes beyond length 1, so diagonals are no faster than straight
   ahead.
 - **Look.** A drag is treated as a displacement, like mouse movement, and is never multiplied by
-  the frame time. The rate is 0.0042 rad/px × the Look sensitivity setting, and "Invert vertical
+  the frame time. The rate is 0.0042 rad/px × the Look sensitivity setting (formerly labelled "Mouse sensitivity"), and "Invert vertical
   look" applies. Pitch has the same limits as the mouse.
 - **Depth buttons.** These set `SwimInput.up` (+1 or −1). `movementDirection` adds it to the
   swim direction and normalises the total, so stick plus depth is never faster than one input
@@ -50,6 +50,8 @@ On touch, "engaged" replaces pointer lock. Both schemes implement `PlayerControl
   also the gesture that unlocks audio.
 - **Pauses:** the pause button, Escape, a hidden tab (`visibilitychange`), the window losing focus
   (`blur`, e.g. an app switch or notification shade) and `pagehide`.
+- **Transitions** (the end of a dive or switch, and passages between worlds) call `clear()`. On touch, this stops movement, re-centres the thumb pad under the thumb and releases ▲ / ▼. It keeps following fingers already on the screen, so they work without being lifted. A pause forgets them.
+- **A finger already down** when play starts (its touch began on the pause screen) is adopted on its first move. Moves and lifts are heard on the whole document, because a touch's events go to the element it first landed on.
 - **Every event clears held input:** the thumb pad, the look finger and both depth buttons. Nothing
   keeps swimming after a pause or a return to the page. `pointercancel` and lost pointer capture
   (e.g. a system gesture taking the touch) release that finger.
@@ -64,6 +66,8 @@ On touch, "engaged" replaces pointer lock. Both schemes implement `PlayerControl
 - The look layer sits under the header, so Mute stays reachable while swimming.
 - Buttons respect the safe-area insets.
 - The keyboard legend and the "W A S D … mouse" entry note are hidden on touch.
+- ▲ / ▼ sit low in the bottom-right corner, under the right thumb.
+- On phone-width touch screens (≤ 600 px), Mute and the wordmark are hidden during play; both are on the pause screen. The quiet line is hidden too, since it would sit behind ▼. On wider touch screens the quiet line is inset 96 px from each side, clear of the buttons.
 
 ## Known limits
 

@@ -4,6 +4,7 @@ import {
   STICK_RADIUS,
   TOUCH_LOOK_RATE,
   depthInput,
+  fingerDown,
   knobOffset,
   lookDelta,
   stickVector,
@@ -142,5 +143,17 @@ describe('touch lifecycle (in place of pointer lock)', () => {
         clear: true,
       });
     }
+  });
+});
+
+describe('adopting a finger whose touch-down was missed', () => {
+  it('treats any touch move, or a pressed mouse or pen, as a finger down', () => {
+    expect(fingerDown({ pointerType: 'touch', buttons: 0 })).toBe(true);
+    expect(fingerDown({ pointerType: 'pen', buttons: 1 })).toBe(true);
+    expect(fingerDown({ pointerType: 'mouse', buttons: 1 })).toBe(true);
+  });
+  it('ignores a hovering mouse or pen', () => {
+    expect(fingerDown({ pointerType: 'mouse', buttons: 0 })).toBe(false);
+    expect(fingerDown({ pointerType: 'pen', buttons: 2 })).toBe(false);
   });
 });
