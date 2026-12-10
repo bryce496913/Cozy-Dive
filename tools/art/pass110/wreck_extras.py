@@ -61,28 +61,41 @@ def blunt(t: float, peak: float, nose: float = 0.12, tail: float = 0.03) -> floa
 
 
 def anemone() -> Part:
-    """Plumose anemone: a tall smooth column, a flared collar and a frilly, lobed crown of many
-    fine white tentacles."""
+    """Plumose anemone, in the game's faceted style: a seven-sided cream column, a flared collar and
+    a crown of five lobes, each a bunch of chunky tentacle cones, peach at the root to white tips."""
     p = Part()
-    col = hexc(0xeee5d2)
-    ts = np.linspace(0, 1, 12)
-    path = np.array([[0.006 * math.sin(t * 3), 0.34 * t, 0] for t in ts])
-    r = 0.05 - 0.016 * np.sin(ts * math.pi) + 0.012 * ts ** 6
-    tube(p, path, r, lambda t, j, q: col * (0.86 + 0.14 * t), seg=12)
+    cream, peach, white = hexc(0xe9dcc4), hexc(0xf2b48a), hexc(0xfbf4e8)
+    ts = np.linspace(0, 1, 5)
+    path = np.array([[0.008 * math.sin(t * 2.5), 0.24 * t, 0] for t in ts])
+    r = np.array([0.062, 0.05, 0.044, 0.05, 0.064])
+    tube(p, path, r, lambda t, j, q: cream * (0.88 + 0.1 * (j % 2)), seg=7)
     top = path[-1]
-    tube(p, np.array([top - [0, 0.04, 0], top, top + [0, 0.03, 0]]), np.array([0.05, 0.08, 0.12]), hexc(0xf3ecdf),
-         seg=16)
-    for lobe in range(7):
-        a0 = lobe * TAU / 7
-        for k in range(26):
-            a = a0 + (k - 12.5) * 0.034
-            rr = 0.025 + 0.085 * ((k % 5) / 4)
-            lift = 0.035 * math.sin(math.pi * (k % 13) / 12)
-            base = top + [math.cos(a) * rr, 0.02 + lift + 0.008 * math.sin(k), math.sin(a) * rr]
-            out = np.array([math.cos(a) * 1.2, 0.8 + 0.5 * (k % 3) / 2, math.sin(a) * 1.2])
-            tip = base + out / np.linalg.norm(out) * (0.05 + 0.02 * math.sin(k * 1.7 + lobe))
-            tube(p, np.array([base, (base + tip) / 2 + [0, 0.006, 0], tip]), np.array([0.0032, 0.0022, 0.0006]),
-                 hexc(0xfbf7ef), seg=4)
+    tube(p, np.array([top - [0, 0.02, 0], top + [0, 0.025, 0]]), np.array([0.064, 0.13]),
+         lambda t, j, q: peach * (0.9 + 0.1 * (j % 2)), seg=9)
+    rim = top + [0, 0.025, 0]
+    for lobe in range(5):
+        a0 = lobe * TAU / 5 + 0.3
+        for k in range(12):
+            a = a0 + (k - 5.5) * 0.1
+            ring = 0.03 + 0.035 * (k % 3) + 0.01 * math.sin(lobe)
+            base = rim + [math.cos(a) * ring, 0.004 * (k % 3), math.sin(a) * ring]
+            spread = 0.5 + 0.55 * (k % 3)
+            out = np.array([math.cos(a) * spread, 1.0, math.sin(a) * spread])
+            out /= np.linalg.norm(out)
+            length = 0.065 + 0.02 * math.sin(k * 1.9 + lobe)
+            mid = base + out * length * 0.55 + [0, 0.012, 0]
+            # The tips curl outward, so each lobe reads as a soft, frilly mound.
+            tip = base + out * length + np.array([math.cos(a), -0.6, math.sin(a)]) * 0.018
+
+            def shade(t, j, q):
+                return (peach * (1 - t) + white * t) * (0.9 + 0.1 * (j % 2))
+            tube(p, np.array([base, mid, tip]), np.array([0.013, 0.009, 0.0015]), shade, seg=5)
+    for k in range(5):
+        a = k * TAU / 5
+        base = rim + [math.cos(a) * 0.012, 0, math.sin(a) * 0.012]
+        tip = base + [math.cos(a) * 0.02, 0.06, math.sin(a) * 0.02]
+        tube(p, np.array([base, (base + tip) / 2, tip]), np.array([0.016, 0.011, 0.002]),
+             lambda t, j, q: peach * (1 - t) + white * t, seg=5)
     return p
 
 
@@ -448,6 +461,10 @@ SPECIES = [
 ]
 
 
+# Redesigned in the game's faceted low-poly style (flat shaded, few bold facets).
+FACETED = {'Plumose_Anemone'}
+
+
 def build() -> None:
     import bpy  # noqa: PLC0415
     import bmesh  # noqa: PLC0415, I001
@@ -456,7 +473,8 @@ def build() -> None:
     root = ca.create_root('WreckExtras_Root', 'library')
     for i, (name, builder, rough, keys) in enumerate(SPECIES):
         pos, faces, uvs, cols, _ = welded(builder())
-        obj = ca.mesh_from_arrays(name, pos, faces, uvs, cols, vertex_material(name + '_Skin', rough), root)
+        obj = ca.mesh_from_arrays(name, pos, faces, uvs, cols, vertex_material(name + '_Skin', rough), root,
+                                    smooth=name not in FACETED)
         bm = bmesh.new()
         bm.from_mesh(obj.data)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
