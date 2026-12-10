@@ -112,6 +112,8 @@ describe('Pass B7 Blender small creatures', () => {
     expect(dark.min.z).toBeLessThan(-DEN.deep * 1.5);
     expect(dark.min.y).toBeLessThan(0);
     expect(dark.max.x).toBeLessThanOrEqual(b.max.x);
+    // Playtest: a boulder closes the back of the arch, beyond the end of the darkness.
+    expect(b.min.z).toBeLessThan(dark.min.z);
     g.dispose();
   });
 });
