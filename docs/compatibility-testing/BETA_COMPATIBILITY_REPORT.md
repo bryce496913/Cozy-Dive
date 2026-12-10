@@ -66,7 +66,7 @@ The pane only emulates touch below 768 px wide, so the tablet rows above are mou
 8. **Settings still say "Mouse sensitivity" on touch devices.** The slider sets drag-look speed there; "Look sensitivity" would be clearer. _Resolved in the touch polish pass: the slider is now "Look sensitivity" everywhere._
 9. **A first look drag or thumb-pad hold was occasionally ignored** in the iPad simulator; the retry worked each time. This may be simulator input timing; check on a real iPad. _Likely cause fixed in the touch polish pass:_
    - _The app clears input at the end of every dive, switch and passage. On touch, that used to forget any finger already on the screen until it was lifted. Now a clear stops movement but keeps following the finger._
-   - _A finger that came down before play started (on the pause screen) is adopted on its first move._
+   - _A finger whose touch-down was missed is adopted on its first move. A finger resting on the pause screen as play starts is still lost, because the browser takes it as a scroll._
 
    _Both are checked in Chromium emulation. Re-check on the iPad simulator or a real iPad._
 
