@@ -105,7 +105,7 @@ describe('Pass 106 complete collection', () => {
     expect(
       ALBUM_SECTIONS.map((s) => [s, sectionProgress(s, []).total]),
     ).toEqual([
-      ['aquarium', 12],
+      ['aquarium', 17],
       ['outer-reef', 31],
       ['kelp-forest', 17],
       ['shipwreck', 15],

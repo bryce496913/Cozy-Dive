@@ -132,9 +132,11 @@ export async function buildPreview(
           ? babyDefinition(entry.tank.key)
           : // The seahorse and frogfish live only in the tank: their parts of the same
             // anchored-life library the moray (a tank animal) is drawn from.
+            // Playtest: the tank's nudibranchs come from their own library, so the entry's asset
+            // is used rather than the moray's.
             {
               ...babyDefinition('moray-eel'),
-              nodes: m.type === 'asset' ? m.nodes : undefined,
+              ...(m.type === 'asset' ? { asset: m.asset, nodes: m.nodes } : {}),
             },
       art = await acquireCollectionArt(
         { ...base, scale: 1 },
