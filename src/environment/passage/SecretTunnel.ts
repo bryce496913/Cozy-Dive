@@ -200,3 +200,117 @@ export function secretMouth(
     },
   };
 }
+
+/** The swimmer's way into a linking tunnel: from this far out in front of its mouth (m)… */
+const APPROACH_OUT = 6;
+/** …to this far inside (past the deep swap), and this wide and tall either side of the bore. */
+const APPROACH_IN = 3.3;
+const APPROACH_HALF = 1.5;
+/** Only scattered scenery is cleared: anything bigger than this (walls, terrain) is left. */
+const APPROACH_SMALL = 9;
+
+/** The box (world axes; every link faces along x or z) a swimmer passes through into a tunnel. */
+export function approachBox(frame: PassageFrame, inward: 1 | -1): THREE.Box3 {
+  const fx = frame.forward.x * inward,
+    fz = frame.forward.z * inward,
+    o = frame.origin,
+    a = new THREE.Vector3(
+      o.x - fx * APPROACH_OUT,
+      o.y,
+      o.z - fz * APPROACH_OUT,
+    ),
+    b = new THREE.Vector3(o.x + fx * APPROACH_IN, o.y, o.z + fz * APPROACH_IN),
+    side = new THREE.Vector3(Math.abs(fz), 0, Math.abs(fx)).multiplyScalar(
+      APPROACH_HALF,
+    );
+  return new THREE.Box3(
+    a
+      .clone()
+      .min(b)
+      .sub(side)
+      .setY(o.y - 1.3),
+    a
+      .clone()
+      .max(b)
+      .add(side)
+      .setY(o.y + 1.6),
+  );
+}
+
+/**
+ * Playtest: rocks a world scattered before its linking tunnel was cut blocked the way in. Every
+ * small collider in the tunnel's approach is dropped, and every small mesh there hidden (it
+ * stays owned, and disposed, by whatever built it). The tunnel's own formation is left alone.
+ */
+/** Hide (scale to nothing) each small instance of `o` whose bounds reach into `box`. */
+function hideInstancesIn(o: THREE.InstancedMesh, box: THREE.Box3): void {
+  if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+  const local = o.geometry.boundingBox!,
+    m = new THREE.Matrix4(),
+    world = new THREE.Box3(),
+    size = new THREE.Vector3(),
+    none = new THREE.Matrix4().makeScale(0, 0, 0);
+  let changed = false;
+  for (let i = 0; i < o.count; i++) {
+    o.getMatrixAt(i, m);
+    m.premultiply(o.matrixWorld);
+    world.copy(local).applyMatrix4(m);
+    if (world.isEmpty() || world.getSize(size).length() > APPROACH_SMALL * 1.5)
+      continue;
+    if (!world.intersectsBox(box)) continue;
+    o.setMatrixAt(i, none);
+    changed = true;
+  }
+  if (changed) {
+    o.instanceMatrix.needsUpdate = true;
+    o.computeBoundingSphere();
+  }
+}
+
+export function clearApproach(
+  root: THREE.Object3D,
+  colliders: readonly ConvexCollider[],
+  mouth: SecretMouth,
+  frame: PassageFrame,
+  inward: 1 | -1,
+): ConvexCollider[] {
+  const box = approachBox(frame, inward),
+    mesh = new THREE.Box3(),
+    size = new THREE.Vector3(),
+    own = new Set(mouth.colliders);
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (o === mouth.root || !(o instanceof THREE.Mesh)) return;
+    if (o instanceof THREE.SkinnedMesh) return;
+    let inside = false;
+    mouth.root.traverse((m) => {
+      if (m === o) inside = true;
+    });
+    if (inside) return;
+    if (o instanceof THREE.InstancedMesh) {
+      // Instanced rocks lose their colliders in the approach like any other small piece, so the
+      // instances there go too (one left drawn would be a rock the swimmer passes straight through).
+      hideInstancesIn(o, box);
+      return;
+    }
+    mesh.setFromObject(o);
+    if (mesh.isEmpty() || mesh.getSize(size).length() > APPROACH_SMALL * 1.5)
+      return;
+    if (mesh.intersectsBox(box)) o.visible = false;
+  });
+  return colliders.filter((c) => {
+    if (own.has(c)) return true;
+    const big =
+      Math.hypot(c.max.x - c.min.x, c.max.y - c.min.y, c.max.z - c.min.z) >
+      APPROACH_SMALL * 1.5;
+    return (
+      big ||
+      c.max.x < box.min.x ||
+      c.min.x > box.max.x ||
+      c.max.y < box.min.y ||
+      c.min.y > box.max.y ||
+      c.max.z < box.min.z ||
+      c.min.z > box.max.z
+    );
+  });
+}

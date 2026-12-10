@@ -6,7 +6,12 @@ import { OUTER, TUNNEL_FRAME } from '../../config/passage';
 import type { ConvexCollider } from '../../player/collision';
 import { boxCollider } from '../passage/Crevice';
 import { rockCollider } from '../rockCollider';
-import { channelWeight, seabedHeight } from './OuterTerrain';
+import { mouthArch } from '../shared/MouthArch';
+import { SHELF_EDGE_Z, channelWeight, seabedHeight } from './OuterTerrain';
+/** How far either side of a step its two rows sit (m). */
+const EDGE_SPLIT = 0.01;
+/** Playtest: metres between the outer wall's rows of vertices (the drop-off is steep). */
+export const WALL_ROW = 0.5;
 
 /**
  * v0.4 Pass 023: the outer waters, first version. A dark winding tunnel through a cliff, starting
@@ -52,6 +57,33 @@ function smoothNoise(x: number, y: number, z: number): number {
         sum += w * hash(ix + dx, iy + dy, iz + dz);
       }
   return sum;
+}
+
+/** How far out from the tunnel mouth the cliff face reaches: past every corner of the volume. */
+export const CLIFF_REACH = 82;
+
+/**
+ * The cliff face (z) at (x, y) relative to the tunnel's exit: recessed round the mouth, rougher further
+ * out, bulging like the rock wall under the ice, leaning back slightly with height. Shared with the
+ * mouth's sculpted arch, which grows out of it.
+ */
+export function cliffFace(x: number, y: number): number {
+  const r = Math.hypot(x, y),
+    R = OUTER.tunnelRadius + 0.15,
+    rough = smoothNoise(x * 0.25, y * 0.25, 3.1),
+    fine = smoothNoise(x * 1.3, y * 1.3, 7.7),
+    // The mouth stays a clean round hole; the bulges grow in over the next metre or so.
+    k = Math.min(1, Math.max(0, (r - R - 0.2) / 1.2)),
+    bulge =
+      0.6 * Math.sin(x * 0.7 + y * 0.4) * Math.sin(y * 0.9 - x * 0.3) +
+      0.25 * Math.sin(x * 2.1 + y * 1.7),
+    depth =
+      Math.min(1.2, (r - R) * 0.6) +
+      rough * 2.4 +
+      fine * 0.45 +
+      y * 0.05 +
+      k * (0.4 + bulge);
+  return OUTER.cliffZ + Math.max(0, depth);
 }
 
 /** The tunnel centreline. */
@@ -123,6 +155,25 @@ export class OuterEnvironment {
       this.add(this.tunnelMesh(curve, end), rock, 'Passage tunnel'),
       this.add(this.cliffMesh(), rock, 'Cliff face'),
       this.add(this.wallMesh(), rock, 'Outer wall'),
+      // Playtest (as under the ice): one sculpted arch of bedded rock growing out of the cliff round
+      // the tunnel's mouth, rather than a plain round hole in the face.
+      this.add(
+        mouthArch(
+          { x: this.exit.x, y: this.exit.y, radius: OUTER.tunnelRadius },
+          OUTER.cliffZ,
+          -1,
+          {
+            face: (x, y) => cliffFace(x - this.exit.x, y - this.exit.y),
+            stone: [0.3, 0.32, 0.3],
+            silt: 0.25,
+            reach: 2.5,
+            proud: 0.8,
+            seed: 86050,
+          },
+        ),
+        rock,
+        'Outer tunnel arch',
+      ),
     ];
     colliders.push(...this.tunnelColliders(curve, end));
     colliders.push(...this.cliffColliders());
@@ -319,30 +370,45 @@ export class OuterEnvironment {
   /** The cliff: a rough rock face across the whole width, open only at the tunnel mouth. */
   private cliffMesh(): THREE.BufferGeometry {
     const R = OUTER.tunnelRadius + 0.15,
-      // The irregular boulders provide the silhouette; the backing wall only needs enough facets
-      // to carry its broad noise, not the former ~10k-triangle grid.
-      g = new THREE.RingGeometry(R, 42, 24, 12),
+      // Out to every corner of the ocean volume (the mouth sits near the top centre), so the face
+      // hides the tunnel and covers the solid rock behind it everywhere, down to the deepest water.
+      // Playtest: enough facets for bulging rock and bedding from top to bottom (as under the ice).
+      // A regular grid like the wall under the ice (a ring's radial facets drew as spokes).
+      g = new THREE.PlaneGeometry(CLIFF_REACH * 2, CLIFF_REACH * 2, 110, 110),
       pos = g.getAttribute('position'),
       colors: number[] = [];
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i),
         y = pos.getY(i),
-        r = Math.hypot(x, y),
         rough = smoothNoise(x * 0.25, y * 0.25, 3.1),
         fine = smoothNoise(x * 1.3, y * 1.3, 7.7);
-      // Recessed around the mouth, rougher further out, leaning back slightly with height.
-      const depth =
-        Math.min(1.2, (r - R) * 0.6) + rough * 2.4 + fine * 0.45 + y * 0.05;
-      pos.setXYZ(
-        i,
-        this.exit.x + x,
-        this.exit.y + y,
-        OUTER.cliffZ + Math.max(0, depth),
-      );
-      const tone = 0.32 + rough * 0.22 + fine * 0.08;
+      pos.setXYZ(i, this.exit.x + x, this.exit.y + y, cliffFace(x, y));
+      // Bedded rock: bands of lighter and darker stone across the face, broken by the bulges,
+      // lighter on the upper rock and darkening into the deep.
+      const bed =
+          0.07 * Math.sin(y * 1.7 + rough * 4) +
+          0.04 * Math.sin(y * 4.3 + x * 0.2 + fine * 3),
+        lit = Math.max(0, Math.min(1, (y + 30) / 40)),
+        tone = (0.24 + rough * 0.2 + fine * 0.08 + bed) * (0.6 + 0.4 * lit);
       colors.push(tone * 0.86, tone * 0.92, tone * 0.88);
     }
     g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    // Playtest: wound to face the open water. The ring faced into the rock, so once the reef's
+    // single-sided stone dressed it the face was culled and the back wall read as empty blue.
+    // The mouth is cut out (the arch's lip covers the cut).
+    const index = g.getIndex()!,
+      kept: number[] = [];
+    for (let f = 0; f < index.count; f += 3) {
+      let cx = 0,
+        cy = 0;
+      for (let k = 0; k < 3; k++) {
+        cx += (pos.getX(index.getX(f + k)) - this.exit.x) / 3;
+        cy += (pos.getY(index.getX(f + k)) - this.exit.y) / 3;
+      }
+      if (Math.hypot(cx, cy) > R)
+        kept.push(index.getX(f), index.getX(f + 2), index.getX(f + 1));
+    }
+    g.setIndex(kept);
     g.computeVertexNormals();
     return g;
   }
@@ -381,15 +447,31 @@ export class OuterEnvironment {
     to: number,
     depthSegments: number,
     tone: (x: number, y: number, z: number) => number,
+    widthSegments = 75,
+    edge?: number,
   ): THREE.BufferGeometry {
     const b = OUTER.bounds,
       w = b.max.x - b.min.x + 60,
       d = from - to,
-      g = new THREE.PlaneGeometry(w, d, 75, Math.ceil(depthSegments / 2));
+      g = new THREE.PlaneGeometry(
+        w,
+        d,
+        widthSegments,
+        Math.ceil(depthSegments / 2),
+      );
     g.rotateX(-Math.PI / 2);
     g.translate(0, 0, from - d / 2);
     const pos = g.getAttribute('position'),
       colors: number[] = [];
+    // A sharp step at z `edge`: the rows either side of it move onto it, so it is drawn upright
+    // where it is rather than as a slope spread over a row.
+    const rowStep = d / Math.ceil(depthSegments / 2),
+      edgeRow = edge === undefined ? -1 : Math.floor((from - edge) / rowStep);
+    for (let i = 0; i < pos.count && edge !== undefined; i++) {
+      const row = Math.round((from - pos.getZ(i)) / rowStep);
+      if (row === edgeRow) pos.setZ(i, edge + EDGE_SPLIT);
+      else if (row === edgeRow + 1) pos.setZ(i, edge - EDGE_SPLIT);
+    }
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i),
         z = pos.getZ(i),
@@ -406,10 +488,12 @@ export class OuterEnvironment {
     return this.terrainMesh(
       OUTER.cliffZ + 2,
       OUTER.dropOff.start - 1,
-      44,
+      // Playtest: about 0.6 m between vertices, fine enough for the ground system's bumps.
+      Math.ceil(((OUTER.cliffZ + 3 - OUTER.dropOff.start) / 0.6) * 2),
       (x, _y, z) =>
-        (0.78 + 0.1 * smoothNoise(x * 0.4, z * 0.4, 4.2)) *
-        (1 - 0.18 * channelWeight(x, z)),
+        (0.95 + 0.06 * smoothNoise(x * 0.4, z * 0.4, 4.2)) *
+        (1 - 0.12 * channelWeight(x, z)),
+      Math.ceil((OUTER.bounds.max.x - OUTER.bounds.min.x + 60) / 0.6),
     );
   }
   /** The wall below the lip and the deep beyond it, fading to near-black with depth. */
@@ -418,7 +502,11 @@ export class OuterEnvironment {
     return this.terrainMesh(
       lip + 1.5,
       OUTER.bounds.min.z - 30,
-      120,
+      // Playtest: rows about 0.5 m apart (were 1.9 m), and one on each side of the shelf's edge.
+      // The shelf runs level to just short of the glass and then falls away at once; coarse rows
+      // drew that edge sloping away up to 1.9 m early, so rocks and corals set on the true edge
+      // hung in open water past it.
+      Math.ceil(((lip + 1.5 - (OUTER.bounds.min.z - 30)) / WALL_ROW) * 2),
       (x, y, z) => {
         const deep = Math.max(0, Math.min(1, -y / OUTER.dropOff.depth));
         return (
@@ -426,6 +514,8 @@ export class OuterEnvironment {
           (1 - 0.88 * deep * deep * (3 - 2 * deep))
         );
       },
+      undefined,
+      SHELF_EDGE_Z,
     );
   }
 

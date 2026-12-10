@@ -44,7 +44,7 @@ describe('collection audit: identities', () => {
       coral: prefix('coral:'),
       plant: prefix('plant:'),
       place: prefix('place:'),
-    }).toEqual({ species: 103, coral: 5, plant: 3, place: 5 }); // Pass 103: +4 rare wreck creatures; +1 the reef's pufferfish; existing identities remain stable.
+    }).toEqual({ species: 112, coral: 5, plant: 3, place: 5 }); // Playtest: −1 the polar bear (removed). Pass 103: +4 rare wreck creatures; +1 the reef's pufferfish; existing identities remain stable. V0.9: +10 wreck creatures.
   });
 
   it('lets every species, coral and plant sighting unlock something in the tank', () => {

@@ -241,6 +241,8 @@ describe(
       expect(frames).toBeGreaterThanOrEqual(3);
       expect(Object.keys(scene!.buildStats!.pieces)).toEqual([
         'ice and rock',
+        // The ice and rock built a piece per frame (after #268's tunnel-hitch split).
+        'ice and rock pieces',
         'garden',
         // Pass 027C.2: the garden attached to the visible mud and stone.
         'attachment',

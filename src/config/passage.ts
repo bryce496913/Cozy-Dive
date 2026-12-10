@@ -417,8 +417,9 @@ export const SECRET = {
   // Playtest: each mouth 1.6 m over its floor, like the tank's crevice, so the formation sits
   // on the sand (ice floor 0.4 here, outer -0.6, wreck 1.3, cave -0.45).
   ice: { x: -19, y: 2.0, z: -46 },
-  // Out from the cliff face (at z -30), so its dark tube shows rather than sitting in the rock.
-  outer: { x: 12, y: 1.0, z: -31.6 },
+  // Out from the cliff face (at z -30) by the formation's whole length (3.4 m), so the swimmer
+  // swims as far into it as at the other ends before the swap, and its back rests on the cliff.
+  outer: { x: 12, y: 1.0, z: -33.6 },
   radius: 1.1,
   /** Load the outer waters' way back within this distance of the ice mouth (m). */
   reach: 2.4,
@@ -456,3 +457,24 @@ export const CAVE_LINK_FRAME: PassageFrame = {
   origin: WRECK_CAVE.cave,
   forward: { x: -1, z: 0 },
 };
+
+/**
+ * Playtest: true near a linking tunnel's bore, from 3.5 m in front of its mouth to 3.6 m inside
+ * (past its deep swap point). The worlds' soft wall easing stands down here, so a swimmer is not
+ * held to a hover short of the swap. `inward` is +1 when the tunnel runs along the frame's forward.
+ */
+export function inLinkApproach(
+  frame: PassageFrame,
+  inward: 1 | -1,
+  p: Readonly<{ x: number; y: number; z: number }>,
+): boolean {
+  const fx = frame.forward.x * inward,
+    fz = frame.forward.z * inward,
+    dx = p.x - frame.origin.x,
+    dz = p.z - frame.origin.z,
+    along = dx * fx + dz * fz,
+    side = dx * fz - dz * fx;
+  return (
+    along > -3.5 && along < 3.6 && Math.hypot(side, p.y - frame.origin.y) < 2.1
+  );
+}

@@ -112,3 +112,12 @@ describe('Pass 029A: coral gardens never hold the page in one block', () => {
     );
   });
 });
+
+describe('playtest: hard coral is solid', () => {
+  it('every colony, small ones included, gets a collider', () => {
+    const g = buildCoralGardens(specs, world());
+    expect(g.colonies).toBeGreaterThan(0);
+    expect(g.colliders.length).toBeGreaterThanOrEqual(g.colonies);
+    g.dispose();
+  });
+});

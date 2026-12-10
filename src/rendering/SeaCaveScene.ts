@@ -1,7 +1,10 @@
-import { creviceMouth } from '../environment/passage/SecretTunnel';
+import {
+  clearApproach,
+  creviceMouth,
+} from '../environment/passage/SecretTunnel';
 import { CAVE_LINK_FRAME } from '../config/passage';
 import {
-  attachCaveGrowth,
+  attachCaveGrowthSteps,
   type WorldAttachment,
 } from '../environment/EnvironmentGrowth';
 import { CaveMinis } from '../environment/cave/CaveMinis';
@@ -133,13 +136,16 @@ export class SeaCaveScene implements WaterWorld {
       libraries.geologyWaitMs,
     );
     try {
-      const environment = await stage.step(
+      const cavern = await stage.step(
           'environment',
           () =>
             new CaveEnvironment(
               geology ? new Geology(geology.model) : undefined,
+              true,
             ),
         ),
+        // Spread over frames: the dome, floor, tunnels, rocks and life, a piece at a time.
+        environment = await stage.run('environment pieces', cavern.build()),
         lobsters = await stage.step(
           'lobsters',
           () => new CaveLobsters(environment.cracks),
@@ -157,22 +163,21 @@ export class SeaCaveScene implements WaterWorld {
             ),
         ),
         // Pass 027C.2: the walls' growth attached to the visible walls (shared system).
-        attachment = await stage.step('attachment', () => {
-          const a = attachCaveGrowth(environment.root, dressing.root);
+        // Spread over frames: the gardens' placement is the longest part of the build.
+        attachment = await stage.run(
+          'attachment',
+          attachCaveGrowthSteps(environment.root, dressing.root),
+        ),
+        scene = await stage.step('scene', () => {
           // Playtest: the gardens' boulders are solid.
-          environment.colliders.push(...(a.gardens?.colliders ?? []));
-          return a;
-        }),
-        scene = await stage.step(
-          'scene',
-          () =>
-            new SeaCaveScene(renderer, libraries, {
-              environment,
-              lobsters,
-              crabs,
-              dressing,
-            }),
-        );
+          environment.colliders.push(...(attachment.gardens?.colliders ?? []));
+          return new SeaCaveScene(renderer, libraries, {
+            environment,
+            lobsters,
+            crabs,
+            dressing,
+          });
+        });
       scene.buildStats = stage.stats;
       scene.attachment = attachment;
       return scene;
@@ -216,11 +221,20 @@ export class SeaCaveScene implements WaterWorld {
     this.scene.add(sky, sun, fill);
     this.nooks = caveNooks(this.environment.skylightTop);
     this.world = new TerrainCollisionWorld(
-      new ColliderGrid([
-        ...this.environment.colliders,
-        ...ledgeColliders(this.nooks),
-        ...this.link.colliders,
-      ]),
+      new ColliderGrid(
+        // Playtest: nothing scattered in the cave blocks the way into the tunnel to the wreck.
+        clearApproach(
+          this.scene,
+          [
+            ...this.environment.colliders,
+            ...ledgeColliders(this.nooks),
+            ...this.link.colliders,
+          ],
+          this.link,
+          CAVE_LINK_FRAME,
+          -1,
+        ),
+      ),
       CAVE.bounds,
       caveFloor,
     );
@@ -310,13 +324,14 @@ export class SeaCaveScene implements WaterWorld {
     }
     // The visitors' built-in-code parts are always there; each loaded part only if it loaded.
     this.scene.add(this.visitors.root);
-    this.sightings.push(...this.visitors.sightings);
+    // The flashlight fish's sightings come with their lights, so attach them before copying.
     if (schooled || visiting)
       this.visitors.attachGlows(
         this.schools.fish.simulation.fish.filter(
           (f) => f.species.id === 'flashlight-fish',
         ),
       );
+    this.sightings.push(...this.visitors.sightings);
     // A sweeper is seen by following one fish from each school.
     const sweepers = this.schools.fish.simulation.fish.filter(
       (f) => f.species.id === 'glassy-sweeper',

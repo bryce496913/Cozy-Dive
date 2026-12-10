@@ -157,6 +157,15 @@ export const WATER_PROFILES: Readonly<Record<WaterWorldId, WaterProfile>> = {
     sun: { color: 0xf2f6ff, intensity: 1.5, position: [-10, 60, -20] },
     fill: { color: 0x6fa8d8, intensity: 0.45, position: [20, 10, 30] },
     shafts: { intensity: 0.03, tint: [0.84, 0.94, 1] },
-    caustics: null, // sea ice diffuses the light; no surface ripples to focus it
+    // Playtest: light, dull water movement through the sea ice (soft, slow and cool).
+    caustics: {
+      strength: 0.18,
+      scale: 0.16,
+      speed: 0.12,
+      fullAbove: 1,
+      noneBelow: -4,
+      fadeDistance: 16,
+      color: 0xdcecf4,
+    },
   },
 };

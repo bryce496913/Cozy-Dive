@@ -1,6 +1,9 @@
+import { GROUND_PROFILES } from '../ground/GroundProfile';
+import { GroundSurface } from '../ground/GroundSurface';
 import { naturalMaterial } from '../shared/NaturalMaterials';
 import { terrainSurface } from '../shared/TerrainFacets';
 import * as THREE from 'three';
+import { drain } from '../shared/AttachmentPlacement';
 import { HabitatSurface } from '../shared/HabitatSurface';
 import { WATER_PROFILES } from '../../config/waterProfiles';
 import { addCaustics } from '../../rendering/atmosphere/Caustics';
@@ -151,8 +154,12 @@ export function openTunnelMouth(g: THREE.BufferGeometry): void {
   g.setIndex(keep);
 }
 
-/** v0.6 Pass 052B: how far inside the side and far walls' line their colliders start (m). */
-export const KELP_WALL_FACE = 1.2;
+/**
+ * v0.6 Pass 052B: how far inside the side and far walls' line their colliders start (m). The rocky
+ * face bulges up to 1.1 + 0.25 = 1.35 m out from the line (see tankWalls), so the solid starts just
+ * past its deepest lump and none of the rock can be swum into.
+ */
+export const KELP_WALL_FACE = 1.4;
 
 /** The seabed's colour at (x, z): pale sand in the lane, darker rubble elsewhere, dark in the sinkhole's funnel. */
 function sandColour(x: number, z: number): [number, number, number] {
@@ -160,31 +167,48 @@ function sandColour(x: number, z: number): [number, number, number] {
     speck = 0.08 * Math.sin(x * 3.1 + z * 2.3) * Math.sin(x * 1.7 - z * 2.9),
     // Darker rubble and shell grit between the rocks, paler sand in the lane.
     k =
-      (0.3 + 0.26 * lane + speck) *
+      // Playtest: the ground texture now carries the golden sand; the vertex colour only shades it.
+      (0.8 + 0.16 * lane + speck) *
       (1 - 0.85 * (sinkholeDip(x, z) / SINKHOLE.funnel.depth));
-  return [k * 0.98, k * 0.86, k * 0.64];
+  return [k, k * 0.97, k * 0.93];
 }
 /** Sand within this distance of the sinkhole's centre is drawn by its finer collar (m). */
 const COLLAR = SINKHOLE.radius + SINKHOLE.funnel.width + 0.6;
 
 export class KelpEnvironment {
   readonly root = new THREE.Group();
-  readonly colliders: readonly ConvexCollider[];
-  readonly boulders: readonly Boulder[];
+  // Set as the environment is assembled (see `build`); read them once it is built.
+  colliders!: readonly ConvexCollider[];
+  boulders!: readonly Boulder[];
   /** v0.6 Pass 036: the big rocks along the walls' foot (V0.8 Pass 091: exposed for the kelp). */
-  readonly wallRocks: readonly Boulder[];
+  wallRocks!: readonly Boulder[];
   /** The rock surfaces (wall, tunnel, boulders). */
-  readonly rock: THREE.MeshStandardMaterial;
+  rock!: THREE.MeshStandardMaterial;
+  private readonly steps: Generator<void, void>;
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
-  private readonly sediment = new HabitatSurface('sediment');
+  private readonly ground = new GroundSurface(
+    GROUND_PROFILES.kelp.surface,
+    GROUND_PROFILES.kelp.relief.seed,
+  );
   private readonly stone = new HabitatSurface('limestone');
   private disposed = false;
   /**
    * @param geology V0.8 Pass 091: the authored coastal rock; without it the boulders and wall rocks
    *   are the code-built rock.
+   * @param deferred Leave the assembly to `build()`, so a staged build can spread it over frames;
+   *   otherwise it is all done here.
    */
-  constructor(geology?: Geology) {
+  constructor(geology?: Geology, deferred = false) {
+    this.steps = this.assemble(geology);
+    if (!deferred) drain(this.steps);
+  }
+  /** The assembly as steps (each `yield` a point where a frame may be drawn); gives it back built. */
+  *build(): Generator<void, KelpEnvironment> {
+    yield* this.steps;
+    return this;
+  }
+  private *assemble(geology?: Geology): Generator<void, void> {
     this.root.name = 'Kelp forest ground';
     // V0.7 Pass 080: the kelp boulders and walls were the only rock in the game with no surface
     // maps, so they read as smooth, plastic blobs beside the cave's and reef's carved stone. They
@@ -207,8 +231,9 @@ export class KelpEnvironment {
     this.rock.normalScale.setScalar(1.4);
     // V0.7 Pass 075: the shared sediment surface (wandering ripples, grain and grit, world-space
     // triplanar), tinted by the seabed's vertex colours; it was a plain colour field.
+    // Playtest: the shared ground system's fine golden sand with pebbles.
     const sand = this.own(
-        this.sediment.material({
+        this.ground.material({
           name: 'Kelp seabed',
           vertexColors: true,
           roughness: 1,
@@ -237,7 +262,11 @@ export class KelpEnvironment {
     // V0.7 Pass 064: dappled surface caustics on the lane's shallow sand.
     const caustics = WATER_PROFILES.kelp.caustics;
     if (caustics) addCaustics(sand, caustics);
-    this.add(this.seabed(), sand, 'Kelp seabed');
+    // The seabed's shape, then (a frame later) its softened shading: each about 0.1 s.
+    const bed = this.seabed();
+    yield;
+    this.add(bed, sand, 'Kelp seabed');
+    yield;
     this.add(this.wallMesh(), this.rock, 'Kelp wall');
     // Playtest: the tunnel's wall dressed like the forest's other walls: boulders and ledges
     // standing out of it at different sizes and heights, fronted by a band of kelp.
@@ -262,6 +291,7 @@ export class KelpEnvironment {
     );
     this.root.add(this.wallKelp());
     this.add(this.tunnelMesh(), tunnel, 'Kelp tunnel');
+    yield;
     // The sinkhole down to the shipwreck: a rock-lined shaft, darkening to black below.
     // Its lining starts under the funnel's lip, so the sand overlaps its top edge.
     const rim = kelpSeabed(SINKHOLE.x + SINKHOLE.radius, SINKHOLE.z),
@@ -383,6 +413,7 @@ export class KelpEnvironment {
       rocks.push(g.applyMatrix4(m));
       return b;
     });
+    yield;
     // v0.6 Pass 036: big rocks piled along the foot of the tank's walls.
     this.wallRocks = wallRockLayout();
     this.wallRocks.forEach((b, i) => {
@@ -404,9 +435,8 @@ export class KelpEnvironment {
       colliders.push(rockCollider(g, m));
       rocks.push(g.applyMatrix4(m));
     });
-    // The sinkhole's hiding place: a ledge of rock reaching out from the boulder beside it over
-    // half its mouth, with a complete grounded rock frame round the rim like the other passages.
-    // It is entered from under the ledge's lip.
+    yield;
+    // The sinkhole's hiding place: a stone hut beside the boulder, entered from its open side.
     const beside = this.boulders.reduce((best, b) =>
         Math.hypot(b.x - SINKHOLE.x, b.z - SINKHOLE.z) <
         Math.hypot(best.x - SINKHOLE.x, best.z - SINKHOLE.z)
@@ -414,8 +444,6 @@ export class KelpEnvironment {
           : best,
       ),
       away = Math.atan2(SINKHOLE.z - beside.z, SINKHOLE.x - beside.x),
-      dx = Math.cos(away),
-      dz = Math.sin(away),
       lip = kelpFloor(SINKHOLE.x, SINKHOLE.z);
     const stone = (
       seed: number,
@@ -443,30 +471,72 @@ export class KelpEnvironment {
       colliders.push(rockCollider(g, m));
       rocks.push(g.applyMatrix4(m));
     };
-    // The ledge: long across the boulder's face, tipped down a little towards the hole.
+    // Playtest: a stone hut over the sinkhole. A wall of stacked stones rings the hole, open on
+    // the side facing away from the boulder (the way in), and a roof of large slabs rests on top
+    // of the wall all round, so nothing floats.
+    const WALL_R = SINKHOLE.radius + 0.75,
+      WALL_TOP = lip + 2.7,
+      DOOR_HALF = 0.62,
+      COURSES = 3,
+      STONES = 16;
+    for (let k = 0; k < STONES; k++) {
+      const off = (k / STONES) * Math.PI * 2 - Math.PI;
+      if (Math.abs(off) < DOOR_HALF) continue;
+      const ang = away + off,
+        x = SINKHOLE.x + Math.cos(ang) * WALL_R,
+        z = SINKHOLE.z + Math.sin(ang) * WALL_R,
+        foot = kelpFloor(x, z) - 0.3,
+        course = (WALL_TOP + 0.25 - foot) / COURSES;
+      for (let c = 0; c < COURSES; c++)
+        stone(
+          41300 + k * 7 + c,
+          x,
+          foot + course * (c + 0.5),
+          z,
+          new THREE.Vector3(1.05, course * 1.3, 1.25),
+          -ang + c * 0.4,
+          (c % 2 ? 1 : -1) * 0.05,
+        );
+    }
+    // Door posts either side of the way in, tall and solid.
+    for (const side of [-1, 1]) {
+      const ang = away + side * (DOOR_HALF + 0.12),
+        x = SINKHOLE.x + Math.cos(ang) * WALL_R,
+        z = SINKHOLE.z + Math.sin(ang) * WALL_R,
+        foot = kelpFloor(x, z) - 0.3,
+        height = WALL_TOP + 0.3 - foot;
+      stone(
+        41390 + side,
+        x,
+        foot + height / 2,
+        z,
+        new THREE.Vector3(1.2, height, 1.2),
+        -ang,
+        0,
+      );
+    }
+    // The roof: one big capstone across the middle, and slabs round it overlapping the wall.
     stone(
       41011,
-      SINKHOLE.x - dx * 0.5,
-      lip + 1.35,
-      SINKHOLE.z - dz * 0.5,
-      new THREE.Vector3(2.9, 0.6, 3.2),
+      SINKHOLE.x,
+      WALL_TOP + 0.35,
+      SINKHOLE.z,
+      new THREE.Vector3(WALL_R * 2 + 0.6, 0.8, WALL_R * 2 - 0.4),
       -away,
-      -0.12,
+      0.04,
     );
-    for (let k = 0; k < 12; k++) {
-      const a = away + (k / 12) * Math.PI * 2,
-        size = 0.65 + 0.22 * (0.5 + 0.5 * Math.sin(k * 2.7 + 0.4)),
-        r = SINKHOLE.radius + 0.3 + size * 0.42,
-        x = SINKHOLE.x + Math.cos(a) * r,
-        z = SINKHOLE.z + Math.sin(a) * r;
+    for (let k = 0; k < 5; k++) {
+      const ang = away + Math.PI + (k - 2) * 0.75,
+        x = SINKHOLE.x + Math.cos(ang) * WALL_R * 0.7,
+        z = SINKHOLE.z + Math.sin(ang) * WALL_R * 0.7;
       stone(
-        41100 + k * 13,
+        41020 + k * 11,
         x,
-        kelpFloor(x, z) + size * 0.12,
+        WALL_TOP + 0.55,
         z,
-        new THREE.Vector3(size * 1.45, size * 0.72, size * 1.12),
-        a,
-        (k % 2 ? 1 : -1) * 0.06,
+        new THREE.Vector3(2.1, 0.6, 1.7),
+        -ang,
+        0.1,
       );
     }
     const merged = mergeGeometries(rocks, false);
@@ -474,6 +544,7 @@ export class KelpEnvironment {
     // Pass 024: the boulders are faceted Blender rock in clean colour blocks.
     if (merged)
       this.add(merged, this.own(naturalMaterial('volcanic')), 'Kelp boulders');
+    yield;
     this.add(this.tankWalls(), this.rock, 'Kelp tank walls');
     colliders.push(...this.tankWallColliders());
     const sky = new THREE.PlaneGeometry(260, 260);
@@ -508,7 +579,8 @@ export class KelpEnvironment {
     const b = KELP.bounds,
       w = b.max.x - b.min.x + 40,
       d = KELP.tunnel.wallZ + 4 - (b.min.z - 10),
-      g = new THREE.PlaneGeometry(w, d, 60, 70);
+      // Playtest: about 0.6 m between vertices, for the ground system's bumps.
+      g = new THREE.PlaneGeometry(w, d, Math.ceil(w / 0.6), Math.ceil(d / 0.6));
     g.rotateX(-Math.PI / 2);
     g.translate(0, 0, KELP.tunnel.wallZ + 4 - d / 2);
     const pos = g.getAttribute('position'),
@@ -892,9 +964,9 @@ export class KelpEnvironment {
     this.disposed = true;
     this.root.removeFromParent();
     this.root.clear();
+    this.ground.dispose();
     this.geometries.forEach((g) => g.dispose());
     this.materials.forEach((m) => m.dispose());
-    this.sediment.dispose();
     this.stone.dispose();
   }
 }

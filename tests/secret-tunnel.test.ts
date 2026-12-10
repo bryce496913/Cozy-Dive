@@ -12,7 +12,7 @@ describe('Playtest: the secret tunnel and the wreck maze', () => {
     const inside = { x: SECRET.ice.x - 2.6, y: SECRET.ice.y, z: SECRET.ice.z };
     const c = crossing('ice', inside, ready);
     expect(c?.target).toBe('outer');
-    // Arriving deep in the far tunnel (2.4 m into the cliff), facing out of it.
+    // Arriving deep in the far tunnel (2.4 m in), facing out of it.
     expect(c?.to.origin.z).toBeCloseTo(SECRET.outer.z + 2.4, 6);
     expect(c?.to.forward).toEqual({ x: 0, z: -1 });
     // Only deep inside: just within the mouth it is still the ice.
@@ -49,5 +49,110 @@ describe('Playtest: the secret tunnel and the wreck maze', () => {
       expect(b[1]).toBeLessThanOrEqual(SHIP.deck + 1e-9);
       expect(Math.max(Math.abs(a[0]), Math.abs(b[0]))).toBeLessThan(SHIP.half);
     }
+  });
+});
+
+describe('Playtest: the outer end of the ice tunnel is reachable', () => {
+  it('swaps in the open channel, short of the solid cliff face', async () => {
+    const { LINK_DEPTH } = await import('../src/player/passage');
+    const { SECRET, OUTER } = await import('../src/config/passage');
+    const swapZ = SECRET.outer.z + LINK_DEPTH;
+    // A swimmer of radius 0.28 must get 0.05 m past it before touching the cliff.
+    expect(swapZ + 0.05 + 0.28).toBeLessThan(OUTER.cliffZ);
+  });
+});
+
+describe('Playtest: every linking tunnel can be swum to its swap point', () => {
+  it('wall easing stands down along each tunnel past its deep swap point', async () => {
+    const P = await import('../src/config/passage');
+    const { easeInWreck } =
+      await import('../src/environment/wreck/WreckLayout');
+    const { easeInIce } = await import('../src/environment/ice/IceTerrain');
+    const { easeInCave } = await import('../src/environment/cave/CaveTerrain');
+    const ends = [
+      { frame: P.WRECK_LINK_FRAME, inward: 1, ease: easeInWreck },
+      { frame: P.CAVE_LINK_FRAME, inward: -1, ease: easeInCave },
+      { frame: P.SECRET_ICE_FRAME, inward: 1, ease: easeInIce },
+    ] as const;
+    for (const { frame, inward, ease } of ends) {
+      const fx = frame.forward.x * inward,
+        fz = frame.forward.z * inward;
+      for (const d of [0, 1.5, 2.6]) {
+        const p = {
+          x: frame.origin.x + fx * d,
+          y: frame.origin.y,
+          z: frame.origin.z + fz * d,
+        };
+        const dir = ease(p, { x: fx, y: 0, z: fz });
+        expect(dir.x * fx + dir.z * fz).toBeCloseTo(1, 6);
+      }
+    }
+  });
+});
+
+describe('Playtest: nothing scattered blocks the way into a linking tunnel', () => {
+  it('drops small colliders in front of the mouth, keeps walls and the formation', async () => {
+    const THREE = await import('three');
+    const P = await import('../src/config/passage');
+    const { creviceMouth, clearApproach } =
+      await import('../src/environment/passage/SecretTunnel');
+    const f = P.SECRET_ICE_FRAME;
+    const mouth = creviceMouth(f, 1);
+    const at = (x: number, half: number) => ({
+      planes: [],
+      min: { x: x - half, y: f.origin.y - half, z: f.origin.z - half },
+      max: { x: x + half, y: f.origin.y + half, z: f.origin.z + half },
+    });
+    // The ice tunnel runs -x: a rock 3 m out in front (+x), a wall far bigger, one well aside.
+    const rock = at(f.origin.x + 3, 1),
+      wall = at(f.origin.x + 3, 20),
+      aside = { ...at(f.origin.x + 3, 1) };
+    aside.min = { ...aside.min, z: aside.min.z + 10 };
+    aside.max = { ...aside.max, z: aside.max.z + 10 };
+    const kept = clearApproach(
+      new THREE.Group(),
+      [rock, wall, aside, ...mouth.colliders],
+      mouth,
+      f,
+      1,
+    );
+    expect(kept).not.toContain(rock);
+    expect(kept).toContain(wall);
+    expect(kept).toContain(aside);
+    for (const c of mouth.colliders) expect(kept).toContain(c);
+    mouth.dispose();
+  });
+  it('instanced rocks in the approach are hidden along with their colliders', async () => {
+    const THREE = await import('three');
+    const P = await import('../src/config/passage');
+    const { creviceMouth, clearApproach } =
+      await import('../src/environment/passage/SecretTunnel');
+    const f = P.SECRET_OUTER_FRAME;
+    const mouth = creviceMouth(f, -1);
+    const root = new THREE.Group(),
+      rocks = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(1, 1, 1),
+        new THREE.MeshBasicMaterial(),
+        2,
+      ),
+      m = new THREE.Matrix4(),
+      scale = new THREE.Vector3();
+    // One rock in the tunnel's approach (+z of the outer mouth), one far aside.
+    rocks.setMatrixAt(
+      0,
+      m.makeTranslation(f.origin.x, f.origin.y, f.origin.z + 1.5),
+    );
+    rocks.setMatrixAt(
+      1,
+      m.makeTranslation(f.origin.x + 30, f.origin.y, f.origin.z),
+    );
+    root.add(rocks, mouth.root);
+    clearApproach(root, [], mouth, f, -1);
+    rocks.getMatrixAt(0, m);
+    expect(scale.setFromMatrixScale(m).length()).toBe(0);
+    rocks.getMatrixAt(1, m);
+    expect(scale.setFromMatrixScale(m).length()).toBeGreaterThan(1);
+    rocks.geometry.dispose();
+    mouth.dispose();
   });
 });

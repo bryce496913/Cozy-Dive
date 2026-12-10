@@ -111,6 +111,11 @@ export interface GrazeConfig {
   readonly above: number;
   readonly range: number;
   readonly shy: number;
+  /**
+   * How far ahead of the body's centre the mouth is (m). The body hovers this far back from the
+   * target, so the mouth (not the middle of the fish) meets it while nose-down.
+   */
+  readonly mouth?: number;
 }
 export const PARROT: GrazeConfig = {
   count: 4,
@@ -118,8 +123,10 @@ export const PARROT: GrazeConfig = {
   /** Bites per coral, seconds between them, and hovering height above the coral (m). */
   bites: [3, 6] as const,
   every: 1.3,
-  // v0.6 Pass 052: twice the size, so it hovers higher over the coral and shies a little sooner.
-  above: 0.9,
+  // Playtest: the targets are the corals' tops and the mouth (not the body) meets them, so it
+  // bites the coral itself rather than open water above it.
+  above: 0.3,
+  mouth: 0.4,
   /** Moves on to another coral within this distance (m); shies from a swimmer this close. */
   range: 14,
   shy: 2.6,
@@ -184,6 +191,10 @@ export class ParrotGrazers {
     }
     g.state = 'swim';
   }
+  /** Horizontal mouth offset with the body pitched nose-down for grazing. */
+  private mouthReach(): number {
+    return (this.config.mouth ?? 0) * Math.cos(0.55);
+  }
   update(dt: number, player?: PlayerPresence): void {
     this.bitCount = 0;
     if (!(dt > 0) || !this.corals.length) return;
@@ -202,11 +213,16 @@ export class ParrotGrazers {
       )
         this.nextCoral(g, player.position);
       if (g.state === 'swim') {
+        // Approach so the mouth, pitched nose-down, ends over the target.
+        const back = this.mouthReach(),
+          dx = c.x - p.x,
+          dz = c.z - p.z,
+          h = Math.hypot(dx, dz) || 1;
         const d = swimTo(
           g.swim,
-          c.x,
+          c.x - (dx / h) * back,
           c.y + this.config.above,
-          c.z,
+          c.z - (dz / h) * back,
           this.config.speed,
           dt,
           1.4,
@@ -223,15 +239,21 @@ export class ParrotGrazers {
           lunge = Math.sin(Math.min(1, t / 0.35) * Math.PI);
         g.swim.v.x = g.swim.v.y = g.swim.v.z = 0;
         p.y += (c.y + this.config.above - 0.18 * lunge - p.y) * ease(6, dt);
+        // Keep the mouth on the target as the heading settles.
+        const back = this.mouthReach(),
+          fx = Math.cos(g.swim.pose.yaw),
+          fz = -Math.sin(g.swim.pose.yaw);
+        p.x += (c.x - fx * back - p.x) * ease(4, dt);
+        p.z += (c.z - fz * back - p.z) * ease(4, dt);
         g.swim.pose.pitch += (-0.55 - g.swim.pose.pitch) * ease(3, dt);
         g.swim.pose.effort = 0.25 * Math.sin(g.clock * 5);
         g.swim.pose.fins = Math.sin(g.clock * 4);
         if (t < dt && g.clock > dt) {
           if (this.bitCount < this.bites.length) {
             const b = this.bites[this.bitCount++];
-            b.x = c.x + Math.cos(g.swim.pose.yaw) * 0.15;
+            b.x = c.x;
             b.y = c.y;
-            b.z = c.z - Math.sin(g.swim.pose.yaw) * 0.15;
+            b.z = c.z;
           }
           if (--g.bites <= 0) this.nextCoral(g);
         }

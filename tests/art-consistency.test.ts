@@ -153,8 +153,11 @@ describe('V0.7 Pass 081 remaining plain surfaces', () => {
   it('maps the wreck cavern sand, walls, roof and its carved fallen rocks', () => {
     const wreck = new WreckEnvironment();
     try {
+      // The sand wears the shared ground system's surface (its own normal map, e39cd4a).
+      const sand = wreck.root.getObjectByName('Wreck sand');
+      if (!(sand instanceof THREE.Mesh)) throw Error('no mesh Wreck sand');
+      expect(sand.material).toBeInstanceOf(THREE.MeshStandardMaterial);
       for (const name of [
-        'Wreck sand',
         'Wreck far wall',
         'Wreck roof',
         'Wreck rocks 1',
@@ -172,7 +175,8 @@ describe('V0.7 Pass 081 remaining plain surfaces', () => {
     } finally {
       wreck.dispose();
     }
-  });
+    // Building the wreck takes several seconds.
+  }, 60000);
 
   it('maps the kelp cobbles like the boulders beside them', () => {
     const dressing = new KelpDressing(boulderLayout());

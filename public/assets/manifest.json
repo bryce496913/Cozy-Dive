@@ -2058,6 +2058,24 @@
     "usage": "Default aquarium hero asset"
   },
   {
+    "id": "wreck-extras",
+    "file": "assets/models/creatures/wreck-extras.glb",
+    "sha256": "63f32267b6ab185dfddfd8a41e1937c57deb9bc16c75fbf465c435c557dc3700",
+    "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
+    "license": "CC0-1.0",
+    "attribution": "Not required; authoring source retained",
+    "bytes": 814136,
+    "visualPrimitives": 10,
+    "visualTriangles": 8154,
+    "collisionTriangles": 0,
+    "materials": 10,
+    "images": [],
+    "geometryAccessorBytes": 796980,
+    "animations": [],
+    "units": "aquarium world units; library gallery root offsets are normalized at runtime",
+    "usage": "Ten more shipwreck creatures (the remora also rides big animals); shared album and aquarium art"
+  },
+  {
     "id": "cave-minis",
     "file": "assets/models/creatures/cave-minis.glb",
     "sha256": "9dd5fbac256e9d688edd80ab6bf50e2405ef04889a41988585f7bd691b0d9f1e",

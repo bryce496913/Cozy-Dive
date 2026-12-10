@@ -1,9 +1,12 @@
+import { GROUND_PROFILES } from '../ground/GroundProfile';
+import { GroundSurface } from '../ground/GroundSurface';
 import { naturalMaterial } from '../shared/NaturalMaterials';
 import { terrainSurface } from '../shared/TerrainFacets';
 import { limestoneGeometry } from '../shared/LimestoneGeometry';
 import { type Geology, placeGeology } from '../shared/Geology';
 import { HabitatSurface } from '../shared/HabitatSurface';
 import * as THREE from 'three';
+import { drain } from '../shared/AttachmentPlacement';
 import {
   mergeGeometries,
   mergeVertices,
@@ -22,6 +25,7 @@ import {
 import { createRockGeometry, rockShape } from '../RockGeometry';
 import { rockCollider } from '../rockCollider';
 import { faceByBisection, mouthArch } from '../shared/MouthArch';
+import { instanceSolids } from '../shared/InstanceSolids';
 import { PassageGlow } from '../shared/PassageGlow';
 import { seaFan } from '../wreck/WreckGrowth';
 import {
@@ -73,7 +77,8 @@ export const CAVE_ROCKS: readonly CaveRock[] = [
   { x: -11, z: -15, size: 3.2, height: 1.8, yaw: 0.4 },
   { x: 12, z: -14.5, size: 2.6, height: 1.6, yaw: 1.9 },
   { x: -14, z: -26, size: 3.6, height: 2.4, yaw: 2.7 },
-  { x: 14, z: -28, size: 3.2, height: 2.0, yaw: 0.9 },
+  // Playtest: clear of the tunnel to the wreck (z -25).
+  { x: 14, z: -28.8, size: 3.2, height: 2.0, yaw: 0.9 },
   { x: -6, z: -33, size: 3.0, height: 2.2, yaw: 4.1 },
   { x: 6.5, z: -33.5, size: 3.4, height: 1.9, yaw: 5.2 },
   { x: -4.5, z: -27, size: 2.2, height: 1.3, yaw: 3.3 },
@@ -120,14 +125,19 @@ export function tunnelMouthZ(): number {
 export class CaveEnvironment {
   readonly root = new THREE.Group();
   private readonly stoneSurface = new HabitatSurface('limestone');
-  private readonly sandSurface = new HabitatSurface('sediment');
-  readonly colliders: ConvexCollider[];
-  readonly rock: THREE.MeshStandardMaterial;
+  private readonly ground = new GroundSurface(
+    GROUND_PROFILES.cave.surface,
+    GROUND_PROFILES.cave.relief.seed,
+  );
+  // Set as the cave is assembled (see `build`); read them once it is built.
+  colliders!: ConvexCollider[];
+  rock!: THREE.MeshStandardMaterial;
   /** Where the lobsters' cracks are: low against boulders and the wall (with their outward facing). */
-  readonly cracks: readonly { x: number; y: number; z: number; yaw: number }[];
+  cracks!: readonly { x: number; y: number; z: number; yaw: number }[];
   /** The light shaft and pool's material (their brightness breathes gently). */
-  private readonly shaft: THREE.MeshBasicMaterial;
-  private readonly glow: THREE.MeshBasicMaterial;
+  private shaft!: THREE.MeshBasicMaterial;
+  private glow!: THREE.MeshBasicMaterial;
+  private readonly steps: Generator<void, void>;
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
   private time = 0;
@@ -137,7 +147,7 @@ export class CaveEnvironment {
   /** V0.8 Pass 089: light seeping in from beyond each tunnel, a landmark through the murk. */
   private readonly passages: PassageGlow[] = [];
   /** The roof's height at the skylight (where the sunbeam starts). */
-  readonly skylightTop: number;
+  skylightTop!: number;
   /** v0.6 Pass 035: the pool of light's resting colours, and its geometry (it shimmers). */
   private poolBase?: Float32Array;
   private poolGeometry?: THREE.BufferGeometry;
@@ -145,8 +155,19 @@ export class CaveEnvironment {
   /**
    * @param geology V0.8 Pass 091: the authored limestone boulders and pillars; without it they are
    *   the code-built rock.
+   * @param deferred Leave the assembly to `build()`, so a staged build can spread it over frames;
+   *   otherwise it is all done here.
    */
-  constructor(geology?: Geology) {
+  constructor(geology?: Geology, deferred = false) {
+    this.steps = this.assemble(geology);
+    if (!deferred) drain(this.steps);
+  }
+  /** The assembly as steps (each `yield` a point where a frame may be drawn); gives it back built. */
+  *build(): Generator<void, CaveEnvironment> {
+    yield* this.steps;
+    return this;
+  }
+  private *assemble(geology?: Geology): Generator<void, void> {
     this.root.name = 'Sea cave';
     this.rock = this.own(
       this.stoneSurface.material({
@@ -165,7 +186,8 @@ export class CaveEnvironment {
         }),
       ),
       sand = this.own(
-        this.sandSurface.material({
+        // Playtest: the shared ground system's rough sand, stone and pebble mix.
+        this.ground.material({
           name: 'Cave sand',
           vertexColors: true,
           roughness: 1,
@@ -203,8 +225,11 @@ export class CaveEnvironment {
     );
     const mouthZ = tunnelMouthZ();
     this.add(this.shellMesh(), wall, 'Cave wall');
+    yield;
     this.add(this.floorMesh(), sand, 'Cave sand');
+    yield;
     this.add(this.tunnelMesh(mouthZ), tunnel, 'Cave tunnel');
+    yield;
     // V0.8 Pass 086: one sculpted arch of bedded limestone round each tunnel mouth, growing out of
     // the dome's own wall (Pass 052's heaped boulders read as an assembled ring).
     this.add(
@@ -292,6 +317,7 @@ export class CaveEnvironment {
       tunnel,
       'Cave back tunnel end',
     );
+    yield;
     const s = CAVE.skylight,
       top = this.roofAt(s.x, s.z);
     this.skylightTop = top;
@@ -378,13 +404,18 @@ export class CaveEnvironment {
         yaw: a,
       });
     });
+    yield;
     rocks.push(...this.skylightRubble(), ...this.pillars(colliders, geology));
+    yield;
     const merged = mergeGeometries(rocks, false);
     rocks.forEach((g) => g.dispose());
     // Pass 024: the boulders and pillars are faceted Blender rock in clean colour blocks.
     if (merged)
       this.add(merged, this.own(naturalMaterial('volcanic')), 'Cave boulders');
-    this.largeLife();
+    yield;
+    // Playtest: the big sea fans are solid to the swimmer.
+    colliders.push(...this.largeLife());
+    yield;
     this.add(this.sponges(), this.glow, 'Cave glowing sponges');
     // A crack low in the wall at the back, too.
     for (const a of [2.6, 3.4, -2.5]) {
@@ -564,7 +595,13 @@ export class CaveEnvironment {
   private floorMesh(): THREE.BufferGeometry {
     const c = CAVE.chamber,
       s = CAVE.skylight,
-      g = new THREE.PlaneGeometry(c.rx * 2 + 4, c.rz * 2 + 4, 55, 55),
+      // Playtest: about 0.6 m between vertices, for the ground system's bumps.
+      g = new THREE.PlaneGeometry(
+        c.rx * 2 + 4,
+        c.rz * 2 + 4,
+        Math.ceil((c.rx * 2 + 4) / 0.6),
+        Math.ceil((c.rz * 2 + 4) / 0.6),
+      ),
       // Where the sunbeam's pool falls (as in poolMesh) and its radius.
       poolX = s.x - 0.12 * (this.roofAt(s.x, s.z) - caveFloor(s.x, s.z)),
       poolR = s.radius * 2.2;
@@ -588,7 +625,8 @@ export class CaveEnvironment {
       const lit = 1 - smooth(2, 9, Math.hypot(x - s.x, z - s.z)),
         speck =
           0.04 * Math.sin(x * 0.9 + z * 0.6) * Math.sin(x * 0.5 - z * 1.1),
-        k = 0.36 + 0.22 * lit + speck;
+        // The ground texture carries the sand's colour; this shades it, brighter in the light.
+        k = 0.68 + 0.3 * lit + speck;
       // V0.7 Pass 079: the floor under the sunbeam reads as grown and settled, not plain sand: a
       // patchy green-gold diatom film where the light falls, a bleached centre, silt darkening
       // round the pool's edge, and gravel flecks, all in colour (the floor's height is unchanged).
@@ -712,7 +750,8 @@ export class CaveEnvironment {
     };
     [
       [-15.3, -22.6],
-      [15.4, -25],
+      // Playtest: off the tunnel to the wreck (its bore runs east at z -25, from x 13.2).
+      [15.6, -31.5],
     ].forEach(([x, z], i) => {
       const floor = caveFloor(x, z),
         roof = this.roofAt(x, z),
@@ -770,7 +809,7 @@ export class CaveEnvironment {
    * facing into the cavern's slow current (one instanced draw), and a ring of strap kelp round the
    * edge of the sunbeam's pool with a few stands by the entrance, swaying (one draw).
    */
-  private largeLife(): void {
+  private largeLife(): ConvexCollider[] {
     const rand = random(79700),
       fanGeometry = seaFan(11),
       fans = new THREE.InstancedMesh(
@@ -828,6 +867,7 @@ export class CaveEnvironment {
     }
     fans.count = n;
     this.root.add(fans);
+    const fanSolids = instanceSolids(fans);
     // Kelp: round the sunbeam's pool (in its light) and in the entrance's light.
     const s = CAVE.skylight,
       poolX = s.x - 0.12 * (this.roofAt(s.x, s.z) - caveFloor(s.x, s.z)),
@@ -872,6 +912,7 @@ export class CaveEnvironment {
     );
     this.algae.push(algae);
     this.root.add(algae.mesh);
+    return fanSolids;
   }
   /** Inside-facing tube from just behind its start to the dome, black at the start, lit at the end. */
   private tunnelMesh(mouthZ: number): THREE.BufferGeometry {
@@ -1067,7 +1108,7 @@ export class CaveEnvironment {
     this.geometries.forEach((g) => g.dispose());
     this.materials.forEach((m) => m.dispose());
     this.stoneSurface.dispose();
-    this.sandSurface.dispose();
+    this.ground.dispose();
   }
 }
 

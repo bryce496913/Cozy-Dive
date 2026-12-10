@@ -434,6 +434,18 @@ kbd {
     serif;
   color: #c2d8c3;
   opacity: 0.8;
+  /* Playtest: fades away while swimming (or looking away from the tank), back in when still. */
+  transition: opacity 1.4s ease;
+}
+.hud-message.is-faded {
+  opacity: 0;
+  transition-duration: 0.8s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-message,
+  .hud-message.is-faded {
+    transition: none;
+  }
 }
 .is-swimming .vignette {
   opacity: 0.2;
@@ -571,7 +583,8 @@ kbd {
 .dive-prompt {
   position: fixed;
   left: 50%;
-  bottom: 96px;
+  /* Playtest: above the quiet line (bottom 110 px), never over it. */
+  bottom: 148px;
   transform: translateX(-50%);
   margin: 0;
   padding: 9px 16px;
@@ -1329,38 +1342,7 @@ button.album-card:hover {
   margin: 0;
   font-style: italic;
 }
-/* Page turns: the spread swings a little about its spine. */
-.album-spread.turn-next {
-  animation: album-turn-next 420ms ease-out;
-}
-.album-spread.turn-prev {
-  animation: album-turn-prev 420ms ease-out;
-}
-@keyframes album-turn-next {
-  from {
-    transform: rotateY(-14deg) translateX(18px);
-    opacity: 0.4;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
-@keyframes album-turn-prev {
-  from {
-    transform: rotateY(14deg) translateX(-18px);
-    opacity: 0.4;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .album-spread.turn-next,
-  .album-spread.turn-prev {
-    animation: none;
-  }
   button.album-card:hover {
     transform: none;
   }
@@ -1371,5 +1353,274 @@ button.album-card:hover {
   }
   .album-spread::before {
     display: none;
+  }
+}
+
+/* The "For your tank" book: the field album's binding in a warmer sea-green, with plain in-tank
+   badges and add/remove on every card. */
+.tank-book {
+  --album-cover: #2d5a4c;
+  --album-cover-dark: #1d4034;
+}
+.tank-card {
+  grid-template-rows: auto auto auto 1fr auto;
+}
+.tank-card.is-in-tank {
+  box-shadow:
+    inset 0 0 0 3px #fbf6ea,
+    inset 0 0 0 5px var(--album-sea),
+    0 2px 4px rgb(0 0 0 / 12%);
+}
+.tank-card-blank {
+  background:
+    radial-gradient(
+      circle at 50% 60%,
+      rgb(47 111 120 / 25%) 0 22%,
+      transparent 23%
+    ),
+    radial-gradient(ellipse at 50% 35%, #cfe3e3, #8fb4b7 75%);
+}
+.album-card-name {
+  margin: 4px 0 0;
+  font-weight: 400;
+}
+.tank-card-state {
+  justify-self: start;
+  align-self: end;
+  white-space: nowrap;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgb(120 100 60 / 12%);
+  color: var(--album-ink-soft);
+}
+.tank-card-state.is-in {
+  background: var(--album-sea);
+  color: #f1ead9;
+}
+.tank-book .album-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.tank-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 8px;
+}
+.tank-card-actions .album-action {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 6px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tank-card-remove {
+  background: transparent;
+  color: var(--album-sea);
+}
+.album-action:focus-visible,
+.album-tab:focus-visible,
+.album-close:focus-visible,
+.album-turn:focus-visible {
+  outline: 2px solid var(--album-gold);
+  outline-offset: 2px;
+}
+
+/* A real page turn (both books): the page lifts at its edge, swings over the spine in
+   perspective, and settles; its shadow sweeps across the pages beneath it. */
+.album-spread {
+  perspective: 2400px;
+}
+.page-turn-under,
+.page-turn-reveal,
+.page-turn-leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  z-index: 2;
+  pointer-events: none;
+}
+:is(.page-turn-under, .page-turn-reveal, .page-turn-leaf).is-left {
+  left: 0;
+}
+:is(.page-turn-under, .page-turn-reveal, .page-turn-leaf).is-right {
+  left: 50%;
+}
+.page-turn-reveal {
+  z-index: 2;
+  background: linear-gradient(90deg, rgb(40 30 10 / 45%), rgb(40 30 10 / 8%));
+}
+.page-turn-reveal.is-left {
+  background: linear-gradient(270deg, rgb(40 30 10 / 45%), rgb(40 30 10 / 8%));
+}
+.page-turn-cast {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent 30%, rgb(40 30 10 / 40%));
+}
+.page-turn-under.is-right .page-turn-cast {
+  background: linear-gradient(270deg, transparent 30%, rgb(40 30 10 / 40%));
+}
+.page-turn-leaf {
+  z-index: 3;
+  transform-style: preserve-3d;
+}
+.page-turn-leaf.is-right {
+  transform-origin: left center;
+}
+.page-turn-leaf.is-left {
+  transform-origin: right center;
+}
+.page-turn-under > .album-page,
+.page-turn-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: var(--album-paper);
+}
+.page-turn-face {
+  backface-visibility: hidden;
+  box-shadow: 0 0 22px rgb(0 0 0 / 22%);
+}
+.page-turn-back {
+  transform: rotateY(180deg);
+}
+.page-turn-shade {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgb(40 30 10 / 55%),
+    rgb(255 250 235 / 10%) 60%,
+    rgb(40 30 10 / 25%)
+  );
+}
+.page-turn-leaf.is-left .page-turn-shade {
+  background: linear-gradient(
+    270deg,
+    rgb(40 30 10 / 55%),
+    rgb(255 250 235 / 10%) 60%,
+    rgb(40 30 10 / 25%)
+  );
+}
+
+/* Discovery hints on empty card spaces: a small button and a speech bubble. */
+.album-card-mystery {
+  position: relative;
+}
+.card-hint {
+  margin-top: 10px;
+  padding: 3px 14px;
+  border: 1px solid rgb(120 100 60 / 40%);
+  border-radius: 999px;
+  background: rgb(255 250 235 / 60%);
+  color: var(--album-ink-soft);
+  font: inherit;
+  font-size: 0.82rem;
+}
+.card-hint:hover,
+.card-hint[aria-expanded='true'] {
+  background: var(--album-sea);
+  border-color: var(--album-sea);
+  color: #f1ead9;
+}
+.card-hint:focus-visible {
+  outline: 2px solid var(--album-gold);
+  outline-offset: 2px;
+}
+.card-hint-bubble {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: calc(100% - 26px);
+  z-index: 4;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fffaf0;
+  color: var(--album-ink);
+  font-size: 0.86rem;
+  font-style: italic;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 22%);
+  animation: card-hint-pop 180ms ease-out;
+}
+.card-hint-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+}
+.card-hint-bubble[hidden] {
+  display: none;
+}
+.album-card.is-hinting {
+  z-index: 4;
+}
+@keyframes card-hint-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-hint-bubble {
+    animation: none;
+  }
+}
+
+/* Photo mode: everything but the view is hidden, with a brief reminder of the key. */
+.photo-mode
+  :is(
+    .topbar,
+    .swim-hud,
+    .bottom-bar,
+    .dive-prompt,
+    .sighting-note,
+    .frame-time
+  ) {
+  visibility: hidden;
+}
+.photo-note {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 12;
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgb(4 24 30 / 55%);
+  color: #e7f1ec;
+  font-size: 0.85rem;
+  letter-spacing: 0.03em;
+  transform: translateX(-50%);
+  pointer-events: none;
+  transition: opacity 0.9s ease;
+}
+.photo-note.is-faded {
+  opacity: 0;
+}
+.photo-note kbd {
+  font: inherit;
+  padding: 0 5px;
+  border: 1px solid rgb(231 241 236 / 45%);
+  border-radius: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo-note {
+    transition: none;
   }
 }

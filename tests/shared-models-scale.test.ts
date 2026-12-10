@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MINIATURES_BEFORE_096,
   MINIATURE_GROWTH,
+  MINIATURE_SPEED_GROWTH,
   TANK_BABIES,
   isLargeMiniature,
   miniatureGrowth,
@@ -28,6 +29,8 @@ import type { JournalStore } from '../src/discovery/journal';
 /** V0.8 Pass 096: shared creature models and the doubled aquarium miniatures. */
 
 const LARGE = [
+  // V0.9: the tiger shark from the wreck.
+  'tiger-shark',
   'blacktip-reef-shark',
   'spotted-eagle-ray',
   'green-sea-turtle',
@@ -55,7 +58,6 @@ const LARGE = [
   'leopard-seal',
   'minke-whale',
   'killer-whale',
-  'polar-bear',
   'colossal-squid',
 ];
 
@@ -127,6 +129,11 @@ describe('V0.8 Pass 096 doubled miniatures', () => {
         10,
       );
       expect(miniatureGrowth(before.id)).toBe(g);
+      // Playtest: grown bodies swim faster too, so they visibly travel rather than stroke in place.
+      expect(after.speed, before.id).toBeCloseTo(
+        before.speed * (g === 1 ? 1 : MINIATURE_SPEED_GROWTH),
+        10,
+      );
     }
   });
 

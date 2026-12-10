@@ -1,3 +1,6 @@
+import { GROUND_PROFILES } from '../ground/GroundProfile';
+import { groundRelief } from '../ground/GroundRelief';
+import { inLinkApproach, WRECK_LINK_FRAME } from '../../config/passage';
 import * as THREE from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { WRECK } from '../../config/wreck';
@@ -162,8 +165,17 @@ export function wreckFloor(x: number, z: number): number {
         : 0,
     sides = 3 * smooth((Math.abs(x) - (w.x - 7)) / 7),
     far = 3 * smooth((w.farZ + 7 - z) / 7),
-    near = 2.5 * smooth((z - (w.nearZ - 6)) / 6);
-  return ripple + heap + sides + far + near;
+    near = 2.5 * smooth((z - (w.nearZ - 6)) / 6),
+    // Playtest: the shared ground system's mounds and bumps, rising away from the hull (the
+    // scour beside the ship stays level, so it still sits in its sand).
+    clear = Math.max(Math.abs(x) - SHIP.half, SHIP.bowZ - z, z - SHIP.sternZ),
+    rough = groundRelief(
+      GROUND_PROFILES.wreck.relief,
+      x,
+      z,
+      smooth((clear - 2) / 6),
+    );
+  return ripple + heap + sides + far + near + rough;
 }
 
 /** The roof's underside (m) at (x, z): rumpled rock, rising into the shaft's mouth. */
@@ -283,7 +295,12 @@ export const DECK_GEAR: readonly {
     at: { x: 0, y: DECK_TOP + 2.2, z: SHIP.forecastle.aftZ - 2 },
     yaw: 0,
   },
-  { kind: 'winch', at: { x: -1.2, y: DECK_TOP, z: -34.6 }, yaw: 0 },
+  // Playtest: forward of the cargo hatch (z -37 to -31.8); it stood over the opening.
+  {
+    kind: 'winch',
+    at: { x: -1.2, y: DECK_TOP, z: SHIP.hatch.foreZ - 1.6 },
+    yaw: 0,
+  },
   { kind: 'winch', at: { x: 1.2, y: DECK_TOP, z: -27.4 }, yaw: Math.PI },
   { kind: 'vent', at: { x: -2.6, y: DECK_TOP, z: -36.5 }, yaw: 0.4 },
   { kind: 'vent', at: { x: 2.6, y: DECK_TOP, z: -25.5 }, yaw: Math.PI - 0.5 },
@@ -640,6 +657,7 @@ export function easeInWreck(p: Readonly<Vec3>, dir: Vec3): Vec3 {
   const e = WRECK.ease,
     w = WRECK.walls,
     s = WRECK.shaft;
+  if (inLinkApproach(WRECK_LINK_FRAME, 1, p)) return dir;
   if (dir.x * p.x > 0) dir.x *= ease(Math.abs(p.x) - (w.x - e.inset), e.band);
   if (dir.z < 0) dir.z *= ease(w.farZ + e.inset - p.z, e.band);
   if (dir.z > 0) dir.z *= ease(p.z - (w.nearZ - e.inset), e.band);

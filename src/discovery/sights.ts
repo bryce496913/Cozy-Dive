@@ -133,7 +133,6 @@ export const ICE_SIGHTS = {
     label: 'Antarctic toothfish',
   },
   squid: { id: 'species:colossal-squid', label: 'Colossal squid' },
-  polarBear: { id: 'species:polar-bear', label: 'Polar bear' },
   // v0.6 Pass 052: more life under the ice
   jellyfish: {
     id: 'species:antarctic-jellyfish',
@@ -198,6 +197,25 @@ export const WRECK_SIGHTS = {
   wolf: { id: 'species:juvenile-wolf-eel', label: 'Juvenile wolf eel' },
   decorator: { id: 'species:decorator-crab', label: 'Decorator crab' },
   greenling: { id: 'species:painted-greenling', label: 'Painted greenling' },
+  anemone: { id: 'species:plumose-anemone', label: 'Plumose anemone' },
+  sunflower: { id: 'species:sunflower-sea-star', label: 'Sunflower sea star' },
+  scorpionfish: { id: 'species:scorpionfish', label: 'Scorpionfish' },
+  tiger: { id: 'species:tiger-shark', label: 'Tiger shark' },
+  batfish: { id: 'species:batfish', label: 'Batfish' },
+  cuttlefish: {
+    id: 'species:broadclub-cuttlefish',
+    label: 'Broadclub cuttlefish',
+  },
+  conger: { id: 'species:conger-eel', label: 'Conger eel' },
+  mantis: {
+    id: 'species:peacock-mantis-shrimp',
+    label: 'Peacock mantis shrimp',
+  },
+  ribbontail: {
+    id: 'species:bluespotted-ribbontail-ray',
+    label: 'Bluespotted ribbontail ray',
+  },
+  remora: { id: 'species:remora', label: 'Remora' },
 } as const satisfies Record<string, Sight>;
 
 /** V0.8 Pass 100: the aquarium's own rare miniatures, found only by looking closely. */

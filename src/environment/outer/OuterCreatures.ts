@@ -142,7 +142,8 @@ export const PASSING_DEEPEST = -8;
  * hovering past the lip sees something pass every half-minute or so. Loop lengths at their
  * speeds: sharks about 2 minutes, rays about 2.5, turtles about 2. Distinct depth bands
  * and wider turns leave room for the larger bodies. The viewing-edge adjustment brings each
- * loop 4 m shoreward so creatures pass closer to a swimmer resting at the lip.
+ * loop 4 m shoreward so creatures pass closer to a swimmer resting at the lip. Playtest: the
+ * turtles' loops are narrowed with the reef, so they stay over its top, inside the side glass.
  */
 export const OUTER_CRUISERS: readonly CruiseGroup[] = [
   {
@@ -187,7 +188,7 @@ export const OUTER_CRUISERS: readonly CruiseGroup[] = [
     species: 'green-sea-turtle',
     resident: true,
     scale: 1.2,
-    waypoints: oval(-11, -45, 9, 4.5, (x) => 3.4 + 0.3 * Math.sin(x * 0.2)),
+    waypoints: oval(-7, -45, 6, 4.5, (x) => 3.4 + 0.3 * Math.sin(x * 0.2)),
     members: [{ start: 0, side: 0, up: 0, phase: 0.8 }],
   },
   {
@@ -195,7 +196,7 @@ export const OUTER_CRUISERS: readonly CruiseGroup[] = [
     species: 'green-sea-turtle',
     resident: true,
     scale: 1.05,
-    waypoints: oval(12, -47, 8, 4, (x) => 3.8 + 0.3 * Math.sin(x * 0.2 + 1)),
+    waypoints: oval(7, -47, 5.5, 4, (x) => 3.8 + 0.3 * Math.sin(x * 0.2 + 1)),
     members: [{ start: 20, side: 0, up: 0, phase: 3.7 }],
   },
 ];

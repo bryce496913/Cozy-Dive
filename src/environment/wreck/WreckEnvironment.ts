@@ -1,4 +1,10 @@
-import { attachWreckGrowth, type WorldAttachment } from '../EnvironmentGrowth';
+import { GROUND_PROFILES } from '../ground/GroundProfile';
+import { GroundSurface } from '../ground/GroundSurface';
+import {
+  attachWreckGrowthSteps,
+  type WorldAttachment,
+} from '../EnvironmentGrowth';
+import { drain } from '../shared/AttachmentPlacement';
 import { terrainSurface } from '../shared/TerrainFacets';
 import * as THREE from 'three';
 import { WRECK } from '../../config/wreck';
@@ -51,6 +57,9 @@ function colourBy(
   g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
 }
 
+/** How far the rock collar round the shaft's mouth reaches out past the shaft (m). */
+const COLLAR_WIDTH = 1.4;
+
 export class WreckEnvironment {
   readonly root = new THREE.Group();
   /**
@@ -61,14 +70,21 @@ export class WreckEnvironment {
   readonly colliders: ConvexCollider[];
   private readonly maze: WreckMaze;
   readonly ship: ShipwreckModel;
-  /** Pass 027C.2: the hull growth's placement (diagnostics). */
-  readonly attachment: WorldAttachment;
+  /** Pass 027C.2: the hull growth's placement (diagnostics); set once `grow` has finished. */
+  attachment?: WorldAttachment;
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
   private readonly stone = new HabitatSurface('limestone');
-  private readonly sediment = new HabitatSurface('sediment');
+  private readonly ground = new GroundSurface(
+    GROUND_PROFILES.wreck.surface,
+    GROUND_PROFILES.wreck.relief.seed,
+  );
 
-  constructor(ship = new ShipwreckModel()) {
+  /**
+   * `deferGrowth`: leave the growth's placement (seconds of work) to `grow()`, so a staged build
+   * can spread it over frames; otherwise it is placed here, at once.
+   */
+  constructor(ship = new ShipwreckModel(), deferGrowth = false) {
     this.ship = ship;
     this.root.name = 'Wreck cavern';
     // V0.7 Pass 081: the cavern's sand, walls, roof and fallen rock were plain vertex colour, the
@@ -85,7 +101,8 @@ export class WreckEnvironment {
         roughness: 0.9,
         side: THREE.BackSide,
       }),
-      sand = this.sediment.material({
+      // Playtest: the shared ground system's rough sand, stone and pebble mix.
+      sand = this.ground.material({
         name: 'Wreck sand',
         vertexColors: true,
         roughness: 1,
@@ -107,20 +124,27 @@ export class WreckEnvironment {
       midZ = (w.nearZ + w.farZ) / 2;
 
     // The sandy floor, pale where it is open, greyer where the scour runs along the hull.
-    const floor = new THREE.PlaneGeometry(width, depth, 60, 70);
+    // Playtest: about 0.6 m between vertices, for the ground system's bumps.
+    const floor = new THREE.PlaneGeometry(
+      width,
+      depth,
+      Math.ceil(width / 0.6),
+      Math.ceil(depth / 0.6),
+    );
     floor.rotateX(-Math.PI / 2);
     floor.translate(0, 0, midZ);
     const fp = floor.getAttribute('position');
     for (let i = 0; i < fp.count; i++)
       fp.setY(i, wreckFloor(fp.getX(i), fp.getZ(i)));
     colourBy(floor, (x, _y, z) => {
+      // The ground texture carries the sand's colour; this only shades it.
       const k =
-        0.42 +
+        0.85 +
         0.06 * Math.sin(x * 2.7 + z * 1.9) * Math.sin(x * 1.3 - z * 2.2) -
         (Math.abs(x) < SHIP.half + 2 && z > SHIP.bowZ - 2 && z < SHIP.sternZ + 2
-          ? 0.08
+          ? 0.12
           : 0);
-      return [k * 0.95, k * 0.88, k * 0.74];
+      return [k, k * 0.97, k * 0.93];
     });
     floor.computeVertexNormals();
     add(floor, sand, 'Wreck sand');
@@ -158,6 +182,28 @@ export class WreckEnvironment {
     ceiling.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
     ceiling.computeVertexNormals();
     add(ceiling, rock, 'Wreck roof');
+    // Playtest: dropping whole roof triangles left a jagged, gappy edge round the shaft's mouth.
+    // A collar of the same rock, a hair below the roof, runs from the shaft's lining out past the
+    // cut, so the roof meets the shaft cleanly.
+    const collar = new THREE.RingGeometry(
+      SHAFT_RADIUS - 0.05,
+      SHAFT_RADIUS + COLLAR_WIDTH,
+      40,
+      4,
+    );
+    collar.rotateX(Math.PI / 2);
+    const cp = collar.getAttribute('position');
+    for (let i = 0; i < cp.count; i++) {
+      const x = cp.getX(i) + s.x,
+        z = cp.getZ(i) + s.z;
+      cp.setXYZ(i, x, wreckRoof(x, z) - 0.06, z);
+    }
+    colourBy(collar, (x, y) => {
+      const k = 0.2 + 0.05 * Math.sin(x * 1.7 + y * 3);
+      return [k, k * 0.95, k * 0.9];
+    });
+    collar.computeVertexNormals();
+    add(collar, rock, 'Wreck shaft collar');
 
     // The walls: four lumpy rock faces from below the sand to above the roof.
     const wall = (
@@ -308,8 +354,6 @@ export class WreckEnvironment {
     }
     for (const form of forms) form.instanceMatrix.needsUpdate = true;
     this.root.add(...forms, this.ship.root);
-    // Pass 027C.2: the hull's growth attached to the visible plating, decks and rock.
-    this.attachment = attachWreckGrowth(this.root, this.ship.growthMeshes);
 
     // Solid: the ship, the roof (open at the shaft), the shaft's rock, and its cap.
     const R = SHAFT_RADIUS + 0.2,
@@ -321,10 +365,8 @@ export class WreckEnvironment {
       y1 = WRECK.ceiling + 6;
     // Playtest: the maze through the hold, from the cargo hatch to the breach.
     this.maze = wreckMaze();
-    this.root.add(this.maze.mesh);
     this.colliders = [
       ...this.maze.colliders,
-      ...(this.attachment.gardens?.colliders ?? []),
       ...wreckColliders(),
       ...rockColliders,
       boxCollider([x0, y0, z0], [x1, y1, s.z - R]),
@@ -334,6 +376,24 @@ export class WreckEnvironment {
       ...shaftColliders({ ...shaft, bottom: y0, top: s.top + 1 }, 1.2),
       boxCollider([s.x - 3, s.top, s.z - 3], [s.x + 3, s.top + 1, s.z + 3]),
     ];
+    if (!deferGrowth) drain(this.grow());
+  }
+  /**
+   * Pass 027C.2: the hull's growth attached to the visible plating, decks and rock, as steps (see
+   * `attachEnvironmentSteps`). The maze joins the cavern only afterwards, as before, so the growth
+   * never takes it for hull. Gives the environment back, grown.
+   */
+  *grow(): Generator<void, WreckEnvironment> {
+    if (this.attachment) return this;
+    const attachment = yield* attachWreckGrowthSteps(
+      this.root,
+      this.ship.growthMeshes,
+    );
+    this.attachment = attachment;
+    // Playtest: the gardens' boulders are solid.
+    this.colliders.push(...(attachment.gardens?.colliders ?? []));
+    this.root.add(this.maze.mesh);
+    return this;
   }
   /** Fade the shaft's glow with the eye's distance (every frame, any motion setting). */
   updatePassages(eye: THREE.Vector3Like): void {
@@ -351,6 +411,6 @@ export class WreckEnvironment {
     this.geometries.forEach((g) => g.dispose());
     this.materials.forEach((m) => m.dispose());
     this.stone.dispose();
-    this.sediment.dispose();
+    this.ground.dispose();
   }
 }

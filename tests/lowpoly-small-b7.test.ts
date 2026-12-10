@@ -31,6 +31,7 @@ import {
   lobsterAntennae,
   lobsterAntennaeCoded,
   lobsterDen,
+  denDarkness,
 } from '../src/environment/cave/CaveLobsters';
 
 /**
@@ -99,17 +100,20 @@ describe('Pass B7 Blender small creatures', () => {
   it('builds the lobster den in its frame: mouth at z 0, floor at y 0, a dark hole behind', () => {
     const g = lobsterDen(),
       b = bounds(g);
-    // The stones round the mouth sit a little sunk into the sand.
-    expect(b.min.y).toBeGreaterThanOrEqual(-0.03);
+    // The stones round the mouth sit a little sunk into the sand (playtest: the soft arch that
+    // replaced the authored den sits a further 2 cm down).
+    expect(b.min.y).toBeGreaterThanOrEqual(-0.04);
     expect(b.min.z).toBeLessThan(-DEN.deep);
     expect(b.max.x).toBeGreaterThan(DEN.half);
-    // The hole's darkness is the den's darkest colour block, deep inside.
-    const p = g.getAttribute('position'),
-      c = g.getAttribute('color');
-    let dark = 0;
-    for (let i = 0; i < c.count; i++)
-      if (c.getX(i) + c.getY(i) + c.getZ(i) < 0.01 && p.getZ(i) < -0.1) dark++;
-    expect(dark).toBeGreaterThan(20);
+    // Playtest: the hole's darkness is its own black box filling the back, behind the mouth and
+    // within the arch.
+    const dark = bounds(denDarkness());
+    expect(dark.max.z).toBeLessThan(0);
+    expect(dark.min.z).toBeLessThan(-DEN.deep * 1.5);
+    expect(dark.min.y).toBeLessThan(0);
+    expect(dark.max.x).toBeLessThanOrEqual(b.max.x);
+    // Playtest: a boulder closes the back of the arch, beyond the end of the darkness.
+    expect(b.min.z).toBeLessThan(dark.min.z);
     g.dispose();
   });
 });

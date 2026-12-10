@@ -604,9 +604,31 @@ function decks(): THREE.BufferGeometry {
   parts.push(
     block(-hw, top, fc.aftZ - 0.18, hw, top + fc.rise, fc.aftZ, PAINT),
   );
-  const doorway = new THREE.PlaneGeometry(0.9, 1.8);
-  doorway.translate(0, top + 0.9, fc.aftZ + 0.02);
-  parts.push(painted(doorway, () => DARK));
+  // Playtest ("the door needs a door texture"): a shut, watertight steel door instead of a flat
+  // dark plane: a rusty frame, a weathered slab with two raised panels, hinges on one side, and
+  // the clamping dogs and lever on the other, each a little proud of the one behind.
+  const z = fc.aftZ,
+    door: RGB = [0.5, 0.54, 0.5],
+    panel: RGB = [0.42, 0.46, 0.43];
+  parts.push(
+    block(-0.55, top, z, 0.55, top + 2.0, z + 0.05, RUST),
+    block(-0.45, top + 0.06, z + 0.05, 0.45, top + 1.88, z + 0.1, door),
+    block(-0.34, top + 1.0, z + 0.1, 0.34, top + 1.74, z + 0.13, panel),
+    block(-0.34, top + 0.2, z + 0.1, 0.34, top + 0.88, z + 0.13, panel),
+  );
+  for (const y of [0.35, 1.55]) {
+    parts.push(
+      block(-0.53, top + y, z + 0.05, -0.4, top + y + 0.14, z + 0.14, RUST),
+    );
+  }
+  for (const y of [0.3, 0.94, 1.6]) {
+    parts.push(
+      block(0.38, top + y, z + 0.1, 0.5, top + y + 0.06, z + 0.15, STEEL),
+    );
+  }
+  parts.push(
+    block(0.26, top + 0.86, z + 0.13, 0.32, top + 1.08, z + 0.2, STEEL),
+  );
   for (const x of [-2.2, 2.2]) {
     const port = new THREE.CircleGeometry(0.17, 12);
     port.translate(x, top + 1.3, fc.aftZ + 0.02);
@@ -620,9 +642,16 @@ function decks(): THREE.BufferGeometry {
     block(-h.half - 0.15, top, h.foreZ, -h.half, top + c, h.aftZ),
     block(h.half, top, h.foreZ, h.half + 0.15, top + c, h.aftZ),
   );
-  const cover = new THREE.BoxGeometry(1.5, 0.1, 2.2);
-  cover.rotateZ(0.5);
-  cover.translate(1.9, 1.75, -31.5);
+  // Playtest: it hung 0.34 m above the floor at a steep tilt; now it lies on the floor, one edge
+  // just raised, its lower edge touching the floor.
+  const cover = new THREE.BoxGeometry(1.5, 0.1, 2.2),
+    tilt = 0.06;
+  cover.rotateZ(tilt);
+  cover.translate(
+    1.9,
+    SHIP.hold.floor + 0.75 * Math.sin(tilt) + 0.05 * Math.cos(tilt) - 0.01,
+    -31.5,
+  );
   parts.push(painted(cover, weathered(STEEL)));
   return merge(parts);
 }
@@ -952,16 +981,12 @@ function superstructure(): THREE.BufferGeometry {
       len = p0.distanceTo(p1),
       yaw = Math.atan2(-(p1.z - p0.z), p1.x - p0.x),
       mid = p0.clone().add(p1).multiplyScalar(0.5);
-    for (const [ya, yb, glass] of [
-      [roof, hb[0], false],
-      [hb[0], hb[1], true],
-      [hb[1], wh.top, false],
-    ] as const) {
-      const g = new THREE.BoxGeometry(len + 0.02, yb - ya, 0.16);
-      g.rotateY(yaw);
-      g.translate(mid.x, (ya + yb) / 2, mid.z);
-      parts.push(painted(g, glass ? () => DARK : weathered(PAINT)));
-    }
+    // Playtest: the wrap-round window band read as a flat brown strip; the front is now plated
+    // like the rest of the wreck, its old window piers left as ribs.
+    const g = new THREE.BoxGeometry(len + 0.02, wh.top - roof, 0.16);
+    g.rotateY(yaw);
+    g.translate(mid.x, (roof + wh.top) / 2, mid.z);
+    parts.push(painted(g, weathered(PAINT)));
     parts.push(
       rod(
         new THREE.Vector3(p0.x, hb[0], p0.z),

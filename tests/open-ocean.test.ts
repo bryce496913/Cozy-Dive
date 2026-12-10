@@ -206,3 +206,45 @@ describe('Pass 052B: the walled worlds let the swimmer reach their walls', () =>
     expect(ICE.ease.inset).toBeLessThan(4);
   });
 });
+
+describe('outer reef back wall', () => {
+  it('the cliff face reaches every corner of the ocean behind it, hiding the tunnel', async () => {
+    const { CLIFF_REACH, OuterEnvironment } =
+      await import('../src/environment/outer/OuterEnvironment');
+    const env = new OuterEnvironment(),
+      b = OUTER.bounds,
+      e = env.exit;
+    for (const x of [b.min.x, b.max.x])
+      for (const y of [b.min.y, b.max.y])
+        expect(Math.hypot(x - e.x, y - e.y)).toBeLessThan(CLIFF_REACH);
+    env.dispose();
+  });
+});
+
+describe('playtest: the wall is drawn where its rocks are set', () => {
+  it('the drawn shelf reaches its true edge and drops there', async () => {
+    const { OuterEnvironment } =
+      await import('../src/environment/outer/OuterEnvironment');
+    const { SHELF_EDGE_Z, seabedHeight } =
+      await import('../src/environment/outer/OuterTerrain');
+    const env = new OuterEnvironment();
+    const wall = env.root.getObjectByName('Outer wall');
+    if (!(wall instanceof THREE.Mesh)) throw Error('no wall');
+    const p = wall.geometry.getAttribute('position');
+    let onShelf = false,
+      below = false;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i),
+        z = p.getZ(i);
+      if (Math.abs(x) > 15) continue;
+      if (z > SHELF_EDGE_Z && z - SHELF_EDGE_Z < 0.05)
+        onShelf ||=
+          Math.abs(p.getY(i) - seabedHeight(x, z)) < 0.1 && p.getY(i) > -5;
+      if (z < SHELF_EDGE_Z && SHELF_EDGE_Z - z < 0.05)
+        below ||= p.getY(i) < -20;
+    }
+    expect(onShelf).toBe(true);
+    expect(below).toBe(true);
+    env.dispose();
+  });
+});

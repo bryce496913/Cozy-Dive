@@ -1,3 +1,4 @@
+import { RemoraRiders } from '../environment/shared/RemoraRiders';
 import { BlockerPool, type Blocker } from '../player/creatureBlock';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../config/waterProfiles';
@@ -5,7 +6,10 @@ import { createLightRig } from './atmosphere/lightRig';
 import { advanceCaustics } from './atmosphere/Caustics';
 import type { AssetLoader } from '../assets/AssetLoader';
 import { OUTER, SECRET_OUTER_FRAME } from '../config/passage';
-import { creviceMouth } from '../environment/passage/SecretTunnel';
+import {
+  clearApproach,
+  creviceMouth,
+} from '../environment/passage/SecretTunnel';
 import type { Bounds, Vec3 } from '../config/world';
 import type { SightCandidate } from '../discovery/journal';
 import { boxCollider } from '../environment/passage/Crevice';
@@ -33,6 +37,7 @@ import { ReefMinis } from '../environment/outer/ReefMinis';
 import { OUTER_SIGHTS } from '../discovery/sights';
 import { PassingLanes } from '../environment/outer/PassingLanes';
 import { WallVisitors } from '../environment/outer/WallVisitors';
+import { SideVisitors } from '../environment/outer/SideVisitors';
 import { TankGlass } from '../environment/shared/TankGlass';
 import { createOuterHorizon } from '../environment/outer/OuterHorizon';
 import { WATER_LIGHT, WaterDome } from '../environment/outer/WaterDome';
@@ -114,12 +119,15 @@ export class OuterWatersScene implements WaterWorld {
   private lanes?: PassingLanes;
   /** v0.6 Pass 033: big animals passing along the wall, more the longer you stay at the edge. */
   visitors?: WallVisitors;
+  /** Playtest: big animals looping past outside the side glass. */
+  sides?: SideVisitors;
   /** v0.6 Pass 042 */
   barracuda?: BarracudaSchool;
   /** v0.6 Pass 043 */
   life?: ReefLife;
   /** V0.8 Pass 101: the reef's four rare miniatures. */
   minis?: ReefMinis;
+  riders?: RemoraRiders;
   /** This visit's number (see `arrive`), kept until the visitors exist. */
   private visit = 0;
   /** What can be seen here: the reef's corals and seagrass, and its big creatures. */
@@ -235,7 +243,16 @@ export class OuterWatersScene implements WaterWorld {
     colliders: readonly ConvexCollider[],
   ): TerrainCollisionWorld {
     return new TerrainCollisionWorld(
-      new ColliderGrid(colliders),
+      // Playtest: nothing scattered on the reef blocks the way into the tunnel to the ice.
+      new ColliderGrid(
+        clearApproach(
+          this.scene,
+          colliders,
+          this.secret,
+          SECRET_OUTER_FRAME,
+          -1,
+        ),
+      ),
       {
         ...OUTER.bounds,
         // v0.6 Pass 036: the swimmer stops at the tank's glass (back and sides); the fish and
@@ -354,6 +371,9 @@ export class OuterWatersScene implements WaterWorld {
     this.visitors = visitors;
     visitors.arrive(this.visit);
     this.scene.add(visitors.root);
+    const sides = new SideVisitors(obstacles, fishLoader);
+    this.sides = sides;
+    this.scene.add(sides.root);
     const barracuda = new BarracudaSchool(fishLoader);
     this.barracuda = barracuda;
     this.scene.add(barracuda.root);
@@ -378,10 +398,12 @@ export class OuterWatersScene implements WaterWorld {
     );
     this.minis = minis;
     const prep = this.preparation;
-    const [, loaded, visiting, schooling, living, small] = await Promise.all([
+    const [, loaded, visiting, , schooling, living, small] = await Promise.all([
       prep.track('schools', this.schools.ready),
       prep.track('cruisers', creatures.ready),
+      this.ridersFor(fishLoader),
       prep.track('wall visitors', visitors.ready),
+      prep.track('side visitors', sides.ready),
       prep.track('barracuda', barracuda.ready),
       prep.track('reef life', life.ready),
       prep.track('rare miniatures', minis.load(fishLoader)),
@@ -475,6 +497,8 @@ export class OuterWatersScene implements WaterWorld {
       pool.add(c.position, c.species.radius);
     for (const c of this.visitors?.creatures.cruisers ?? [])
       pool.add(c.position, c.species.radius);
+    for (const c of this.sides?.creatures.cruisers ?? [])
+      pool.add(c.position, c.species.radius);
     return pool.list;
   }
   render(
@@ -516,7 +540,15 @@ export class OuterWatersScene implements WaterWorld {
       this.barracuda?.update(dt, active, reducedMotion);
       this.life?.update(dt, active, reducedMotion, player, this.camera);
       if (active) this.minis?.update(dt, reducedMotion, player);
+      this.riders?.update(dt, active, reducedMotion);
     }
+    this.sides?.update(
+      dt,
+      active && this.reefReady,
+      reducedMotion,
+      player,
+      this.camera,
+    );
     this.visitors?.update(
       dt,
       active && this.reefReady,
@@ -526,6 +558,15 @@ export class OuterWatersScene implements WaterWorld {
       player.position,
     );
     this.renderer.render(this.scene, this.camera);
+  }
+  /** Remoras on the whale shark, the manta and the great white, seated once each appears. */
+  private ridersFor(loader: AssetLoader): Promise<boolean> {
+    this.riders = new RemoraRiders(
+      this.scene,
+      ['Whale shark', 'Reef manta ray', 'Great white shark'],
+      this.sightings,
+    );
+    return this.riders.load(loader);
   }
   dispose(): void {
     if (this.disposed) return;
@@ -540,9 +581,11 @@ export class OuterWatersScene implements WaterWorld {
     this.schools?.dispose();
     this.creatures?.dispose();
     this.visitors?.dispose();
+    this.sides?.dispose();
     this.barracuda?.dispose();
     this.life?.dispose();
     this.minis?.dispose();
+    this.riders?.dispose();
     this.sightings.length = 0;
     this.reef.dispose();
     this.environment.dispose();

@@ -1,6 +1,9 @@
 import { BlockerPool, type Blocker } from '../player/creatureBlock';
 import { WreckInteriorLife } from '../environment/wreck/WreckInteriorLife';
-import { creviceMouth } from '../environment/passage/SecretTunnel';
+import {
+  clearApproach,
+  creviceMouth,
+} from '../environment/passage/SecretTunnel';
 import { WRECK_LINK_FRAME } from '../config/passage';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../config/waterProfiles';
@@ -8,6 +11,11 @@ import { createLightRig } from './atmosphere/lightRig';
 import type { AssetLoader } from '../assets/AssetLoader';
 import type { PlayerPresence } from '../fish/FishDiverReaction';
 import { WreckMinis } from '../environment/wreck/WreckMinis';
+import {
+  TIGER_SHARK_NAME,
+  WreckExtras,
+} from '../environment/wreck/WreckExtras';
+import { RemoraRiders } from '../environment/shared/RemoraRiders';
 import { WreckLife } from '../environment/wreck/WreckLife';
 import { WRECK, WRECK_FRAME } from '../config/wreck';
 import type { Bounds, Vec3 } from '../config/world';
@@ -19,6 +27,7 @@ import {
   DECK_TOP,
   easeInWreck,
   fromShip,
+  hullX,
   wreckFloor,
   wreckShade,
   SHIP,
@@ -110,6 +119,8 @@ export class ShipwreckScene implements WaterWorld {
   /** Its fish: the sea bass in the hold, and the schools round the ship. */
   life?: WreckLife;
   minis?: WreckMinis;
+  extras?: WreckExtras;
+  riders?: RemoraRiders;
 
   static async build(
     renderer: THREE.WebGLRenderer,
@@ -124,10 +135,12 @@ export class ShipwreckScene implements WaterWorld {
         stage.record(`wreck ${name}`, ms),
       );
       if (!ship) return undefined;
-      const environment = await stage.step(
+      const cavern = await stage.step(
           'cavern',
-          () => new WreckEnvironment(ship),
+          () => new WreckEnvironment(ship, true),
         ),
+        // Spread over frames: the growth's placement is most of the wreck's build.
+        environment = await stage.run('growth', cavern.grow()),
         scene = await stage.step(
           'scene',
           () => new ShipwreckScene(renderer, libraries, environment),
@@ -165,7 +178,16 @@ export class ShipwreckScene implements WaterWorld {
     this.base.push(sky.intensity, sun.intensity, fill.intensity);
     this.scene.add(sky, sun, fill, this.torch, this.torch.target);
     this.world = new TerrainCollisionWorld(
-      new ColliderGrid([...environment.colliders, ...this.link.colliders]),
+      new ColliderGrid(
+        // Playtest: nothing in the cavern blocks the way into the tunnel to the cave.
+        clearApproach(
+          this.scene,
+          [...environment.colliders, ...this.link.colliders],
+          this.link,
+          WRECK_LINK_FRAME,
+          1,
+        ),
+      ),
       WRECK.bounds,
       wreckFloor,
     );
@@ -223,13 +245,24 @@ export class ShipwreckScene implements WaterWorld {
     this.life = life;
     const minis = new WreckMinis(this.environment);
     this.minis = minis;
+    const extras = new WreckExtras(this.environment.root);
+    this.extras = extras;
+    const riders = new RemoraRiders(
+      this.scene,
+      [TIGER_SHARK_NAME, 'Manta ray'],
+      this.sightings,
+    );
+    this.riders = riders;
     await Promise.all([
+      this.preparation.track('wreck creatures', extras.load(fish)),
+      riders.load(fish),
       this.preparation.track('wildlife', life.ready),
       this.preparation.track('rare miniatures', minis.load(fish)),
     ]);
     if (this.disposed) return false;
-    this.scene.add(life.root, minis.root);
-    this.sightings.push(...minis.sightings);
+    this.scene.add(life.root, minis.root, extras.root);
+    this.sightings.push(...minis.sightings, ...extras.sightings);
+    riders.update(1, false, false);
     this.sightings.push(...life.sightings);
     // Compiled with the torch lit, so it never compiles on the way into the ship.
     this.torch.intensity = WRECK.torch.intensity;
@@ -281,7 +314,8 @@ export class ShipwreckScene implements WaterWorld {
       const dark = new THREE.MeshBasicMaterial({
           color: 0x010406,
           side: THREE.FrontSide,
-          fog: false,
+          // Playtest: fogged like everything else, so the openings fade into the murk with
+          // distance instead of showing black from across the cavern.
           transparent: true,
           opacity: DARK_SHELL.opacity,
           depthWrite: false,
@@ -294,6 +328,9 @@ export class ShipwreckScene implements WaterWorld {
           z0: number,
           z1: number,
         ) => {
+          // Playtest: kept inside the hull, which rounds in at the bilge and narrows to the bow
+          // (the shells' corners showed through its bottom plating).
+          half = Math.min(half, hullX(z0, y0) - 0.35, hullX(z1, y0) - 0.35);
           for (let i = 0; i < DARK_SHELL.layers; i++) {
             const inset = i * DARK_SHELL.step,
               w = 2 * (half - inset),
@@ -306,7 +343,7 @@ export class ShipwreckScene implements WaterWorld {
             group.add(m);
           }
         };
-      const lo = SHIP.keel + 0.15;
+      const lo = SHIP.hold.floor;
       piece(
         SHIP.half - 0.2,
         lo,
@@ -338,12 +375,14 @@ export class ShipwreckScene implements WaterWorld {
         b.foreZ + b.wall + 0.05,
         b.aftZ - b.wall - 0.05,
       );
+      // Playtest: set well back from the wheelhouse windows, so the panes are not flush with
+      // the darkness (it flickered against them).
       piece(
-        wh.half - 0.25,
-        b.top + 0.3,
-        wh.top - 0.05,
-        wh.foreZ + 0.25,
-        wh.aftZ - 0.25,
+        wh.half - 0.6,
+        b.top + 0.4,
+        wh.top - 0.3,
+        wh.foreZ + 0.6,
+        wh.aftZ - 0.6,
       );
       group.name = 'Wreck hold darkness';
       group.matrixAutoUpdate = false;
@@ -412,7 +451,11 @@ export class ShipwreckScene implements WaterWorld {
     // Only once warmed up, so everything is drawn (and compiled) in the warm-up first.
     if (this.ready && player)
       this.life?.update(dt, active, reducedMotion, player, this.camera);
-    if (this.ready) this.minis?.update(dt, active, reducedMotion, player);
+    if (this.ready) {
+      this.minis?.update(dt, active, reducedMotion, player);
+      this.extras?.update(dt, active, reducedMotion, player);
+      this.riders?.update(dt, active, reducedMotion);
+    }
     if (player) this.interior.update(dt, active, reducedMotion, player);
     this.snow.update(dt, active, reducedMotion, this.camera.position);
     this.environment.updatePassages(this.camera.position);
@@ -433,6 +476,8 @@ export class ShipwreckScene implements WaterWorld {
     this.ready = false;
     this.life?.dispose();
     this.minis?.dispose();
+    this.riders?.dispose();
+    this.extras?.dispose();
     this.snow.dispose();
     this.environment.dispose();
     this.lights.forEach((l) => l.dispose());

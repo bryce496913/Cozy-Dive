@@ -6,11 +6,13 @@ const LIBRARIES = new Set<AssetId>([
   'reefMinis',
   'kelpMinis',
   'wreckMinis',
+  'wreckExtras',
   'caveMinis',
   'iceMinis',
 ]);
 export function isAuthoredSmallAnimal(d: BabyDefinition): boolean {
-  return !!d.asset && LIBRARIES.has(d.asset);
+  // The tiger shark shares the wreck library but is a large animal.
+  return !!d.asset && LIBRARIES.has(d.asset) && d.id !== 'tiger-shark';
 }
 /** The 22 authored small discoveries; large visitors retain their existing scale and routes. */
 export function smallAnimalMode(

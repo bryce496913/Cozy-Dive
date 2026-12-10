@@ -274,14 +274,15 @@ describe('Pass 105 identity and collection', () => {
       const id = ids[i],
         e = collectionEntry(`species:${id}`)!;
       expect(e.section).toBe('antarctic');
-      expect(e.order).toBe([0, 32, 16][i]);
+      expect(e.order).toBe([0, 31, 16][i]);
       expect(e.rarity).toBe('rare');
       expect(COLLECTION.filter((x) => x.id === e.id)).toHaveLength(1);
       expect(tank.addBaby(id, seen)).toBe(true);
     }
     expect(saveTank(store, [], tank.babies)).toBe(true);
     expect(loadTankState(store, seen, context).babies).toEqual([...ids]);
-    expect(collectionEntry('species:polar-bear')?.order).toBe(31);
+    // Playtest: the polar bear was removed, so Tritoniella closes the page at 31.
+    expect(collectionEntry('species:polar-bear')).toBeUndefined();
   });
   it('shares identical models in habitat, album and tank, with the same anatomical morphs', async () => {
     const f = fixture(),

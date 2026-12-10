@@ -6,7 +6,8 @@ import { substrateHeight } from '../HabitatRegions';
 import type { OrnamentKind, OrnamentModel } from './OrnamentGeometry';
 const preferred: Record<OrnamentKind, readonly [number, number, number]> = {
   chest: [-5.1, 9.7, -0.25],
-  filter: [16.95, -13.39, 0],
+  // Playtest: twice the size, so its back sits as close to the glass as before.
+  filter: [16.95, -12.8, 0],
   arch: [-7, -7, 0.25],
   shipwreck: [-12, 8, 0.25],
   log: [8, 6, -0.3],
@@ -29,7 +30,10 @@ export const LOCAL_ANCHORS: Record<
  * waterline, the outflow nozzle (local y 0.85) stirs the surface, and the return pipe (top at
  * local y 2.25) rises out over the rim.
  */
-export const FILTER_MOUNT_Y = AQUARIUM.max.y - 1.55;
+/** Playtest: the filter at twice its modelled size. */
+export const FILTER_SCALE = 2;
+/** The top cap (local y 1.31) stays 0.24 m under the waterline at any scale. */
+export const FILTER_MOUNT_Y = AQUARIUM.max.y - 0.24 - 1.31 * FILTER_SCALE;
 /** Bounded deterministic bank search; reserve complete object envelopes, not just a root point. */
 export function placeOrnament(
   model: OrnamentModel,
@@ -38,6 +42,7 @@ export function placeOrnament(
 ): THREE.Box3 {
   const [px, pz, yaw] = preferred[model.kind];
   model.root.rotation.y = yaw;
+  if (model.kind === 'filter') model.root.scale.setScalar(FILTER_SCALE);
   for (let attempt = 0; attempt < 1500; attempt++) {
     const x = attempt === 0 ? px : Math.sign(px) * (4.9 + (attempt % 15) * 0.7),
       z = attempt === 0 ? pz : -11.7 + (Math.floor(attempt / 15) % 35) * 0.7;

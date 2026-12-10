@@ -31,6 +31,7 @@ import {
   CleaningEncounter,
   CuriousWrasse,
   GREAT_WHITE,
+  PARROT,
   ParrotGrazers,
   RarePass,
   WRASSE,
@@ -329,6 +330,8 @@ describe('v0.6 Pass 043: the outer reef’s newer life', () => {
       ...OUTER_CRUISERS,
       ...WALL_VISITOR_IDS.map((id) => WALL_VISITORS[id]),
     ]) {
+      // Open-water passes beyond the glass keep their authored depth bands (8ec224b).
+      if (g.openWater) continue;
       const low = Math.min(...g.members.map((m) => m.up));
       for (const w of g.waypoints)
         expect(w.y + low, g.species).toBeGreaterThanOrEqual(PASSING_DEEPEST);
@@ -613,5 +616,29 @@ describe('v0.6 Pass 045: the sea cave’s newer life', () => {
     for (let t = 0; t < 100; t += 0.05) if (blinkOn(3, t)) lit++;
     expect(lit / 2000).toBeGreaterThan(0.8);
     expect(lit).toBeLessThan(2000);
+  });
+});
+
+describe('parrotfish grazing', () => {
+  it('bites with its mouth on the coral, not in the water above it', () => {
+    const coral = { x: 0, y: 2, z: 0 },
+      g = new ParrotGrazers([coral], createPose, 7, { ...PARROT, count: 1 });
+    let mouthGap = Infinity;
+    for (let i = 0; i < 1200; i++) {
+      g.update(1 / 30);
+      const p = g.poses[0],
+        reach = (PARROT.mouth ?? 0) * Math.cos(0.55),
+        mx = p.position.x + Math.cos(p.yaw) * reach,
+        mz = p.position.z - Math.sin(p.yaw) * reach,
+        my = p.position.y - (PARROT.mouth ?? 0) * Math.sin(0.55);
+      if (g.bitCount) {
+        mouthGap = Math.min(
+          mouthGap,
+          Math.hypot(mx - coral.x, my - coral.y, mz - coral.z),
+        );
+        expect(g.bites[0].y).toBe(coral.y);
+      }
+    }
+    expect(mouthGap).toBeLessThan(0.3);
   });
 });

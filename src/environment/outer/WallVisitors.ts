@@ -67,11 +67,11 @@ export function stadium(
   return reverse ? points.reverse() : points;
 }
 
-const alone: readonly CruiserPlacement[] = [
+export const alone: readonly CruiserPlacement[] = [
   { start: 0, side: 0, up: 0, phase: 0 },
 ];
 /** A loose school: lanes either side and above and below, staggered back along the route. */
-const school: readonly CruiserPlacement[] = [
+export const school: readonly CruiserPlacement[] = [
   [0, 0, 0],
   [-2.2, 1.6, 0.8],
   [-2.8, -1.7, -0.6],

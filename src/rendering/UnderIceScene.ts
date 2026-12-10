@@ -1,15 +1,19 @@
 import {
-  attachIceGrowth,
+  attachIceGrowthSteps,
   type WorldAttachment,
 } from '../environment/EnvironmentGrowth';
 import { IceMinis } from '../environment/ice/IceMinis';
 import * as THREE from 'three';
+import { advanceCaustics } from './atmosphere/Caustics';
 import { Geology, acquireGeology } from '../environment/shared/Geology';
 import { WATER_PROFILES } from '../config/waterProfiles';
 import { createLightRig } from './atmosphere/lightRig';
 import type { AssetLoader } from '../assets/AssetLoader';
 import { ICE, ICE_FRAME, SECRET_ICE_FRAME } from '../config/passage';
-import { creviceMouth } from '../environment/passage/SecretTunnel';
+import {
+  clearApproach,
+  creviceMouth,
+} from '../environment/passage/SecretTunnel';
 import type { Bounds, Vec3 } from '../config/world';
 import type { SightCandidate } from '../discovery/journal';
 import { ICE_SIGHTS } from '../discovery/sights';
@@ -115,29 +119,35 @@ export class UnderIceScene implements WaterWorld {
       if (!(await prepareIceForms(frame, wanted))) {
         return undefined;
       }
-      const environment = await stage.step(
+      const waters = await stage.step(
           'ice and rock',
           () =>
             new IceEnvironment(
               geology ? new Geology(geology.model) : undefined,
+              true,
             ),
         ),
+        // Spread over frames: the seabed, icebergs, sea ice and stones, a piece at a time.
+        environment = await stage.run('ice and rock pieces', waters.build()),
         garden = await stage.step(
           'garden',
           () => new IceGarden(environment.stones),
         ),
         // Pass 027C.2: the garden attached to the visible mud and stone (shared system).
-        attachment = await stage.step('attachment', () => {
-          const a = attachIceGrowth(environment.root, garden);
-          // Playtest: the gardens' boulders are solid.
-          environment.colliders.push(...(a.gardens?.colliders ?? []));
-          return a;
-        }),
-        // v0.6 Pass 052: more detail and life (brinicles, seabed life, jellyfish, salps).
-        extras = await stage.step(
-          'detail',
-          () => new IceExtras(environment.stones),
+        // Spread over frames: the gardens' placement is the longest part of the build.
+        attachment = await stage.run(
+          'attachment',
+          attachIceGrowthSteps(environment.root, garden),
         ),
+        // v0.6 Pass 052: more detail and life (brinicles, seabed life, jellyfish, salps).
+        extras = await stage.step('detail', () => {
+          // Playtest: the gardens' boulders are solid, and so are the glass sponges.
+          environment.colliders.push(
+            ...(attachment.gardens?.colliders ?? []),
+            ...garden.solids(),
+          );
+          return new IceExtras(environment.stones);
+        }),
         scene = await stage.step(
           'scene',
           () =>
@@ -187,10 +197,16 @@ export class UnderIceScene implements WaterWorld {
     this.lights.push(sky, sun, fill);
     this.scene.add(sky, sun, fill);
     this.world = new TerrainCollisionWorld(
-      new ColliderGrid([
-        ...this.environment.colliders,
-        ...this.secret.colliders,
-      ]),
+      new ColliderGrid(
+        // Playtest: no ice-world rock stands in front of the tunnel to the outer reef.
+        clearApproach(
+          this.scene,
+          [...this.environment.colliders, ...this.secret.colliders],
+          this.secret,
+          SECRET_ICE_FRAME,
+          1,
+        ),
+      ),
       ICE.bounds,
       iceFloor,
     );
@@ -307,13 +323,15 @@ export class UnderIceScene implements WaterWorld {
     return easeInIce(p, dir);
   }
   render(
-    _time: number,
+    time: number,
     reducedMotion: boolean,
     dt: number,
     active: boolean,
     player: PlayerPresence,
   ): void {
     if (this.disposed) return;
+    // Playtest: the seabed's dull caustics follow simulation time (frozen under reduced motion).
+    advanceCaustics(time, reducedMotion);
     this.renderer.getDrawingBufferSize(this.size);
     const aspect = this.size.x / Math.max(1, this.size.y);
     if (Math.abs(this.camera.aspect - aspect) > 1e-6) {
