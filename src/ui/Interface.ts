@@ -47,6 +47,9 @@ export const SIGHTING_NOTE = { shown: 4200, fade: 900 } as const;
 /** In-world prompts: the E actions, and the first-visit hint. */
 export type Prompt = 'dive' | 'surface' | 'hint' | 'swim';
 export type ExperienceMode = 'office' | 'aquarium';
+/** Touch pass: the start screen's one-line guide on a touch-only screen. */
+export const TOUCH_ONBOARDING =
+  'Drag to look \u00b7 thumb pad to swim \u00b7 \u25b2 \u25bc to rise and sink \u00b7 \u275a\u275a to pause';
 export class Interface {
   private readonly abort = new AbortController();
   private readonly overlay: HTMLElement;
@@ -58,6 +61,9 @@ export class Interface {
   private readonly depth: HTMLElement;
   private lastDepth = '';
   private prompt: Prompt | null = null;
+  /** Touch pass: a touch-only screen (prompts are tapped, not keyed). */
+  private touch = false;
+  private promptTap?: () => void;
   private quietShown = true;
   private frameText = '';
   private veil = 0;
@@ -91,6 +97,7 @@ export class Interface {
         <p class="intro">A quiet room, a little tank, and a whole reef inside it.<br>No rush. No destination. Just you and the water.</p>
         <div class="entry-actions"><div class="entry-choice"><button class="enter" id="office" aria-describedby="office-note">Enter the Office ${arrow}</button><small id="office-note">Walk around the room, then dive into the tank.</small></div><div class="entry-choice"><button class="enter" id="enter" aria-describedby="enter-note">Dive In ${arrow}</button><small id="enter-note">Go straight into the water.</small></div><button class="enter secondary" id="photo-mode" type="button" hidden>Photo mode <span aria-hidden="true">◎</span></button><button class="enter secondary" id="return-tank" hidden>Return to the tank ${arrow}</button></div>
         <p class="entry-note" id="entry-note">Walk with W A S D and look around with the mouse.</p>
+        <p class="touch-note" id="touch-note" hidden>${TOUCH_ONBOARDING}</p>
         <p class="load-note" id="load-note" aria-live="polite" hidden>Settling the water…</p>
         <button class="seen-toggle" id="seen-toggle" type="button" aria-expanded="false" aria-controls="seen-panel" hidden>Field album</button>
         <p class="status" id="status" role="status" aria-live="polite"></p>
@@ -148,6 +155,14 @@ export class Interface {
     this.depth = this.get('depth');
     const signal = this.abort.signal;
     this.enter.addEventListener('click', () => onEnter('aquarium'), { signal });
+    this.get('dive-prompt').addEventListener(
+      'click',
+      () => {
+        if (this.touch && (this.prompt === 'dive' || this.prompt === 'surface'))
+          this.promptTap?.();
+      },
+      { signal },
+    );
     this.office.addEventListener('click', () => onEnter('office'), { signal });
     // Photo mode from the pause menu: return to the game with the HUD hidden.
     this.get('photo-mode').addEventListener(
@@ -457,8 +472,21 @@ export class Interface {
     this.prompt = prompt;
     const element = this.get('dive-prompt');
     element.hidden = prompt === null;
-    element.innerHTML =
-      prompt === 'dive'
+    const tappable = this.touch && (prompt === 'dive' || prompt === 'surface');
+    element.classList.toggle('is-tappable', tappable);
+    if (tappable) element.setAttribute('role', 'button');
+    else element.setAttribute('role', 'status');
+    element.innerHTML = this.touch
+      ? prompt === 'dive'
+        ? 'Tap to dive in'
+        : prompt === 'surface'
+          ? 'Tap to return to the office'
+          : prompt === 'hint'
+            ? 'Walk up to the tank and look into it to dive in'
+            : prompt === 'swim'
+              ? 'Look up or down and swim, or use \u25b2 \u25bc, to change depth'
+              : ''
+      : prompt === 'dive'
         ? '<kbd>E</kbd> Dive in'
         : prompt === 'surface'
           ? '<kbd>E</kbd> Return to the office'
@@ -468,6 +496,16 @@ export class Interface {
               ? 'Look up or down and swim to change depth \u00b7 <kbd>ESC</kbd> pause'
               : '';
     element.classList.toggle('is-hint', prompt === 'hint' || prompt === 'swim');
+  }
+  /** Touch pass: switch the prompts and start screen to touch wording. */
+  setTouch(touch: boolean): void {
+    this.touch = touch;
+    this.root.classList.toggle('is-touch', touch);
+    this.get('touch-note').hidden = !touch;
+  }
+  /** Touch pass: tapping the dive/return prompt does what E does. */
+  onPromptTap(tap: () => void): void {
+    this.promptTap = tap;
   }
   /**
    * v0.6 Pass 054: the start screen's greeting, and which choice comes first (the primary button,

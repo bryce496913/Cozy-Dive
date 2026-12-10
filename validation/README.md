@@ -297,3 +297,12 @@ Run alone, after CPU checks. The harness restores twenty valid decorations from 
 ## Asset production checks (Pass 063)
 
 `node validation/AssetStandards.ts --all` checks every shipped and benchmark GLB against `tools/art/v07/standards.json`: required nodes, scale, transforms, geometry integrity, PBR map sets and texture sizes, morph targets and animation channels. Run `--warnings` to list review items. `tests/asset-production.test.ts` runs the same checks and seeds each failure type.
+
+## Touch controls
+
+`touch-controls.mjs` emulates a touch-only phone or tablet in Chromium (`COZY_DEVICE`, default
+`iPhone 17`) and drives the page with DevTools touch events: onboarding, engaging from the Enter
+buttons, 44 px controls, the thumb pad, drag-to-look, ▲/▼, the pause button, and pausing on a
+hidden tab, blur and Escape. Against the dev server it also swims with the thumb pad into the outer
+waters and the kelp forest. This is Chromium emulation, not iOS Safari; see
+[docs/TOUCH_CONTROLS.md](../docs/TOUCH_CONTROLS.md).

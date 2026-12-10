@@ -13,6 +13,8 @@ const NO_PROPULSION: Vec3 = { x: 0, y: 0, z: 0 };
 export interface SwimInput {
   forward: number;
   right: number;
+  /** Touch depth buttons: +1 rises, -1 sinks (keyboard and mouse change depth by pitch alone). */
+  up?: number;
 }
 export interface SwimState {
   position: Vec3;
@@ -76,13 +78,14 @@ export function movementDirection(
   pitch: number,
   out: Vec3,
 ): Vec3 {
-  if (!input.forward && !input.right) {
+  const up = input.up ?? 0;
+  if (!input.forward && !input.right && !up) {
     out.x = out.y = out.z = 0;
     return out;
   }
   const cp = Math.cos(pitch);
   out.x = -Math.sin(yaw) * cp * input.forward + Math.cos(yaw) * input.right;
-  out.y = Math.sin(pitch) * input.forward;
+  out.y = Math.sin(pitch) * input.forward + up;
   out.z = -Math.cos(yaw) * cp * input.forward - Math.sin(yaw) * input.right;
   const length = Math.hypot(out.x, out.y, out.z);
   if (length > 1) {

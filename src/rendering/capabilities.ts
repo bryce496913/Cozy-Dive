@@ -47,16 +47,15 @@ export const CAPABILITY_MESSAGES = {
     'This aquarium needs WebGL 2, which this browser has turned off or does not support. Try a current version of Chrome, Safari, Firefox or Edge, with hardware acceleration enabled.',
   pointerLock:
     'This browser cannot capture the mouse, which Cozy Diver needs for looking around. Try a current desktop version of Chrome, Safari, Firefox or Edge.',
-  touch:
-    'Cozy Diver needs a mouse or trackpad for now: touch controls are planned. On a tablet, connecting a mouse or trackpad works; otherwise, visit on a computer.',
 } as const;
 /** The message to show before entry, if any: fatal when nothing can be drawn. */
 export function capabilityNotice(
   c: Capabilities,
 ): { message: string; fatal: boolean } | null {
   if (!c.webgl2) return { message: CAPABILITY_MESSAGES.webgl2, fatal: true };
-  // A touch-only device: say so plainly (it is the reason, not the browser).
-  if (c.touchOnly) return { message: CAPABILITY_MESSAGES.touch, fatal: false };
+  // Touch pass: a touch-only device plays with touch controls (no pointer lock needed); the start
+  // screen shows touch onboarding instead of a notice.
+  if (c.touchOnly) return null;
   if (!c.pointerLock)
     return { message: CAPABILITY_MESSAGES.pointerLock, fatal: false };
   return null;
