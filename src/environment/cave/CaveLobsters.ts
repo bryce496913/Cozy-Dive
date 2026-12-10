@@ -269,6 +269,8 @@ export function lobsterAntennaeCoded(): THREE.BufferGeometry {
 
 /** v0.6 Pass 041: den size: the mouth's half-width and height, and its depth to the dark (m). */
 export const DEN = { half: 0.32, high: 0.27, deep: 0.36, rim: 9 } as const;
+/** Playtest: the boulder closing the back of each den (scale on the arch's width and height; depth m). */
+export const DEN_CAP = { wide: 1.05, tall: 1.18, deep: 1.1 } as const;
 
 /**
  * A lobster's den, facing +z with its mouth at z 0 and its floor at y 0: a lumpy hood of rock
@@ -297,11 +299,36 @@ export function lobsterDen(): THREE.BufferGeometry {
   g.translate(-(a.min.x + a.max.x) / 2, -a.min.y, -(a.min.z + a.max.z) / 2);
   g.scale(size.x / s.x, size.y / s.y, size.z / s.z);
   g.translate(centre.x, b.min.y - 0.02, centre.z);
-  for (const name of Object.keys(g.attributes))
-    if (!['position', 'normal', 'color'].includes(name))
-      g.deleteAttribute(name);
-  g.computeVertexNormals();
-  return g;
+  // Playtest: the arch is open at the back, so the den's darkness (and the lobster backing into it)
+  // showed through from behind. A boulder heaped against the back closes it, wider and taller than
+  // the arch's passage and deep enough to swallow a fully retreated lobster.
+  const cap = rockLibraryGeometry({
+    family: 'boulder',
+    variant: 1,
+    palette: 'cave',
+    nonIndexed: true,
+  });
+  cap.computeBoundingBox();
+  const c = cap.boundingBox!,
+    cs = c.getSize(new THREE.Vector3());
+  cap.translate(-(c.min.x + c.max.x) / 2, -c.min.y, -(c.min.z + c.max.z) / 2);
+  cap.scale(
+    (size.x * DEN_CAP.wide) / cs.x,
+    (size.y * DEN_CAP.tall) / cs.y,
+    DEN_CAP.deep / cs.z,
+  );
+  cap.translate(centre.x, b.min.y - 0.02, b.min.z - DEN_CAP.deep * 0.3);
+  const parts = [g, cap].map((p) => {
+    for (const name of Object.keys(p.attributes))
+      if (!['position', 'normal', 'color'].includes(name))
+        p.deleteAttribute(name);
+    return p;
+  });
+  const den = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  if (!den) throw Error('Lobster den could not be built');
+  den.computeVertexNormals();
+  return den;
 }
 /**
  * Playtest: the back of a den, filled with darkness (in the den's frame: mouth at z 0, floor at

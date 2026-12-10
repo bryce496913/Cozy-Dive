@@ -426,7 +426,7 @@ export const MINIATURES_BEFORE_096: readonly BabyDefinition[] = [
     ),
     motion: 'still',
     speed: 0,
-    halfHeight: 0.065,
+    halfHeight: 0.11,
     radius: 0.17,
   },
   {
