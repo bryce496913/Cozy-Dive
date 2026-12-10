@@ -831,7 +831,7 @@ function superstructure(): THREE.BufferGeometry {
     top = DECK_TOP,
     w = b.wall,
     d = b.door,
-    band: readonly [number, number] = [8.3, 9.15],
+    front: readonly [number, number] = [b.frontWindow.low, b.frontWindow.high],
     side4: readonly [number, number] = [8.4, 8.95],
     parts: THREE.BufferGeometry[] = [];
   // The deckhouse: its front either side of the door, back and sides; chamfered front corners.
@@ -843,8 +843,8 @@ function superstructure(): THREE.BufferGeometry {
     b.foreZ + w,
     top,
     b.top,
-    band,
-    2,
+    front,
+    1,
     parts,
   );
   windowedWall(
@@ -855,8 +855,8 @@ function superstructure(): THREE.BufferGeometry {
     b.foreZ + w,
     top,
     b.top,
-    band,
-    2,
+    front,
+    1,
     parts,
   );
   parts.push(block(-d.half, d.top, b.foreZ, d.half, b.top, b.foreZ + w, PAINT));

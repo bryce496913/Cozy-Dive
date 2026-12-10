@@ -112,6 +112,19 @@ describe('Pass 029D expanded shipwreck', () => {
     expectRoute(PRIMARY);
   });
 
+  it('swims through either front window of the deckhouse both ways', () => {
+    const w = SHIP.bridge.frontWindow,
+      y = (w.low + w.high) / 2,
+      z = SHIP.bridge.foreZ;
+    for (const side of [-1, 1]) {
+      const x =
+        side * ((SHIP.bridge.half - w.corner + SHIP.bridge.door.half) / 2);
+      expectRoute([
+        { x, y, z: z - 2 },
+        { x, y, z: z + 1.6 },
+      ]);
+    }
+  });
   it('swims from the main deck through bridge and wheelhouse to the overlook both ways', () => {
     expectRoute(BRIDGE);
   });

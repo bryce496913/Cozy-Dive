@@ -54,6 +54,12 @@ export const SHIP = {
     top: 10.1,
     wall: 0.2,
     door: { half: 0.9, top: 9.1 },
+    /**
+     * Playtest ("these port holes should allow the player to swim through"): one wide window either
+     * side of the door, its sill and head (m, absolute) and the piers at its ends (m), big enough
+     * for the swimmer (clearance 0.65 m) to pass.
+     */
+    frontWindow: { low: 7.85, high: 9.45, pier: 0.27, corner: 0.45 },
   },
   /** The wheelhouse on the deckhouse's roof, and its wings out to either side. */
   wheelhouse: { foreZ: -17.5, aftZ: -13.3, half: 2.75, top: 13.15 },
@@ -493,8 +499,24 @@ export function wreckColliders(): ConvexCollider[] {
   out.push(box(-bd.half, top, bd.aftZ - w, bd.half, bd.top, bd.aftZ));
   out.push(box(-bd.half, top, bd.foreZ, -bd.half + w, bd.top, bd.aftZ));
   out.push(box(bd.half - w, top, bd.foreZ, bd.half, bd.top, bd.aftZ));
-  out.push(box(-bd.half, top, bd.foreZ, -d.half, bd.top, bd.foreZ + w));
-  out.push(box(d.half, top, bd.foreZ, bd.half, bd.top, bd.foreZ + w));
+  // The front either side of the door: solid below and above its window, and at the piers.
+  const fw = bd.frontWindow;
+  for (const side of [-1, 1]) {
+    const outer = side * bd.half,
+      inner = side * d.half,
+      open0 = side * (bd.half - fw.corner - fw.pier),
+      open1 = side * (d.half + fw.pier),
+      x = (a: number, b: number) => [Math.min(a, b), Math.max(a, b)] as const;
+    const [a0, a1] = x(outer, inner),
+      [p0, p1] = x(outer, open0),
+      [q0, q1] = x(open1, inner);
+    out.push(
+      box(a0, top, bd.foreZ, a1, fw.low, bd.foreZ + w),
+      box(a0, fw.high, bd.foreZ, a1, bd.top, bd.foreZ + w),
+      box(p0, fw.low, bd.foreZ, p1, fw.high, bd.foreZ + w),
+      box(q0, fw.low, bd.foreZ, q1, fw.high, bd.foreZ + w),
+    );
+  }
   out.push(box(-d.half, d.top, bd.foreZ, d.half, bd.top, bd.foreZ + w));
   const access = s.upperAccess;
   out.push(
