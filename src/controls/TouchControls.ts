@@ -2,7 +2,6 @@ import type { SwimInput } from '../player/swimming';
 import type { PlayerControls } from './PlayerControls';
 import { PITCH_LIMIT } from './SwimControls';
 import {
-  depthInput,
   knobOffset,
   lookDelta,
   stickVector,
@@ -31,15 +30,13 @@ export class TouchControls implements PlayerControls {
   pitch = -0.06;
   private targetYaw = 0;
   private targetPitch = -0.06;
-  readonly input: SwimInput = { forward: 0, right: 0, up: 0 };
+  readonly input: SwimInput = { forward: 0, right: 0 };
   sensitivity = 1;
   invertLook = false;
   reducedMotion = false;
   private engaged = false;
   private stick: Tracked | null = null;
   private look: Tracked | null = null;
-  private rising = false;
-  private sinking = false;
   private readonly delta = { yaw: 0, pitch: 0 };
   private readonly abort = new AbortController();
   private readonly root: HTMLElement;
@@ -53,7 +50,7 @@ export class TouchControls implements PlayerControls {
     this.root = document.createElement('div');
     this.root.className = 'touch-controls';
     this.root.hidden = true;
-    this.root.innerHTML = `<div class="touch-look" aria-hidden="true"></div><div class="touch-pad" aria-hidden="true" hidden><span class="touch-knob"></span></div><div class="touch-depth"><button type="button" class="touch-button" data-depth="up" aria-label="Rise">▲</button><button type="button" class="touch-button" data-depth="down" aria-label="Sink">▼</button></div><button type="button" class="touch-button touch-pause" aria-label="Pause">❚❚</button>`;
+    this.root.innerHTML = `<div class="touch-look" aria-hidden="true"></div><div class="touch-pad" aria-hidden="true" hidden><span class="touch-knob"></span></div><button type="button" class="touch-button touch-pause" aria-label="Pause">❚❚</button>`;
     host.append(this.root);
     this.pad = this.root.querySelector('.touch-pad')!;
     this.knob = this.root.querySelector('.touch-knob')!;
@@ -67,26 +64,6 @@ export class TouchControls implements PlayerControls {
     document.addEventListener('pointerup', this.up, options);
     document.addEventListener('pointercancel', this.up, options);
     look.addEventListener('lostpointercapture', this.up, options);
-    for (const button of this.root.querySelectorAll<HTMLButtonElement>(
-      '[data-depth]',
-    )) {
-      const rise = button.dataset.depth === 'up';
-      const hold = (on: boolean) => (event: PointerEvent) => {
-        event.preventDefault();
-        if (rise) this.rising = on;
-        else this.sinking = on;
-        button.classList.toggle('is-held', on);
-      };
-      button.addEventListener('pointerdown', hold(true), options);
-      for (const type of ['pointerup', 'pointercancel', 'pointerleave'])
-        button.addEventListener(type, hold(false) as EventListener, options);
-      // No long-press menu or text selection on a held button.
-      button.addEventListener(
-        'contextmenu',
-        (e) => e.preventDefault(),
-        options,
-      );
-    }
     this.root
       .querySelector('.touch-pause')!
       .addEventListener('click', () => this.apply('pause'), options);
@@ -167,7 +144,7 @@ export class TouchControls implements PlayerControls {
       this.look?.id !== event.pointerId &&
       fingerDown(event)
     ) {
-      // Never a finger holding ▲ / ▼ or pressing the pause button.
+      // Never a finger pressing the pause button.
       if ((event.target as Element | null)?.closest?.('.touch-button')) return;
       // A finger that was already down when the controls appeared (or whose pointerdown was
       // missed): adopt it here, so the first gesture is never ignored.
@@ -221,21 +198,13 @@ export class TouchControls implements PlayerControls {
       this.stick.startY = this.stick.lastY;
       this.knob.style.transform = '';
     }
-    this.releaseDepth();
     this.settleLook();
   }
   /** Pause: forget every finger and held button (nothing keeps swimming after a pause). */
   private drop(): void {
     this.releaseStick();
     this.look = null;
-    this.releaseDepth();
     this.settleLook();
-  }
-  private releaseDepth(): void {
-    this.rising = this.sinking = false;
-    this.input.up = 0;
-    for (const held of this.root.querySelectorAll('.is-held'))
-      held.classList.remove('is-held');
   }
   /** Settle the look where it is now (the application may have just set yaw and pitch). */
   private settleLook(): void {
@@ -250,7 +219,6 @@ export class TouchControls implements PlayerControls {
     const blend = this.reducedMotion ? 1 : -Math.expm1(-22 * dt);
     this.yaw += (this.targetYaw - this.yaw) * blend;
     this.pitch += (this.targetPitch - this.pitch) * blend;
-    this.input.up = depthInput(this.rising, this.sinking);
   }
   dispose(): void {
     this.abort.abort();

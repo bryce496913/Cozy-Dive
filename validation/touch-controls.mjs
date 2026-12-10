@@ -155,12 +155,7 @@ try {
   );
   // Control sizes on touch (header and on-screen).
   const sizes = await page.evaluate(() =>
-    [
-      '.touch-pause',
-      '[data-depth="up"]',
-      '[data-depth="down"]',
-      '.audio-toggle',
-    ].map((sel) => {
+    ['.touch-pause', '.audio-toggle'].map((sel) => {
       const r = document.querySelector(sel).getBoundingClientRect();
       return { sel, w: Math.round(r.width), h: Math.round(r.height) };
     }),
@@ -169,6 +164,17 @@ try {
     sizes.every((b) => b.w >= 44 && b.h >= 44),
     'on-screen and header controls are at least 44 px',
     sizes,
+  );
+  // Depth comes only from swimming where you look: no rise or sink buttons.
+  const buttons = await page.evaluate(() =>
+    [...document.querySelectorAll('.touch-controls button')].map((b) =>
+      b.getAttribute('aria-label'),
+    ),
+  );
+  check(
+    buttons.length === 1 && buttons[0] === 'Pause',
+    'the only on-screen button is Pause (no rise or sink)',
+    buttons,
   );
   await shot('2-office');
 
@@ -244,15 +250,8 @@ try {
     'Dive In from the pause screen engages again',
   );
 
-  // Depth buttons.
-  const hold = async (selector, ms) => {
-    const c = await centre(selector);
-    await touch.start(3, c.x, c.y);
-    await wait(ms);
-    await touch.end(3);
-  };
-  // The swim glides on after release (calm momentum, and slow software-rendered frames stretch
-  // it), so each reading waits until the depth readout stops changing.
+  // Depth by swimming where you look. The swim glides on after release (calm momentum, and slow
+  // software-rendered frames stretch it), so each reading waits until the depth readout settles.
   const settle = async () => {
     let last = (await state()).depth,
       still = 0;
@@ -265,20 +264,23 @@ try {
     return last;
   };
   const d0 = await settle();
-  await hold('[data-depth="down"]', 3500);
-  const d1 = await settle();
-  check(d1 > d0 + 0.2, 'holding ▼ sinks', { d0, d1 });
-  await hold('[data-depth="up"]', 3500);
-  const d2 = await settle();
-  check(d2 < d1 - 0.2, 'holding ▲ rises', { d1, d2 });
-  // Swim forward while looking up: depth falls (stick + look together). Upward, because near the
-  // tank floor a downward swim slides along the rising floor instead.
+  // Look up and swim: depth falls.
   await touch.start(2, look.x, look.y);
   await touch.move(2, look.x, look.y - 120);
   await touch.end(2);
   await touch.start(1, pad.x, pad.y);
   await touch.move(1, pad.x, pad.y - 60);
-  await wait(1500);
+  await wait(3000);
+  await touch.end(1);
+  const d1 = await settle();
+  check(d1 < d0 - 0.2, 'looking up and swimming rises', { d0, d1 });
+  // Look down and swim: depth grows (the thumb stays down for the hidden-tab check below).
+  await touch.start(2, look.x, look.y);
+  await touch.move(2, look.x, look.y + 240);
+  await touch.end(2);
+  await touch.start(1, pad.x, pad.y);
+  await touch.move(1, pad.x, pad.y - 60);
+  await wait(3000);
   const swimming = {
     ...(await state()),
     ...(app
@@ -298,8 +300,8 @@ try {
     document.dispatchEvent(new Event('visibilitychange'));
   });
   await touch.end(1);
-  check(swimming.depth < d2 - 0.2, 'the thumb pad swims where you look (up)', {
-    d2,
+  check(swimming.depth > d1 + 0.2, 'looking down and swimming sinks', {
+    d1,
     ...swimming,
   });
   s = await state();
@@ -308,11 +310,7 @@ try {
     const held = await page.evaluate(() => ({
       ...window.__cozy.controls.input,
     }));
-    check(
-      !held.forward && !held.right && !held.up,
-      'a hidden tab clears held input',
-      held,
-    );
+    check(!held.forward && !held.right, 'a hidden tab clears held input', held);
   }
   await page.evaluate(() => {
     delete document.hidden;

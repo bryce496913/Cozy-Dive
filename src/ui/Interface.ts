@@ -49,7 +49,7 @@ export type Prompt = 'dive' | 'surface' | 'hint' | 'swim';
 export type ExperienceMode = 'office' | 'aquarium';
 /** Touch pass: the start screen's one-line guide on a touch-only screen. */
 export const TOUCH_ONBOARDING =
-  'Drag to look \u00b7 thumb pad to swim \u00b7 \u25b2 \u25bc to rise and sink \u00b7 \u275a\u275a to pause';
+  'Drag to look \u00b7 thumb pad to swim \u00b7 look up or down to change depth \u00b7 \u275a\u275a to pause';
 export class Interface {
   private readonly abort = new AbortController();
   private readonly overlay: HTMLElement;
@@ -484,7 +484,7 @@ export class Interface {
           : prompt === 'hint'
             ? 'Walk up to the tank and look into it to dive in'
             : prompt === 'swim'
-              ? 'Look up or down and swim, or use \u25b2 \u25bc, to change depth'
+              ? 'Look up or down and swim to change depth'
               : ''
       : prompt === 'dive'
         ? '<kbd>E</kbd> Dive in'

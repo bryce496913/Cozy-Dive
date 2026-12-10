@@ -3,7 +3,6 @@ import {
   STICK_DEADZONE,
   STICK_RADIUS,
   TOUCH_LOOK_RATE,
-  depthInput,
   fingerDown,
   knobOffset,
   lookDelta,
@@ -78,38 +77,24 @@ describe('drag to look', () => {
   });
 });
 
-describe('depth buttons and combined movement', () => {
-  it('maps the buttons, cancelling when both are held', () => {
-    expect(depthInput(true, false)).toBe(1);
-    expect(depthInput(false, true)).toBe(-1);
-    expect(depthInput(true, true)).toBe(0);
-    expect(depthInput(false, false)).toBe(0);
+describe('depth comes from looking up or down, never from buttons', () => {
+  const v = () => ({ x: 0, y: 0, z: 0 });
+  it('swimming forward while looking up rises; looking down sinks', () => {
+    expect(
+      movementDirection({ forward: 1, right: 0 }, 0, 0.6, v()).y,
+    ).toBeGreaterThan(0.5);
+    expect(
+      movementDirection({ forward: 1, right: 0 }, 0, -0.6, v()).y,
+    ).toBeLessThan(-0.5);
   });
-  it('rises straight up with the button alone', () => {
-    const d = movementDirection({ forward: 0, right: 0, up: 1 }, 0.4, 0, {
-      x: 0,
-      y: 0,
-      z: 0,
-    });
-    expect(d.y).toBeCloseTo(1);
-    expect(Math.hypot(d.x, d.z)).toBeCloseTo(0);
+  it('has no depth without swimming, and the thumb pad stays one unit long', () => {
+    expect(movementDirection({ forward: 0, right: 0 }, 0, 1, v())).toEqual(v());
+    const d = movementDirection({ forward: 0.6, right: 0.8 }, 0.3, 0.9, v());
+    expect(Math.hypot(d.x, d.y, d.z)).toBeLessThanOrEqual(1 + 1e-9);
   });
-  it('normalises full stick plus a depth button to one unit', () => {
-    const d = movementDirection({ forward: 1, right: 0, up: -1 }, 0, 0, {
-      x: 0,
-      y: 0,
-      z: 0,
-    });
-    expect(Math.hypot(d.x, d.y, d.z)).toBeCloseTo(1);
-    expect(d.y).toBeLessThan(0);
-  });
-  it('leaves keyboard input (no up) as before', () => {
-    const v = { x: 0, y: 0, z: 0 };
-    expect(movementDirection({ forward: 0, right: 0 }, 0, 0, v)).toEqual({
-      x: 0,
-      y: 0,
-      z: 0,
-    });
+  it('offers no rise or sink input at all', () => {
+    const input: SwimInput = { forward: 0, right: 0 };
+    expect(Object.keys(input).sort()).toEqual(['forward', 'right']);
   });
 });
 
