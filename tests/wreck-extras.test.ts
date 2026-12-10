@@ -5,6 +5,7 @@ import {
   RayRest,
   WRECK_EXTRA_TUNING,
   tigerPatrol,
+  tigerPresent,
   wreckExtraSeats,
 } from '../src/environment/wreck/WreckExtras';
 import { animateWreckExtra } from '../src/environment/wreck/WreckExtraAnimation';
@@ -30,6 +31,7 @@ describe('wreck extras', () => {
     const a = { x: 0, y: 0, z: 0 },
       b = { x: 0, y: 0, z: 0 };
     for (let t = 0; t < 200; t += 0.5) {
+      if (!tigerPresent(t) || !tigerPresent(t + 0.5)) continue;
       tigerPatrol(t, a);
       tigerPatrol(t + 0.5, b);
       const d = Math.hypot(b.x - a.x, b.z - a.z) / 0.5;
@@ -38,6 +40,19 @@ describe('wreck extras', () => {
       expect(a.z).toBeGreaterThan(WRECK.bounds.min.z + 2);
       expect(a.z).toBeLessThan(WRECK.bounds.max.z - 2);
     }
+  });
+  it('the tiger shark is rare: one short pass every few minutes, well off the wreck', () => {
+    let present = 0;
+    const a = { x: 0, y: 0, z: 0 };
+    for (let t = 0; t < 3600; t += 1) {
+      if (!tigerPresent(t)) continue;
+      present++;
+      tigerPatrol(t, a);
+      // Off the ship's sides (half-beam 4.8 m) by a wide margin whenever it is level with it.
+      if (a.z > -54 && a.z < -11.5) expect(Math.abs(a.x)).toBeGreaterThan(12);
+    }
+    expect(present / 3600).toBeLessThan(0.25);
+    expect(present).toBeGreaterThan(0);
   });
   it('the ray rests until approached, swims away, then settles again', () => {
     const ray = new RayRest(),

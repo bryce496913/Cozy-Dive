@@ -981,16 +981,12 @@ function superstructure(): THREE.BufferGeometry {
       len = p0.distanceTo(p1),
       yaw = Math.atan2(-(p1.z - p0.z), p1.x - p0.x),
       mid = p0.clone().add(p1).multiplyScalar(0.5);
-    for (const [ya, yb, glass] of [
-      [roof, hb[0], false],
-      [hb[0], hb[1], true],
-      [hb[1], wh.top, false],
-    ] as const) {
-      const g = new THREE.BoxGeometry(len + 0.02, yb - ya, 0.16);
-      g.rotateY(yaw);
-      g.translate(mid.x, (ya + yb) / 2, mid.z);
-      parts.push(painted(g, glass ? () => DARK : weathered(PAINT)));
-    }
+    // Playtest: the wrap-round window band read as a flat brown strip; the front is now plated
+    // like the rest of the wreck, its old window piers left as ribs.
+    const g = new THREE.BoxGeometry(len + 0.02, wh.top - roof, 0.16);
+    g.rotateY(yaw);
+    g.translate(mid.x, (roof + wh.top) / 2, mid.z);
+    parts.push(painted(g, weathered(PAINT)));
     parts.push(
       rod(
         new THREE.Vector3(p0.x, hb[0], p0.z),
