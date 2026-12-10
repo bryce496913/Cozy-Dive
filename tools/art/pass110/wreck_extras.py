@@ -31,12 +31,15 @@ TAU = math.pi * 2
 
 
 def fin(p: Part, points, colour) -> None:
-    """A flat fin from an outline fan (first point is the root), drawn on both sides."""
+    """A flat fin from an outline fan (first point is the root), drawn on both sides. The two sides
+    sit a hair apart, so flat-shaded renders never see coincident opposite faces."""
     pts = np.asarray(points, float)
     n = len(pts)
+    normal = np.cross(pts[1] - pts[0], pts[-1] - pts[0])
+    normal = normal / (np.linalg.norm(normal) or 1) * 0.0008
     faces = [(0, j, j + 1) for j in range(1, n - 1)]
-    p.add(pts, faces, np.zeros((n, 2)), np.tile(colour, (n, 1)))
-    p.add(pts.copy(), [(0, j + 1, j) for j in range(1, n - 1)], np.zeros((n, 2)), np.tile(colour, (n, 1)))
+    p.add(pts + normal, faces, np.zeros((n, 2)), np.tile(colour, (n, 1)))
+    p.add(pts - normal, [(0, j + 1, j) for j in range(1, n - 1)], np.zeros((n, 2)), np.tile(colour, (n, 1)))
 
 
 def body(p: Part, length: float, profile, colour, *, seg=12, flat=1.0, wide=1.0, z0=None, y=0.0, n=24):
@@ -124,40 +127,49 @@ def sea_star() -> Part:
 
 
 def scorpionfish() -> Part:
-    """Scorpionfish: a heavy, mottled ambush fish with a big spiny head, skin flaps, fan pectorals and
-    a spiny dorsal fin, resting on its pelvic fins."""
+    """Scorpionfish, faceted: a heavy seven-sided body with a big blunt head and wide mouth, bold
+    rust and sand mottling, a crest of spines over a membrane, fan pectorals and a tail fan."""
     p = Part()
+    rust, sand, dark, pale = hexc(0xa8452f), hexc(0xd29a6a), hexc(0x5e2e22), hexc(0xe6c39a)
 
     def skin(*a):
         q = a[-1]
-        v = math.sin(q[2] * 70 + math.sin(q[1] * 60) * 2) * math.sin(q[0] * 50 + q[2] * 30)
-        base = hexc(0xa8452f) if v > 0.25 else hexc(0xc98b62) if v > -0.3 else hexc(0x6e3a2a)
-        return base * (1.08 if q[1] < 0.05 else 1.0)
+        v = math.sin(q[2] * 38 + 1.3) * math.sin(q[0] * 30 + q[1] * 24)
+        base = rust if v > 0.2 else sand if v > -0.35 else dark
+        return pale if q[1] < 0.04 else base
 
-    path, r = body(p, 0.3, lambda t: (0.012 + 0.06 * math.sin(math.pi * min(1, t * 1.15)) ** 0.7,
-                                       0.01 + 0.05 * math.sin(math.pi * min(1, t * 1.1)) ** 0.8),
-                   skin, seg=12, y=0.07, n=18)
-    head = np.array([0, 0.08, 0.12])
-    blob(p, head, [0.05, 0.05, 0.05], skin, seg=12, rings=8)
-    blob(p, head + [0, -0.03, 0.035], [0.042, 0.018, 0.02], hexc(0xb86a4a), seg=10, rings=6)
+    def prof(t):
+        # A deep, heavy body behind a big head, tapering to a slim tail.
+        h = blunt(t, 0.072, nose=0.28, tail=0.12)
+        return (h, h * 0.82)
+    body(p, 0.32, prof, skin, seg=7, y=0.075, n=9)
+    hh = prof(0.82)[0]
+    head = np.array([0, 0.075, 0.105])
+    # A wide down-turned mouth and big gold eyes high on the head.
+    tube(p, np.array([head + [0, -0.035, 0.03], head + [0, -0.03, 0.05]]), np.array([0.04, 0.03]),
+         lambda t, j, q: dark * 1.2, seg=6, ry=np.array([0.012, 0.008]))
     for s in (-1, 1):
-        blob(p, head + [s * 0.035, 0.03, 0.005], [0.012, 0.012, 0.012], hexc(0xd8b070), seg=8, rings=6)
-        blob(p, head + [s * 0.042, 0.032, 0.008], [0.005, 0.006, 0.005], hexc(0x1d1815), seg=6, rings=4)
-        for k in range(3):  # skin flaps and spines on the head
-            b = head + [s * (0.02 + 0.01 * k), 0.045, -0.01 + 0.02 * k]
-            tube(p, np.array([b, b + [s * 0.008, 0.02, 0.004]]), np.array([0.004, 0.0008]), hexc(0x8e3a28), seg=4)
-        root = np.array([s * 0.04, 0.06, 0.05])
-        fin(p, [root] + [root + [s * (0.06 + 0.02 * math.sin(a)), -0.05 * math.cos(a) + 0.01, -0.05 * math.sin(a) - 0.02]
-                         for a in np.linspace(0.2, 2.6, 8)], hexc(0xb5603e))
-        fin(p, [[s * 0.025, 0.03, 0.06], [s * 0.05, 0.0, 0.07], [s * 0.045, 0.0, 0.02], [s * 0.02, 0.025, 0.03]],
-            hexc(0x9b4a32))
-    spines = [[0, 0.12, 0.09]]
-    for k, z in enumerate(np.linspace(0.08, -0.08, 9)):
-        h = 0.05 if k < 6 else 0.035
-        spines.append([0, 0.1 + h * (1 if k % 2 == 0 else 0.7), z])
-    spines.append([0, 0.1, -0.1])
+        eye = head + [s * hh * 0.72, hh * 0.6, 0.0]
+        blob(p, eye, [0.016, 0.016, 0.016], hexc(0xe0b050), seg=6, rings=4)
+        blob(p, eye + [s * 0.01, 0.002, 0.004], [0.007, 0.008, 0.007], hexc(0x1d1815), seg=5, rings=3)
+        for k in range(3):  # spines and ragged skin flaps over the eye and cheek
+            b = eye + [s * (-0.008 + 0.004 * k), 0.012 - 0.018 * k, -0.012 + 0.012 * k]
+            tube(p, np.array([b, b + [s * 0.012, 0.022, 0.004]]), np.array([0.006, 0.001]),
+                 lambda t, j, q: rust * (1 - t) + pale * t, seg=4)
+        root = np.array([s * 0.05, 0.065, 0.06])
+        fin(p, [root] + [root + [s * (0.07 + 0.015 * math.sin(a * 3)), -0.06 * math.cos(a) + 0.015,
+                                 -0.06 * math.sin(a) - 0.015] for a in np.linspace(0.2, 2.6, 5)],
+            hexc(0xc06a40))
+        fin(p, [[s * 0.03, 0.03, 0.07], [s * 0.06, 0.0, 0.08], [s * 0.05, 0.0, 0.03]], hexc(0x8e3a28))
+    spines = [[0, 0.13, 0.08]]
+    for k, z in enumerate(np.linspace(0.07, -0.09, 7)):
+        tipy = 0.14 + 0.05 * (1 if k % 2 == 0 else 0.6) * (1 - 0.06 * k)
+        tube(p, np.array([[0, 0.125, z], [0, tipy, z - 0.008]]), np.array([0.006, 0.001]),
+             lambda t, j, q: dark * (1 - t) + pale * t, seg=4)
+        spines.append([0, tipy - 0.012, z - 0.006])
+    spines.append([0, 0.12, -0.11])
     fin(p, spines, hexc(0x8f3b2a))
-    fin(p, [[0, 0.07, -0.13], [0, 0.12, -0.2], [0, 0.07, -0.21], [0, 0.02, -0.2]], hexc(0xa24a33))
+    fin(p, [[0, 0.075, -0.15], [0, 0.13, -0.22], [0, 0.075, -0.24], [0, 0.02, -0.22]], hexc(0xa24a33))
     return p
 
 
@@ -467,7 +479,7 @@ SPECIES = [
 
 
 # Redesigned in the game's faceted low-poly style (flat shaded, few bold facets).
-FACETED = {'Plumose_Anemone', 'Sunflower_Sea_Star'}
+FACETED = {'Plumose_Anemone', 'Sunflower_Sea_Star', 'Scorpionfish'}
 
 
 def build() -> None:
