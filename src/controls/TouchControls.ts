@@ -8,6 +8,7 @@ import {
   stickVector,
   touchTransition,
   type TouchLifecycleEvent,
+  fingerDown,
 } from './touchInput';
 
 /** One finger being followed: where it landed and where it was last seen (CSS px). */
@@ -44,6 +45,7 @@ export class TouchControls implements PlayerControls {
   private readonly root: HTMLElement;
   private readonly pad: HTMLElement;
   private readonly knob: HTMLElement;
+  private lookLayer?: HTMLElement;
   constructor(
     host: HTMLElement,
     private readonly onLock: (locked: boolean) => void,
@@ -56,11 +58,14 @@ export class TouchControls implements PlayerControls {
     this.pad = this.root.querySelector('.touch-pad')!;
     this.knob = this.root.querySelector('.touch-knob')!;
     const options = { signal: this.abort.signal },
-      look = this.root.querySelector<HTMLElement>('.touch-look')!;
+      look = (this.lookLayer =
+        this.root.querySelector<HTMLElement>('.touch-look')!);
     look.addEventListener('pointerdown', this.down, options);
-    look.addEventListener('pointermove', this.move, options);
-    look.addEventListener('pointerup', this.up, options);
-    look.addEventListener('pointercancel', this.up, options);
+    // Moves and lifts are heard on the whole document: a touch's events go to the element it first
+    // landed on, so a finger that came down on the pause screen never reaches the look layer.
+    document.addEventListener('pointermove', this.move, options);
+    document.addEventListener('pointerup', this.up, options);
+    document.addEventListener('pointercancel', this.up, options);
     look.addEventListener('lostpointercapture', this.up, options);
     for (const button of this.root.querySelectorAll<HTMLButtonElement>(
       '[data-depth]',
@@ -111,7 +116,7 @@ export class TouchControls implements PlayerControls {
   }
   private apply(event: TouchLifecycleEvent): void {
     const next = touchTransition(this.engaged, event);
-    this.clear();
+    this.drop();
     if (!next.changed) return;
     this.engaged = next.engaged;
     this.root.hidden = !next.engaged;
@@ -127,6 +132,10 @@ export class TouchControls implements PlayerControls {
   private down = (event: PointerEvent): void => {
     if (!this.engaged) return;
     event.preventDefault();
+    this.track(event);
+  };
+  /** Follow a finger: the left part of the screen is the thumb pad, the rest looks. */
+  private track(event: PointerEvent): boolean {
     const tracked: Tracked = {
       id: event.pointerId,
       startX: event.clientX,
@@ -136,20 +145,38 @@ export class TouchControls implements PlayerControls {
     };
     // The left part of the screen is the thumb pad (once); everything else, and a second
     // finger on the left, looks.
-    const target = event.currentTarget as HTMLElement;
-    const leftSide = event.clientX < target.clientWidth * 0.4;
+    const leftSide = event.clientX < window.innerWidth * 0.4;
     if (leftSide && !this.stick) {
       this.stick = tracked;
       this.pad.hidden = false;
       this.pad.style.transform = `translate(${event.clientX}px, ${event.clientY}px)`;
       this.knob.style.transform = '';
     } else if (!this.look) this.look = tracked;
-    else return;
-    target.setPointerCapture?.(event.pointerId);
-  };
+    else return false;
+    try {
+      this.lookLayer?.setPointerCapture?.(event.pointerId);
+    } catch {
+      /* The pointer is already gone: its pointerup will not come, but its moves never will either. */
+    }
+    return true;
+  }
   private move = (event: PointerEvent): void => {
     if (!this.engaged) return;
+    if (
+      this.stick?.id !== event.pointerId &&
+      this.look?.id !== event.pointerId &&
+      fingerDown(event)
+    ) {
+      // Never a finger holding ▲ / ▼ or pressing the pause button.
+      if ((event.target as Element | null)?.closest?.('.touch-button')) return;
+      // A finger that was already down when the controls appeared (or whose pointerdown was
+      // missed): adopt it here, so the first gesture is never ignored.
+      if (this.track(event)) event.preventDefault();
+      return;
+    }
     if (this.stick?.id === event.pointerId) {
+      this.stick.lastX = event.clientX;
+      this.stick.lastY = event.clientY;
       const dx = event.clientX - this.stick.startX,
         dy = event.clientY - this.stick.startY,
         knob = knobOffset(dx, dy);
@@ -182,13 +209,36 @@ export class TouchControls implements PlayerControls {
     this.input.forward = this.input.right = 0;
     this.pad.hidden = true;
   }
+  /**
+   * Stop all movement (the application calls this after transitions and world changes). Fingers
+   * stay followed: the thumb pad re-centres under the thumb and looking carries on from here, so a
+   * finger already on the screen keeps working without being lifted. Depth buttons let go.
+   */
   clear(): void {
+    this.input.forward = this.input.right = 0;
+    if (this.stick) {
+      this.stick.startX = this.stick.lastX;
+      this.stick.startY = this.stick.lastY;
+      this.knob.style.transform = '';
+    }
+    this.releaseDepth();
+    this.settleLook();
+  }
+  /** Pause: forget every finger and held button (nothing keeps swimming after a pause). */
+  private drop(): void {
     this.releaseStick();
     this.look = null;
+    this.releaseDepth();
+    this.settleLook();
+  }
+  private releaseDepth(): void {
     this.rising = this.sinking = false;
     this.input.up = 0;
     for (const held of this.root.querySelectorAll('.is-held'))
       held.classList.remove('is-held');
+  }
+  /** Settle the look where it is now (the application may have just set yaw and pitch). */
+  private settleLook(): void {
     this.targetYaw = this.yaw;
     this.targetPitch = this.pitch;
   }
@@ -204,7 +254,7 @@ export class TouchControls implements PlayerControls {
   }
   dispose(): void {
     this.abort.abort();
-    this.clear();
+    this.drop();
     this.engaged = false;
     this.root.remove();
   }

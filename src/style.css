@@ -1680,7 +1680,8 @@ button.album-card:hover {
 .touch-depth {
   position: fixed;
   right: max(20px, env(safe-area-inset-right));
-  bottom: max(96px, calc(env(safe-area-inset-bottom) + 76px));
+  /* Low in the corner, under the right thumb, not over the middle of the view (report finding 11). */
+  bottom: max(28px, calc(env(safe-area-inset-bottom) + 16px));
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1730,5 +1731,24 @@ button.album-card:hover {
   .touch-button,
   .touch-knob {
     transition: none;
+  }
+}
+/*
+ * Touch polish (report finding 11): on phone-sized touch screens, play keeps the view clear. Mute
+ * and the wordmark wait on the pause screen (Mute and Settings are there, and M still works with a
+ * keyboard), and the quiet line, which would sit behind ▼, stays hidden.
+ */
+.is-touch .hud-message {
+  left: 96px;
+  right: 96px;
+  width: auto;
+}
+@media (max-width: 600px) {
+  .is-touch.is-swimming .audio-toggle,
+  .is-touch.is-swimming .brand {
+    visibility: hidden;
+  }
+  .is-touch .hud-message {
+    display: none;
   }
 }
