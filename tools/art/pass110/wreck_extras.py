@@ -240,28 +240,33 @@ def tiger_shark() -> Part:
 
 
 def batfish() -> Part:
-    """Batfish (teira): a tall, flat disc of a fish, silver with two dark bands, very tall dorsal and
-    anal fins and long yellow-tinged pelvic fins."""
+    """Batfish (teira), faceted: a tall, flat, round-fronted silver body with two crisp black
+    bands (through the eye and behind the head), very tall swept dorsal and anal fins, long
+    yellow pelvic fins and a pale tail."""
     p = Part()
+    silver, band, fins, yellow = hexc(0xd3d6d0), hexc(0x2a2b2f), hexc(0xb9bcb6), hexc(0xd9b84a)
 
     def skin(*a):
         q = a[-1]
-        if 0.075 < q[2] < 0.1 or -0.03 < q[2] < 0.0:
-            return hexc(0x2e2f33)
-        return hexc(0xc9ccc8) * (0.9 + 0.1 * math.sin(q[1] * 40))
+        if 0.075 < q[2] < 0.115 or -0.015 < q[2] < 0.025:
+            return band
+        return silver * (1.04 if q[1] > 0.2 else 0.94)
 
-    body(p, 0.26, lambda t: (0.02 + 0.11 * math.sin(math.pi * t) ** 0.6, 0.006 + 0.03 * math.sin(math.pi * t) ** 0.7),
-         skin, seg=12, y=0.2, n=18, z0=-0.13)
-    blob(p, [0, 0.21, 0.11], [0.03, 0.06, 0.05], skin, seg=12, rings=8)
+    def prof(t):
+        h = 0.02 + 0.11 * math.sin(math.pi * min(1, t * 0.9 + 0.08)) ** 0.5
+        return (h, 0.012 + 0.024 * math.sin(math.pi * t) ** 0.7)
+    body(p, 0.27, prof, skin, seg=6, y=0.2, n=10, z0=-0.13)
     for s in (-1, 1):
-        blob(p, [s * 0.026, 0.235, 0.13], [0.008, 0.009, 0.008], hexc(0x141516), seg=8, rings=5)
-        fin(p, [[s * 0.02, 0.2, 0.06], [s * 0.05, 0.19, 0.0], [s * 0.04, 0.17, 0.02]], hexc(0xd8cfa2))
-        fin(p, [[s * 0.01, 0.12, 0.07], [s * 0.02, -0.05, 0.02], [s * 0.012, -0.04, 0.05]], hexc(0xc9b058))
-    fin(p, [[0, 0.3, 0.06], [0, 0.48, -0.05], [0, 0.44, -0.12], [0, 0.29, -0.1]], hexc(0x8f8f82))
-    fin(p, [[0, 0.1, 0.05], [0, -0.08, -0.06], [0, -0.03, -0.12], [0, 0.11, -0.1]], hexc(0x8f8f82))
-    fin(p, [[0, 0.2, -0.12], [0, 0.27, -0.19], [0, 0.13, -0.19]], hexc(0xd9d4b0))
+        blob(p, [s * 0.022, 0.24, 0.115], [0.005, 0.01, 0.01], hexc(0x141516), seg=6, rings=3)
+        fin(p, [[s * 0.025, 0.19, 0.06], [s * 0.06, 0.17, 0.0], [s * 0.05, 0.15, 0.03]], fins)
+        fin(p, [[s * 0.008, 0.11, 0.07], [s * 0.018, -0.07, 0.0], [s * 0.012, -0.06, 0.035]], yellow)
+    # Tall dorsal and anal fins, swept back to sharp tips, dark-edged.
+    # Their bases run along the back and belly, so fins and body read as one tall triangle.
+    dark = hexc(0x6f7270)
+    fin(p, [[0, 0.3, 0.07], [0, 0.38, 0.02], [0, 0.44, -0.07], [0, 0.4, -0.09], [0, 0.25, -0.1], [0, 0.31, -0.02]], dark)
+    fin(p, [[0, 0.1, 0.05], [0, 0.02, 0.0], [0, -0.04, -0.07], [0, 0.0, -0.09], [0, 0.15, -0.1], [0, 0.09, -0.02]], dark)
+    fin(p, [[0, 0.2, -0.12], [0, 0.27, -0.19], [0, 0.2, -0.17], [0, 0.13, -0.19]], hexc(0xe2e3dc))
     return p
-
 
 def cuttlefish() -> Part:
     """Broadclub cuttlefish: a broad, flattened mantle edged by a rippling fin skirt, a short head
@@ -512,7 +517,7 @@ SPECIES = [
 
 
 # Redesigned in the game's faceted low-poly style (flat shaded, few bold facets).
-FACETED = {'Plumose_Anemone', 'Sunflower_Sea_Star', 'Scorpionfish', 'Tiger_Shark'}
+FACETED = {'Plumose_Anemone', 'Sunflower_Sea_Star', 'Scorpionfish', 'Tiger_Shark', 'Batfish'}
 
 
 def build() -> None:
