@@ -36,7 +36,17 @@ export const WRECK_EXTRA_TUNING = {
   reach: 3.5,
   cone: 0.5,
   /** The tiger shark's patrol round the whole ship: half-axes (m), depth, speed (m/s). */
-  patrol: { rx: 14, rz: 25, y: 5.5, centreZ: -33, speed: 1.1 },
+  // Playtest: rare, and further off the wreck: a wide lap out in the murk near the walls, and
+  // only one pass down one side every `every` s (for `stay` s), alternating sides.
+  patrol: {
+    rx: 21,
+    rz: 27,
+    y: 6.5,
+    centreZ: -33,
+    speed: 1.1,
+    every: 360,
+    stay: 70,
+  },
   /** The ray: how near the diver may come (m), its swimming speed (m/s), its arc's height. */
   ray: { flee: 2.5, speed: 1.3, arc: 0.9, settle: 1.5 },
   /** Grown batfish stand taller than the library's juvenile proportions. */
@@ -156,19 +166,30 @@ export function wreckExtraSeats(
   ];
 }
 
-/** The tiger shark's slow lap at time t (s): position and heading written into `out`. */
+/** Whether the tiger shark is passing at time t (s): one pass of `stay` s every `every` s. */
+export function tigerPresent(time: number): boolean {
+  const p = WRECK_EXTRA_TUNING.patrol;
+  return ((time % p.every) + p.every) % p.every < p.stay;
+}
+
+/** The tiger shark's pass at time t (s): position and heading written into `out`. */
 export function tigerPatrol(time: number, out: Vec3): number {
   const p = WRECK_EXTRA_TUNING.patrol,
     // An ellipse's perimeter (Ramanujan), so its speed holds steady.
     around =
       Math.PI *
       (3 * (p.rx + p.rz) - Math.sqrt((3 * p.rx + p.rz) * (p.rx + 3 * p.rz))),
-    a = ((time * p.speed) / around) * Math.PI * 2;
-  out.x = p.rx * Math.cos(a);
+    pass = Math.floor(time / p.every),
+    side = pass % 2 === 0 ? 1 : -1,
+    // Each pass starts at the far end, out in the murk, and runs down one side to the near end.
+    a =
+      -Math.PI / 2 +
+      (((time - pass * p.every) * p.speed) / around) * Math.PI * 2;
+  out.x = side * p.rx * Math.cos(a);
   out.z = p.centreZ + p.rz * Math.sin(a);
   out.y = p.y + 0.8 * Math.sin(a * 2);
   // Heading along the curve (+z is the model's forward).
-  return Math.atan2(-p.rx * Math.sin(a), p.rz * Math.cos(a));
+  return Math.atan2(-side * p.rx * Math.sin(a), p.rz * Math.cos(a));
 }
 
 /** The ray: resting until the diver comes close, then a short swim to the next patch of sand. */
@@ -373,6 +394,9 @@ export class WreckExtras {
           yaw = tigerPatrol(this.time, p);
           root.rotation.set(0, yaw, -0.12 * Math.cos(this.time * 0.2));
           root.position.set(p.x, p.y, p.z);
+          // Between passes it is gone: hidden, and its sighting parked far below the world.
+          root.visible = a.mesh !== undefined && tigerPresent(this.time);
+          if (!root.visible) p.y = -1000;
           continue;
         case 'ray':
           p.x = this.ray.position.x;
