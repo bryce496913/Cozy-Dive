@@ -51,7 +51,7 @@ On touch, "engaged" replaces pointer lock. Both schemes implement `PlayerControl
 - **Pauses:** the pause button, Escape, a hidden tab (`visibilitychange`), the window losing focus
   (`blur`, e.g. an app switch or notification shade) and `pagehide`.
 - **Transitions** (the end of a dive or switch, and passages between worlds) call `clear()`. On touch, this stops movement, re-centres the thumb pad under the thumb and releases ▲ / ▼. It keeps following fingers already on the screen, so they work without being lifted. A pause forgets them.
-- **A finger already down** when play starts (its touch began on the pause screen) is adopted on its first move. Moves and lifts are heard on the whole document, because a touch's events go to the element it first landed on.
+- **A finger whose touch-down was missed** is adopted on its first move. Moves and lifts are heard on the whole document, because a touch's events go to the element it first landed on.
 - **Every event clears held input:** the thumb pad, the look finger and both depth buttons. Nothing
   keeps swimming after a pause or a return to the page. `pointercancel` and lost pointer capture
   (e.g. a system gesture taking the touch) release that finger.
@@ -90,6 +90,7 @@ On touch, "engaged" replaces pointer lock. Both schemes implement `PlayerControl
 - **iOS before 16.4 is not supported.** The build targets Safari/iOS 16.4+. Older versions such as
   iOS 16.1 now see a short "too old" message instead of a blank page (see
   [BROWSER_SUPPORT.md](BROWSER_SUPPORT.md)).
+- **A finger resting on the start or pause screen when play starts is not picked up.** That screen scrolls on short screens, so the browser treats the touch as a pan and cancels it. Lift the finger and touch again.
 - Rotating the device while the thumb pad is down keeps the pad where it was until the thumb is
   lifted.
 

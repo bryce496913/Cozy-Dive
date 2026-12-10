@@ -222,25 +222,9 @@ try {
       'a thumb held through a transition keeps working without lifting',
       { cleared, kept },
     );
-    // A finger already down when play starts (its pointerdown went to the pause screen) is adopted
-    // on its first move.
-    await tapOn('.touch-pause');
-    await page.waitForFunction(
-      () => !document.querySelector('#overlay').hidden,
-    );
-    await touch.start(1, pad.x, pad.y);
-    // Chromium does not synthesise a click for a tap made while another finger is down, so the
-    // button is pressed directly; the held finger is what is under test.
-    await page.click('#office');
-    await page.waitForFunction(() => document.querySelector('#overlay').hidden);
-    await touch.move(1, pad.x, pad.y - 70);
-    const adopted = await input();
-    await touch.end(1);
-    check(
-      adopted.forward > 0.5,
-      'a finger already down when play starts is adopted',
-      adopted,
-    );
+    // (A finger already resting on the start screen when play starts is not checked: the start
+    // screen can scroll, so the browser takes that touch as a pan and cancels it. See
+    // docs/TOUCH_CONTROLS.md, Known limits.)
   }
   // Pause and resume into the water.
   await tapOn('.touch-pause');
