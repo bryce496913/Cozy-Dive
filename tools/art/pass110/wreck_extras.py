@@ -217,13 +217,15 @@ def tiger_shark() -> Part:
         if t < 0.62:
             h = 0.06 + 0.36 * math.sin(math.pi / 2 * t / 0.62) ** 1.3
         else:
+            # The head narrows into a short, broad, rounded snout, flattened top to bottom.
             u = (t - 0.62) / 0.38
-            h = 0.42 * (1 - 0.45 * u ** 2.2)
+            h = 0.42 * (1 - 0.18 * u ** 1.5) if u < 0.8 else 0.42 * 0.86 * math.sqrt(max(0.0, 1 - ((u - 0.8) / 0.2) ** 2)) * 0.8 + 0.42 * 0.86 * 0.2
+            return (h * (0.92 - 0.3 * u), h * 1.05)
         return (h * 0.92, h * 1.05)
-    body(p, 3.6, prof, skin, seg=6, y=0.5, n=11, z0=-1.9)
+    body(p, 3.6, prof, skin, seg=6, y=0.5, n=16, z0=-1.9)
     fins = hexc(0x6a6556)
     for s in (-1, 1):
-        blob(p, [s * 0.3, 0.6, 1.36], [0.035, 0.035, 0.035], hexc(0x141516), seg=5, rings=3)
+        blob(p, [s * 0.32, 0.56, 1.3], [0.035, 0.035, 0.035], hexc(0x141516), seg=5, rings=3)
         # Long, swept-back pectoral blades and small pelvic fins.
         fin(p, [[s * 0.3, 0.38, 0.95], [s * 1.05, 0.05, 0.35], [s * 0.98, 0.08, 0.22], [s * 0.32, 0.36, 0.5]], fins)
         fin(p, [[s * 0.16, 0.3, -0.7], [s * 0.42, 0.16, -0.95], [s * 0.16, 0.3, -0.98]], fins)

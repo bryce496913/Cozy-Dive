@@ -41,6 +41,11 @@ export const WRECK_EXTRA_TUNING = {
   ray: { flee: 2.5, speed: 1.3, arc: 0.9, settle: 1.5 },
   /** Grown batfish stand taller than the library's juvenile proportions. */
   batfishScale: 1.5,
+  /**
+   * The wreck's sharks are drawn large (its blacktips are 3 m, about twice life size); at 1.35 the
+   * 4.1 m model is a 5.5 m tiger shark, clearly the biggest shark here, as a tiger is beside a blacktip.
+   */
+  tigerScale: 1.35,
   /** Conger and mantis shrimp: how near before they pull back, and how fast. */
   shy: { near: 1.6, rate: 2.2 },
 } as const;
@@ -282,6 +287,8 @@ export class WreckExtras {
       root.visible = false;
       if (seat.kind === 'batfish')
         root.scale.setScalar(WRECK_EXTRA_TUNING.batfishScale);
+      if (seat.kind === 'tiger')
+        root.scale.setScalar(WRECK_EXTRA_TUNING.tigerScale);
       this.root.add(root);
       const big = seat.kind === 'tiger';
       const sight: Animal['sight'] = {
