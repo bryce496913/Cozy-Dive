@@ -397,33 +397,36 @@ def mantis() -> Part:
 
 
 def ribbontail() -> Part:
-    """Bluespotted ribbontail ray: a rounded, olive-tan disc covered in electric-blue spots, raised
-    eyes and a short tail with two blue side stripes."""
+    """Bluespotted ribbontail ray, faceted: a low, oval olive-tan disc with a pale belly, crisp
+    hexagonal electric-blue spots, raised domed eyes with dark pupils, and a stout tapering tail
+    with two blue side stripes and a blue tail fold."""
     p = Part()
-
-    rng = np.random.default_rng(7)
-    spots = rng.uniform([-0.11, -0.12], [0.11, 0.12], (34, 2))
+    tan, belly, blue, eye = hexc(0xa8874a), hexc(0xe8e1d0), hexc(0x2f9cf0), hexc(0x8c7a4a)
 
     def skin(d, q):
-        if q[1] < 0.012:
-            return hexc(0xe8e1d0)
-        return hexc(0xa58a52)
+        return belly if q[1] < 0.009 else tan
 
-    blob(p, [0, 0.018, 0], [0.12, 0.022, 0.14], skin, seg=24, rings=10)
-    for x, z in spots:  # crisp electric-blue spots, set just proud of the back
-        k = 1 - (x / 0.12) ** 2 - (z / 0.14) ** 2
-        if k < 0.08:
-            continue
-        blob(p, [x, 0.018 + 0.022 * math.sqrt(k) + 0.0005, z], [0.009, 0.0016, 0.009], hexc(0x2f9cf0), seg=8, rings=3)
+    blob(p, [0, 0.018, 0], [0.12, 0.02, 0.14], skin, seg=12, rings=5)
+    # Spots on a loose grid (jittered), so they read evenly across the disc like the real ray.
+    rng = np.random.default_rng(7)
+    for x in np.arange(-0.1, 0.101, 0.033):
+        for z in np.arange(-0.11, 0.111, 0.034):
+            x1, z1 = x + rng.uniform(-0.008, 0.008), z + rng.uniform(-0.008, 0.008)
+            k = 1 - (x1 / 0.12) ** 2 - (z1 / 0.14) ** 2
+            if k < 0.12 or (abs(x1) < 0.045 and 0.05 < z1 < 0.1):
+                continue
+            r = rng.uniform(0.006, 0.009)
+            blob(p, [x1, 0.018 + 0.02 * math.sqrt(k) + 0.0006, z1], [r, 0.0014, r], blue, seg=6, rings=2)
     for s in (-1, 1):
-        blob(p, [s * 0.03, 0.04, 0.07], [0.01, 0.012, 0.012], hexc(0x8c7a4a), seg=8, rings=5)
-        blob(p, [s * 0.031, 0.048, 0.074], [0.004, 0.004, 0.004], hexc(0x141414), seg=6, rings=4)
-    ts = np.linspace(0, 1, 10)
-    path = np.array([[0.004 * math.sin(t * 4), 0.016, -0.13 - 0.22 * t] for t in ts])
-    tube(p, path, 0.012 * (1 - 0.8 * ts), lambda t, j, q: hexc(0x2f8ee0) if j in (0.25, 0.75) else hexc(0xa58a52),
-         seg=8, ry=0.008 * (1 - 0.6 * ts))
-    for s in (-1, 1):
-        fin(p, [[0, 0.016, -0.2], [s * 0.016, 0.016, -0.24], [0, 0.016, -0.3]], hexc(0x2f8ee0))
+        blob(p, [s * 0.03, 0.037, 0.075], [0.011, 0.011, 0.013], eye, seg=6, rings=3)
+        blob(p, [s * 0.032, 0.046, 0.079], [0.0045, 0.004, 0.0045], hexc(0x141414), seg=5, rings=2)
+    ts = np.linspace(0, 1, 7)
+    path = np.array([[0.0, 0.017, -0.12 - 0.2 * t] for t in ts])
+    rad = 0.013 * (1 - 0.85 * ts)
+    tube(p, path, rad, tan, seg=5, ry=rad * 0.75)
+    for s in (-1, 1):  # crisp blue stripes, thin strips a hair proud of each side of the tail
+        tube(p, path[:6] + [[s * r * 0.95, 0.0015, 0] for r in rad[:6]], rad[:6] * 0.28, blue, seg=4)
+    fin(p, [[0, 0.016, -0.2], [0, 0.0, -0.24], [0, 0.012, -0.315]], blue)
     return p
 
 
@@ -538,7 +541,7 @@ SPECIES = [
 
 
 # Redesigned in the game's faceted low-poly style (flat shaded, few bold facets).
-FACETED = {'Plumose_Anemone', 'Sunflower_Sea_Star', 'Scorpionfish', 'Tiger_Shark', 'Batfish', 'Broadclub_Cuttlefish', 'Conger_Eel', 'Peacock_Mantis_Shrimp'}
+FACETED = {'Plumose_Anemone', 'Sunflower_Sea_Star', 'Scorpionfish', 'Tiger_Shark', 'Batfish', 'Broadclub_Cuttlefish', 'Conger_Eel', 'Peacock_Mantis_Shrimp', 'Bluespotted_Ribbontail_Ray'}
 
 
 def build() -> None:

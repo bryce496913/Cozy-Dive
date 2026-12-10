@@ -46,9 +46,7 @@
       }
     ],
     "geometryAccessorBytes": 261036,
-    "animations": [
-      "SwimPreview"
-    ],
+    "animations": ["SwimPreview"],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Development benchmark"
   },
@@ -275,9 +273,7 @@
       }
     ],
     "geometryAccessorBytes": 259740,
-    "animations": [
-      "SwimPreview"
-    ],
+    "animations": ["SwimPreview"],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
   },
@@ -298,11 +294,7 @@
         "Rubble": 150,
         "Sand": 1
       },
-      "rockLevels": [
-        700,
-        350,
-        196
-      ]
+      "rockLevels": [700, 350, 196]
     },
     "id": "reef-environment",
     "file": "assets/models/reef/reef-environment.glb",
@@ -555,9 +547,7 @@
       }
     ],
     "geometryAccessorBytes": 261276,
-    "animations": [
-      "SwimPreview"
-    ],
+    "animations": ["SwimPreview"],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium reef fish (Pass 016)"
   },
@@ -608,9 +598,7 @@
       }
     ],
     "geometryAccessorBytes": 260508,
-    "animations": [
-      "SwimPreview"
-    ],
+    "animations": ["SwimPreview"],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium reef fish (Pass 016)"
   },
@@ -661,9 +649,7 @@
       }
     ],
     "geometryAccessorBytes": 261180,
-    "animations": [
-      "SwimPreview"
-    ],
+    "animations": ["SwimPreview"],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium reef fish (Pass 016)"
   },
@@ -714,9 +700,7 @@
       }
     ],
     "geometryAccessorBytes": 269820,
-    "animations": [
-      "SwimPreview"
-    ],
+    "animations": ["SwimPreview"],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium reef fish (Pass 016)"
   },
@@ -972,9 +956,7 @@
       }
     ],
     "geometryAccessorBytes": 261132,
-    "animations": [
-      "SwimPreview"
-    ],
+    "animations": ["SwimPreview"],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
   },
@@ -1025,9 +1007,7 @@
       }
     ],
     "geometryAccessorBytes": 261276,
-    "animations": [
-      "SwimPreview"
-    ],
+    "animations": ["SwimPreview"],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
   },
@@ -1078,9 +1058,7 @@
       }
     ],
     "geometryAccessorBytes": 261372,
-    "animations": [
-      "SwimPreview"
-    ],
+    "animations": ["SwimPreview"],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
   },
@@ -1131,9 +1109,7 @@
       }
     ],
     "geometryAccessorBytes": 261276,
-    "animations": [
-      "SwimPreview"
-    ],
+    "animations": ["SwimPreview"],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
   },
@@ -1184,9 +1160,7 @@
       }
     ],
     "geometryAccessorBytes": 261228,
-    "animations": [
-      "SwimPreview"
-    ],
+    "animations": ["SwimPreview"],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
   },
@@ -1237,9 +1211,7 @@
       }
     ],
     "geometryAccessorBytes": 261180,
-    "animations": [
-      "SwimPreview"
-    ],
+    "animations": ["SwimPreview"],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
   },
@@ -1290,9 +1262,7 @@
       }
     ],
     "geometryAccessorBytes": 261516,
-    "animations": [
-      "SwimPreview"
-    ],
+    "animations": ["SwimPreview"],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
   },
@@ -1476,9 +1446,7 @@
       }
     ],
     "geometryAccessorBytes": 261420,
-    "animations": [
-      "SwimPreview"
-    ],
+    "animations": ["SwimPreview"],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
   },
@@ -1529,9 +1497,7 @@
       }
     ],
     "geometryAccessorBytes": 261228,
-    "animations": [
-      "SwimPreview"
-    ],
+    "animations": ["SwimPreview"],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
   },
@@ -1636,9 +1602,7 @@
       }
     ],
     "geometryAccessorBytes": 260748,
-    "animations": [
-      "SwimPreview"
-    ],
+    "animations": ["SwimPreview"],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
   },
@@ -1689,9 +1653,7 @@
       }
     ],
     "geometryAccessorBytes": 260556,
-    "animations": [
-      "SwimPreview"
-    ],
+    "animations": ["SwimPreview"],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
   },
@@ -1947,9 +1909,7 @@
       }
     ],
     "geometryAccessorBytes": 261132,
-    "animations": [
-      "SwimPreview"
-    ],
+    "animations": ["SwimPreview"],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Default aquarium hero asset"
   },
@@ -2100,17 +2060,17 @@
   {
     "id": "wreck-extras",
     "file": "assets/models/creatures/wreck-extras.glb",
-    "sha256": "fde59d548dd810980888ca24b26b78cdc182ef588f3f886f6ba8f5e28a3dd7cb",
+    "sha256": "d046d0e7994480deb67d915ff004151eb5515aad2acb8c3015f8571d6da63ef1",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 707504,
+    "bytes": 737460,
     "visualPrimitives": 10,
-    "visualTriangles": 9016,
+    "visualTriangles": 7980,
     "collisionTriangles": 0,
     "materials": 10,
     "images": [],
-    "geometryAccessorBytes": 690361,
+    "geometryAccessorBytes": 720312,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
     "usage": "Ten more shipwreck creatures (the remora also rides big animals); shared album and aquarium art"
