@@ -51,13 +51,13 @@ describe('Pass 107 acceptance inventory', () => {
       }
     }
     // Playtest: the polar bear was removed.
-    expect(COLLECTION).toHaveLength(125);
-    expect(new Set(COLLECTION.map((e) => e.id)).size).toBe(125);
+    expect(COLLECTION).toHaveLength(130);
+    expect(new Set(COLLECTION.map((e) => e.id)).size).toBe(130);
     const counts = Object.fromEntries(
       ALBUM_SECTIONS.map((s) => [s, sectionProgress(s, []).total]),
     );
     expect(counts).toEqual({
-      aquarium: 12,
+      aquarium: 17,
       'outer-reef': 31,
       'kelp-forest': 17,
       shipwreck: 15,

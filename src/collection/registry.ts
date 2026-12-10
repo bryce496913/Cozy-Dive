@@ -21,8 +21,8 @@ import type { SpeciesId } from '../fish/FishSpecies';
  * - **Tank.** An entry names its existing tank save key; only a discovered entry may be added.
  *
  * Not album entries: places (`place:*`) and plants (`plant:*`), which stay in the journal and the
- * tank catalog as they are; the aquarium's generic, unnamed nudibranchs and anemone (scenery, not a
- * species identity).
+ * tank catalog as they are; the aquarium's generic, unnamed anemone (scenery, not a species
+ * identity). Playtest: the tank's five nudibranchs are now home residents in their own right.
  */
 
 /** The album's sections, in page order: the six water environments. */
@@ -98,6 +98,12 @@ const PAGES: Readonly<
     ['species:frogfish'],
     // The tank's moray and the cave's are one animal (the same model and species).
     ['species:moray-eel', ['sea-cave']],
+    // Playtest: the tank's five nudibranchs, each its own species, living there from the start.
+    ['species:opalescent-nudibranch'],
+    ['species:purple-edged-chromodorid'],
+    ['species:blue-dotted-dorid'],
+    ['species:orange-aeolid'],
+    ['species:violet-dorid'],
     // V0.8 Pass 100: the tank's three rare miniatures, found by looking closely.
     ['species:pikachu-nudibranch'],
     ['species:leaf-sheep'],
@@ -261,6 +267,31 @@ const HOME: Readonly<
       asset: 'anchored',
       nodes: ['FrogBody', 'FrogJaw', 'FrogLure', 'FrogFoot'],
     },
+    motion: 'still',
+  },
+  'species:opalescent-nudibranch': {
+    name: 'Opalescent nudibranch',
+    model: { type: 'asset', asset: 'nudibranchs', nodes: ['Nudibranch_1'] },
+    motion: 'still',
+  },
+  'species:purple-edged-chromodorid': {
+    name: 'Purple-edged chromodorid',
+    model: { type: 'asset', asset: 'nudibranchs', nodes: ['Nudibranch_2'] },
+    motion: 'still',
+  },
+  'species:blue-dotted-dorid': {
+    name: 'Blue-dotted dorid',
+    model: { type: 'asset', asset: 'nudibranchs', nodes: ['Nudibranch_3'] },
+    motion: 'still',
+  },
+  'species:orange-aeolid': {
+    name: 'Orange aeolid',
+    model: { type: 'asset', asset: 'nudibranchs', nodes: ['Nudibranch_4'] },
+    motion: 'still',
+  },
+  'species:violet-dorid': {
+    name: 'Violet dorid',
+    model: { type: 'asset', asset: 'nudibranchs', nodes: ['Nudibranch_5'] },
     motion: 'still',
   },
 };

@@ -57,7 +57,7 @@ describe('collection registry: identities', () => {
       ),
     ).toEqual({
       // V0.8 Pass 100: + the Pikachu nudibranch, leaf sheep and candy crab.
-      aquarium: 12,
+      aquarium: 17,
       // V0.8 Pass 101: + the harlequin shrimp, ghost pipefish, hairy frogfish and mimic octopus.
       'outer-reef': 31,
       'kelp-forest': 17,
@@ -108,9 +108,11 @@ describe('collection registry: identities', () => {
       'species:east-pacific-red-octopus',
       'species:wonderpus',
     ]);
-    // Nudibranchs: the tank's five are generic scenery; the named species are the Spanish shawl
+    // Nudibranchs: the tank's five are home residents (only the opalescent is named one); the
+    // named species are the Spanish shawl
     // and (V0.8 Pass 100) the Pikachu nudibranch, each once.
     expect(named(/nudibranch|spanish/i).map((e) => e.id)).toEqual([
+      'species:opalescent-nudibranch',
       'species:pikachu-nudibranch',
       'species:spanish-shawl',
       'species:tritoniella-belli',
@@ -142,8 +144,8 @@ describe('collection registry: discovery and the tank', () => {
   it('starts with only the aquarium residents discovered, and no other progress', () => {
     for (const s of ALBUM_SECTIONS) {
       const p = sectionProgress(s, []);
-      // All nine aquarium residents, the moray included, live in the tank from the start.
-      expect(p.discovered, s).toBe(s === 'aquarium' ? 9 : 0);
+      // All fourteen aquarium residents (the moray and the five nudibranchs included) live there from the start.
+      expect(p.discovered, s).toBe(s === 'aquarium' ? 14 : 0);
     }
   });
 
@@ -174,7 +176,7 @@ describe('collection registry: discovery and the tank', () => {
       seen = loadJournal(store);
     expect(sectionProgress('kelp-forest', seen).discovered).toBe(1);
     expect(sectionProgress('outer-reef', seen).discovered).toBe(1);
-    expect(sectionProgress('aquarium', seen).discovered).toBe(9);
+    expect(sectionProgress('aquarium', seen).discovered).toBe(14);
     const bat = albumPage('kelp-forest', seen).find(
       (s) => s.kind === 'discovered',
     );

@@ -20,6 +20,16 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
     'Anchors its curling tail to a sea fan and drifts upright; the father carries the young.',
   'species:frogfish':
     'A lumpy ambush hunter that walks on its fins and waves a tiny lure above its mouth.',
+  'species:opalescent-nudibranch':
+    'A slender sea slug, blue along its back, with rows of orange cerata tipped in white; it creeps over rock grazing on hydroids.',
+  'species:purple-edged-chromodorid':
+    'A lemon-yellow sea slug with a frilled violet skirt, violet horns and a feathery tuft of gills at its back.',
+  'species:blue-dotted-dorid':
+    'A pale sea slug sprinkled with blue dots, with orange-tipped horns and gills; its white skirt ripples as it glides.',
+  'species:orange-aeolid':
+    'A bright orange sea slug crowded with orange cerata tipped in white, which store the stings of the hydroids it eats.',
+  'species:violet-dorid':
+    'A violet sea slug with a white rim and golden spots, waving orange horns and a gold tuft of gills as it crawls.',
   'species:moray-eel':
     'Rests in a rocky den with its head out, opening and closing its mouth to breathe.',
   // Outer reef
