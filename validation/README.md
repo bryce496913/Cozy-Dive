@@ -302,7 +302,7 @@ Run alone, after CPU checks. The harness restores twenty valid decorations from 
 
 `touch-controls.mjs` emulates a touch-only phone or tablet in Chromium (`COZY_DEVICE`, default
 `iPhone 17`) and drives the page with DevTools touch events: onboarding, engaging from the Enter
-buttons, 44 px controls, the thumb pad, drag-to-look, ▲/▼, the pause button, and pausing on a
+buttons, 44 px controls, the thumb pad, drag-to-look, depth by swimming where you look (no rise/sink buttons), the pause button, and pausing on a
 hidden tab, blur and Escape. Against the dev server it also swims with the thumb pad into the outer
 waters and the kelp forest. This is Chromium emulation, not iOS Safari; see
 [docs/TOUCH_CONTROLS.md](../docs/TOUCH_CONTROLS.md).

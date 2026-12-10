@@ -15,14 +15,14 @@ tablet with a mouse or trackpad attached reports a fine pointer, so it keeps the
 
 ## The scheme
 
-| Action                   | Touch                                                                 |
-| ------------------------ | --------------------------------------------------------------------- |
-| Walk / swim              | Thumb pad: put a thumb down on the left 40% of the screen and push    |
-| Look                     | Drag anywhere else (a second finger on the left also looks)           |
-| Rise / sink              | Hold ▲ / ▼ (right edge); looking up or down while swimming also works |
-| Dive in / back to office | Tap the prompt ("Tap to dive in", "Tap to return to the office")      |
-| Pause                    | ❚❚ (top left). Escape also pauses if a keyboard is attached           |
-| Resume                   | The pause screen's buttons (Return to the Water / the Office)         |
+| Action                   | Touch                                                              |
+| ------------------------ | ------------------------------------------------------------------ |
+| Walk / swim              | Thumb pad: put a thumb down on the left 40% of the screen and push |
+| Look                     | Drag anywhere else (a second finger on the left also looks)        |
+| Rise / sink              | Look up or down while swimming (no buttons, as on desktop)         |
+| Dive in / back to office | Tap the prompt ("Tap to dive in", "Tap to return to the office")   |
+| Pause                    | ❚❚ (top left). Escape also pauses if a keyboard is attached        |
+| Resume                   | The pause screen's buttons (Return to the Water / the Office)      |
 
 How input is mapped:
 
@@ -32,9 +32,9 @@ How input is mapped:
 - **Look.** A drag is treated as a displacement, like mouse movement, and is never multiplied by
   the frame time. The rate is 0.0042 rad/px × the Look sensitivity setting (formerly labelled "Mouse sensitivity"), and "Invert vertical
   look" applies. Pitch has the same limits as the mouse.
-- **Depth buttons.** These set `SwimInput.up` (+1 or −1). `movementDirection` adds it to the
-  swim direction and normalises the total, so stick plus depth is never faster than one input
-  alone. The keyboard path never sets `up`.
+- **Depth.** There are no rise or sink controls on any device. As with the mouse and keyboard,
+  you change depth by swimming where you look: `movementDirection` tilts the swim by the pitch, so
+  looking up and swimming rises and looking down and swimming sinks.
 - **Reduced motion.** Look snaps (no smoothing), as with the mouse. The pad and buttons have no
   animations.
 
@@ -50,24 +50,23 @@ On touch, "engaged" replaces pointer lock. Both schemes implement `PlayerControl
   also the gesture that unlocks audio.
 - **Pauses:** the pause button, Escape, a hidden tab (`visibilitychange`), the window losing focus
   (`blur`, e.g. an app switch or notification shade) and `pagehide`.
-- **Transitions** (the end of a dive or switch, and passages between worlds) call `clear()`. On touch, this stops movement, re-centres the thumb pad under the thumb and releases ▲ / ▼. It keeps following fingers already on the screen, so they work without being lifted. A pause forgets them.
+- **Transitions** (the end of a dive or switch, and passages between worlds) call `clear()`. On touch, this stops movement, and re-centres the thumb pad under the thumb. It keeps following fingers already on the screen, so they work without being lifted. A pause forgets them.
 - **A finger whose touch-down was missed** is adopted on its first move. Moves and lifts are heard on the whole document, because a touch's events go to the element it first landed on.
-- **Every event clears held input:** the thumb pad, the look finger and both depth buttons. Nothing
+- **Every event clears held input:** the thumb pad and the look finger. Nothing
   keeps swimming after a pause or a return to the page. `pointercancel` and lost pointer capture
   (e.g. a system gesture taking the touch) release that finger.
 
 ## Layout
 
-- On touch, every on-screen control is at least 44 px: the pause, rise and sink buttons are 52 px,
-  and the tappable prompt is at least 44 px tall.
+- On touch, every on-screen control is at least 44 px: the pause button is 52 px, and the tappable
+  prompt is at least 44 px tall.
 - The header buttons (Mute, Settings) keep the existing 44 px coarse-pointer minimum. On touch
   they also get an opaque background, 13 px type and no wrapping, so they stay legible over bright
   water.
 - The look layer sits under the header, so Mute stays reachable while swimming.
 - Buttons respect the safe-area insets.
 - The keyboard legend and the "W A S D … mouse" entry note are hidden on touch.
-- ▲ / ▼ sit low in the bottom-right corner, under the right thumb.
-- On phone-width touch screens (≤ 600 px), Mute and the wordmark are hidden during play; both are on the pause screen. The quiet line is hidden too, since it would sit behind ▼. On wider touch screens the quiet line is inset 96 px from each side, clear of the buttons.
+- On phone-width touch screens (≤ 600 px), Mute and the wordmark are hidden during play; both are on the pause screen.
 
 ## Known limits
 
@@ -104,7 +103,8 @@ Against the production preview (`npm run build`, then `npx vite preview --port 4
 - entering the office and engaging;
 - control sizes of at least 44 px;
 - pause and resume into the water;
-- holding ▲ and ▼;
+- that the only on-screen button is Pause (no rise or sink);
+- swimming up while looking up, and down while looking down;
 - the thumb pad swimming where you look;
 - a hidden tab, blur and Escape each pausing.
 
@@ -135,10 +135,10 @@ Software rendering is slow, so the script reads depth only once the glide has se
 `codex/beta-compatibility-testing` branch, which was not available to this pass. Suggested
 replacement text for its touch rows:
 
-| Platform                | Touch result                                                                                                                                                             |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| iPhone (iOS Safari)     | Touch controls implemented (thumb pad, drag look, ▲/▼, pause, tappable prompts). Passed in Chromium emulation of iPhone 17; **needs re-test in the iOS 26.5 simulator**. |
-| iPad (iPadOS Safari)    | As above; passed in Chromium emulation of iPad Pro 11; **needs re-test in the iPad Pro 11-inch (M5) simulator**. With a trackpad attached, the desktop scheme is used.   |
-| Android Chrome          | As above; passed in Chromium emulation of Pixel 7; real-device test pending.                                                                                             |
-| Header buttons on touch | 44 px minimum kept; opaque background and 13 px type for contrast. Needs a visual re-check on device.                                                                    |
-| iOS 16.1                | Not supported (build target is Safari/iOS 16.4+); shows a "too old" message instead of a blank page. Needs a device re-check.                                            |
+| Platform                | Touch result                                                                                                                                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| iPhone (iOS Safari)     | Touch controls implemented (thumb pad, drag look, pause, tappable prompts; depth by swimming where you look). Passed in Chromium emulation of iPhone 17; **needs re-test in the iOS 26.5 simulator**. |
+| iPad (iPadOS Safari)    | As above; passed in Chromium emulation of iPad Pro 11; **needs re-test in the iPad Pro 11-inch (M5) simulator**. With a trackpad attached, the desktop scheme is used.                                |
+| Android Chrome          | As above; passed in Chromium emulation of Pixel 7; real-device test pending.                                                                                                                          |
+| Header buttons on touch | 44 px minimum kept; opaque background and 13 px type for contrast. Needs a visual re-check on device.                                                                                                 |
+| iOS 16.1                | Not supported (build target is Safari/iOS 16.4+); shows a "too old" message instead of a blank page. Needs a device re-check.                                                                         |
