@@ -1624,3 +1624,111 @@ button.album-card:hover {
     transition: none;
   }
 }
+/*
+ * Touch pass: on-screen controls on touch-only screens. The look layer sits under the header (so
+ * Mute stays reachable); the pad follows the left thumb; every button is at least 44 px.
+ */
+.touch-look {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.touch-pad {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 112px;
+  height: 112px;
+  margin: -56px 0 0 -56px;
+  border-radius: 50%;
+  border: 1px solid #d6e3bb55;
+  background: #0b2e2f59;
+  pointer-events: none;
+  z-index: 2;
+}
+.touch-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  background: #e8f0dc59;
+  border: 1px solid #e8f0dc99;
+}
+.touch-button {
+  min-width: 52px;
+  min-height: 52px;
+  border-radius: 50%;
+  border: 1px solid #d6e3bb77;
+  background: #0b2e2fb3;
+  color: #e8f0dc;
+  font-size: 16px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.touch-button.is-held {
+  background: #2c6a62e6;
+}
+.touch-depth {
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(96px, calc(env(safe-area-inset-bottom) + 76px));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  z-index: 7;
+}
+.touch-pause {
+  position: fixed;
+  left: max(20px, env(safe-area-inset-left));
+  top: max(96px, calc(env(safe-area-inset-top) + 72px));
+  font-size: 13px;
+  z-index: 7;
+}
+.touch-note {
+  margin: 14px 0 0;
+  font-size: 13px;
+  letter-spacing: 0.3px;
+  color: #e8f0dccc;
+}
+/* Tapping the dive/return prompt does what E does: a real, comfortable target. */
+.dive-prompt.is-tappable {
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 12px 22px;
+  font-size: 14px;
+  cursor: pointer;
+}
+/* Touch pass: header buttons stay legible over bright water on touch screens. */
+.is-touch .audio-toggle,
+.is-touch .settings-toggle {
+  background: #0b2e2fcc;
+  border-color: #d6e3bb88;
+  color: #f2f6ea;
+  font-size: 13px;
+}
+.is-touch .audio-toggle,
+.is-touch .settings-toggle {
+  white-space: nowrap;
+}
+/* The keyboard-and-mouse entry note gives way to the touch guide. */
+.is-touch .entry-note {
+  display: none;
+}
+.is-touch.is-swimming .brand {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .touch-button,
+  .touch-knob {
+    transition: none;
+  }
+}

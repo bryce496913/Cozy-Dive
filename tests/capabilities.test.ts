@@ -59,7 +59,7 @@ describe('browser capabilities (Pass 056)', () => {
       fatal: false,
     });
   });
-  it('explains a touch-only device plainly (Pass 058)', () => {
+  it('lets a touch-only device play with touch controls, without a notice', () => {
     for (const pointerLock of [true, false])
       expect(
         capabilityNotice(
@@ -69,7 +69,7 @@ describe('browser capabilities (Pass 056)', () => {
             pointerLock: () => pointerLock,
           }),
         ),
-      ).toEqual({ message: CAPABILITY_MESSAGES.touch, fatal: false });
+      ).toBeNull();
   });
   it('stays quiet about optional audio and storage', () => {
     expect(

@@ -1,4 +1,5 @@
 import type { SwimInput } from '../player/swimming';
+import type { PlayerControls } from './PlayerControls';
 
 const MOVEMENT_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
 export function isSwimMovementKey(code: string): boolean {
@@ -8,8 +9,8 @@ export function inputFromKeys(keys: ReadonlySet<string>, out: SwimInput): void {
   out.forward = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
   out.right = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
 }
-const PITCH_LIMIT = Math.PI / 2 - 0.08;
-export class SwimControls {
+export const PITCH_LIMIT = Math.PI / 2 - 0.08;
+export class SwimControls implements PlayerControls {
   yaw = 0;
   pitch = -0.06;
   private targetYaw = 0;
@@ -90,6 +91,21 @@ export class SwimControls {
     this.yaw += (this.targetYaw - this.yaw) * blend;
     this.pitch += (this.targetPitch - this.pitch) * blend;
     inputFromKeys(this.keys, this.input);
+  }
+  /** Pointer lock is the desktop's engaged state; false when the browser cannot capture the mouse. */
+  engage(onError: () => void): boolean {
+    if (!this.canvas.requestPointerLock) return false;
+    try {
+      const request = this.canvas.requestPointerLock() as
+        Promise<void> | undefined;
+      request?.catch(onError);
+    } catch {
+      onError();
+    }
+    return true;
+  }
+  release(): void {
+    if (this.locked) document.exitPointerLock();
   }
   dispose(): void {
     this.abort.abort();
