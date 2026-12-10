@@ -75,6 +75,7 @@ The pane only emulates touch below 768 px wide, so the tablet rows above are mou
     - _▲ / ▼ now sit low in the bottom-right corner, under the thumb._
     - _On phone-width touch screens, Mute and the wordmark are hidden during play (both are on the pause screen), and the quiet line is hidden too._
     - _Measured with no overlapping controls in Chromium emulation (iPhone 17 portrait and landscape, iPad Pro 11 portrait and landscape, Pixel 7). Re-check in the simulator._
+    - _Later, ▲ / ▼ were removed altogether: on every device, depth comes only from swimming where you look._
 
 ## Coverage notes
 

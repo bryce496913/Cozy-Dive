@@ -61,11 +61,6 @@ export function lookDelta(
   return out;
 }
 
-/** Depth buttons: rising and sinking held together cancel out. */
-export function depthInput(rising: boolean, sinking: boolean): number {
-  return Number(rising) - Number(sinking);
-}
-
 /** What can happen to the touch scheme's engaged state. */
 export type TouchLifecycleEvent =
   'engage' | 'pause' | 'hidden' | 'blur' | 'pagehide' | 'escape';
