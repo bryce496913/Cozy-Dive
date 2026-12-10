@@ -60,6 +60,9 @@ export const SHIP = {
      * for the swimmer (clearance 0.65 m) to pass.
      */
     frontWindow: { low: 7.85, high: 9.45, pier: 0.27, corner: 0.45 },
+    /** Playtest: the side and back windows, opened to the same size (panes per wall). */
+    sidePanes: 2,
+    backPanes: 3,
   },
   /** The wheelhouse on the deckhouse's roof, and its wings out to either side. */
   wheelhouse: { foreZ: -17.5, aftZ: -13.3, half: 2.75, top: 13.15 },
@@ -126,6 +129,8 @@ export function hullHalfWidth(z: number): number {
 }
 /** The main deck's top. */
 export const DECK_TOP = SHIP.deck + SHIP.plate;
+/** A window pier's half-width, as a fraction of its pane (model and colliders share it). */
+export const WINDOW_PIER = 0.12;
 /** The top of the deck at z: the forecastle's over the bow, the main deck elsewhere. */
 export function deckTopAt(z: number): number {
   return z < SHIP.forecastle.aftZ ? DECK_TOP + SHIP.forecastle.rise : DECK_TOP;
@@ -496,9 +501,44 @@ export function wreckColliders(): ConvexCollider[] {
   // The deckhouse: walls (the front open at its door) and roof.
   const w = bd.wall,
     d = bd.door;
-  out.push(box(-bd.half, top, bd.aftZ - w, bd.half, bd.top, bd.aftZ));
-  out.push(box(-bd.half, top, bd.foreZ, -bd.half + w, bd.top, bd.aftZ));
-  out.push(box(bd.half - w, top, bd.foreZ, bd.half, bd.top, bd.aftZ));
+  // Back and sides: solid below and above the window band and at the piers between panes,
+  // matching the model's `windowedWall` (piers WINDOW_PIER of a pane either side of each joint).
+  const band = bd.frontWindow;
+  const windowed = (
+    along: 'x' | 'z',
+    a0: number,
+    a1: number,
+    f0: number,
+    f1: number,
+    panes: number,
+  ) => {
+    const piece = (p0: number, p1: number, y0: number, y1: number) =>
+      out.push(
+        along === 'x'
+          ? box(p0, y0, f0, p1, y1, f1)
+          : box(f0, y0, p0, f1, y1, p1),
+      );
+    piece(a0, a1, top, band.low);
+    piece(a0, a1, band.high, bd.top);
+    const span = (a1 - a0) / panes;
+    for (let i = 0; i <= panes; i++) {
+      const c = a0 + span * i;
+      piece(
+        Math.max(a0, c - span * WINDOW_PIER),
+        Math.min(a1, c + span * WINDOW_PIER),
+        band.low,
+        band.high,
+      );
+    }
+  };
+  windowed('x', -bd.half, bd.half, bd.aftZ - w, bd.aftZ, bd.backPanes);
+  for (const side of [-1, 1]) {
+    const f0 = side > 0 ? bd.half - w : -bd.half,
+      f1 = f0 + w;
+    // The front corner's 45° chamfer stays solid.
+    out.push(box(f0, top, bd.foreZ, f1, bd.top, bd.foreZ + band.corner));
+    windowed('z', bd.foreZ + band.corner, bd.aftZ, f0, f1, bd.sidePanes);
+  }
   // The front either side of the door: solid below and above its window, and at the piers.
   const fw = bd.frontWindow;
   for (const side of [-1, 1]) {
