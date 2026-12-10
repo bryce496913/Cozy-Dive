@@ -219,6 +219,15 @@ COZY_CYCLES=20 COZY_URL=http://127.0.0.1:5173 COZY_OUTPUT=/tmp/cozy022-soak node
 
 - **`dive-interrupt.mjs` cycles:** each cycle now also swims and makes a pause-screen fade there and back. GPU resources must be unchanged after every cycle. Each cycle prints a progress line, so a run stopped by a time limit still leaves evidence. In software rendering, allow about 2.5 minutes per cycle.
 - **Fades:** `office.mjs`, `dive.mjs` and `dive-interrupt.mjs` wait for the pause-screen fade to finish before checking the new space.
+
+### Pause, book, photo-mode and music combinations
+
+```bash
+COZY_URL=http://127.0.0.1:5173 COZY_OUTPUT=/tmp/cozy-combos node validation/interaction-combos.mjs
+```
+
+`interaction-combos.mjs` drives the real app (live frame loop) through the combinations photo mode, page turns, the menu music and the reset dialogs added together: Escape from swimming, photo mode and each book (the book closes, the game stays paused, a second Escape does nothing); pointer-lock loss with a key held, and recovery; a hidden tab while swimming, in photo mode and with a book open (music stops while hidden, the menu loop returns with the book); 20 rapid album and 12 rapid tank-book open/close cycles, including closing mid page-turn (no previews, renderer or canvas left behind); and both reset confirmations opened and cancelled by button and Escape without wiping anything. It writes `report.json` (24 checks) and fails on any console or page error. Hint bubbles are not covered.
+
 - **One browser at a time:** run the harnesses one after another. Several SwiftShader browsers at once, or a browser next to the unit suite, can exhaust the container's memory.
 
 ## Pass 023 hidden passage
