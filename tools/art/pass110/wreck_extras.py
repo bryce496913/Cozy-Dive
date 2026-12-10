@@ -200,35 +200,40 @@ def scorpionfish() -> Part:
 
 
 def tiger_shark() -> Part:
-    """Tiger shark: a big, blunt-snouted shark, grey-brown with dark tiger bars on the back, a pale
-    belly, tall first dorsal and a long upper tail lobe."""
+    """Tiger shark, faceted like the hammerhead: a six-sided body with a broad, blunt square snout,
+    grey-brown back crossed by dark tiger bars, a pale belly, swept-back blade fins, a tall first
+    dorsal and a long upper tail lobe."""
     p = Part()
+    back, bar, belly = hexc(0x7a7566), hexc(0x4a463c), hexc(0xd6d2c2)
 
     def skin(*a):
         q = a[-1]
-        belly = q[1] < 0.42
-        if belly:
-            return hexc(0xd9d6c8)
-        bar = math.sin(q[2] * 9 + math.sin(q[0] * 8)) > 0.55 and q[2] < 1.3
-        return hexc(0x4d4a40) if bar else hexc(0x7d7766)
+        if q[1] < 0.42:
+            return belly
+        return bar if (math.sin(q[2] * 7.5 + 0.6) > 0.45 and -1.5 < q[2] < 1.2) else back
 
     def prof(t):
-        h = blunt(t, 0.34, nose=0.1)
-        return (h * 0.95, h * 1.08)
-
-    path, r = body(p, 3.6, prof, skin, seg=16, y=0.5, n=36, z0=-1.9)
+        # Slim at the tail stock, deepest behind the head, then a broad blunt snout.
+        if t < 0.62:
+            h = 0.06 + 0.36 * math.sin(math.pi / 2 * t / 0.62) ** 1.3
+        else:
+            u = (t - 0.62) / 0.38
+            h = 0.42 * (1 - 0.45 * u ** 2.2)
+        return (h * 0.92, h * 1.05)
+    body(p, 3.6, prof, skin, seg=6, y=0.5, n=11, z0=-1.9)
+    fins = hexc(0x6a6556)
     for s in (-1, 1):
-        blob(p, [s * 0.255, 0.56, 1.42], [0.03, 0.03, 0.03], hexc(0x16191a), seg=8, rings=5)
-        for k in range(5):
-            z = 1.18 - k * 0.07
-            tube(p, np.array([[s * 0.27, 0.36, z], [s * 0.29, 0.52, z - 0.02]]), 0.008, hexc(0x5d594d), seg=4)
-        fin(p, [[s * 0.25, 0.38, 0.9], [s * 0.85, 0.12, 0.55], [s * 0.8, 0.14, 0.42], [s * 0.27, 0.36, 0.55]],
-            hexc(0x6e6a5c))
-        fin(p, [[s * 0.15, 0.32, -0.75], [s * 0.36, 0.2, -0.9], [s * 0.15, 0.32, -0.95]], hexc(0x6e6a5c))
-    fin(p, [[0, 0.82, 0.45], [0, 1.32, 0.05], [0, 1.22, -0.05], [0, 0.82, -0.12]], hexc(0x5e594c))
-    fin(p, [[0, 0.62, -0.95], [0, 0.78, -1.05], [0, 0.6, -1.12]], hexc(0x5e594c))
-    fin(p, [[0, 0.5, -1.55], [0, 1.12, -2.35], [0, 1.0, -2.4], [0, 0.55, -1.8], [0, 0.18, -2.05], [0, 0.24, -1.95],
-            [0, 0.45, -1.62]], hexc(0x5b564a))
+        blob(p, [s * 0.3, 0.6, 1.36], [0.035, 0.035, 0.035], hexc(0x141516), seg=5, rings=3)
+        # Long, swept-back pectoral blades and small pelvic fins.
+        fin(p, [[s * 0.3, 0.38, 0.95], [s * 1.05, 0.05, 0.35], [s * 0.98, 0.08, 0.22], [s * 0.32, 0.36, 0.5]], fins)
+        fin(p, [[s * 0.16, 0.3, -0.7], [s * 0.42, 0.16, -0.95], [s * 0.16, 0.3, -0.98]], fins)
+    # A tall, back-curved first dorsal, a small second dorsal and anal fin.
+    fin(p, [[0, 0.82, 0.5], [0, 1.25, 0.2], [0, 1.45, -0.12], [0, 1.3, -0.08], [0, 0.82, -0.15]], fins)
+    fin(p, [[0, 0.62, -0.92], [0, 0.82, -1.08], [0, 0.6, -1.14]], fins)
+    fin(p, [[0, 0.32, -1.0], [0, 0.12, -1.18], [0, 0.32, -1.2]], fins)
+    # The tail: a long, sharp upper lobe and a shorter lower one.
+    fin(p, [[0, 0.52, -1.75], [0, 1.3, -2.45], [0, 1.22, -2.6], [0, 0.82, -2.25], [0, 0.5, -2.05],
+            [0, 0.08, -2.25], [0, 0.18, -2.05], [0, 0.44, -1.82]], fins)
     return p
 
 
@@ -505,7 +510,7 @@ SPECIES = [
 
 
 # Redesigned in the game's faceted low-poly style (flat shaded, few bold facets).
-FACETED = {'Plumose_Anemone', 'Sunflower_Sea_Star', 'Scorpionfish'}
+FACETED = {'Plumose_Anemone', 'Sunflower_Sea_Star', 'Scorpionfish', 'Tiger_Shark'}
 
 
 def build() -> None:
