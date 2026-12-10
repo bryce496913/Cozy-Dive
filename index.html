@@ -19,6 +19,25 @@
   </head>
   <body>
     <div id="app"></div>
+    <!--
+      Older browsers (e.g. iOS/Safari before 16.4) cannot run the app's JavaScript and would show a
+      blank page. This classic script uses only old syntax: if the app never started by the time
+      the page has loaded, it explains why instead. Keep it ES5 (see tests/legacy-notice.test.ts).
+    -->
+    <script>
+      window.addEventListener('load', function () {
+        if (window.__cozyBooted) return;
+        var app = document.getElementById('app');
+        if (!app) return;
+        app.innerHTML =
+          '<div id="legacy-notice" role="alert" style="max-width:34em;margin:20vh auto 0;padding:0 24px;font:16px/1.5 -apple-system,system-ui,sans-serif;color:#e8f0dc">' +
+          '<h1 style="font:400 28px/1.25 -apple-system,system-ui,sans-serif;letter-spacing:normal;text-shadow:none;margin:0 0 12px">This browser is too old for Cozy Diver.</h1>' +
+          '<p style="margin:0 0 10px">Cozy Diver needs Safari 16.4 or later (iOS / iPadOS 16.4+), or a current Chrome, Firefox or Edge.</p>' +
+          '<p style="margin:0;color:#e8f0dcb3">Update your device or browser, then reload this page.</p>' +
+          '</div>';
+        document.body.style.background = '#082f35';
+      });
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
