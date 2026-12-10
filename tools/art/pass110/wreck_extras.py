@@ -473,31 +473,45 @@ def ribbontail() -> Part:
 
 
 def remora() -> Part:
-    """Remora: a slender dark-grey fish with a bold dark stripe edged pale, an underslung jaw and the
-    flat, ridged sucking disc on top of its head that it rides with."""
+    """Remora, faceted: a slender six-sided grey body with a pale belly, a crisp dark side stripe
+    edged in pale, a flat head carrying the oval ridged sucking disc, a jutting lower jaw, long
+    matching dorsal and anal fins and a forked tail."""
     p = Part()
+    back, belly, stripe, edge, finc = hexc(0x51585a), hexc(0xb9bebb), hexc(0x1f2224), hexc(0xd6dad6), hexc(0x464c4e)
+    ts = np.linspace(0, 1, 12)
 
-    def skin(t, j, q):
-        if abs(q[1] - 0.03) < 0.006 and t > 0.05:
-            return hexc(0x1f2224)
-        if abs(abs(q[1] - 0.03) - 0.009) < 0.003:
-            return hexc(0xbfc4c2)
-        return hexc(0x51585a) if q[1] > 0.03 else hexc(0x8e9493)
+    def prof(t):
+        return blunt(t, 0.026, nose=0.16), blunt(t, 0.03, nose=0.16)
 
-    body(p, 0.42, lambda t: (blunt(t, 0.028, nose=0.14), blunt(t, 0.031, nose=0.14)), skin, seg=12, y=0.03, n=24,
-         z0=-0.21)
-    disc = np.array([0, 0.056, 0.11])
-    blob(p, disc, [0.02, 0.006, 0.06], hexc(0x6a6f6d), seg=12, rings=5)
-    for k in range(9):
-        z = 0.06 + k * 0.012
-        tube(p, np.array([[-0.016, 0.062, z], [0.016, 0.062, z]]), 0.0016, hexc(0x2d3132), seg=4)
-    for s in (-1, 1):
-        blob(p, [s * 0.017, 0.04, 0.16], [0.005, 0.005, 0.005], hexc(0x111313), seg=6, rings=4)
-        fin(p, [[s * 0.02, 0.025, 0.09], [s * 0.05, 0.015, 0.05], [s * 0.025, 0.02, 0.06]], hexc(0x5b6163))
-    blob(p, [0, 0.019, 0.185], [0.014, 0.006, 0.02], hexc(0x5b6163), seg=8, rings=5)  # jutting lower jaw
-    fin(p, [[0, 0.05, -0.04], [0, 0.075, -0.12], [0, 0.05, -0.15]], hexc(0x4a5052))
-    fin(p, [[0, 0.01, -0.04], [0, -0.012, -0.12], [0, 0.01, -0.15]], hexc(0x4a5052))
-    fin(p, [[0, 0.03, -0.19], [0, 0.07, -0.25], [0, 0.03, -0.22], [0, -0.01, -0.25]], hexc(0x3d4244))
+    path, r = body(p, 0.42, prof, lambda t, j, q: belly if q[1] < 0.026 else back, seg=6, y=0.03, n=12, z0=-0.21)
+    # The stripe: thin strips just proud of each flank, dark with a pale edge above and below.
+    for sd in (-1, 1):
+        for dy, w, col in ((0.0, 0.0035, stripe), (0.0055, 0.0018, edge), (-0.0055, 0.0018, edge)):
+            idx = range(1, 11)
+            taper = np.array([math.sin(math.pi * (i - 0.5) / 10) ** 0.5 for i in idx])
+            pts = np.array([[sd * (r[i, 1] * 0.97 + 0.0006), 0.03 + dy * t_, path[i, 2]] for i, t_ in zip(idx, taper)])
+            tube(p, pts, np.full(len(pts), 0.0006), col, seg=4, ry=w * taper)
+    # The flat oval sucking disc on the head, with crisp dark ridge bars across it.
+    blob(p, [0, 0.052, 0.12], [0.019, 0.005, 0.058], hexc(0x6a6f6d), seg=8, rings=3)
+    for k in range(10):
+        z = 0.075 + k * 0.0095
+        w = 0.016 * math.sqrt(max(0.0, 1 - ((z - 0.12) / 0.058) ** 2))
+        tube(p, np.array([[-w, 0.0558, z], [w, 0.0558, z]]), 0.0012, stripe, seg=4, ry=0.0007)
+    for sd in (-1, 1):
+        blob(p, [sd * 0.019, 0.038, 0.165], [0.006, 0.0065, 0.0065], hexc(0xc9c7b8), seg=6, rings=3)
+        blob(p, [sd * 0.023, 0.038, 0.167], [0.0032, 0.0038, 0.0038], hexc(0x111313), seg=5, rings=2)
+        fin(p, [[sd * 0.024, 0.026, 0.085], [sd * 0.05, 0.016, 0.05], [sd * 0.028, 0.02, 0.06]], finc)
+        fin(p, [[sd * 0.012, 0.008, 0.07], [sd * 0.02, -0.004, 0.045], [sd * 0.012, 0.007, 0.05]], finc)
+    blob(p, [0, 0.022, 0.19], [0.013, 0.006, 0.022], belly, seg=6, rings=3)  # jutting lower jaw
+    # Long, matching second dorsal and anal fins, built panel by panel.
+    for sign, y0 in ((1, 0.052), (-1, 0.008)):
+        zs = np.linspace(-0.02, -0.15, 6)
+        hs = [0.006, 0.02, 0.022, 0.018, 0.012, 0.004]
+        for i in range(5):
+            fin(p, [[0, y0, zs[i]], [0, y0 + sign * hs[i], zs[i] - 0.008], [0, y0 + sign * hs[i + 1],
+                    zs[i + 1] - 0.008], [0, y0, zs[i + 1]]], finc)
+    fin(p, [[0, 0.03, -0.195], [0, 0.072, -0.255], [0, 0.034, -0.225], [0, 0.03, -0.215],
+            [0, 0.026, -0.225], [0, -0.012, -0.255]], hexc(0x3d4244))
     return p
 
 
@@ -583,7 +597,7 @@ SPECIES = [
 
 
 # Redesigned in the game's faceted low-poly style (flat shaded, few bold facets).
-FACETED = {'Plumose_Anemone', 'Sunflower_Sea_Star', 'Scorpionfish', 'Tiger_Shark', 'Batfish', 'Broadclub_Cuttlefish', 'Conger_Eel', 'Peacock_Mantis_Shrimp', 'Bluespotted_Ribbontail_Ray'}
+FACETED = {'Plumose_Anemone', 'Sunflower_Sea_Star', 'Scorpionfish', 'Tiger_Shark', 'Batfish', 'Broadclub_Cuttlefish', 'Conger_Eel', 'Peacock_Mantis_Shrimp', 'Bluespotted_Ribbontail_Ray', 'Remora'}
 
 
 def build() -> None:
