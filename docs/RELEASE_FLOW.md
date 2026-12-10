@@ -10,9 +10,11 @@ feature branch ──PR──▶ main ──PR──▶ beta ──PR──▶ p
 
 | Branch       | Purpose                                                    | Built with                      | Goes live at         |
 | ------------ | ---------------------------------------------------------- | ------------------------------- | -------------------- |
-| `main`       | Development and local testing. Every feature lands here.   | `npm run build` / `npm run dev` | Nowhere (local only) |
-| `beta`       | What public testers play. Promoted from `main` when ready. | `npm run build:beta`            | cozydiver.com/beta   |
+| `main`       | Development and local testing. Every feature lands here.   | `npm run dev` / `npm run build` | Nowhere (local only) |
+| `beta`       | What public testers play. Promoted from `main` when ready. | `npm run build:beta`            | beta.cozydiver.com   |
 | `production` | The V1 launch. Promoted from `beta` when it is good.       | `npm run build:production`      | cozydiver.com        |
+
+Both sites are hosted on ChatGPT Sites.
 
 ## The flow
 
@@ -27,17 +29,17 @@ Never commit directly to `beta` or `production`; they only receive promotion PRs
 
 `.github/workflows/ci.yml` runs `build`, `typecheck`, `lint` and `test` on every PR into, and push to, `main`, `beta` and `production`.
 
-## Paths
+## Builds and saves
 
-`npm run build:beta` builds with base `/beta/`, so every asset, model and decoder URL is under `/beta/` (all of them follow `import.meta.env.BASE_URL`). `npm run build:production` builds for the site root. See [DEPLOYMENT.md](DEPLOYMENT.md) for caching headers.
-
-## Known issue: beta and production share saved progress
-
-`cozydiver.com/beta` and `cozydiver.com` are the **same origin**, so they share one `localStorage`. A player's sightings, tank and settings from the beta would appear in production, and a newer beta save format could confuse production. Before production launches, choose one:
-
-- host the beta on its own origin (e.g. `beta.cozydiver.com`), which keeps saves apart with no code change; or
-- give the beta build its own storage-key prefix.
+Beta and production both build for the site root; they differ only in their version (`COZY_VERSION`, shown in Settings and stamped on model requests). beta.cozydiver.com and cozydiver.com are separate origins, so testers' beta saves (sightings, tank, settings) never mix with the launch game's. See [DEPLOYMENT.md](DEPLOYMENT.md) for caching headers.
 
 ## Deployment
 
-Not set up yet: it depends on where cozydiver.com is hosted. The intended shape is one deploy per branch: a merge into `beta` publishes `build:beta` to `/beta`, and a merge into `production` publishes `build:production` to the root.
+Publishing is manual and done in ChatGPT:
+
+1. Merge the promotion PR (`main` → `beta`, or `beta` → `production`) once CI passes.
+2. Note the build number: the version (`COZY_VERSION`, e.g. `0.8.0-beta.2`) and the merge commit on that branch.
+3. Tell ChatGPT the build number and which site (beta.cozydiver.com or cozydiver.com); it updates ChatGPT Sites.
+4. Open the site and check that Settings shows that version.
+
+Every ChatGPT Sites deployment is live at once, so check a build locally first (`npm run build:beta && npx vite preview`).
