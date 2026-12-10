@@ -11,6 +11,11 @@ import { createLightRig } from './atmosphere/lightRig';
 import type { AssetLoader } from '../assets/AssetLoader';
 import type { PlayerPresence } from '../fish/FishDiverReaction';
 import { WreckMinis } from '../environment/wreck/WreckMinis';
+import {
+  TIGER_SHARK_NAME,
+  WreckExtras,
+} from '../environment/wreck/WreckExtras';
+import { RemoraRiders } from '../environment/shared/RemoraRiders';
 import { WreckLife } from '../environment/wreck/WreckLife';
 import { WRECK, WRECK_FRAME } from '../config/wreck';
 import type { Bounds, Vec3 } from '../config/world';
@@ -114,6 +119,8 @@ export class ShipwreckScene implements WaterWorld {
   /** Its fish: the sea bass in the hold, and the schools round the ship. */
   life?: WreckLife;
   minis?: WreckMinis;
+  extras?: WreckExtras;
+  riders?: RemoraRiders;
 
   static async build(
     renderer: THREE.WebGLRenderer,
@@ -238,13 +245,24 @@ export class ShipwreckScene implements WaterWorld {
     this.life = life;
     const minis = new WreckMinis(this.environment);
     this.minis = minis;
+    const extras = new WreckExtras(this.environment.root);
+    this.extras = extras;
+    const riders = new RemoraRiders(
+      this.scene,
+      [TIGER_SHARK_NAME, 'Manta ray'],
+      this.sightings,
+    );
+    this.riders = riders;
     await Promise.all([
+      this.preparation.track('wreck creatures', extras.load(fish)),
+      riders.load(fish),
       this.preparation.track('wildlife', life.ready),
       this.preparation.track('rare miniatures', minis.load(fish)),
     ]);
     if (this.disposed) return false;
-    this.scene.add(life.root, minis.root);
-    this.sightings.push(...minis.sightings);
+    this.scene.add(life.root, minis.root, extras.root);
+    this.sightings.push(...minis.sightings, ...extras.sightings);
+    riders.update(1, false, false);
     this.sightings.push(...life.sightings);
     // Compiled with the torch lit, so it never compiles on the way into the ship.
     this.torch.intensity = WRECK.torch.intensity;
@@ -433,7 +451,11 @@ export class ShipwreckScene implements WaterWorld {
     // Only once warmed up, so everything is drawn (and compiled) in the warm-up first.
     if (this.ready && player)
       this.life?.update(dt, active, reducedMotion, player, this.camera);
-    if (this.ready) this.minis?.update(dt, active, reducedMotion, player);
+    if (this.ready) {
+      this.minis?.update(dt, active, reducedMotion, player);
+      this.extras?.update(dt, active, reducedMotion, player);
+      this.riders?.update(dt, active, reducedMotion);
+    }
     if (player) this.interior.update(dt, active, reducedMotion, player);
     this.snow.update(dt, active, reducedMotion, this.camera.position);
     this.environment.updatePassages(this.camera.position);
@@ -454,6 +476,8 @@ export class ShipwreckScene implements WaterWorld {
     this.ready = false;
     this.life?.dispose();
     this.minis?.dispose();
+    this.riders?.dispose();
+    this.extras?.dispose();
     this.snow.dispose();
     this.environment.dispose();
     this.lights.forEach((l) => l.dispose());

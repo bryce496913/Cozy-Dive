@@ -1,3 +1,4 @@
+import { animateWreckExtra } from './wreck/WreckExtraAnimation';
 import { animateIceMini, RIBBON_WORM_COLOUR } from './ice/IceMiniAnimation';
 import * as THREE from 'three';
 import {
@@ -324,6 +325,8 @@ export async function acquireCollectionArt(
           for (const s of strokes) animateCaveMini(s.mesh, time);
         if (d.asset === 'wreckMinis')
           for (const s of strokes) animateWreckMini(s.mesh, time);
+        if (d.asset === 'wreckExtras')
+          for (const s of strokes) animateWreckExtra(s.mesh, time);
         if (d.asset === 'kelpMinis')
           for (const s of strokes) animateKelpMini(s.mesh, time);
         if (d.shape) {

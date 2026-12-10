@@ -118,6 +118,26 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
     'Anarrhichthys ocellatus: orange juveniles wear dark spots and gently withdraw into shelter when approached.',
   'species:decorator-crab':
     'A spider crab carrying algae and sponge fragments on hooked hairs, camouflaged among living wreck growth.',
+  'species:plumose-anemone':
+    'Metridium senile: a tall white column crowned with a soft cloud of fine tentacles, folding away now and then.',
+  'species:sunflower-sea-star':
+    'Pycnopodia helianthoides: twenty soft arms and hundreds of tube feet; it creeps across the deck plates.',
+  'species:scorpionfish':
+    'A mottled ambush fish with venomous spines and skin flaps, still as the growth around it.',
+  'species:tiger-shark':
+    'Galeocerdo cuvier: a big, blunt-nosed shark with fading stripes, patrolling slow laps round the wreck.',
+  'species:batfish':
+    'Platax teira: tall, disc-shaped fish that hang together in the shade of the stern.',
+  'species:broadclub-cuttlefish':
+    'Sepia latimanus: hovers on a rippling fin skirt, its colours drifting as it watches.',
+  'species:conger-eel':
+    'Conger conger: a long grey eel peering from a breach in the hull, quick to pull back inside.',
+  'species:peacock-mantis-shrimp':
+    'Odontodactylus scyllarus: a jewel-bright shrimp with clubbing arms, guarding its burrow in the sand.',
+  'species:bluespotted-ribbontail-ray':
+    'Taeniura lymma: a small ray with bright blue spots that rests on the sand and glides off if you come too close.',
+  'species:remora':
+    'Echeneis naucrates: rides big animals with a sucking disc on its head; look on the backs of sharks and rays.',
   'species:painted-greenling':
     'Oxylebius pictus: a striped little fish that rests on broad pectoral fins and makes short, controlled perch changes.',
   'species:weedy-seadragon':

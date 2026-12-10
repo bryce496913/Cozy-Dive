@@ -151,6 +151,7 @@ describe('Pass 017/018 asset compression', () => {
         id !== 'reefMinis' &&
         id !== 'kelpMinis' &&
         id !== 'wreckMinis' &&
+        id !== 'wreckExtras' &&
         id !== 'caveMinis' &&
         id !== 'iceMinis' &&
         // Pass 025: the tank decorations are faceted vertex colour (no image maps).

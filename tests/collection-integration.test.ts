@@ -99,8 +99,8 @@ function libraries() {
   };
 }
 describe('Pass 106 complete collection', () => {
-  it('has all 22 small discoveries, one primary slot each and accurate habitat totals', () => {
-    expect(small).toHaveLength(22);
+  it('has all 31 small discoveries, one primary slot each and accurate habitat totals', () => {
+    expect(small).toHaveLength(31);
     expect(new Set(COLLECTION.map((e) => e.id)).size).toBe(COLLECTION.length);
     expect(
       ALBUM_SECTIONS.map((s) => [s, sectionProgress(s, []).total]),
@@ -108,7 +108,7 @@ describe('Pass 106 complete collection', () => {
       ['aquarium', 12],
       ['outer-reef', 31],
       ['kelp-forest', 17],
-      ['shipwreck', 5],
+      ['shipwreck', 15],
       ['sea-cave', 18],
       ['antarctic', 32],
     ]);
@@ -154,7 +154,7 @@ describe('Pass 106 complete collection', () => {
           ) ?? found;
       if (found) seen.push({ id: found.id, first: '2026-11-25T00:00:00.000Z' });
     }
-    expect(seen).toHaveLength(22);
+    expect(seen).toHaveLength(31);
     expect(saveJournal(store, seen)).toBe(true);
     const before = data.get(JOURNAL_KEY),
       tank = new TankCatalog([], context);
@@ -210,7 +210,7 @@ describe('Pass 106 complete collection', () => {
     } finally {
       l.dispose();
     }
-    expect(l.release).toHaveBeenCalledTimes(44);
+    expect(l.release).toHaveBeenCalledTimes(62);
   });
   it('seats small bottom animals on the substrate, hovers near vegetation and freezes while paused', () => {
     const habitat = {
@@ -261,7 +261,7 @@ describe('Pass 106 complete collection', () => {
       if (smallAnimalMode(d) === 'hover') expect(b.position.x).toBeLessThan(0);
     }
   });
-  it('encloses the visible poses of all 22 placed miniatures without sand penetration', async () => {
+  it('encloses the visible poses of all 31 placed miniatures without sand penetration', async () => {
     const l = libraries(),
       residents = new TankBabies(
         l.loader,
@@ -275,7 +275,7 @@ describe('Pass 106 complete collection', () => {
     );
     await residents.ready;
     try {
-      expect.soft(residents.animals).toHaveLength(22);
+      expect.soft(residents.animals).toHaveLength(31);
       for (const time of [0, 13, 45, 80]) {
         residents.animals.forEach((b) => {
           b.time = time;

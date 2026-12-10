@@ -70,6 +70,16 @@ export type TankCreatureId =
   | 'juvenile-wolf-eel'
   | 'decorator-crab'
   | 'painted-greenling'
+  | 'plumose-anemone'
+  | 'sunflower-sea-star'
+  | 'scorpionfish'
+  | 'tiger-shark'
+  | 'batfish'
+  | 'broadclub-cuttlefish'
+  | 'conger-eel'
+  | 'peacock-mantis-shrimp'
+  | 'bluespotted-ribbontail-ray'
+  | 'remora'
   | 'stargazer'
   | 'psychedelic-frogfish'
   | 'banded-coral-shrimp'
@@ -137,6 +147,7 @@ function rareMini(
     | 'reefMinis'
     | 'kelpMinis'
     | 'wreckMinis'
+    | 'wreckExtras'
     | 'caveMinis'
     | 'iceMinis' = 'rareMinis',
 ): BabyDefinition {
@@ -380,6 +391,113 @@ export const MINIATURES_BEFORE_096: readonly BabyDefinition[] = [
     motion: 'still',
     speed: 0,
   },
+  // V0.9: ten more wreck creatures; envelopes measured over every authored pose.
+  {
+    ...rareMini(
+      'plumose-anemone',
+      'Plumose anemone',
+      'Plumose_Anemone',
+      0.3,
+      'wreckExtras',
+    ),
+    motion: 'still',
+    speed: 0,
+    halfHeight: 0.16,
+    radius: 0.14,
+  },
+  {
+    ...rareMini(
+      'sunflower-sea-star',
+      'Sunflower sea star',
+      'Sunflower_Sea_Star',
+      0.4,
+      'wreckExtras',
+    ),
+    halfHeight: 0.03,
+    radius: 0.21,
+  },
+  {
+    ...rareMini(
+      'scorpionfish',
+      'Scorpionfish',
+      'Scorpionfish',
+      0.3,
+      'wreckExtras',
+    ),
+    motion: 'still',
+    speed: 0,
+    halfHeight: 0.065,
+    radius: 0.17,
+  },
+  {
+    ...rareMini(
+      'tiger-shark',
+      'Tiger shark',
+      'Tiger_Shark',
+      0.6,
+      'wreckExtras',
+    ),
+    motion: 'swim',
+    speed: 0.1,
+    halfHeight: 0.1,
+    radius: 0.36,
+  },
+  {
+    ...rareMini('batfish', 'Batfish', 'Batfish', 0.35, 'wreckExtras'),
+    motion: 'swim',
+    speed: 0.1,
+    halfHeight: 0.18,
+    radius: 0.13,
+  },
+  {
+    ...rareMini(
+      'broadclub-cuttlefish',
+      'Broadclub cuttlefish',
+      'Broadclub_Cuttlefish',
+      0.4,
+      'wreckExtras',
+    ),
+    motion: 'swim',
+    speed: 0.1,
+    halfHeight: 0.06,
+    radius: 0.23,
+  },
+  {
+    ...rareMini('conger-eel', 'Conger eel', 'Conger_Eel', 0.5, 'wreckExtras'),
+    motion: 'still',
+    speed: 0,
+    halfHeight: 0.03,
+    radius: 0.41,
+  },
+  {
+    ...rareMini(
+      'peacock-mantis-shrimp',
+      'Peacock mantis shrimp',
+      'Peacock_Mantis_Shrimp',
+      0.25,
+      'wreckExtras',
+    ),
+    halfHeight: 0.035,
+    radius: 0.21,
+  },
+  {
+    ...rareMini(
+      'bluespotted-ribbontail-ray',
+      'Bluespotted ribbontail ray',
+      'Bluespotted_Ribbontail_Ray',
+      0.35,
+      'wreckExtras',
+    ),
+    halfHeight: 0.025,
+    radius: 0.26,
+  },
+  {
+    ...rareMini('remora', 'Remora', 'Remora', 0.3, 'wreckExtras'),
+    motion: 'swim',
+    speed: 0.1,
+    halfHeight: 0.03,
+    radius: 0.17,
+  },
   {
     ...rareMini('stargazer', 'Stargazer fish', 'Stargazer', 0.3, 'caveMinis'),
     motion: 'still',
@@ -467,9 +585,11 @@ export function isLargeMiniature(d: BabyDefinition): boolean {
       d.asset !== 'reefMinis' &&
       d.asset !== 'kelpMinis' &&
       d.asset !== 'wreckMinis' &&
+      d.asset !== 'wreckExtras' &&
       d.asset !== 'caveMinis' &&
       d.asset !== 'iceMinis') ||
-    d.id === 'colossal-squid'
+    d.id === 'colossal-squid' ||
+    d.id === 'tiger-shark'
   );
 }
 function grown(d: BabyDefinition): BabyDefinition {
