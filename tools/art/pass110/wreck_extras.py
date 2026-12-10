@@ -100,21 +100,26 @@ def anemone() -> Part:
 
 
 def sea_star() -> Part:
-    """Sunflower sea star: a broad soft disc and twenty tapering arms, purple centre to orange tips."""
+    """Sunflower sea star, faceted: a low ten-sided disc and twenty tapering five-sided arms, plum
+    at the centre to orange at the tips, each arm with a pale band and a raised ridge of facets."""
     p = Part()
-    blob(p, [0, 0.025, 0], [0.085, 0.03, 0.085],
-         lambda d, q: hexc(0x8d4c86) * (0.9 + 0.1 * math.sin(q[0] * 90) ** 2), seg=20, rings=6)
+    plum, rose, orange, pale = hexc(0x7d3f78), hexc(0xb65a6e), hexc(0xec7d34), hexc(0xf4b36a)
+    blob(p, [0, 0.024, 0], [0.12, 0.032, 0.12], lambda d, q: plum * (0.88 + 0.12 * (int(q[0] * 60) % 2)),
+         seg=10, rings=3)
     for k in range(20):
-        a = k * TAU / 20
+        a = k * TAU / 20 + 0.07 * math.sin(k * 2.3)
         d = np.array([math.cos(a), 0, math.sin(a)])
-        ts = np.linspace(0, 1, 9)
-        path = np.array([d * (0.06 + 0.24 * t) + [0, 0.022 - 0.012 * t + 0.01 * math.sin(t * 3), 0] for t in ts])
-        r = 0.022 * (1 - 0.72 * ts)
+        length = 0.17 + 0.02 * math.sin(k * 1.7)
+        ts = np.linspace(0, 1, 5)
+        # Arms rest on the deck, rising a little from the disc and lifting at the tip.
+        path = np.array([d * (0.08 + length * t) + [0, 0.022 - 0.014 * t + 0.012 * t ** 3, 0] for t in ts])
+        # Broad, soft arms with rounded tips, not spines.
+        r = 0.034 * (1 - 0.55 * ts ** 1.5) * np.minimum(1, 4 * (1 - ts) + 0.25)
 
         def arm(t, j, q):
-            return hexc(0x9c5486) * (1 - t) ** 2 + hexc(0xe7823e) * (1 - (1 - t) ** 2)
-
-        tube(p, path, r, arm, seg=6, ry=r * 0.6)
+            base = rose * (1 - t) + orange * t if t < 0.66 else pale
+            return base * (0.86 + 0.14 * (j % 2))
+        tube(p, path, r, arm, seg=5, ry=r * 0.6)
     return p
 
 
@@ -462,7 +467,7 @@ SPECIES = [
 
 
 # Redesigned in the game's faceted low-poly style (flat shaded, few bold facets).
-FACETED = {'Plumose_Anemone'}
+FACETED = {'Plumose_Anemone', 'Sunflower_Sea_Star'}
 
 
 def build() -> None:
