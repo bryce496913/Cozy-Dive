@@ -546,6 +546,7 @@ export class Application {
       // NX-001: gamepad platforms engage directly (the press itself is the gesture).
       if (mode === 'office') this.officeAudio?.unlockFromGesture();
       else this.audio?.unlockFromGesture();
+      this.music?.unlockFromGesture();
       this.controls.engage(true);
       return;
     }
