@@ -14,7 +14,7 @@ The reef, cave and ice follow-up brings the glass closer to the reef, continues 
 
 ## Stack and requirements
 
-Vite, strict TypeScript, Three.js, Vitest, ESLint, and Prettier. Use Node.js **22.12+** (Node 24 was used for this pass), npm, and a modern desktop browser with WebGL and pointer lock enabled. No backend, API keys, or services are needed. Chrome, Firefox, Safari, and Edge are the intended targets; see the validation record for browsers actually tested.
+Vite, strict TypeScript, Three.js, Vitest, ESLint, and Prettier. Use Node.js **22.12+** (Node 24 was used for this pass), npm, and a modern desktop browser with WebGL and pointer lock enabled. No backend, API keys, or services are needed. Chrome, Firefox, Safari, and Edge are the intended targets; see the validation record for browsers actually tested. **Minimum versions:** Safari / iOS / iPadOS 16.4, Chrome and Edge 111, Firefox 114. Older browsers (e.g. iOS 16.1) are not supported and see a short "too old" message instead of a blank page; see [docs/BROWSER_SUPPORT.md](docs/BROWSER_SUPPORT.md).
 
 ## Get started
 

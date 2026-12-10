@@ -2,6 +2,8 @@ import './style.css';
 import { Application } from './app/Application';
 import { startNewGameIfRequested } from './progress/NewGame';
 
+// The app's JavaScript ran: index.html's old-browser notice stays away.
+(window as Window & { __cozyBooted?: boolean }).__cozyBooted = true;
 // A requested new game is wiped before anything reads saved progress.
 try {
   startNewGameIfRequested(sessionStorage, localStorage);

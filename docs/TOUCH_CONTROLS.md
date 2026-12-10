@@ -83,8 +83,9 @@ On touch, "engaged" replaces pointer lock. Both schemes implement `PlayerControl
 - **No mobile quality tier.** The renderer, fish counts and far planes are as on desktop.
   MOBILE_FEASIBILITY.md assigns the quality tier to a later pass, so frame rate and heat on phones
   are unmeasured.
-- **iOS 16.1 and older still show a blank page.** The build targets Vite 8's default (Safari/iOS
-  16.4+). This pass does not change that.
+- **iOS before 16.4 is not supported.** The build targets Safari/iOS 16.4+. Older versions such as
+  iOS 16.1 now see a short "too old" message instead of a blank page (see
+  [BROWSER_SUPPORT.md](BROWSER_SUPPORT.md)).
 - Rotating the device while the thumb pad is down keeps the pad where it was until the thumb is
   lifted.
 
@@ -135,4 +136,4 @@ replacement text for its touch rows:
 | iPad (iPadOS Safari)    | As above; passed in Chromium emulation of iPad Pro 11; **needs re-test in the iPad Pro 11-inch (M5) simulator**. With a trackpad attached, the desktop scheme is used.   |
 | Android Chrome          | As above; passed in Chromium emulation of Pixel 7; real-device test pending.                                                                                             |
 | Header buttons on touch | 44 px minimum kept; opaque background and 13 px type for contrast. Needs a visual re-check on device.                                                                    |
-| iOS 16.1                | Unchanged: blank page (build target is Safari/iOS 16.4+).                                                                                                                |
+| iOS 16.1                | Not supported (build target is Safari/iOS 16.4+); shows a "too old" message instead of a blank page. Needs a device re-check.                                            |
