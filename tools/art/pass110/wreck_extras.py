@@ -322,16 +322,23 @@ def conger() -> Part:
 
     def radius(t):
         r = 0.004 + 0.046 * math.sin(t * math.pi * 0.6) ** 0.7
-        return r * (1 - 0.55 * ((t - 0.9) / 0.1) ** 2) if t > 0.9 else r
+        # A broad, heavy head (wider than deep), then a short rounded snout.
+        r *= 1 + 0.28 * math.exp(-((t - 0.84) / 0.07) ** 2)
+        if t > 0.92:
+            r *= 0.45 + 0.55 * math.sqrt(max(0.0, 1 - ((t - 0.92) / 0.08) ** 2))
+        return r
 
+    ts = np.concatenate([np.linspace(0, 0.9, 12), [0.94, 0.97, 0.99, 1.0]])
+    path = np.array([[0.03 * math.sin(t * 6), 0.06, -0.7 + 1.29 * t] for t in ts])
     r = np.array([radius(t) for t in ts])
-    tube(p, path, r, lambda *a: pale if a[-1][1] < 0.046 else grey, seg=6, ry=r * 1.08)
+    wide = np.array([1.08 + 0.3 * math.exp(-((t - 0.86) / 0.08) ** 2) for t in ts])
+    tube(p, path, r * wide, lambda *a: pale if a[-1][1] < 0.046 else grey, seg=6, ry=r)
     head = path[-1]
     fin(p, [head + [0, -0.03, -0.09], head + [0.032, -0.03, -0.03], head + [0, -0.036, 0.015],
             head + [-0.032, -0.03, -0.03]], pale)
     for s in (-1, 1):
-        re = radius(0.93)
-        eye = np.array([0.03 * math.sin(0.93 * 6) + s * re * 0.78, 0.06 + re * 0.55, -0.7 + 1.29 * 0.93])
+        re = radius(0.88)
+        eye = np.array([0.03 * math.sin(0.88 * 6) + s * re * 1.1, 0.06 + re * 0.6, -0.7 + 1.29 * 0.88])
         blob(p, eye, [0.006, 0.011, 0.011], hexc(0xcbb36a), seg=6, rings=3)
         blob(p, eye + [s * 0.004, 0, 0.001], [0.004, 0.006, 0.006], hexc(0x101212), seg=5, rings=3)
         c = path[-4] + [s * 0.045, -0.005, 0]
@@ -347,38 +354,45 @@ def conger() -> Part:
 
 
 def mantis() -> Part:
-    """Peacock mantis shrimp: a segmented green body, orange legs, red-orange raptorial clubs, blue
-    eyes on stalks, a spotted carapace and a blue-and-orange tail fan."""
+    """Peacock mantis shrimp, faceted: a body of crisp alternating green segments, a spotted
+    carapace, blue eyes on stalks, chunky red-orange clubs folded under the head, orange legs and
+    antennae, and a tail fan in orange and blue."""
     p = Part()
-    ts = np.linspace(0, 1, 22)
-    path = np.array([[0, 0.022 + 0.004 * math.sin(t * 3), -0.095 + 0.19 * t] for t in ts])
-    rad = 0.012 + 0.011 * np.sin(ts * math.pi * 0.9 + 0.2)
-
-    def seg_col(t, j, q):
-        k = int((q[2] + 0.1) / 0.021)
-        return (hexc(0x45924c) if k % 2 == 0 else hexc(0x2c6b3d)) * (0.85 if q[1] < 0.016 else 1.0)
-
-    tube(p, path, rad, seg_col, seg=10, ry=rad * 0.72)
-    blob(p, [0, 0.026, 0.085], [0.022, 0.018, 0.025], lambda d, q: hexc(0x59a04e) if math.sin(q[0] * 400) > 0.6 else hexc(0x2e7a3f),
-         seg=12, rings=7)
+    green, deep, spot, orange, club, blue = (hexc(0x4a9a4e), hexc(0x2c6b3d), hexc(0xa6d36a), hexc(0xef8a3a),
+                                             hexc(0xe0472a), hexc(0x3a72d0))
+    # Eight body segments, each its own short six-sided shell, so the bands stay sharp.
+    for k in range(8):
+        z0 = -0.095 + k * 0.021
+        r0 = 0.012 + 0.011 * math.sin((k / 8) * math.pi * 0.9 + 0.2)
+        r1 = 0.012 + 0.011 * math.sin(((k + 1) / 8) * math.pi * 0.9 + 0.2)
+        col = green if k % 2 == 0 else deep
+        tube(p, np.array([[0, 0.022, z0], [0, 0.023, z0 + 0.023]]), np.array([r0, r1]),
+             lambda t, j, q, c=col: c * (0.85 if q[1] < 0.016 else 1.0), seg=6, ry=np.array([r0, r1]) * 0.72)
+    carapace = np.array([0, 0.027, 0.085])
+    blob(p, carapace, [0.022, 0.017, 0.026], green, seg=7, rings=4)
+    for x, z in ((-0.01, 0.08), (0.01, 0.09), (0.0, 0.07), (-0.012, 0.095), (0.012, 0.075)):
+        blob(p, [x, 0.043, z], [0.0035, 0.0015, 0.0035], spot, seg=5, rings=2)
     for s in (-1, 1):
-        tube(p, np.array([[s * 0.006, 0.035, 0.105], [s * 0.012, 0.052, 0.118]]), 0.0025, hexc(0x6aa65a), seg=5)
-        blob(p, [s * 0.013, 0.056, 0.12], [0.006, 0.006, 0.006], hexc(0x3e8fd0), seg=8, rings=5)
-        blob(p, [s * 0.013, 0.056, 0.124], [0.0035, 0.0035, 0.0035], hexc(0x1d2440), seg=6, rings=4)
+        tube(p, np.array([[s * 0.006, 0.035, 0.105], [s * 0.012, 0.052, 0.118]]), 0.0028, green, seg=4)
+        blob(p, [s * 0.013, 0.056, 0.12], [0.0065, 0.0065, 0.0065], hexc(0x3e9ad8), seg=6, rings=3)
+        blob(p, [s * 0.015, 0.057, 0.125], [0.003, 0.003, 0.003], hexc(0x1d2440), seg=5, rings=2)
+        # The club: a stout arm and a chunky red-orange hammer folded under the head.
         a = np.array([s * 0.014, 0.018, 0.1])
-        b = a + [s * 0.015, 0.012, 0.025]
-        c = b + [s * 0.004, -0.02, 0.006]
-        tube(p, np.array([a, b]), 0.0045, hexc(0x3f8a4a), seg=6)
-        blob(p, (b + c) / 2, [0.007, 0.013, 0.007], hexc(0xe0532e), seg=8, rings=6)
+        b = a + [s * 0.012, 0.008, 0.014]
+        tube(p, np.array([a, b]), 0.0045, deep, seg=5)
+        # Folded: the hammer tucks forward and down beside the head, not hanging below it.
+        tube(p, np.array([b, b + [s * 0.002, -0.011, 0.018]]), np.array([0.0065, 0.0055]), club, seg=5)
         for k in range(4):
             z = 0.05 - k * 0.016
             tube(p, np.array([[s * 0.018, 0.016, z], [s * 0.028, 0.006, z + 0.004], [s * 0.032, 0.0, z]]),
-                 np.array([0.002, 0.0016, 0.0008]), hexc(0xef8a3a), seg=4)
+                 np.array([0.0025, 0.002, 0.001]), orange, seg=4)
         tube(p, np.array([[s * 0.01, 0.03, 0.105], [s * 0.03, 0.045, 0.14], [s * 0.045, 0.04, 0.16]]),
-             np.array([0.0015, 0.001, 0.0004]), hexc(0xee7a52), seg=4)
-    fin(p, [[0, 0.018, -0.095], [-0.03, 0.014, -0.125], [-0.012, 0.016, -0.135], [0.012, 0.016, -0.135],
-            [0.03, 0.014, -0.125]], hexc(0x3c6fc6))
-    blob(p, [0, 0.02, -0.1], [0.014, 0.008, 0.012], hexc(0xe7823e), seg=8, rings=5)
+             np.array([0.0018, 0.0012, 0.0005]), hexc(0xee7a52), seg=4)
+        fin(p, [[s * 0.008, 0.03, 0.11], [s * 0.026, 0.036, 0.13], [s * 0.016, 0.03, 0.135]], orange)
+    # Tail fan: orange centre plate, blue outer blades.
+    fin(p, [[0, 0.02, -0.095], [-0.012, 0.017, -0.135], [0.012, 0.017, -0.135]], orange)
+    for s in (-1, 1):
+        fin(p, [[s * 0.006, 0.02, -0.095], [s * 0.034, 0.015, -0.122], [s * 0.016, 0.016, -0.137]], blue)
     return p
 
 
@@ -524,7 +538,7 @@ SPECIES = [
 
 
 # Redesigned in the game's faceted low-poly style (flat shaded, few bold facets).
-FACETED = {'Plumose_Anemone', 'Sunflower_Sea_Star', 'Scorpionfish', 'Tiger_Shark', 'Batfish', 'Broadclub_Cuttlefish', 'Conger_Eel'}
+FACETED = {'Plumose_Anemone', 'Sunflower_Sea_Star', 'Scorpionfish', 'Tiger_Shark', 'Batfish', 'Broadclub_Cuttlefish', 'Conger_Eel', 'Peacock_Mantis_Shrimp'}
 
 
 def build() -> None:
