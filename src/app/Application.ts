@@ -1,3 +1,4 @@
+import { NewGameControl } from '../progress/NewGame';
 import { pushOutOfBlockers } from '../player/creatureBlock';
 import { Album } from '../ui/album/Album';
 import { TankBook } from '../ui/tankbook/TankBook';
@@ -228,6 +229,7 @@ export class Application {
     >
   > = {};
   readonly tankEditor?: TankEditor;
+  private newGame?: NewGameControl;
   /** V0.8 Pass 099: the field album. */
   album?: Album;
   /** The "For your tank" book. */
@@ -307,6 +309,9 @@ export class Application {
         this.world,
         () => this.sightings,
         () => this.enter('aquarium'),
+      );
+      this.newGame = new NewGameControl(
+        root.querySelector<HTMLElement>('#settings-panel')!,
       );
       // V0.8 Pass 099: one field album for both entry points: the "Seen" button and the tank's
       // "For your tank" panel. Opened near the tank, its cards offer the aquarium's actions.
@@ -458,6 +463,7 @@ export class Application {
       this.album?.dispose();
       this.tankBook?.dispose();
       this.tankEditor?.dispose();
+      this.newGame?.dispose();
       this.world?.dispose();
       this.world = undefined;
       this.ui.showError(
@@ -1454,6 +1460,7 @@ export class Application {
     this.album?.dispose();
     this.tankBook?.dispose();
     this.tankEditor?.dispose();
+    this.newGame?.dispose();
     this.world?.dispose();
     this.ui.dispose();
   };
