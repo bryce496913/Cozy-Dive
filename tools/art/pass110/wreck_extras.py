@@ -397,36 +397,78 @@ def mantis() -> Part:
 
 
 def ribbontail() -> Part:
-    """Bluespotted ribbontail ray, faceted: a low, oval olive-tan disc with a pale belly, crisp
-    hexagonal electric-blue spots, raised domed eyes with dark pupils, and a stout tapering tail
-    with two blue side stripes and a blue tail fold."""
+    """Bluespotted ribbontail ray, faceted: a domed disc with a rounded snout, pointed wing tips that
+    droop at the edges, a raised head ridge with bulging eyes, crisp electric-blue spots on olive
+    tan, a pale belly, small pelvic lobes, and a long whip tail with blue side stripes."""
     p = Part()
-    tan, belly, blue, eye = hexc(0xa8874a), hexc(0xe8e1d0), hexc(0x2f9cf0), hexc(0x8c7a4a)
+    tan, dark, belly, blue = hexc(0xa8874a), hexc(0x8f7240), hexc(0xe8e1d0), hexc(0x2f9cf0)
+    rng = np.random.default_rng(11)
+    # Outline radius by angle from the snout (+Z): rounded front, pointed wing tips, short rear.
+    ctrl_a = np.radians([0, 35, 70, 98, 125, 155, 180])
+    ctrl_r = np.array([0.108, 0.114, 0.128, 0.158, 0.092, 0.07, 0.064])
 
-    def skin(d, q):
-        return belly if q[1] < 0.009 else tan
+    def outline(ang):
+        ang = abs((ang + math.pi) % TAU - math.pi)
+        return float(np.interp(ang, ctrl_a, ctrl_r))
 
-    blob(p, [0, 0.018, 0], [0.12, 0.02, 0.14], skin, seg=12, rings=5)
-    # Spots on a loose grid (jittered), so they read evenly across the disc like the real ray.
-    rng = np.random.default_rng(7)
-    for x in np.arange(-0.1, 0.101, 0.033):
-        for z in np.arange(-0.11, 0.111, 0.034):
+    def top(f, ang):
+        """Back height at fraction f of the way to the rim: domed, a head ridge, drooping edges."""
+        head = 0.012 * math.exp(-((f - 0.45) / 0.2) ** 2) * max(0.0, math.cos(ang)) ** 2
+        return 0.006 + 0.026 * (1 - f ** 1.4) + head
+
+    fr = [0.0, 0.3, 0.55, 0.78, 1.0]
+    na = 20
+    angs = [k / na * TAU for k in range(na)]
+
+    def surf(height, colour, lift, flip):
+        pts, cols = [], []
+        for i, f in enumerate(fr):
+            for ang in (angs if i else [0.0]):
+                r = outline(ang) * f
+                jit = rng.uniform(-0.0012, 0.0012) if 0 < i < len(fr) - 1 else 0.0
+                pts.append([r * math.sin(ang), height(f, ang) + jit * lift, r * math.cos(ang)])
+                cols.append(colour(f, ang))
+        faces = []
+        for k in range(na):
+            faces.append((0, 1 + k, 1 + (k + 1) % na))
+        for i in range(1, len(fr) - 1):
+            b0, b1 = 1 + (i - 1) * na, 1 + i * na
+            for k in range(na):
+                k1 = (k + 1) % na
+                faces += [(b0 + k, b1 + k, b1 + k1), (b0 + k, b1 + k1, b0 + k1)]
+        if flip:
+            faces = [(x, z, y) for x, y, z in faces]
+        p.add(np.array(pts), faces, np.zeros((len(pts), 2)), np.array(cols))
+
+    surf(top, lambda f, ang: dark if f > 0.9 else tan, 1.0, True)
+    surf(lambda f, ang: 0.0058 - 0.003 * (1 - f) ** 2, lambda f, ang: belly, 0.0, False)
+
+    def back(x, z):
+        ang = math.atan2(x, z)
+        f = math.hypot(x, z) / outline(ang)
+        return f, ang, top(min(f, 1.0), ang)
+
+    for x in np.arange(-0.12, 0.121, 0.03):
+        for z in np.arange(-0.07, 0.111, 0.03):
             x1, z1 = x + rng.uniform(-0.008, 0.008), z + rng.uniform(-0.008, 0.008)
-            k = 1 - (x1 / 0.12) ** 2 - (z1 / 0.14) ** 2
-            if k < 0.12 or (abs(x1) < 0.045 and 0.05 < z1 < 0.1):
+            f, ang, y = back(x1, z1)
+            if f > 0.85 or (abs(x1) < 0.04 and 0.02 < z1 < 0.08):
                 continue
-            r = rng.uniform(0.006, 0.009)
-            blob(p, [x1, 0.018 + 0.02 * math.sqrt(k) + 0.0006, z1], [r, 0.0014, r], blue, seg=6, rings=2)
+            r = rng.uniform(0.0055, 0.0085)
+            blob(p, [x1, y + 0.0016, z1], [r, 0.0012, r], blue, seg=6, rings=2)
     for s in (-1, 1):
-        blob(p, [s * 0.03, 0.037, 0.075], [0.011, 0.011, 0.013], eye, seg=6, rings=3)
-        blob(p, [s * 0.032, 0.046, 0.079], [0.0045, 0.004, 0.0045], hexc(0x141414), seg=5, rings=2)
-    ts = np.linspace(0, 1, 7)
-    path = np.array([[0.0, 0.017, -0.12 - 0.2 * t] for t in ts])
-    rad = 0.013 * (1 - 0.85 * ts)
-    tube(p, path, rad, tan, seg=5, ry=rad * 0.75)
-    for s in (-1, 1):  # crisp blue stripes, thin strips a hair proud of each side of the tail
-        tube(p, path[:6] + [[s * r * 0.95, 0.0015, 0] for r in rad[:6]], rad[:6] * 0.28, blue, seg=4)
-    fin(p, [[0, 0.016, -0.2], [0, 0.0, -0.24], [0, 0.012, -0.315]], blue)
+        _, _, y = back(s * 0.025, 0.05)
+        blob(p, [s * 0.025, y + 0.001, 0.05], [0.011, 0.008, 0.012], tan, seg=7, rings=4)
+        blob(p, [s * 0.031, y + 0.005, 0.055], [0.005, 0.0045, 0.0055], hexc(0x141414), seg=6, rings=3)
+        # Pelvic lobes tucked beside the tail root.
+        fin(p, [[s * 0.02, 0.008, -0.06], [s * 0.045, 0.006, -0.08], [s * 0.022, 0.007, -0.095]], tan)
+    ts = np.linspace(0, 1, 8)
+    path = np.array([[0.0, 0.011 + 0.004 * t, -0.06 - 0.29 * t] for t in ts])
+    rad = 0.012 * (1 - 0.92 * ts ** 0.8)
+    tube(p, path, rad, tan, seg=5, ry=rad * 0.8)
+    for s in (-1, 1):
+        tube(p, path[1:6] + [[s * r * 0.9, 0.001, 0] for r in rad[1:6]], rad[1:6] * 0.3, blue, seg=4)
+    fin(p, [[0, 0.01, -0.17], [0, 0.0, -0.21], [0, 0.009, -0.28]], blue)
     return p
 
 
