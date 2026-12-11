@@ -2,6 +2,18 @@
 
 Cozy Diver targets current desktop **Chrome, Safari (macOS), Firefox and Edge**. It needs WebGL 2 and the Pointer Lock API. Web Audio and local storage are optional: without them it runs silently, or remembers nothing between visits.
 
+## Minimum versions
+
+The build's JavaScript targets Vite 8's default baseline, so these are the oldest browsers that can run Cozy Diver:
+
+| Browser                                         | Minimum |
+| ----------------------------------------------- | ------- |
+| Safari (macOS), and every browser on iOS/iPadOS | 16.4    |
+| Chrome / Edge                                   | 111     |
+| Firefox                                         | 114     |
+
+**Older versions are not supported.** For example, iOS 16.1 cannot parse the build. Instead of a blank page, an old-syntax script in `index.html` shows "This browser is too old for Cozy Diver" with the minimum versions. It appears whenever the app's module has not started by the time the page has loaded; `src/main.ts` sets `window.__cozyBooted` to dismiss it. This was checked in Chromium by serving an unparseable bundle; it has not been run on a real iOS 16.1 device.
+
 ## What depends on the browser
 
 | Feature            | How Cozy Diver uses it                                              | Known differences                                                                                                                                                                        | Handling                                                                                                                 |

@@ -1,4 +1,5 @@
 import type { SwimInput } from '../player/swimming';
+import type { PlayerControls } from './PlayerControls';
 
 const MOVEMENT_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
 export function isSwimMovementKey(code: string): boolean {
@@ -8,16 +9,13 @@ export function inputFromKeys(keys: ReadonlySet<string>, out: SwimInput): void {
   out.forward = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
   out.right = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
 }
-const PITCH_LIMIT = Math.PI / 2 - 0.08;
-export class SwimControls {
+export const PITCH_LIMIT = Math.PI / 2 - 0.08;
+export class SwimControls implements PlayerControls {
   yaw = 0;
   pitch = -0.06;
   private targetYaw = 0;
   private targetPitch = -0.06;
   private keys = new Set<string>();
-  /** NX-001: engaged by a non-pointer-lock input (the Switch gamepad), counted as locked. */
-  private engaged = false;
-  private analog: SwimInput | null = null;
   private readonly abort = new AbortController();
   readonly input: SwimInput = { forward: 0, right: 0 };
   sensitivity = 1;
@@ -36,37 +34,7 @@ export class SwimControls {
     window.addEventListener('blur', this.blur, options);
   }
   get locked(): boolean {
-    return this.engaged || document.pointerLockElement === this.canvas;
-  }
-  /**
-   * NX-001: enter or leave swimming without pointer lock (gamepad platforms). Reports through
-   * the same callback as a pointer-lock change, so the game pauses and resumes identically.
-   */
-  engage(active: boolean): void {
-    if (this.engaged === active) return;
-    this.engaged = active;
-    this.clear();
-    this.onLock(this.locked);
-  }
-  /**
-   * NX-001: analog look (a rate, so the deltas are already scaled by dt) and movement for the
-   * next update(). Movement replaces the keys' for that frame; null returns to keys.
-   */
-  steer(
-    yawDelta: number,
-    pitchDelta: number,
-    movement: SwimInput | null,
-  ): void {
-    if (!this.locked) return;
-    this.targetYaw += yawDelta;
-    this.targetPitch = Math.max(
-      -PITCH_LIMIT,
-      Math.min(
-        PITCH_LIMIT,
-        this.targetPitch + pitchDelta * (this.invertLook ? -1 : 1),
-      ),
-    );
-    this.analog = movement;
+    return document.pointerLockElement === this.canvas;
   }
   private keyDown = (event: KeyboardEvent): void => {
     if (this.locked && event.code === 'Escape') {
@@ -101,14 +69,12 @@ export class SwimControls {
     this.onLock(this.locked);
   };
   private blur = (): void => {
-    if (this.engaged) this.engage(false);
     this.clear();
     if (this.locked) document.exitPointerLock();
   };
   clear(): void {
     this.keys.clear();
     this.input.forward = this.input.right = 0;
-    this.analog = null;
     this.targetYaw = this.yaw;
     this.targetPitch = this.pitch;
   }
@@ -125,15 +91,24 @@ export class SwimControls {
     this.yaw += (this.targetYaw - this.yaw) * blend;
     this.pitch += (this.targetPitch - this.pitch) * blend;
     inputFromKeys(this.keys, this.input);
-    if (this.analog && (this.analog.forward || this.analog.right)) {
-      this.input.forward = this.analog.forward;
-      this.input.right = this.analog.right;
+  }
+  /** Pointer lock is the desktop's engaged state; false when the browser cannot capture the mouse. */
+  engage(onError: () => void): boolean {
+    if (!this.canvas.requestPointerLock) return false;
+    try {
+      const request = this.canvas.requestPointerLock() as
+        Promise<void> | undefined;
+      request?.catch(onError);
+    } catch {
+      onError();
     }
-    this.analog = null;
+    return true;
+  }
+  release(): void {
+    if (this.locked) document.exitPointerLock();
   }
   dispose(): void {
     this.abort.abort();
-    this.engaged = false;
     this.clear();
     if (this.locked) document.exitPointerLock();
   }

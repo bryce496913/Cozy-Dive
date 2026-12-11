@@ -8,6 +8,7 @@ import {
   GEAR_SIZE,
   HOLD_CARGO,
   SHIP,
+  WINDOW_PIER,
   SHIP_POSE,
   deckTopAt,
   hullX,
@@ -819,8 +820,8 @@ function windowedWall(
   const span = (a1 - a0) / panes;
   for (let i = 0; i <= panes; i++) {
     const c = a0 + span * i,
-      p0 = Math.max(a0, c - span * 0.12),
-      p1 = Math.min(a1, c + span * 0.12);
+      p0 = Math.max(a0, c - span * WINDOW_PIER),
+      p1 = Math.min(a1, c + span * WINDOW_PIER);
     if (p1 > p0) piece(p0, p1, band[0], band[1]);
   }
 }
@@ -831,8 +832,7 @@ function superstructure(): THREE.BufferGeometry {
     top = DECK_TOP,
     w = b.wall,
     d = b.door,
-    band: readonly [number, number] = [8.3, 9.15],
-    side4: readonly [number, number] = [8.4, 8.95],
+    front: readonly [number, number] = [b.frontWindow.low, b.frontWindow.high],
     parts: THREE.BufferGeometry[] = [];
   // The deckhouse: its front either side of the door, back and sides; chamfered front corners.
   windowedWall(
@@ -843,8 +843,8 @@ function superstructure(): THREE.BufferGeometry {
     b.foreZ + w,
     top,
     b.top,
-    band,
-    2,
+    front,
+    1,
     parts,
   );
   windowedWall(
@@ -855,8 +855,8 @@ function superstructure(): THREE.BufferGeometry {
     b.foreZ + w,
     top,
     b.top,
-    band,
-    2,
+    front,
+    1,
     parts,
   );
   parts.push(block(-d.half, d.top, b.foreZ, d.half, b.top, b.foreZ + w, PAINT));
@@ -868,8 +868,8 @@ function superstructure(): THREE.BufferGeometry {
     b.aftZ,
     top,
     b.top,
-    side4,
-    5,
+    front,
+    b.backPanes,
     parts,
   );
   for (const side of [-1, 1]) {
@@ -881,8 +881,8 @@ function superstructure(): THREE.BufferGeometry {
       side > 0 ? b.half : -b.half + w,
       top,
       b.top,
-      side4,
-      4,
+      front,
+      b.sidePanes,
       parts,
     );
     // The chamfer: a wall set at 45° across the corner.

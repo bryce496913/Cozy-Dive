@@ -1,5 +1,16 @@
 # Switch build guide (experimental)
 
+## Branches
+
+| Branch                       | Purpose                                                                                                   |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `main`                       | private updates and private testing                                                                       |
+| `beta`                       | public testing (live)                                                                                     |
+| `production`                 | full public release                                                                                       |
+| `nx-001-brewser-feasibility` | the Switch version; kept up to date with **`beta`** (merge `beta` in, never the reverse without approval) |
+
+The Switch build is made from the Switch branch only; `build:beta` and `build:production` are unaffected by it.
+
 ## Requirements
 
 - Node.js ≥ 22.12 (tested with 22.23.5), npm. Use the committed lockfile (`npm ci`).

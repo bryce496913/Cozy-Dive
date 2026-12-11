@@ -41,8 +41,10 @@ export function requestNewGame(session: Store): boolean {
 export function startNewGameIfRequested(session: Store, local: Store): boolean {
   try {
     if (session.getItem(NEW_GAME_FLAG) !== '1') return false;
-    session.removeItem(NEW_GAME_FLAG);
+    // The request stays pending until every key is gone: if a removal fails partway, the next
+    // load tries the whole wipe again rather than leaving a half-reset save.
     for (const key of PROGRESS_KEYS) local.removeItem(key);
+    session.removeItem(NEW_GAME_FLAG);
     return true;
   } catch {
     return false;
@@ -54,6 +56,7 @@ export class NewGameControl {
   private readonly abort = new AbortController();
   private readonly button = document.createElement('button');
   private readonly confirmation = document.createElement('div');
+  private readonly note = document.createElement('p');
   constructor(
     panel: HTMLElement,
     private readonly reload: () => void = () => location.reload(),
@@ -63,7 +66,11 @@ export class NewGameControl {
     this.confirmation.hidden = true;
     this.confirmation.innerHTML =
       '<p>Forget every creature you have seen and restore the original tank? Your settings stay. This cannot be undone.</p><button type="button" data-confirm>Start again</button><button type="button" data-cancel>Keep my game</button><p class="status" role="status"></p>';
-    panel.append(this.button, this.confirmation);
+    // Beta: say plainly where progress lives, and that nothing backs it up.
+    this.note.className = 'save-note';
+    this.note.textContent =
+      'Your sightings, tank and settings are saved only in this browser on this device. Clearing browser data, a private window or another browser starts afresh, and there is no backup.';
+    panel.append(this.note, this.button, this.confirmation);
     const signal = this.abort.signal,
       cancel =
         this.confirmation.querySelector<HTMLButtonElement>('[data-cancel]')!,
@@ -97,6 +104,7 @@ export class NewGameControl {
   }
   dispose(): void {
     this.abort.abort();
+    this.note.remove();
     this.button.remove();
     this.confirmation.remove();
   }

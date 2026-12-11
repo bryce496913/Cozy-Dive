@@ -6,7 +6,15 @@ import { TankEditor } from '../catalog/TankEditor';
 import { AudioSystem } from '../audio/AudioSystem';
 import { AreaMusic, musicArea } from '../audio/AreaMusic';
 import { AQUARIUM, SPAWN, SWIMMING, type Vec3 } from '../config/world';
+import type { PlayerControls } from '../controls/PlayerControls';
 import { SwimControls } from '../controls/SwimControls';
+import { TouchControls } from '../controls/TouchControls';
+import {
+  RotatePrompt,
+  browserLandscapeApi,
+  isPhone,
+  requestLandscape,
+} from '../ui/phoneOrientation';
 import {
   integrateSwimming,
   advanceHoverPreview,
@@ -99,6 +107,7 @@ import {
 import { DiagnosticsOverlay } from '../platform/DiagnosticsOverlay';
 import { diagnosticsEnabled } from '../platform/diagnostics';
 import { GamepadControls } from '../platform/GamepadControls';
+import { GamepadSwimControls } from '../controls/GamepadSwimControls';
 import { platformProfile, resolvePlatform } from '../platform/platform';
 import { installSwitchShims } from '../platform/switchShims';
 
@@ -197,7 +206,7 @@ export class Application {
   };
   /** Local time of day when the app started, for the office clock (no per-frame Date). */
   private readonly clockBase: number;
-  private controls?: SwimControls;
+  private controls?: PlayerControls;
   private audio?: AudioSystem;
   /** Each area's backing loop, crossfaded as the player moves between them. */
   private music?: AreaMusic;
@@ -235,6 +244,9 @@ export class Application {
   > = {};
   readonly tankEditor?: TankEditor;
   private newGame?: NewGameControl;
+  /** Phone pass: the "turn your phone sideways" screen (touch-only phones in portrait). */
+  private rotate?: RotatePrompt;
+  private touchOnly = false;
   /** V0.8 Pass 099: the field album. */
   album?: Album;
   /** The "For your tank" book. */
@@ -245,6 +257,7 @@ export class Application {
     resolvePlatform(import.meta.env.VITE_PLATFORM),
   );
   private gamepad?: GamepadControls;
+  private padControls?: GamepadSwimControls;
   private diagnostics?: DiagnosticsOverlay;
   constructor(
     root: HTMLElement,
@@ -304,6 +317,9 @@ export class Application {
     // NX-001: a gamepad platform swims without pointer lock, so its absence is not news there.
     if (!this.profile.pointerLock) capabilities.pointerLock = true;
     const notice = capabilityNotice(capabilities);
+    // Touch pass: a touch-only screen gets its own controls and onboarding (not a mouse notice).
+    this.ui.setTouch(capabilities.touchOnly);
+    this.touchOnly = capabilities.touchOnly;
     if (notice?.fatal) {
       this.ui.showError(notice.message, true);
       return;
@@ -311,7 +327,7 @@ export class Application {
     if (notice) this.ui.showError(notice.message);
     try {
       this.world = new UnderwaterScene(this.ui.sceneHost, () => {
-        if (document.pointerLockElement) document.exitPointerLock();
+        this.controls?.release();
         cancelAnimationFrame(this.frame);
         this.audio?.setActive(false);
         this.ui.showError(
@@ -383,17 +399,27 @@ export class Application {
         onStatus: (status) => this.ui.audioStatus(status),
       });
       this.officeAudio.setVisible(!document.hidden);
-      this.controls = new SwimControls(
-        this.world.renderer.domElement,
-        (locked) => {
-          if (locked) this.entered = true;
-          this.updateAudio(locked);
-          resetSwimming(this.state);
-          stopWalking(this.walk);
-          this.previous = 0;
-          this.ui.setLocked(locked, this.entered);
-          this.tankEditor?.locked(locked);
-        },
+      const onLock = (locked: boolean): void => {
+        if (locked) this.entered = true;
+        this.updateAudio(locked);
+        resetSwimming(this.state);
+        stopWalking(this.walk);
+        this.previous = 0;
+        this.ui.setLocked(locked, this.entered);
+        this.tankEditor?.locked(locked);
+      };
+      // NX-001: the Switch build steers with the gamepad (engaged like touch, not pointer lock).
+      if (this.profile.gamepadControls)
+        this.padControls = new GamepadSwimControls(onLock);
+      this.controls =
+        this.padControls ??
+        (capabilities.touchOnly
+          ? new TouchControls(this.ui.root, onLock)
+          : new SwimControls(this.world.renderer.domElement, onLock));
+      this.ui.onPromptTap(this.act);
+      // Turning a phone to portrait pauses; the rotate screen covers everything until it turns back.
+      this.rotate = new RotatePrompt(this.ui.root, capabilities.touchOnly, () =>
+        this.controls?.release(),
       );
       this.controls.yaw = this.looks[this.mode].yaw;
       this.controls.pitch = this.looks[this.mode].pitch;
@@ -423,12 +449,8 @@ export class Application {
           this.controls?.clear();
           resetSwimming(this.state);
           stopWalking(this.walk);
-          if (document.hidden && this.controls?.locked)
-            document.exitPointerLock();
-          if (document.hidden) {
-            this.controls?.engage(false);
-            this.gamepad?.clear();
-          }
+          if (document.hidden && this.controls?.locked) this.controls.release();
+          if (document.hidden) this.gamepad?.clear();
         },
         { signal: this.abort.signal },
       );
@@ -492,6 +514,7 @@ export class Application {
       this.tankBook?.dispose();
       this.tankEditor?.dispose();
       this.newGame?.dispose();
+      this.rotate?.dispose();
       this.world?.dispose();
       this.world = undefined;
       this.ui.showError(
@@ -503,7 +526,7 @@ export class Application {
   }
   private enter = (mode: ExperienceMode): void => {
     const canvas = this.world?.renderer.domElement;
-    if (!canvas || !this.controls) return;
+    if (!canvas || !this.controls || this.rotate?.showing) return;
     // A transition paused by Escape: choosing its destination resumes it; choosing where it came
     // from cancels it and puts the player back where they pressed E.
     const resuming =
@@ -542,30 +565,19 @@ export class Application {
         splashed: false,
       };
     }
-    if (!this.profile.pointerLock) {
-      // NX-001: gamepad platforms engage directly (the press itself is the gesture).
-      if (mode === 'office') this.officeAudio?.unlockFromGesture();
-      else this.audio?.unlockFromGesture();
-      this.music?.unlockFromGesture();
-      this.controls.engage(true);
-      return;
-    }
-    if (!canvas.requestPointerLock) {
-      this.ui.showError(
-        'Mouse capture is unavailable. Open this page in a supported desktop browser.',
-      );
-      return;
-    }
     // Only the space being entered needs its audio; the other unlocks on its own Enter click.
     if (mode === 'office') this.officeAudio?.unlockFromGesture();
     else this.audio?.unlockFromGesture();
     this.music?.unlockFromGesture();
-    try {
-      const request = canvas.requestPointerLock() as Promise<void> | undefined;
-      request?.catch(this.lockError);
-    } catch {
-      this.lockError();
-    }
+    // Phone pass: on a phone, ask for full screen locked to landscape (Android; quietly nothing on
+    // iPhone). This tap is the gesture both need.
+    if (isPhone(this.touchOnly, screen.width, screen.height))
+      void requestLandscape(browserLandscapeApi());
+    // Desktop: pointer lock; touch: the on-screen controls (Touch pass).
+    if (!this.controls.engage(this.lockError))
+      this.ui.showError(
+        'Mouse capture is unavailable. Open this page in a supported desktop browser.',
+      );
   };
   /** Switch spaces at once (first entry), each keeping its own look direction. */
   private cut(mode: ExperienceMode): void {
@@ -662,11 +674,12 @@ export class Application {
     return out;
   }
   private action = (event: KeyboardEvent): void => {
-    if (event.code === 'KeyE' && !event.repeat) this.act(event);
+    if (event.code !== 'KeyE' || event.repeat) return;
+    if (this.act()) event.preventDefault();
   };
-  /** E (or gamepad A, NX-001): dive in at the tank, or return to the office near the surface. */
-  private act(event?: KeyboardEvent): void {
-    if (this.dive || !this.controls?.locked || document.hidden) return;
+  /** Dive in or return to the office if possible here (the E key, or tapping the prompt). */
+  private act = (): boolean => {
+    if (this.dive || !this.controls?.locked || document.hidden) return false;
     let pose = this.pose();
     const kind =
       this.mode === 'office' && canDive(pose)
@@ -674,7 +687,7 @@ export class Application {
         : this.mode === 'aquarium' && canSurfaceAt(pose, this.waterWorld)
           ? 'surface'
           : undefined;
-    if (!kind) return;
+    if (!kind) return false;
     // Playtest: from an exit beyond the tank (the outer reef's surface, the cave's skylight, a
     // hole in the ice), cut to just under the tank's surface; the surfacing wash covers the cut.
     if (kind === 'surface' && this.waterWorld !== 'aquarium') {
@@ -689,7 +702,6 @@ export class Application {
       pose = this.pose();
     }
     this.tankEditor?.suspend();
-    event?.preventDefault();
     // The key press is a user gesture: unlock the destination's audio now.
     if (kind === 'dive') this.audio?.unlockFromGesture();
     else this.officeAudio?.unlockFromGesture();
@@ -714,7 +726,8 @@ export class Application {
     };
     // Both soundscapes play through the transition, crossfaded frame by frame.
     this.updateAudio(this.controls.locked);
-  }
+    return true;
+  };
   /** Advance and draw the dive; hand control back at its end. */
   private tickDive(dt: number): void {
     const dive = this.dive!,
@@ -1214,13 +1227,13 @@ export class Application {
    * B pauses. Sticks steer through SwimControls, which applies them on its next update.
    */
   private pollGamepad(dt: number): void {
-    if (!this.gamepad || !this.controls) return;
+    const controls = this.padControls;
+    if (!this.gamepad || !controls) return;
     const pad = this.gamepad.poll(document.hidden ? 0 : dt);
     if (!pad.connected) return;
-    const controls = this.controls;
     if (controls.locked) {
       if (pad.pressed.has('plus') || pad.pressed.has('bottom')) {
-        controls.engage(false);
+        controls.release();
         return;
       }
       if (pad.pressed.has('right')) this.act();
@@ -1294,7 +1307,7 @@ export class Application {
     if (this.halted) return;
     this.halted = true;
     cancelAnimationFrame(this.frame);
-    if (document.pointerLockElement) document.exitPointerLock();
+    this.controls?.release();
     this.audio?.setActive(false);
     this.officeAudio?.setActive(false);
     this.ui.showError(
@@ -1525,6 +1538,7 @@ export class Application {
     this.tankBook?.dispose();
     this.tankEditor?.dispose();
     this.newGame?.dispose();
+    this.rotate?.dispose();
     this.world?.dispose();
     this.ui.dispose();
   };

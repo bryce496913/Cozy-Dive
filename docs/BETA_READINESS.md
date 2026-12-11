@@ -65,6 +65,8 @@ The production and update smoke tests and the acceptance run used this pass's co
 
 **Not done here, and needed before a public beta:** real hardware (Mac Chrome and Safari, frame time, memory over 30 minutes); Firefox and Edge; a first-time player's playtest; a VoiceOver pass. **No release-blocking bug is known**, but performance on real GPUs is unverified, and that is the main risk.
 
+**Saves are local only, with no backup or recovery.** Progress (sightings, tank, settings, onboarding) is kept in the browser's local storage on one device. There are no accounts and no export or import, so clearing site data, a private window, browser storage eviction, or another browser or device loses it, and nothing can restore it. This is documented for players in the README, the release notes' known limitations and a note in Settings. An export/import save file would be the smallest recovery workflow if one is wanted.
+
 ## 5. Needs owner approval before any beta
 
 1. **Formal v0.6 acceptance:** the Mac Chrome and Safari playthrough in [ACCEPTANCE_V06.md](ACCEPTANCE_V06.md) §4. Real-GPU frame time is the main unknown.

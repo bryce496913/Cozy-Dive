@@ -46,6 +46,8 @@ select {
   /* v0.6 Pass 056: vh first, for browsers before small-viewport units (2022). */
   height: 100vh;
   height: 100svh;
+  /* Phone pass: follow the space Safari actually leaves as its toolbars show and hide. */
+  height: 100dvh;
   min-height: 600px;
   position: relative;
   overflow: hidden;
@@ -1622,5 +1624,235 @@ button.album-card:hover {
 @media (prefers-reduced-motion: reduce) {
   .photo-note {
     transition: none;
+  }
+}
+/*
+ * Touch pass: on-screen controls on touch-only screens. The look layer sits under the header (so
+ * Mute stays reachable); the pad follows the left thumb; every button is at least 44 px.
+ */
+.touch-look {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.touch-pad {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 112px;
+  height: 112px;
+  margin: -56px 0 0 -56px;
+  border-radius: 50%;
+  border: 1px solid #d6e3bb55;
+  background: #0b2e2f59;
+  pointer-events: none;
+  z-index: 2;
+}
+.touch-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  background: #e8f0dc59;
+  border: 1px solid #e8f0dc99;
+}
+.touch-button {
+  min-width: 52px;
+  min-height: 52px;
+  border-radius: 50%;
+  border: 1px solid #d6e3bb77;
+  background: #0b2e2fb3;
+  color: #e8f0dc;
+  font-size: 16px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.touch-pause {
+  position: fixed;
+  left: max(20px, env(safe-area-inset-left));
+  top: max(96px, calc(env(safe-area-inset-top) + 72px));
+  font-size: 13px;
+  z-index: 7;
+}
+.touch-note {
+  margin: 14px 0 0;
+  font-size: 13px;
+  letter-spacing: 0.3px;
+  color: #e8f0dccc;
+}
+/* Tapping the dive/return prompt does what E does: a real, comfortable target. */
+.dive-prompt.is-tappable {
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 12px 22px;
+  font-size: 14px;
+  cursor: pointer;
+}
+/* Touch pass: header buttons stay legible over bright water on touch screens. */
+.is-touch .audio-toggle,
+.is-touch .settings-toggle {
+  background: #0b2e2fcc;
+  border-color: #d6e3bb88;
+  color: #f2f6ea;
+  font-size: 13px;
+}
+.is-touch .audio-toggle,
+.is-touch .settings-toggle {
+  white-space: nowrap;
+}
+/* The keyboard-and-mouse entry note gives way to the touch guide. */
+.is-touch .entry-note {
+  display: none;
+}
+.is-touch.is-swimming .brand {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .touch-button,
+  .touch-knob {
+    transition: none;
+  }
+}
+/*
+ * Touch polish (report finding 11): on phone-sized touch screens, play keeps the view clear. Mute
+ * and the wordmark wait on the pause screen (Mute and Settings are there, and M still works with a
+ * keyboard).
+ */
+@media (max-width: 600px) {
+  .is-touch.is-swimming .audio-toggle,
+  .is-touch.is-swimming .brand {
+    visibility: hidden;
+  }
+}
+/*
+ * Phone pass: touch screens (phones sideways are about 400 px tall) must not be held to the
+ * desktop's 600 px minimum, or the bottom of the game falls off the screen.
+ */
+@media (pointer: coarse) {
+  #app {
+    min-height: 0;
+  }
+}
+/* Phone pass: "turn your phone sideways", over everything while a phone is in portrait. */
+.rotate-prompt {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  background: #082f35;
+  color: #e8f0dc;
+}
+.rotate-phone {
+  width: 44px;
+  height: 76px;
+  border: 3px solid #d6e3bb;
+  border-radius: 9px;
+  margin-bottom: 18px;
+  animation: rotate-phone 2.6s ease-in-out infinite;
+}
+@keyframes rotate-phone {
+  0%,
+  25% {
+    transform: rotate(0deg);
+  }
+  55%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+.rotate-title {
+  margin: 0;
+  font:
+    400 26px/1.2 Georgia,
+    serif;
+}
+.rotate-note {
+  margin: 0;
+  max-width: 22em;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #c0d4c8;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rotate-phone {
+    animation: none;
+    transform: rotate(-90deg);
+  }
+}
+/*
+ * Phone pass: a phone held sideways (short and touch) fits the whole start and pause screen
+ * without scrolling: a smaller headline, tighter spacing, the choices side by side, and the
+ * captions (the touch guide says the rest) left out.
+ */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .topbar {
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-bottom: 0;
+  }
+  .overlay {
+    align-items: center;
+    overflow-y: auto;
+    padding: 58px max(28px, env(safe-area-inset-right)) 12px
+      max(28px, env(safe-area-inset-left));
+  }
+  .welcome {
+    max-width: none;
+  }
+  .eyebrow {
+    margin-bottom: 8px;
+  }
+  h1 {
+    font-size: 34px;
+    letter-spacing: -1px;
+    margin-bottom: 8px;
+  }
+  .intro {
+    font-size: 12.5px;
+    line-height: 1.5;
+    margin-bottom: 12px;
+  }
+  .entry-actions {
+    flex-wrap: nowrap;
+  }
+  .entry-choice small,
+  .entry-note,
+  .edition,
+  .load-note {
+    /* The scene's own "Preparing…" line already says it is loading. */
+    display: none;
+  }
+  .enter {
+    min-width: 0;
+    min-height: 44px;
+  }
+  .touch-note {
+    margin-top: 10px;
+    font-size: 12px;
+  }
+  .scene-label {
+    display: none;
+  }
+  .touch-pause {
+    top: max(64px, calc(env(safe-area-inset-top) + 54px));
+  }
+  /* The scene's loading line is placed inline at the bottom left, under the touch guide here. */
+  .asset-status {
+    left: auto !important;
+    right: max(16px, env(safe-area-inset-right)) !important;
   }
 }

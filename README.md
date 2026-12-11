@@ -4,7 +4,9 @@ Current shared modelling tools: [low-poly pipeline and inspection guide](docs/lo
 
 Current art authority: [crafted low-poly direction](docs/LOW_POLY_ART_DIRECTION.md). Previous realism milestones below are historical. Migration ownership and integration/animation/verification stages are defined in that document.
 
-A quiet little world beneath the surface. **v0.8 / Complete tank collection (`0.6.0-rc.25`, beta candidate; not released)** is a first-person, browser-based aquarium prototype. Start in a small glass-walled office where a one-metre aquarium sits on its stand, then swim at your own pace through its rippled sand, carved reef rock, corals, seagrass and soft blue-green water. v0.2 (Living Aquarium) was accepted at `0.2.0-rc.15` and v0.3 (Office & Dive Transition) at `0.3.0-rc.1`. No scores, timers, combat, accounts, or external asset services.
+A quiet little world beneath the surface. **v0.8 / Complete tank collection (`0.8.0-beta.3`, public beta at beta.cozydiver.com)** is a first-person, browser-based aquarium prototype. Start in a small glass-walled office where a one-metre aquarium sits on its stand, then swim at your own pace through its rippled sand, carved reef rock, corals, seagrass and soft blue-green water. v0.2 (Living Aquarium) was accepted at `0.2.0-rc.15` and v0.3 (Office & Dive Transition) at `0.3.0-rc.1`. No scores, timers, combat, accounts, or external asset services.
+
+> **Your progress is saved only in this browser.** Sightings, your tank and settings live in this browser's local storage on this device. There are no accounts and no online saves or backups, so clearing browser or site data, a private window, or another browser or device starts afresh, and beta progress may not survive. **Settings → Start a new game** wipes it on purpose; **Restore the original tank** keeps your sightings.
 
 Every discovered species can join the home tank, including miniature whales, penguins, cave animals and polar life. See the [current collection architecture and counts](docs/COLLECTION_CURRENT.md), [MacBook Air acceptance checklist](docs/PASS_107_MACBOOK_AIR_CHECKLIST.md), and [historical complete collection validation](docs/VALIDATION_TANK_COLLECTION.md).
 
@@ -12,7 +14,7 @@ The reef, cave and ice follow-up brings the glass closer to the reef, continues 
 
 ## Stack and requirements
 
-Vite, strict TypeScript, Three.js, Vitest, ESLint, and Prettier. Use Node.js **22.12+** (Node 24 was used for this pass), npm, and a modern desktop browser with WebGL and pointer lock enabled. No backend, API keys, or services are needed. Chrome, Firefox, Safari, and Edge are the intended targets; see the validation record for browsers actually tested.
+Vite, strict TypeScript, Three.js, Vitest, ESLint, and Prettier. Use Node.js **22.12+** (Node 24 was used for this pass), npm, and a modern desktop browser with WebGL and pointer lock enabled. No backend, API keys, or services are needed. Chrome, Firefox, Safari, and Edge are the intended targets; see the validation record for browsers actually tested. **Minimum versions:** Safari / iOS / iPadOS 16.4, Chrome and Edge 111, Firefox 114. Older browsers (e.g. iOS 16.1) are not supported and see a short "too old" message instead of a blank page; see [docs/BROWSER_SUPPORT.md](docs/BROWSER_SUPPORT.md).
 
 ## Get started
 
@@ -63,7 +65,7 @@ v0.6 Expanding Oceans has begun, while the v0.4 and v0.5 candidates await macOS 
 - A safe starting position, clearance from all six aquarium boundaries, and sliding collisions against 139 structural hulls: 34 reef rocks, 39 coral/older decorative components, and 66 components across six aquarium ornaments. Thin foliage and decorative pebbles remain passable.
 - Pointer lock only following an explicit button click. Escape, loss of focus, and hidden tabs pause controls.
 - Optional procedural underwater ambience, slow currents, gentle stroke-driven swimming sound, and sparse ornament-adjacent water details. Silent preview; audio fades on pause/mute and suspends in hidden tabs.
-- Mouse sensitivity, movement speed, swimming feel, reduced-motion, audio enable and volume preferences saved locally. Storage failure falls back to session settings. System reduced-motion preference is respected on first visit; the option uses direct mouse-look and freezes ambient sway.
+- Look sensitivity (mouse and touch drag), movement speed, swimming feel, reduced-motion, audio enable and volume preferences saved locally. Storage failure falls back to session settings. System reduced-motion preference is respected on first visit; the option uses direct mouse-look and freezes ambient sway.
 - Responsive canvas, device pixel ratio capped at 1.75, and messages for unavailable WebGL, lost graphics context, or denied pointer lock.
 - Explicit cleanup of listeners, animation frames, geometries, materials, renderer, and DOM on disposal / hot reload.
 
