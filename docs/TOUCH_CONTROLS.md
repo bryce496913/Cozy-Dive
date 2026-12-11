@@ -68,6 +68,16 @@ On touch, "engaged" replaces pointer lock. Both schemes implement `PlayerControl
 - The keyboard legend and the "W A S D … mouse" entry note are hidden on touch.
 - On phone-width touch screens (≤ 600 px), Mute and the wordmark are hidden during play; both are on the pause screen.
 
+## Phones are played sideways
+
+A phone is a touch-only screen whose shorter side is under 500 px (`src/ui/phoneOrientation.ts`). Tablets are left alone: they are comfortable either way.
+
+- **Portrait:** a "Turn your phone sideways" screen covers everything. Turning a phone upright mid-game pauses (held input is dropped); turning it back shows the pause screen, ready to resume. Nothing can be entered while it shows. Its phone icon turns once per cycle, and stays still with reduced motion.
+- **Android:** tapping an Enter button also asks for full screen locked to landscape (the Fullscreen and Screen Orientation APIs). That hides the browser's address bar, so the whole height is used. A refusal is quiet; the rotate screen still covers portrait.
+- **iPhone:** a web page cannot lock orientation or go full screen on iPhone, so the rotate screen is the only guard. Safari's toolbar keeps some height in landscape; players can hide it from the "aA" menu, or add Cozy Diver to the home screen.
+- **Full height:** the game is sized to the space the browser actually leaves (`100dvh`), and touch screens drop the desktop's 600 px minimum height, which used to push the bottom third of a sideways phone off screen.
+- **Short landscape layout:** on a sideways phone the start and pause screens fit without scrolling: a smaller headline, tighter spacing, and the captions, tagline and duplicate loading line left out.
+
 ## Known limits
 
 - **Not verified on iOS Safari or on real devices.** The checks so far ran in Chromium with

@@ -127,6 +127,8 @@ export class UnderwaterScene implements WaterWorld {
     this.scene.add(this.outlook.mesh);
     this.assetStatus.textContent = 'Preparing aquarium details…';
     this.assetStatus.setAttribute('role', 'status');
+    // Phone pass: named so a short landscape screen can move it clear of the start screen.
+    this.assetStatus.className = 'asset-status';
     this.assetStatus.style.cssText =
       'position:absolute;bottom:1rem;left:1rem;color:white;pointer-events:none;font:14px sans-serif';
     host.append(this.assetStatus);
