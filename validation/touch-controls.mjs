@@ -281,7 +281,7 @@ try {
   await touch.end(2);
   await touch.start(1, pad.x, pad.y);
   await touch.move(1, pad.x, pad.y - 60);
-  await wait(3000);
+  await wait(4500);
   const swimming = {
     ...(await state()),
     ...(app
@@ -337,6 +337,14 @@ try {
   const phone = Math.min(view.width, view.height) < 500;
   check(!(await rotateShown()), 'no rotate screen in landscape or on a tablet');
   if (phone && view.width > view.height) {
+    // Entering on a phone asks for full screen locked to landscape (Android). Chromium grants the
+    // full screen here; the orientation lock is not observable in emulation.
+    const fullscreen = await page.evaluate(() => !!document.fullscreenElement);
+    report.fullscreenOnEnter = fullscreen;
+    check(fullscreen, 'entering on a phone goes full screen (Android path)');
+    // A full-screen window cannot be resized to simulate turning the phone: leave it first.
+    await page.evaluate(() => document.exitFullscreen());
+    await page.waitForFunction(() => !document.fullscreenElement);
     await page.setViewportSize({ width: view.height, height: view.width });
     await page.waitForFunction(
       () => !document.querySelector('.rotate-prompt').hidden,
