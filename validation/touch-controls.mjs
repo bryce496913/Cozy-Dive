@@ -1,6 +1,6 @@
 /* Touch pass: the touch scheme with emulated touch in Chromium (not iOS Safari).
  *
- *   COZY_URL=http://127.0.0.1:4173 COZY_DEVICE='iPhone 17' COZY_OUTPUT=/tmp/cozy-touch \
+ *   COZY_URL=http://127.0.0.1:4173 COZY_DEVICE='iPhone 17 landscape' COZY_OUTPUT=/tmp/cozy-touch \
  *     node validation/touch-controls.mjs
  *
  * Emulates a phone or tablet (touch, coarse pointer, no mouse) and drives the real page with
@@ -20,7 +20,8 @@ const { chromium, devices } = await import(
   process.env.COZY_PLAYWRIGHT || 'playwright'
 );
 const output = process.env.COZY_OUTPUT || '/tmp/cozy-touch';
-const deviceName = process.env.COZY_DEVICE || 'iPhone 17';
+// Phones are played sideways (a portrait phone sees the rotate screen), so the default is landscape.
+const deviceName = process.env.COZY_DEVICE || 'iPhone 17 landscape';
 fs.mkdirSync(output, { recursive: true });
 const base = process.env.COZY_URL || 'http://127.0.0.1:4173';
 const report = { base, device: deviceName, checks: [], errors: [] };
@@ -329,6 +330,40 @@ try {
   check(s.paused, 'Escape pauses');
   await tapOn('#enter');
   await page.waitForFunction(() => document.querySelector('#overlay').hidden);
+
+  // Phone pass: turning a phone upright pauses and covers the game; turning back uncovers it.
+  const rotateShown = () =>
+    page.evaluate(() => !document.querySelector('.rotate-prompt').hidden);
+  const phone = Math.min(view.width, view.height) < 500;
+  check(!(await rotateShown()), 'no rotate screen in landscape or on a tablet');
+  if (phone && view.width > view.height) {
+    await page.setViewportSize({ width: view.height, height: view.width });
+    await page.waitForFunction(
+      () => !document.querySelector('.rotate-prompt').hidden,
+    );
+    s = await state();
+    check(
+      s.paused && !s.touchShown,
+      'turning the phone upright pauses and asks to turn it back',
+    );
+    await page.setViewportSize(view);
+    await page.waitForFunction(
+      () => document.querySelector('.rotate-prompt').hidden,
+    );
+    s = await state();
+    check(s.paused, 'turning it back shows the pause screen, ready to resume');
+    await tapOn('#enter');
+    await page.waitForFunction(() => document.querySelector('#overlay').hidden);
+    const fit = await page.evaluate(() => ({
+      app: document.querySelector('#app').getBoundingClientRect().height,
+      vh: innerHeight,
+    }));
+    check(
+      Math.abs(fit.app - fit.vh) < 1,
+      'the game fills the landscape height exactly',
+      fit,
+    );
+  }
 
   if (!app) {
     report.route = 'skipped: the production bundle exposes no app handle';

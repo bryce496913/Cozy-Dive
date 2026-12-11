@@ -10,6 +10,12 @@ import type { PlayerControls } from '../controls/PlayerControls';
 import { SwimControls } from '../controls/SwimControls';
 import { TouchControls } from '../controls/TouchControls';
 import {
+  RotatePrompt,
+  browserLandscapeApi,
+  isPhone,
+  requestLandscape,
+} from '../ui/phoneOrientation';
+import {
   integrateSwimming,
   advanceHoverPreview,
   movementDirection,
@@ -232,6 +238,9 @@ export class Application {
   > = {};
   readonly tankEditor?: TankEditor;
   private newGame?: NewGameControl;
+  /** Phone pass: the "turn your phone sideways" screen (touch-only phones in portrait). */
+  private rotate?: RotatePrompt;
+  private touchOnly = false;
   /** V0.8 Pass 099: the field album. */
   album?: Album;
   /** The "For your tank" book. */
@@ -292,6 +301,7 @@ export class Application {
     const notice = capabilityNotice(capabilities);
     // Touch pass: a touch-only screen gets its own controls and onboarding (not a mouse notice).
     this.ui.setTouch(capabilities.touchOnly);
+    this.touchOnly = capabilities.touchOnly;
     if (notice?.fatal) {
       this.ui.showError(notice.message, true);
       return;
@@ -384,6 +394,10 @@ export class Application {
         ? new TouchControls(this.ui.root, onLock)
         : new SwimControls(this.world.renderer.domElement, onLock);
       this.ui.onPromptTap(this.act);
+      // Turning a phone to portrait pauses; the rotate screen covers everything until it turns back.
+      this.rotate = new RotatePrompt(this.ui.root, capabilities.touchOnly, () =>
+        this.controls?.release(),
+      );
       this.controls.yaw = this.looks[this.mode].yaw;
       this.controls.pitch = this.looks[this.mode].pitch;
       this.controls.clear();
@@ -469,6 +483,7 @@ export class Application {
       this.tankBook?.dispose();
       this.tankEditor?.dispose();
       this.newGame?.dispose();
+      this.rotate?.dispose();
       this.world?.dispose();
       this.world = undefined;
       this.ui.showError(
@@ -480,7 +495,7 @@ export class Application {
   }
   private enter = (mode: ExperienceMode): void => {
     const canvas = this.world?.renderer.domElement;
-    if (!canvas || !this.controls) return;
+    if (!canvas || !this.controls || this.rotate?.showing) return;
     // A transition paused by Escape: choosing its destination resumes it; choosing where it came
     // from cancels it and puts the player back where they pressed E.
     const resuming =
@@ -523,6 +538,10 @@ export class Application {
     if (mode === 'office') this.officeAudio?.unlockFromGesture();
     else this.audio?.unlockFromGesture();
     this.music?.unlockFromGesture();
+    // Phone pass: on a phone, ask for full screen locked to landscape (Android; quietly nothing on
+    // iPhone). This tap is the gesture both need.
+    if (isPhone(this.touchOnly, screen.width, screen.height))
+      void requestLandscape(browserLandscapeApi());
     // Desktop: pointer lock; touch: the on-screen controls (Touch pass).
     if (!this.controls.engage(this.lockError))
       this.ui.showError(
@@ -1457,6 +1476,7 @@ export class Application {
     this.tankBook?.dispose();
     this.tankEditor?.dispose();
     this.newGame?.dispose();
+    this.rotate?.dispose();
     this.world?.dispose();
     this.ui.dispose();
   };

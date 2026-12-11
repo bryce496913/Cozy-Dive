@@ -46,6 +46,8 @@ select {
   /* v0.6 Pass 056: vh first, for browsers before small-viewport units (2022). */
   height: 100vh;
   height: 100svh;
+  /* Phone pass: follow the space Safari actually leaves as its toolbars show and hide. */
+  height: 100dvh;
   min-height: 600px;
   position: relative;
   overflow: hidden;
@@ -1729,5 +1731,128 @@ button.album-card:hover {
   .is-touch.is-swimming .audio-toggle,
   .is-touch.is-swimming .brand {
     visibility: hidden;
+  }
+}
+/*
+ * Phone pass: touch screens (phones sideways are about 400 px tall) must not be held to the
+ * desktop's 600 px minimum, or the bottom of the game falls off the screen.
+ */
+@media (pointer: coarse) {
+  #app {
+    min-height: 0;
+  }
+}
+/* Phone pass: "turn your phone sideways", over everything while a phone is in portrait. */
+.rotate-prompt {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  background: #082f35;
+  color: #e8f0dc;
+}
+.rotate-phone {
+  width: 44px;
+  height: 76px;
+  border: 3px solid #d6e3bb;
+  border-radius: 9px;
+  margin-bottom: 18px;
+  animation: rotate-phone 2.6s ease-in-out infinite;
+}
+@keyframes rotate-phone {
+  0%,
+  25% {
+    transform: rotate(0deg);
+  }
+  55%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+.rotate-title {
+  margin: 0;
+  font:
+    400 26px/1.2 Georgia,
+    serif;
+}
+.rotate-note {
+  margin: 0;
+  max-width: 22em;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #c0d4c8;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rotate-phone {
+    animation: none;
+    transform: rotate(-90deg);
+  }
+}
+/*
+ * Phone pass: a phone held sideways (short and touch) fits the whole start and pause screen
+ * without scrolling: a smaller headline, tighter spacing, the choices side by side, and the
+ * captions (the touch guide says the rest) left out.
+ */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .topbar {
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-bottom: 0;
+  }
+  .overlay {
+    align-items: center;
+    overflow-y: auto;
+    padding: 58px max(28px, env(safe-area-inset-right)) 12px
+      max(28px, env(safe-area-inset-left));
+  }
+  .welcome {
+    max-width: none;
+  }
+  .eyebrow {
+    margin-bottom: 8px;
+  }
+  h1 {
+    font-size: 34px;
+    letter-spacing: -1px;
+    margin-bottom: 8px;
+  }
+  .intro {
+    font-size: 12.5px;
+    line-height: 1.5;
+    margin-bottom: 12px;
+  }
+  .entry-actions {
+    flex-wrap: nowrap;
+  }
+  .entry-choice small,
+  .entry-note,
+  .edition,
+  .load-note {
+    /* The scene's own "Preparing…" line already says it is loading. */
+    display: none;
+  }
+  .enter {
+    min-width: 0;
+    min-height: 44px;
+  }
+  .touch-note {
+    margin-top: 10px;
+    font-size: 12px;
+  }
+  .scene-label {
+    display: none;
+  }
+  .touch-pause {
+    top: max(64px, calc(env(safe-area-inset-top) + 54px));
+  }
+  /* The scene's loading line is placed inline at the bottom left, under the touch guide here. */
+  .asset-status {
+    left: auto !important;
+    right: max(16px, env(safe-area-inset-right)) !important;
   }
 }
