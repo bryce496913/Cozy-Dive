@@ -104,6 +104,12 @@ import {
   saveSettings,
   type Settings,
 } from '../ui/settings';
+import { DiagnosticsOverlay } from '../platform/DiagnosticsOverlay';
+import { diagnosticsEnabled } from '../platform/diagnostics';
+import { GamepadControls } from '../platform/GamepadControls';
+import { GamepadSwimControls } from '../controls/GamepadSwimControls';
+import { platformProfile, resolvePlatform } from '../platform/platform';
+import { installSwitchShims } from '../platform/switchShims';
 
 export interface ApplicationOptions {
   /** Where the start screen opens (v0.3 default: the office). */
@@ -246,11 +252,21 @@ export class Application {
   /** The "For your tank" book. */
   tankBook?: TankBook;
   private readonly abort = new AbortController();
+  /** NX-001: browser unless built with `--mode switch` (explicit, never sniffed). */
+  private readonly profile = platformProfile(
+    resolvePlatform(import.meta.env.VITE_PLATFORM),
+  );
+  private gamepad?: GamepadControls;
+  private padControls?: GamepadSwimControls;
+  private diagnostics?: DiagnosticsOverlay;
   constructor(
     root: HTMLElement,
     configureWorld?: (world: UnderwaterScene, state: SwimState) => void,
     options: ApplicationOptions = {},
   ) {
+    const booted = performance.now();
+    // NX-001: Brewser's fetch/stream quirks (see switchShims); before any loader runs.
+    if (this.profile.id === 'switch') installSwitchShims();
     // Pass 026: before anything compiles (the outer waters share the tank's programs).
     installDeepFog();
     this.mode = options.startMode ?? 'office';
@@ -298,6 +314,8 @@ export class Application {
     this.ui.setSeen(seenList(this.sightings));
     // v0.6 Pass 056: try what the page needs before building anything (no browser sniffing).
     const capabilities = detectCapabilities(browserProbe());
+    // NX-001: a gamepad platform swims without pointer lock, so its absence is not news there.
+    if (!this.profile.pointerLock) capabilities.pointerLock = true;
     const notice = capabilityNotice(capabilities);
     // Touch pass: a touch-only screen gets its own controls and onboarding (not a mouse notice).
     this.ui.setTouch(capabilities.touchOnly);
@@ -390,9 +408,14 @@ export class Application {
         this.ui.setLocked(locked, this.entered);
         this.tankEditor?.locked(locked);
       };
-      this.controls = capabilities.touchOnly
-        ? new TouchControls(this.ui.root, onLock)
-        : new SwimControls(this.world.renderer.domElement, onLock);
+      // NX-001: the Switch build steers with the gamepad (engaged like touch, not pointer lock).
+      if (this.profile.gamepadControls)
+        this.padControls = new GamepadSwimControls(onLock);
+      this.controls =
+        this.padControls ??
+        (capabilities.touchOnly
+          ? new TouchControls(this.ui.root, onLock)
+          : new SwimControls(this.world.renderer.domElement, onLock));
       this.ui.onPromptTap(this.act);
       // Turning a phone to portrait pauses; the rotate screen covers everything until it turns back.
       this.rotate = new RotatePrompt(this.ui.root, capabilities.touchOnly, () =>
@@ -403,6 +426,13 @@ export class Application {
       this.controls.clear();
       this.ui.setMode(this.mode);
       this.applySettings();
+      if (this.profile.gamepadControls) this.gamepad = new GamepadControls();
+      if (
+        diagnosticsEnabled(location.search, this.profile.diagnosticsByDefault)
+      ) {
+        this.diagnostics = new DiagnosticsOverlay(root, this.world.renderer);
+        this.diagnostics.bootMs = performance.now() - booted;
+      }
       document.addEventListener('pointerlockerror', this.lockError, {
         signal: this.abort.signal,
       });
@@ -420,6 +450,7 @@ export class Application {
           resetSwimming(this.state);
           stopWalking(this.walk);
           if (document.hidden && this.controls?.locked) this.controls.release();
+          if (document.hidden) this.gamepad?.clear();
         },
         { signal: this.abort.signal },
       );
@@ -642,7 +673,6 @@ export class Application {
     out.pitch = c.pitch;
     return out;
   }
-  /** E: dive in at the tank, or return to the office near the surface. */
   private action = (event: KeyboardEvent): void => {
     if (event.code !== 'KeyE' || event.repeat) return;
     if (this.act()) event.preventDefault();
@@ -1192,6 +1222,28 @@ export class Application {
     }
   }
   /** Pass 022: feed the optional frame-time readout with real frame intervals. */
+  /**
+   * NX-001: the Switch gamepad. A enters (or resumes) and, while swimming, acts like E; PLUS or
+   * B pauses. Sticks steer through SwimControls, which applies them on its next update.
+   */
+  private pollGamepad(dt: number): void {
+    const controls = this.padControls;
+    if (!this.gamepad || !controls) return;
+    const pad = this.gamepad.poll(document.hidden ? 0 : dt);
+    if (!pad.connected) return;
+    if (controls.locked) {
+      if (pad.pressed.has('plus') || pad.pressed.has('bottom')) {
+        controls.release();
+        return;
+      }
+      if (pad.pressed.has('right')) this.act();
+      controls.steer(pad.yawDelta, pad.pitchDelta, pad.input);
+    } else if (
+      (pad.pressed.has('right') || pad.pressed.has('plus')) &&
+      !this.halted
+    )
+      this.enter(this.mode);
+  }
   private measureFrame(now: number): void {
     if (!this.settings.frameTime) {
       this.ui.setFrameTime(null);
@@ -1275,6 +1327,14 @@ export class Application {
       : 0;
     this.previous = now;
     this.measureFrame(now);
+    this.pollGamepad(dt);
+    this.diagnostics?.frame(
+      now,
+      this.mode === 'office' ? 'office' : this.waterWorld,
+      this.mode === 'office'
+        ? null
+        : (this.buildTimes[this.waterWorld]?.elapsed ?? null),
+    );
     // v0.6 Pass 057: the field-of-view preference, on whichever cameras may draw this frame
     // (worlds load later with their own cameras; this only touches one that differs).
     const fov = this.settings.fieldOfView;
@@ -1461,6 +1521,8 @@ export class Application {
     this.officeAudio?.dispose();
     this.music?.dispose();
     this.controls?.dispose();
+    this.gamepad?.clear();
+    this.diagnostics?.dispose();
     this.office?.dispose();
     this.kelp?.dispose();
     this.kelp = undefined;

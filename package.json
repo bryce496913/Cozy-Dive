@@ -17,6 +17,7 @@
     "test:stress": "vitest run --config validation/vitest.config.ts --maxWorkers=1",
     "test:loading-profile": "vitest run --config validation/loading-profile.vitest.config.ts --maxWorkers=1",
     "build:benchmark": "tsc --noEmit && vite build --mode benchmark",
+    "build:switch": "tsc --noEmit && vite build --mode switch && node switch/package.mjs",
     "build:beta": "vite build",
     "build:production": "vite build --base /"
   },

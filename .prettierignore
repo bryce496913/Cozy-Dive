@@ -7,3 +7,5 @@ public/assets/basis
 tools/art/pass082/section.json
 src/environment/shared/coralMeshes.ts
 src/environment/shared/vegetationMeshes.ts
+dist-switch
+dist-switch-package
