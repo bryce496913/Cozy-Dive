@@ -22,7 +22,7 @@ A second crevice stands at the foot of the outer reef's cliff, west of the tunne
 
 ## Loading
 
-The application loads the kelp forest when you come within 15 m of the cleft's mouth in the outer waters, and releases it 4 s after you are 22 m away. It stays while you are in it. The outer waters stay loaded while you are in the kelp forest, so the way back is seamless. Only the world you are in renders.
+The application loads the kelp forest when you come within 15 m of the cleft's mouth in the outer waters, and releases it 4 s after you are 22 m away. It stays while you are in it. The outer waters stay loaded while you are near the kelp tunnel; further in they are let go and load again as you swim back towards it (see "Which worlds stay loaded" in [PASSAGE.md](PASSAGE.md)). Only the world you are in renders.
 
 ## The forest (`environment/kelp/`, `rendering/KelpForestScene.ts`)
 

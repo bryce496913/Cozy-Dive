@@ -24,7 +24,7 @@ Pass 023 connects the tank to a second water world, the outer waters, through a 
 ## Lifecycle
 
 - **Loading:** the outer waters are built when the swimmer comes within 15 m of the crevice mouth (11 m in Pass 023; the dressed reef of Pass 024 takes longer to prepare). Shader warm-up is asynchronous.
-- **Keeping:** they stay while the swimmer is in them, during a transition, or within 22 m of the mouth.
+- **Keeping:** they stay while the swimmer is in them, during a transition, or within 22 m of the mouth (or of the tunnel from the kelp forest or under the ice). They are no longer kept just because the swimmer is somewhere beyond them: see "Which worlds stay loaded" below.
 - **Releasing:** after 4 s out of range they are disposed: geometry, materials and lights. GPU memory returns to its earlier counts (browser harness).
 - **Rendering:** only the current water world is rendered and simulated. The tank pauses while you are outside it; the office miniature still shows it.
 - **Return to the tank:** this pause-screen option appears while in the outer waters. It puts you 1.4 m outside the mouth, facing out, and fades in from darkness.
@@ -35,3 +35,11 @@ Pass 023 connects the tank to a second water world, the outer waters, through a 
 - **Sound:** the underwater soundscape continues unchanged in the outer waters; open-water sound comes in Pass 024.
 - **Edges:** the outer waters have hard box edges for now; soft boundaries come in Pass 024.
 - **Sightings:** the journal records nothing yet, because there are no candidates until creatures arrive.
+
+## Which worlds stay loaded
+
+Real iPhones reloaded the page around the third or fourth area change: Safari ran out of memory, because every world the swimmer had passed through stayed loaded behind them. On the iPhone 17 simulator (iOS 26.5, beta 0.8.0-beta.3), Safari's footprint reached 968 MB, peaking at 1,134 MB, with the tank, outer waters, kelp forest and shipwreck all held.
+
+Now a world other than the tank is kept only while the swimmer is in it or within its `release` distance of one of its entrances, from whichever world they are in (`worldWanted` in `player/passage.ts`, tested in `tests/world-retention.test.ts`). A world further back is let go after `PASSAGE.releaseDelay` and loads again, as any world does, within `preload` of its entrance on the way back. The tank stays loaded throughout.
+
+Measured on the same simulator and route after the change: in the shipwreck only the wreck is held once the swimmer is away from the shaft (was outer + kelp + wreck), with a footprint of about 840 MB. The kelp forest loaded again on the way back up the shaft, and the swimmer crossed into it. Not measured on a real iPhone yet, so whether this is enough to stop the reloads there still needs a device check.
