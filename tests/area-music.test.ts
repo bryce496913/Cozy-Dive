@@ -1,5 +1,13 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AreaMusic, MUSIC, musicArea } from '../src/audio/AreaMusic';
+import {
+  AreaMusic,
+  MUSIC,
+  musicArea,
+  musicFormats,
+} from '../src/audio/AreaMusic';
+import { preferPlaybackSession } from '../src/audio/audioSession';
 
 class FakeParam {
   value = 0;
@@ -69,6 +77,7 @@ describe('area music', () => {
         loaded.push(f);
         return Promise.resolve(new ArrayBuffer(4));
       },
+      playsOgg: () => true,
     });
     music.setArea('tank');
     music.setActive(true);
@@ -103,5 +112,45 @@ describe('area music', () => {
     music.unlockFromGesture();
     await flush();
     expect(sources).toHaveLength(0);
+  });
+  it('plays AAC where Ogg Vorbis is not supported, and tries the other format on failure', async () => {
+    expect(musicFormats('tank.ogg', true)).toEqual(['tank.ogg', 'tank.m4a']);
+    expect(musicFormats('tank.ogg', false)).toEqual(['tank.m4a', 'tank.ogg']);
+    // A browser that claims Vorbis but cannot decode it still gets the music.
+    const { ctx, sources } = fakeContext();
+    const loaded: string[] = [];
+    ctx.decodeAudioData = (b: ArrayBuffer) =>
+      b.byteLength === 4
+        ? Promise.reject(new Error('cannot decode'))
+        : Promise.resolve({ bytes: b.byteLength });
+    const music = new AreaMusic({
+      createContext: () => ctx as unknown as AudioContext,
+      load: (f) => {
+        loaded.push(f);
+        return Promise.resolve(new ArrayBuffer(f.endsWith('.ogg') ? 4 : 8));
+      },
+      playsOgg: () => true,
+    });
+    music.setArea('kelp');
+    music.setActive(true);
+    music.unlockFromGesture();
+    await flush();
+    await flush();
+    expect(loaded).toEqual(['kelp_forest.ogg', 'kelp_forest.m4a']);
+    expect(sources).toHaveLength(1);
+    music.dispose();
+  });
+  it('asks iOS for a playback audio session, so the silent switch does not mute it', () => {
+    const nav = { audioSession: { type: 'auto' } };
+    preferPlaybackSession(nav);
+    expect(nav.audioSession.type).toBe('playback');
+    expect(() => preferPlaybackSession({})).not.toThrow();
+    expect(() => preferPlaybackSession(undefined)).not.toThrow();
+  });
+  it('ships every track as both Ogg Vorbis and AAC', () => {
+    const dir = path.join(__dirname, '../public/assets/audio');
+    for (const file of [...Object.values(MUSIC.files), MUSIC.discovery])
+      for (const name of musicFormats(file, true))
+        expect(fs.existsSync(path.join(dir, name)), name).toBe(true);
   });
 });

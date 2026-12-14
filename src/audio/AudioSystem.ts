@@ -1,4 +1,5 @@
 import type { Vec3 } from '../config/world';
+import { preferPlaybackSession } from './audioSession';
 import type { SwimState, SwimTuning } from '../player/swimming';
 import type { Settings } from '../ui/settings';
 import { AudioEvents } from './AudioEvents';
@@ -59,6 +60,7 @@ export class AudioSystem {
   }
   /** Must be called synchronously from Enter or an explicit unmute click/key. */
   unlockFromGesture(): void {
+    preferPlaybackSession();
     if (
       this.disposed ||
       this.failed ||
