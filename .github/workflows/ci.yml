@@ -1,7 +1,6 @@
 name: CI
 
-# Every change to main, beta or production is built and checked. Promotions (main → beta,
-# beta → production) are pull requests, so they run here before they can be merged.
+# Match the four required status-check contexts in the protected-branches ruleset.
 on:
   pull_request:
     branches: [main, beta, production]
@@ -9,7 +8,8 @@ on:
     branches: [main, beta, production]
 
 jobs:
-  check:
+  build:
+    name: Build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -20,6 +20,42 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+
+  typecheck:
+    name: "- TypeScript typecheck"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npm run typecheck
+
+  lint:
+    name: "- ESLint and Prettier"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npm run lint
+
+  test:
+    name: "- Vitest automated tests"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npm run test
