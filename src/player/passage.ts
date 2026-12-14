@@ -543,12 +543,19 @@ export function entryDistance(
   p: Vec3,
 ): number {
   switch (`${from}>${to}`) {
+    case 'aquarium>outer':
+      return mouthDistance(p);
+    case 'kelp>outer':
+      return dist(p, KELP_FRAME.origin);
+    case 'ice>outer':
+      return dist(p, SECRET_ICE_FRAME.origin);
     case 'outer>kelp':
       return cleftDistance(p);
     case 'cave>kelp':
       return dist(p, CAVE_FRAME.origin);
     case 'wreck>kelp':
-      return Math.hypot(p.x - WRECK_FRAME.origin.x, p.z - WRECK_FRAME.origin.z);
+      // Measured in 3D: the shaft is overhead, so most of the ship is far from it.
+      return dist(p, WRECK_FRAME.origin);
     case 'kelp>cave':
       return grottoDistance(p);
     case 'ice>cave':
@@ -566,4 +573,27 @@ export function entryDistance(
     default:
       return Infinity;
   }
+}
+
+/** How near the swimmer must be to a world's entrance to load it, and how far to let it go. */
+export interface Reach {
+  readonly preload: number;
+  readonly release: number;
+}
+/**
+ * Mobile memory: whether world `id` is wanted while the swimmer is in `current`. Only the world
+ * the swimmer is in and the worlds whose entrances are near are kept; a world further back is let
+ * go and loads again, like any other, as the swimmer nears its entrance. `edge` is `preload` to
+ * decide whether to start loading it, `release` to decide whether to keep it once loaded.
+ */
+export function worldWanted(
+  id: WaterWorldId,
+  current: WaterWorldId,
+  p: Vec3,
+  swimming: boolean,
+  reach: Reach,
+  edge: 'preload' | 'release',
+): boolean {
+  if (id === current) return true;
+  return swimming && entryDistance(current, id, p) < reach[edge];
 }

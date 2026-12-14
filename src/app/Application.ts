@@ -47,11 +47,11 @@ import type { WaterWorld } from '../rendering/WaterWorld';
 import { CLEFT, GROTTO, PASSAGE } from '../config/passage';
 import {
   entryDistance,
+  worldWanted,
   crossing,
   frameTurn,
   mapPoint,
   mapVector,
-  mouthDistance,
   passageDarkness,
   returnPose,
   type WaterWorldId,
@@ -856,8 +856,7 @@ export class Application {
    */
   private manageOuter(dt: number): void {
     const swimming = this.mode === 'aquarium',
-      distance = mouthDistance(this.state.position),
-      inTank = this.waterWorld === 'aquarium';
+      p = this.state.position;
     if (!this.outer) {
       if (swimming && !this.outerModule && !this.outerModuleLoading) {
         this.outerModuleLoading = true;
@@ -875,7 +874,10 @@ export class Application {
         );
       }
       const module = this.outerModule;
-      if (module && swimming && inTank && distance < PASSAGE.preload) {
+      if (
+        module &&
+        worldWanted('outer', this.waterWorld, p, swimming, PASSAGE, 'preload')
+      ) {
         // v0.6 Pass 046 review: measured (its reef dresses itself later, in the tunnel).
         const begun = performance.now();
         this.outer = new module.OuterWatersScene(this.world!.renderer, {
@@ -899,8 +901,10 @@ export class Application {
       this.outerIdle = 0;
       return;
     }
+    // Mobile memory: kept only while in it or near one of its entrances (and during a dive).
     const keep =
-      !inTank || (swimming && distance < PASSAGE.release) || !!this.dive;
+      worldWanted('outer', this.waterWorld, p, swimming, PASSAGE, 'release') ||
+      !!this.dive;
     this.outerIdle = keep ? 0 : this.outerIdle + dt;
     if (this.outerIdle > PASSAGE.releaseDelay) {
       this.outer.dispose();
@@ -910,8 +914,8 @@ export class Application {
   }
   /**
    * v0.6 Pass 032: load the kelp forest as the swimmer nears the cleft in the outer reef, and
-   * release it once well away (after a delay); it stays while the swimmer is in it. The outer
-   * waters stay loaded while the swimmer is in the kelp forest, so the way back is seamless.
+   * release it once well away (after a delay); it stays while the swimmer is in it or near one
+   * of its entrances (see `worldWanted`).
    */
   private manageKelp(dt: number): void {
     const swimming = this.mode === 'aquarium',
@@ -941,15 +945,16 @@ export class Application {
       this.kelpIdle = 0;
       return;
     }
-    const keep =
-      this.waterWorld === 'kelp' ||
-      // v0.6 Pass 034: kept while in the sea cave beyond it, so the way back is seamless.
-      this.waterWorld === 'cave' ||
-      // v0.6 Pass 046: and under the ice beyond that.
-      this.waterWorld === 'ice' ||
-      // And the shipwreck, down its sinkhole.
-      this.waterWorld === 'wreck' ||
-      (swimming && distance < CLEFT.release);
+    // Mobile memory: the worlds beyond no longer hold the kelp forest; it loads again near its
+    // entrances, from whichever side.
+    const keep = worldWanted(
+      'kelp',
+      this.waterWorld,
+      this.state.position,
+      swimming,
+      CLEFT,
+      'release',
+    );
     this.kelpIdle = keep ? 0 : this.kelpIdle + dt;
     if (this.kelpIdle > PASSAGE.releaseDelay) {
       this.kelp.dispose();
@@ -987,11 +992,14 @@ export class Application {
       this.caveIdle = 0;
       return;
     }
-    const keep =
-      this.waterWorld === 'cave' ||
-      // v0.6 Pass 046: kept while under the ice beyond it, so the way back is seamless.
-      this.waterWorld === 'ice' ||
-      (swimming && distance < GROTTO.release);
+    const keep = worldWanted(
+      'cave',
+      this.waterWorld,
+      this.state.position,
+      swimming,
+      GROTTO,
+      'release',
+    );
     this.caveIdle = keep ? 0 : this.caveIdle + dt;
     if (this.caveIdle > PASSAGE.releaseDelay) {
       this.cave.dispose();
@@ -1073,8 +1081,14 @@ export class Application {
       this.iceIdle = 0;
       return;
     }
-    const keep =
-      this.waterWorld === 'ice' || (swimming && distance < GROTTO.release);
+    const keep = worldWanted(
+      'ice',
+      this.waterWorld,
+      this.state.position,
+      swimming,
+      GROTTO,
+      'release',
+    );
     this.iceIdle = keep ? 0 : this.iceIdle + dt;
     if (this.iceIdle > PASSAGE.releaseDelay) {
       this.ice.dispose();
@@ -1112,8 +1126,14 @@ export class Application {
       this.wreckIdle = 0;
       return;
     }
-    const keep =
-      this.waterWorld === 'wreck' || (swimming && distance < SINKHOLE.release);
+    const keep = worldWanted(
+      'wreck',
+      this.waterWorld,
+      this.state.position,
+      swimming,
+      SINKHOLE,
+      'release',
+    );
     this.wreckIdle = keep ? 0 : this.wreckIdle + dt;
     if (this.wreckIdle > PASSAGE.releaseDelay) {
       this.wreck.dispose();

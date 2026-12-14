@@ -30,13 +30,13 @@ How input is mapped:
   is a deadzone. The result never goes beyond length 1, so diagonals are no faster than straight
   ahead.
 - **Look.** A drag is treated as a displacement, like mouse movement, and is never multiplied by
-  the frame time. The rate is 0.0042 rad/px × the Look sensitivity setting (formerly labelled "Mouse sensitivity"), and "Invert vertical
+  the frame time. The rate is 0.0042 rad/px × the Look sensitivity setting, and "Invert vertical
   look" applies. Pitch has the same limits as the mouse.
 - **Depth.** There are no rise or sink controls on any device. As with the mouse and keyboard,
   you change depth by swimming where you look: `movementDirection` tilts the swim by the pitch, so
   looking up and swimming rises and looking down and swimming sinks.
-- **Reduced motion.** Look snaps (no smoothing), as with the mouse. The pad and buttons have no
-  animations.
+- **Reduced motion.** Look snaps (no smoothing), as with the mouse. The thumb pad has no
+  animation.
 
 All of this mapping is pure logic in `src/controls/touchInput.ts`, tested in
 `tests/touch-controls.test.ts`.
@@ -52,7 +52,7 @@ On touch, "engaged" replaces pointer lock. Both schemes implement `PlayerControl
   (`blur`, e.g. an app switch or notification shade) and `pagehide`.
 - **Transitions** (the end of a dive or switch, and passages between worlds) call `clear()`. On touch, this stops movement, and re-centres the thumb pad under the thumb. It keeps following fingers already on the screen, so they work without being lifted. A pause forgets them.
 - **A finger whose touch-down was missed** is adopted on its first move. Moves and lifts are heard on the whole document, because a touch's events go to the element it first landed on.
-- **Every event clears held input:** the thumb pad and the look finger. Nothing
+- **Every pause clears held input:** the thumb pad and the look finger. Nothing
   keeps swimming after a pause or a return to the page. `pointercancel` and lost pointer capture
   (e.g. a system gesture taking the touch) release that finger.
 
@@ -99,56 +99,38 @@ A phone is a touch-only screen whose shorter side is under 500 px (`src/ui/phone
 - **iOS before 16.4 is not supported.** The build targets Safari/iOS 16.4+. Older versions such as
   iOS 16.1 now see a short "too old" message instead of a blank page (see
   [BROWSER_SUPPORT.md](BROWSER_SUPPORT.md)).
-- **A finger resting on the start or pause screen when play starts is not picked up.** That screen scrolls on short screens, so the browser treats the touch as a pan and cancels it. Lift the finger and touch again.
+- **A finger resting on the start or pause screen when play starts is not picked up.** The browser may treat that touch as a pan, so it cancels it. Lift the finger and touch again.
 - Rotating the device while the thumb pad is down keeps the pad where it was until the thumb is
   lifted.
 
 ## Validation
 
-`validation/touch-controls.mjs` drives the real page with emulated touch.
-
-Against the production preview (`npm run build`, then `npx vite preview --port 4173`) it checks:
-
-- onboarding with no mouse notice;
-- entering the office and engaging;
-- control sizes of at least 44 px;
-- pause and resume into the water;
-- that the only on-screen button is Pause (no rise or sink);
-- swimming up while looking up, and down while looking down;
-- the thumb pad swimming where you look;
-- a hidden tab, blur and Escape each pausing.
-
-Against the dev server, it also checks:
-
-- walking with the pad and turning by dragging;
-- that a hidden tab clears held input;
-- swimming with the thumb pad through the tank's crevice into the outer waters, and through the
-  cleft into the kelp forest.
+`validation/touch-controls.mjs` drives the real page with Playwright's device emulation and DevTools touch events. It defaults to `iPhone 17 landscape`; set `COZY_DEVICE` to any Playwright device name.
 
 ```bash
-COZY_URL=http://127.0.0.1:4173 COZY_DEVICE='iPhone 17' node validation/touch-controls.mjs
+npm run build
 ```
 
-Results for this pass (Chromium 158 headless, SwiftShader):
+```bash
+npx vite preview --host 127.0.0.1 --port 4173
+```
 
-| Device emulated | Production preview | Dev server, incl. outer waters and kelp forest |
-| --------------- | ------------------ | ---------------------------------------------- |
-| iPhone 17       | 14/14              | 19/19                                          |
-| iPad Pro 11     | 14/14              | 19/19                                          |
-| Pixel 7         | 14/14              | not run                                        |
+```bash
+COZY_URL=http://127.0.0.1:4173 COZY_DEVICE='iPhone 17 landscape' node validation/touch-controls.mjs
+```
 
-Software rendering is slow, so the script reads depth only once the glide has settled.
+Against the production preview it checks:
 
-## Draft rows for the beta compatibility report
+- the device is touch-only, and the start screen shows the touch guide with no mouse notice;
+- entering the office engages, and every on-screen control is at least 44 px;
+- the only on-screen button is Pause (there are no rise or sink buttons);
+- looking up and swimming rises; looking down and swimming sinks;
+- a hidden tab, losing focus and Escape each pause;
+- on a phone: no rotate screen in landscape, entering asks for full screen, turning upright shows the rotate screen and pauses, turning back shows the pause screen, and the game fits the landscape height exactly;
+- no page errors.
 
-`docs/compatibility-testing/BETA_COMPATIBILITY_REPORT.md` is on the
-`codex/beta-compatibility-testing` branch, which was not available to this pass. Suggested
-replacement text for its touch rows:
+Against the dev server (`npx vite --host 127.0.0.1 --port 5173`) it also checks walking with the pad, turning by dragging, that a hidden tab clears held input, and swimming through the crevice into the outer waters and on into the kelp forest.
 
-| Platform                | Touch result                                                                                                                                                                                          |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| iPhone (iOS Safari)     | Touch controls implemented (thumb pad, drag look, pause, tappable prompts; depth by swimming where you look). Passed in Chromium emulation of iPhone 17; **needs re-test in the iOS 26.5 simulator**. |
-| iPad (iPadOS Safari)    | As above; passed in Chromium emulation of iPad Pro 11; **needs re-test in the iPad Pro 11-inch (M5) simulator**. With a trackpad attached, the desktop scheme is used.                                |
-| Android Chrome          | As above; passed in Chromium emulation of Pixel 7; real-device test pending.                                                                                                                          |
-| Header buttons on touch | 44 px minimum kept; opaque background and 13 px type for contrast. Needs a visual re-check on device.                                                                                                 |
-| iOS 16.1                | Not supported (build target is Safari/iOS 16.4+); shows a "too old" message instead of a blank page. Needs a device re-check.                                                                         |
+Software rendering is slow, so the script reads depth only once the glide has settled. Results are recorded in each pass's PR, not here; the last run (0.8.0-beta.3, Chromium headless) passed iPhone 17 landscape and Pixel 7 landscape 19/19 and iPad Pro 11 15/15 on the production preview.
+
+Beta compatibility results by platform live in [compatibility-testing/BETA_COMPATIBILITY_REPORT.md](compatibility-testing/BETA_COMPATIBILITY_REPORT.md).
