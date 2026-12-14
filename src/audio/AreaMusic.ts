@@ -1,4 +1,5 @@
 import type { Settings } from '../ui/settings';
+import { preferPlaybackSession } from './audioSession';
 import type { ExperienceMode } from '../ui/Interface';
 import type { WaterWorldId } from '../player/passage';
 import { unit, volumeGain } from './AudioTuning';
@@ -18,6 +19,7 @@ export type MusicArea =
 /**
  * Pass: area music. The loops are rendered offline (tools/audio) as seamless, sample-exact Ogg
  * Vorbis files, all loudness-matched to -20 LUFS so moving between areas never jumps in volume.
+ * Each also ships as AAC (`.m4a`) for browsers without Vorbis (see `musicFormats`).
  */
 export const MUSIC = {
   files: {
@@ -55,7 +57,34 @@ export interface AreaMusicOptions {
   createContext?: () => AudioContext | undefined;
   /** Fetches a file's bytes; defaults to the bundled `assets/audio/` folder. */
   load?: (file: string) => Promise<ArrayBuffer>;
+  /** Whether the browser plays Ogg Vorbis; defaults to asking an audio element. */
+  playsOgg?: () => boolean;
 }
+
+/**
+ * Beta playtest (no music in Safari): every loop also ships as AAC (`.m4a`), for browsers that
+ * cannot decode Ogg Vorbis. The file to try first, and the other format to try if decoding fails.
+ */
+export function musicFormats(
+  file: string,
+  playsOgg: boolean,
+): readonly [string, string] {
+  const ogg = file.replace(/\.m4a$/, '.ogg'),
+    aac = file.replace(/\.ogg$/, '.m4a');
+  return playsOgg ? [ogg, aac] : [aac, ogg];
+}
+const browserPlaysOgg = (): boolean => {
+  try {
+    return (
+      typeof document !== 'undefined' &&
+      document
+        .createElement('audio')
+        .canPlayType('audio/ogg; codecs="vorbis"') !== ''
+    );
+  } catch {
+    return false;
+  }
+};
 
 const browserContext = (): AudioContext | undefined =>
   typeof globalThis.AudioContext === 'function'
@@ -111,6 +140,7 @@ export class AreaMusic {
   }
   /** Call synchronously from the same Enter/unmute gesture that unlocks the other audio. */
   unlockFromGesture(): void {
+    preferPlaybackSession();
     if (this.disposed || this.failed || !this.enabled || this.volume === 0)
       return;
     if (!this.context) {
@@ -188,8 +218,15 @@ export class AreaMusic {
     const context = this.context;
     if (!context) return undefined;
     this.buffers.set(file, 'loading');
-    void (this.options.load ?? bundled)(file)
-      .then((bytes) => context.decodeAudioData(bytes))
+    const load = this.options.load ?? bundled,
+      [first, second] = musicFormats(
+        file,
+        (this.options.playsOgg ?? browserPlaysOgg)(),
+      ),
+      decode = (name: string) =>
+        load(name).then((bytes) => context.decodeAudioData(bytes));
+    void decode(first)
+      .catch(() => decode(second))
       .then(
         (decoded) => {
           if (this.disposed) return;

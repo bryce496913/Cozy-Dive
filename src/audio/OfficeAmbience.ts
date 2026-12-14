@@ -1,4 +1,5 @@
 import type { Settings } from '../ui/settings';
+import { preferPlaybackSession } from './audioSession';
 import type { AudioStatus } from './AudioSystem';
 
 /**
@@ -93,6 +94,7 @@ export class OfficeAmbience {
   }
   /** Call from the Enter click or an explicit unmute. */
   unlockFromGesture(): void {
+    preferPlaybackSession();
     if (
       this.disposed ||
       this.failed ||
