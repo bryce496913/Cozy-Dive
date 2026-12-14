@@ -45,7 +45,7 @@ export const PHOTO_NOTE_MS = 2600;
 export const SIGHTING_NOTE = { shown: 4200, fade: 900 } as const;
 /** Where the player is: the office (v0.3) or inside the aquarium. */
 /** In-world prompts: the E actions, and the first-visit hint. */
-export type Prompt = 'dive' | 'surface' | 'hint' | 'swim';
+export type Prompt = 'dive' | 'settling' | 'surface' | 'hint' | 'swim';
 export type ExperienceMode = 'office' | 'aquarium';
 /** Touch pass: the start screen's one-line guide on a touch-only screen. */
 export const TOUCH_ONBOARDING =
@@ -61,6 +61,8 @@ export class Interface {
   private readonly depth: HTMLElement;
   private lastDepth = '';
   private prompt: Prompt | null = null;
+  private entered = false;
+  private waterLoading = false;
   /** Touch pass: a touch-only screen (prompts are tapped, not keyed). */
   private touch = false;
   private promptTap?: () => void;
@@ -415,6 +417,7 @@ export class Interface {
       );
   }
   setLocked(locked: boolean, entered: boolean): void {
+    this.entered = entered;
     // Pausing always brings the HUD back; Photo mode on the pause menu re-enters with it hidden.
     this.setPhoto(locked && this.photoNext);
     this.photoNext = false;
@@ -436,7 +439,7 @@ export class Interface {
         'The world can wait.<br>Your quiet corner is right where you left it.';
       const inOffice = this.mode === 'office';
       this.office.innerHTML = `${inOffice ? 'Return to the Office' : 'Enter the Office'} ${arrow}`;
-      this.enter.innerHTML = `${inOffice ? 'Dive In' : 'Return to the Water'} ${arrow}`;
+      this.labelEnter();
       // Once in, both ways are offered (the first menu showed only the office).
       this.enter.closest<HTMLElement>('.entry-choice')!.hidden = false;
       // The captions describe a first choice; on the pause screen the labels say it all.
@@ -479,23 +482,30 @@ export class Interface {
     element.innerHTML = this.touch
       ? prompt === 'dive'
         ? 'Tap to dive in'
-        : prompt === 'surface'
-          ? 'Tap to return to the office'
-          : prompt === 'hint'
-            ? 'Walk up to the tank and look into it to dive in'
-            : prompt === 'swim'
-              ? 'Look up or down and swim to change depth'
-              : ''
+        : prompt === 'settling'
+          ? 'The water is still settling\u2026'
+          : prompt === 'surface'
+            ? 'Tap to return to the office'
+            : prompt === 'hint'
+              ? 'Walk up to the tank and look into it to dive in'
+              : prompt === 'swim'
+                ? 'Look up or down and swim to change depth'
+                : ''
       : prompt === 'dive'
         ? '<kbd>E</kbd> Dive in'
-        : prompt === 'surface'
-          ? '<kbd>E</kbd> Return to the office'
-          : prompt === 'hint'
-            ? 'Walk up to the tank and look into it to dive in'
-            : prompt === 'swim'
-              ? 'Look up or down and swim to change depth \u00b7 <kbd>ESC</kbd> pause'
-              : '';
-    element.classList.toggle('is-hint', prompt === 'hint' || prompt === 'swim');
+        : prompt === 'settling'
+          ? 'The water is still settling\u2026'
+          : prompt === 'surface'
+            ? '<kbd>E</kbd> Return to the office'
+            : prompt === 'hint'
+              ? 'Walk up to the tank and look into it to dive in'
+              : prompt === 'swim'
+                ? 'Look up or down and swim to change depth \u00b7 <kbd>ESC</kbd> pause'
+                : '';
+    element.classList.toggle(
+      'is-hint',
+      prompt === 'hint' || prompt === 'swim' || prompt === 'settling',
+    );
   }
   /** Touch pass: switch the prompts and start screen to touch wording. */
   setTouch(touch: boolean): void {
@@ -530,9 +540,25 @@ export class Interface {
     this.office.classList.toggle('secondary', water);
     if (!this.enter.disabled) (water ? this.enter : this.office).focus();
   }
-  /** v0.6 Pass 054: a quiet note while the first scene is still settling (entry works throughout). */
+  /**
+   * v0.6 Pass 054: a quiet note while the first scene is still settling. Beta playtest: the water
+   * can't be entered until the tank has finished loading (its coral used to pop in around the
+   * swimmer); the office can.
+   */
   setLoading(loading: boolean): void {
+    this.waterLoading = loading;
     this.get('load-note').hidden = !loading || !!this.fatalMessage;
+    if (this.fatalMessage) return;
+    this.enter.disabled = loading;
+    this.enter.setAttribute('aria-busy', String(loading));
+    this.labelEnter();
+  }
+  /** The water button's words: where it goes, or that the water is still settling. */
+  private labelEnter(): void {
+    if (this.fatalMessage) return;
+    this.enter.innerHTML = this.waterLoading
+      ? 'Settling the water\u2026'
+      : `${this.entered && this.mode !== 'office' ? 'Return to the Water' : 'Dive In'} ${arrow}`;
   }
   /** v0.8 Pass 060: the source of the feedback details (browser, graphics, frame time). */
   setDiagnostics(provider: () => string): void {

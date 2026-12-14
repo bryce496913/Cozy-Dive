@@ -51,6 +51,7 @@ import {
 import type { WaterWorld } from './WaterWorld';
 import { WorldPreparation } from './WorldPreparation';
 import { warmUpScene } from './warmUp';
+import { packLargeGeometry } from '../environment/shared/packAttributes';
 
 /**
  * v0.4 Pass 023/024/025: renders the outer waters with the tank's renderer. Built when the swimmer
@@ -272,6 +273,9 @@ export class OuterWatersScene implements WaterWorld {
   }
   /** Stage one: the tunnel and cliff, so the swimmer can cross into the outer waters. */
   private async prepareTunnel(): Promise<boolean> {
+    // Beta playtest (iPhone memory): 8-bit normals and colours for the large terrain meshes,
+    // before anything is uploaded.
+    packLargeGeometry(this.scene);
     await warmUpScene(
       this.renderer,
       this.scene,

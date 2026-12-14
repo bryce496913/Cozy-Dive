@@ -37,6 +37,7 @@ import {
 import type { WaterWorld } from './WaterWorld';
 import { WorldPreparation } from './WorldPreparation';
 import { warmUpScene } from './warmUp';
+import { packLargeGeometry } from '../environment/shared/packAttributes';
 import {
   nextFrame,
   Staging,
@@ -295,6 +296,9 @@ export class UnderIceScene implements WaterWorld {
         radius: 4,
       });
     this.sightings.push(...life.sightings);
+    // Beta playtest (iPhone memory): 8-bit normals and colours for the large terrain meshes,
+    // before anything is uploaded.
+    packLargeGeometry(this.scene);
     await warmUpScene(
       this.renderer,
       this.scene,
@@ -365,6 +369,10 @@ export class UnderIceScene implements WaterWorld {
     this.schools?.dispose();
     this.extras.dispose();
     this.snow.dispose();
+    // Beta playtest (iPhone reloads): the coral gardens and occupancy went unreleased, so every
+    // return to a released world leaked its gardens.
+    this.attachment?.dispose();
+    this.attachment = undefined;
     this.environment.dispose();
     this.lights.forEach((l) => l.dispose());
     this.scene.clear();
