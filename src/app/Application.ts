@@ -95,6 +95,7 @@ import {
 import { loadVisits, saveVisits } from '../creatures/wallVisitors';
 import {
   DEFAULT_SETTINGS,
+  defaultSettings,
   loadDived,
   loadSettings,
   saveDived,
@@ -257,10 +258,20 @@ export class Application {
     const prefersReduced = matchMedia(
       '(prefers-reduced-motion: reduce)',
     ).matches;
+    // v0.6 Pass 056: try what the page needs before building anything (no browser sniffing).
+    // Checked before the settings load: touch-only devices start on lighter graphics.
+    const capabilities = detectCapabilities(browserProbe());
     try {
-      this.settings = loadSettings(localStorage, prefersReduced);
+      this.settings = loadSettings(
+        localStorage,
+        prefersReduced,
+        capabilities.touchOnly,
+      );
     } catch {
-      this.settings = { ...DEFAULT_SETTINGS, reducedMotion: prefersReduced };
+      this.settings = {
+        ...defaultSettings(capabilities.touchOnly),
+        reducedMotion: prefersReduced,
+      };
     }
     try {
       this.dived = loadDived(localStorage);
@@ -293,8 +304,6 @@ export class Application {
     }
     this.tracker = new SightingTracker(this.sightings);
     this.ui.setSeen(seenList(this.sightings));
-    // v0.6 Pass 056: try what the page needs before building anything (no browser sniffing).
-    const capabilities = detectCapabilities(browserProbe());
     const notice = capabilityNotice(capabilities);
     // Touch pass: a touch-only screen gets its own controls and onboarding (not a mouse notice).
     this.ui.setTouch(capabilities.touchOnly);
