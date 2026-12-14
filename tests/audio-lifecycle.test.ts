@@ -48,13 +48,23 @@ describe('gesture-gated audio ownership', () => {
     expect(context.createGain.mock.results[0].value.gain.value).toBeGreaterThan(
       0,
     );
+    // Beta playtest (Safari): pausing keeps the context running, silent, so returning needs no
+    // fresh gesture; only muting (or a hidden tab) suspends it.
     for (let i = 0; i < 12; i++) {
       audio.setActive(false);
       await vi.advanceTimersByTimeAsync(AUDIO.suspendDelay + 1);
-      expect(context.state).toBe('suspended');
-      await enter(audio);
+      expect(context.state).toBe('running');
+      audio.setActive(true);
+      await flush();
       expect(context.state).toBe('running');
     }
+    expect(context.suspend).not.toHaveBeenCalled();
+    audio.configure({ ...DEFAULT_SETTINGS, audioEnabled: false });
+    await vi.advanceTimersByTimeAsync(AUDIO.suspendDelay + 1);
+    expect(context.state).toBe('suspended');
+    audio.configure(DEFAULT_SETTINGS);
+    await enter(audio);
+    expect(context.state).toBe('running');
     expect(createContext).toHaveBeenCalledTimes(1);
     expect(context.createBufferSource).toHaveBeenCalledTimes(3);
     expect(context.createBuffer).toHaveBeenCalledTimes(3);
@@ -112,8 +122,9 @@ describe('gesture-gated audio ownership', () => {
           };
         }),
     );
-    audio.setActive(false);
+    audio.configure({ ...DEFAULT_SETTINGS, audioEnabled: false });
     await vi.advanceTimersByTimeAsync(500);
+    audio.configure(DEFAULT_SETTINGS);
     await enter(audio);
     complete();
     await flush();
@@ -282,5 +293,28 @@ describe('environmental voice ownership', () => {
     expect(
       context.createBufferSource.mock.results[4].value.stop,
     ).toHaveBeenCalledTimes(1);
+  });
+  it('plays when Enter comes before the mouse is captured, as Safari allows', async () => {
+    // Safari resumes a context only inside a click or tap. The Enter click unlocks before pointer
+    // lock is granted; the lock then arrives with no gesture, and the sound must still start.
+    const { context, audio } = setup();
+    let gesture = false;
+    context.resume.mockImplementation(async () => {
+      if (!gesture) throw new Error('NotAllowedError');
+      context.state = 'running';
+    });
+    audio.configure(DEFAULT_SETTINGS);
+    gesture = true;
+    audio.unlockFromGesture();
+    gesture = false;
+    await flush();
+    await vi.advanceTimersByTimeAsync(AUDIO.suspendDelay * 3);
+    audio.setActive(true);
+    await flush();
+    expect(context.state).toBe('running');
+    expect(context.createGain.mock.results[0].value.gain.value).toBeGreaterThan(
+      0,
+    );
+    audio.dispose();
   });
 });

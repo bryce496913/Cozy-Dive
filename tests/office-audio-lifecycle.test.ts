@@ -33,10 +33,15 @@ describe('office audio suspension and ownership', () => {
     expect(createContext).not.toHaveBeenCalled();
     await enter(audio);
     expect(context.state).toBe('running');
+    // Beta playtest (Safari): a pause stays running (silent); muting suspends.
     for (let i = 0; i < 4; i++) {
       audio.setActive(false);
       await vi.advanceTimersByTimeAsync(OFFICE_AUDIO.fade * 1000 + 1);
+      expect(context.state).toBe('running');
+      audio.configure({ ...DEFAULT_SETTINGS, audioEnabled: false });
+      await vi.advanceTimersByTimeAsync(OFFICE_AUDIO.fade * 1000 + 1);
       expect(context.state).toBe('suspended');
+      audio.configure(DEFAULT_SETTINGS);
       await enter(audio);
       expect(context.state).toBe('running');
     }
@@ -51,16 +56,20 @@ describe('office audio suspension and ownership', () => {
     const { audio, context } = setup();
     await enter(audio);
     const master = context.createGain.mock.results[0].value;
-    for (const quiet of [
-      () => audio.setActive(false),
-      () => audio.configure({ ...DEFAULT_SETTINGS, audioEnabled: false }),
-      () => audio.configure({ ...DEFAULT_SETTINGS, masterVolume: 0 }),
-    ]) {
+    for (const [quiet, sleeps] of [
+      // Paused: silent but running (Safari will not resume it without a fresh gesture).
+      [() => audio.setActive(false), false],
+      [
+        () => audio.configure({ ...DEFAULT_SETTINGS, audioEnabled: false }),
+        true,
+      ],
+      [() => audio.configure({ ...DEFAULT_SETTINGS, masterVolume: 0 }), true],
+    ] as const) {
       quiet();
       expect(master.gain.value).toBe(0);
       expect(context.state).toBe('running');
       await vi.advanceTimersByTimeAsync(OFFICE_AUDIO.fade * 1000 + 1);
-      expect(context.state).toBe('suspended');
+      expect(context.state).toBe(sleeps ? 'suspended' : 'running');
       audio.configure(DEFAULT_SETTINGS);
       audio.setActive(true);
       await flush();
@@ -110,8 +119,9 @@ describe('office audio suspension and ownership', () => {
           };
         }),
     );
-    audio.setActive(false);
+    audio.configure({ ...DEFAULT_SETTINGS, audioEnabled: false });
     await vi.advanceTimersByTimeAsync(OFFICE_AUDIO.fade * 1000 + 1);
+    audio.configure(DEFAULT_SETTINGS);
     await enter(audio);
     complete();
     await flush();
