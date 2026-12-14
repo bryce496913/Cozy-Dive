@@ -41,9 +41,13 @@ export const SWIM_SPEED = {
   step: 0.06,
   default: 1.68,
 } as const;
+/**
+ * Beta playtest defaults: relaxed swimming and 1.40x look sensitivity. Desktop starts at full
+ * graphics detail; touch-only devices start lighter (see `defaultSettings`).
+ */
 export const DEFAULT_SETTINGS: Settings = {
-  swimmingFeel: 'natural',
-  sensitivity: 1,
+  swimmingFeel: 'relaxed',
+  sensitivity: 1.4,
   speed: SWIM_SPEED.default,
   reducedMotion: false,
   audioEnabled: true,
@@ -53,6 +57,16 @@ export const DEFAULT_SETTINGS: Settings = {
   invertLook: false,
   graphics: 'full',
 };
+/**
+ * The defaults for this device. Beta playtest: phones ran out of memory on full detail and the
+ * page reloaded; on lighter detail every area could be explored, so touch-only devices start
+ * there. A saved choice always wins.
+ */
+export function defaultSettings(touchOnly = false): Settings {
+  return touchOnly
+    ? { ...DEFAULT_SETTINGS, graphics: 'lighter' }
+    : { ...DEFAULT_SETTINGS };
+}
 const numberInRange = (
   value: unknown,
   min: number,
@@ -62,79 +76,87 @@ const numberInRange = (
   typeof value === 'number' && Number.isFinite(value)
     ? Math.min(max, Math.max(min, value))
     : fallback;
-export function validateSettings(value: unknown): Settings {
+export function validateSettings(
+  value: unknown,
+  defaults: Settings = DEFAULT_SETTINGS,
+): Settings {
   const data =
     value && typeof value === 'object'
       ? (value as Record<string, unknown>)
       : {};
   return {
     swimmingFeel:
-      data.swimmingFeel === 'relaxed' || data.swimmingFeel === 'responsive'
+      data.swimmingFeel === 'relaxed' ||
+      data.swimmingFeel === 'natural' ||
+      data.swimmingFeel === 'responsive'
         ? data.swimmingFeel
-        : 'natural',
+        : defaults.swimmingFeel,
     sensitivity: numberInRange(
       data.sensitivity,
       0.25,
       2.5,
-      DEFAULT_SETTINGS.sensitivity,
+      defaults.sensitivity,
     ),
     speed: numberInRange(
       data.speed,
       SWIM_SPEED.min,
       SWIM_SPEED.max,
-      DEFAULT_SETTINGS.speed,
+      defaults.speed,
     ),
     audioEnabled:
       typeof data.audioEnabled === 'boolean'
         ? data.audioEnabled
-        : DEFAULT_SETTINGS.audioEnabled,
-    masterVolume: numberInRange(
-      data.masterVolume,
-      0,
-      1,
-      DEFAULT_SETTINGS.masterVolume,
-    ),
+        : defaults.audioEnabled,
+    masterVolume: numberInRange(data.masterVolume, 0, 1, defaults.masterVolume),
     reducedMotion:
       typeof data.reducedMotion === 'boolean'
         ? data.reducedMotion
-        : DEFAULT_SETTINGS.reducedMotion,
+        : defaults.reducedMotion,
     frameTime:
-      typeof data.frameTime === 'boolean'
-        ? data.frameTime
-        : DEFAULT_SETTINGS.frameTime,
+      typeof data.frameTime === 'boolean' ? data.frameTime : defaults.frameTime,
     fieldOfView: Math.round(
       numberInRange(
         data.fieldOfView,
         FIELD_OF_VIEW.min,
         FIELD_OF_VIEW.max,
-        DEFAULT_SETTINGS.fieldOfView,
+        defaults.fieldOfView,
       ),
     ),
     invertLook:
       typeof data.invertLook === 'boolean'
         ? data.invertLook
-        : DEFAULT_SETTINGS.invertLook,
-    graphics: data.graphics === 'lighter' ? 'lighter' : 'full',
+        : defaults.invertLook,
+    graphics:
+      data.graphics === 'lighter' || data.graphics === 'full'
+        ? data.graphics
+        : defaults.graphics,
   };
 }
 export function loadSettings(
   store: SettingsStore,
   prefersReducedMotion = false,
+  touchOnly = false,
 ): Settings {
+  const defaults = defaultSettings(touchOnly);
   try {
     const saved = store.getItem(SETTINGS_KEY);
-    if (saved) return validateSettings(JSON.parse(saved));
+    if (saved) return validateSettings(JSON.parse(saved), defaults);
     for (const { key, speedScale } of LEGACY_SETTINGS) {
       const legacy = store.getItem(key);
-      if (legacy) return migrateLegacy(JSON.parse(legacy), speedScale);
+      if (legacy)
+        return migrateLegacy(JSON.parse(legacy), speedScale, defaults);
     }
-    return { ...DEFAULT_SETTINGS, reducedMotion: prefersReducedMotion };
+    return { ...defaults, reducedMotion: prefersReducedMotion };
   } catch {
-    return { ...DEFAULT_SETTINGS, reducedMotion: prefersReducedMotion };
+    return { ...defaults, reducedMotion: prefersReducedMotion };
   }
 }
 /** Older settings keep every preference; the swim speed keeps its place on the slower scale. */
-function migrateLegacy(value: unknown, speedScale: number): Settings {
+function migrateLegacy(
+  value: unknown,
+  speedScale: number,
+  defaults: Settings,
+): Settings {
   const data =
     value && typeof value === 'object'
       ? (value as Record<string, unknown>)
@@ -143,7 +165,7 @@ function migrateLegacy(value: unknown, speedScale: number): Settings {
     typeof data.speed === 'number' && Number.isFinite(data.speed)
       ? Number((data.speed * speedScale).toFixed(4))
       : undefined;
-  return validateSettings({ ...data, speed });
+  return validateSettings({ ...data, speed }, defaults);
 }
 export function saveSettings(
   store: SettingsStore,
