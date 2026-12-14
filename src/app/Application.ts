@@ -3,7 +3,6 @@ import { pushOutOfBlockers } from '../player/creatureBlock';
 import { Album } from '../ui/album/Album';
 import { TankBook } from '../ui/tankbook/TankBook';
 import { TankEditor } from '../catalog/TankEditor';
-import { AudioSystem } from '../audio/AudioSystem';
 import { AreaMusic, musicArea } from '../audio/AreaMusic';
 import { AQUARIUM, SPAWN, SWIMMING, type Vec3 } from '../config/world';
 import type { PlayerControls } from '../controls/PlayerControls';
@@ -31,7 +30,6 @@ import {
   facingTank,
   canSurfaceAt,
   interruptedChoice,
-  tankDistance,
   type DiveFrame,
   type Pose,
 } from '../player/dive';
@@ -47,11 +45,11 @@ import type { WaterWorld } from '../rendering/WaterWorld';
 import { CLEFT, GROTTO, PASSAGE } from '../config/passage';
 import {
   entryDistance,
+  worldWanted,
   crossing,
   frameTurn,
   mapPoint,
   mapVector,
-  mouthDistance,
   passageDarkness,
   returnPose,
   type WaterWorldId,
@@ -64,7 +62,6 @@ import {
   type Sighting,
 } from '../discovery/journal';
 import { seenList } from '../discovery/sights';
-import { OfficeAmbience } from '../audio/OfficeAmbience';
 import { OFFICE, OFFICE_FOOTPRINTS } from '../config/office';
 import { FrameMeter, formatFrameSummary } from '../ui/frameMeter';
 import {
@@ -98,6 +95,7 @@ import {
 import { loadVisits, saveVisits } from '../creatures/wallVisitors';
 import {
   DEFAULT_SETTINGS,
+  defaultSettings,
   loadDived,
   loadSettings,
   saveDived,
@@ -164,7 +162,6 @@ export class Application {
   private readonly lookForward = { x: 0, y: 0, z: -1 };
   /** Pass 024: the tank's sound spots, and the outer reef's edge current (reused). */
   private tankSoundSpots: readonly Vec3[] = [];
-  private officeAudio?: OfficeAmbience;
   private mode: ExperienceMode;
   private readonly walk = createWalkState(OFFICE.spawn);
   private officeTime = 0;
@@ -207,7 +204,6 @@ export class Application {
   /** Local time of day when the app started, for the office clock (no per-frame Date). */
   private readonly clockBase: number;
   private controls?: PlayerControls;
-  private audio?: AudioSystem;
   /** Each area's backing loop, crossfaded as the player moves between them. */
   private music?: AreaMusic;
   private readonly state = createSwimState(SPAWN);
@@ -247,6 +243,8 @@ export class Application {
   /** Phone pass: the "turn your phone sideways" screen (touch-only phones in portrait). */
   private rotate?: RotatePrompt;
   private touchOnly = false;
+  /** Beta playtest: whether the tank has finished loading (the water can be entered). */
+  private waterReady = false;
   /** V0.8 Pass 099: the field album. */
   album?: Album;
   /** The "For your tank" book. */
@@ -276,10 +274,22 @@ export class Application {
     const prefersReduced = matchMedia(
       '(prefers-reduced-motion: reduce)',
     ).matches;
+    // v0.6 Pass 056: try what the page needs before building anything (no browser sniffing).
+    // Checked before the settings load: touch-only devices start on lighter graphics.
+    const capabilities = detectCapabilities(browserProbe());
+    // NX-001: a gamepad platform swims without pointer lock, so its absence is not news there.
+    if (!this.profile.pointerLock) capabilities.pointerLock = true;
     try {
-      this.settings = loadSettings(localStorage, prefersReduced);
+      this.settings = loadSettings(
+        localStorage,
+        prefersReduced,
+        capabilities.touchOnly,
+      );
     } catch {
-      this.settings = { ...DEFAULT_SETTINGS, reducedMotion: prefersReduced };
+      this.settings = {
+        ...defaultSettings(capabilities.touchOnly),
+        reducedMotion: prefersReduced,
+      };
     }
     try {
       this.dived = loadDived(localStorage);
@@ -312,10 +322,6 @@ export class Application {
     }
     this.tracker = new SightingTracker(this.sightings);
     this.ui.setSeen(seenList(this.sightings));
-    // v0.6 Pass 056: try what the page needs before building anything (no browser sniffing).
-    const capabilities = detectCapabilities(browserProbe());
-    // NX-001: a gamepad platform swims without pointer lock, so its absence is not news there.
-    if (!this.profile.pointerLock) capabilities.pointerLock = true;
     const notice = capabilityNotice(capabilities);
     // Touch pass: a touch-only screen gets its own controls and onboarding (not a mouse notice).
     this.ui.setTouch(capabilities.touchOnly);
@@ -329,7 +335,6 @@ export class Application {
       this.world = new UnderwaterScene(this.ui.sceneHost, () => {
         this.controls?.release();
         cancelAnimationFrame(this.frame);
-        this.audio?.setActive(false);
         this.ui.showError(
           'The graphics connection was interrupted. Reload this page to return to the water.',
           true,
@@ -381,10 +386,6 @@ export class Application {
           .filter((a) => a.ornament === 'chest' || a.ornament === 'filter')
           .map((a) => a.position),
       ];
-      this.audio = new AudioSystem(this.tankSoundSpots, {
-        onStatus: (status) => this.ui.audioStatus(status),
-      });
-      this.audio.setVisible(!document.hidden);
       this.music = new AreaMusic();
       this.music.setVisible(!document.hidden);
       // Browsers only start sound from a gesture: the menu music begins with the first click or
@@ -395,10 +396,6 @@ export class Application {
           signal: this.abort.signal,
         });
       this.office = new OfficeScene(this.world);
-      this.officeAudio = new OfficeAmbience({
-        onStatus: (status) => this.ui.audioStatus(status),
-      });
-      this.officeAudio.setVisible(!document.hidden);
       const onLock = (locked: boolean): void => {
         if (locked) this.entered = true;
         this.updateAudio(locked);
@@ -443,8 +440,6 @@ export class Application {
         'visibilitychange',
         () => {
           this.previous = 0;
-          this.audio?.setVisible(!document.hidden);
-          this.officeAudio?.setVisible(!document.hidden);
           this.music?.setVisible(!document.hidden);
           this.controls?.clear();
           resetSwimming(this.state);
@@ -460,8 +455,6 @@ export class Application {
           // Cached pages retain their systems and resume after pageshow.
           if (!event.persisted) this.dispose();
           else {
-            this.audio?.setVisible(false);
-            this.officeAudio?.setVisible(false);
             this.music?.setVisible(false);
           }
         },
@@ -470,8 +463,6 @@ export class Application {
       window.addEventListener(
         'pageshow',
         () => {
-          this.audio?.setVisible(!document.hidden);
-          this.officeAudio?.setVisible(!document.hidden);
           this.music?.setVisible(!document.hidden);
         },
         { signal: this.abort.signal },
@@ -499,15 +490,17 @@ export class Application {
       });
       this.ui.setLoading(true);
       const world = this.world;
-      void Promise.all([world.prepared, this.office.prepared])
+      // Beta playtest: the water opens only once the tank has finished loading (a failure still
+      // opens it, with the tank's own "could not load" note).
+      void world.prepared
         .catch(() => undefined)
         .then(() => {
-          if (!this.disposed) this.ui.setLoading(false);
+          if (this.disposed) return;
+          this.waterReady = true;
+          this.ui.setLoading(false);
         });
       this.frame = requestAnimationFrame(this.tick);
     } catch (error) {
-      this.audio?.dispose();
-      this.officeAudio?.dispose();
       this.office?.dispose();
       this.office = undefined;
       this.album?.dispose();
@@ -527,6 +520,9 @@ export class Application {
   private enter = (mode: ExperienceMode): void => {
     const canvas = this.world?.renderer.domElement;
     if (!canvas || !this.controls || this.rotate?.showing) return;
+    // Beta playtest: the water opens once the tank has loaded (its button waits until then).
+    if (mode === 'aquarium' && !this.waterReady && this.mode !== 'aquarium')
+      return;
     // A transition paused by Escape: choosing its destination resumes it; choosing where it came
     // from cancels it and puts the player back where they pressed E.
     const resuming =
@@ -565,9 +561,6 @@ export class Application {
         splashed: false,
       };
     }
-    // Only the space being entered needs its audio; the other unlocks on its own Enter click.
-    if (mode === 'office') this.officeAudio?.unlockFromGesture();
-    else this.audio?.unlockFromGesture();
     this.music?.unlockFromGesture();
     // Phone pass: on a phone, ask for full screen locked to landscape (Android; quietly nothing on
     // iPhone). This tap is the gesture both need.
@@ -597,18 +590,8 @@ export class Application {
    * transition (Pass 022) both play, crossfaded by the frame's underwater share.
    */
   private updateAudio(locked: boolean): void {
-    const audible = locked && !document.hidden,
-      crossfading = !!this.dive;
-    this.audio?.setActive(audible && (crossfading || this.mode === 'aquarium'));
-    this.officeAudio?.setActive(
-      audible && (crossfading || this.mode === 'office'),
-    );
-    this.musicAudible = audible;
+    this.musicAudible = locked && !document.hidden;
     this.syncMusic();
-    if (!crossfading) {
-      this.audio?.setMix(1);
-      this.officeAudio?.setMix(1);
-    }
   }
   /** The loop for where the player is now; switching areas crossfades. */
   private musicAudible = false;
@@ -624,10 +607,8 @@ export class Application {
     this.music.setActive(menu ? !document.hidden : this.musicAudible);
   }
   private lockError = (): void => {
-    this.audio?.setActive(false);
     this.musicAudible = false;
     this.syncMusic();
-    this.officeAudio?.setActive(false);
     this.ui.showError(
       'Mouse capture was not granted. Choose Enter the Office or Dive In again, or allow mouse capture for this page in your browser.',
     );
@@ -637,8 +618,6 @@ export class Application {
     this.applySettings();
     // Settings changes are direct user gestures; the initial preview still cannot unlock audio.
     if (this.entered) {
-      if (this.mode === 'office') this.officeAudio?.unlockFromGesture();
-      else this.audio?.unlockFromGesture();
       this.music?.unlockFromGesture();
     }
     try {
@@ -648,8 +627,6 @@ export class Application {
     }
   };
   private applySettings(): void {
-    this.audio?.configure(this.settings);
-    this.officeAudio?.configure(this.settings);
     this.music?.configure(this.settings);
     this.tuning.speed = this.settings.speed;
     this.tuning.feel = this.settings.swimmingFeel;
@@ -683,7 +660,9 @@ export class Application {
     let pose = this.pose();
     const kind =
       this.mode === 'office' && canDive(pose)
-        ? 'dive'
+        ? this.waterReady
+          ? 'dive'
+          : undefined
         : this.mode === 'aquarium' && canSurfaceAt(pose, this.waterWorld)
           ? 'surface'
           : undefined;
@@ -702,9 +681,8 @@ export class Application {
       pose = this.pose();
     }
     this.tankEditor?.suspend();
-    // The key press is a user gesture: unlock the destination's audio now.
-    if (kind === 'dive') this.audio?.unlockFromGesture();
-    else this.officeAudio?.unlockFromGesture();
+    // The key press is a user gesture: keep the music's audio unlocked.
+    this.music?.unlockFromGesture();
     // The dive always lands in the tank (the outer waters are released once out of range).
     if (kind === 'dive') this.setWaterWorld('aquarium');
     if (kind === 'dive' && !this.dived) {
@@ -747,8 +725,6 @@ export class Application {
       this.updateAudio(controls.locked);
     }
     this.ui.setVeil(f.veil);
-    this.audio?.setMix(f.water);
-    this.officeAudio?.setMix(1 - f.water);
     if (f.bubbles > 0.95 && !dive.splashed) {
       dive.splashed = true;
       if (!this.settings.reducedMotion) this.ui.burst();
@@ -756,7 +732,6 @@ export class Application {
     if (f.space === 'office') {
       this.office!.camera.position.set(f.x, f.y, f.z);
       this.office!.camera.rotation.set(f.pitch, f.yaw, 0, 'YXZ');
-      this.officeAudio?.update(tankDistance(f));
       if (!document.hidden)
         this.office!.render(
           this.clockBase + this.officeTime,
@@ -787,7 +762,6 @@ export class Application {
       this.state.position.x = f.x;
       this.state.position.y = f.y;
       this.state.position.z = f.z;
-      this.audio?.update(dt, this.state, this.tuning, f.yaw);
       this.playerPresence.active = false;
       if (!document.hidden)
         w.render(
@@ -865,20 +839,6 @@ export class Application {
     this.syncMusic();
     // Return to the tank is offered from either of the waters beyond it.
     this.ui.setOuter(id !== 'aquarium');
-    // Pass 024: the soundscape's small sounds come from the current world's places.
-    this.audio?.setLocations(
-      id === 'kelp' && this.kelp
-        ? this.kelp.soundSpots
-        : id === 'cave' && this.cave
-          ? this.cave.soundSpots
-          : id === 'ice' && this.ice
-            ? this.ice.soundSpots
-            : id === 'wreck' && this.wreck
-              ? this.wreck.soundSpots
-              : id === 'outer' && this.outer
-                ? this.outer.soundSpots
-                : this.tankSoundSpots,
-    );
   }
   /**
    * Load the outer waters as the swimmer nears the crevice and release them once well away from
@@ -886,8 +846,7 @@ export class Application {
    */
   private manageOuter(dt: number): void {
     const swimming = this.mode === 'aquarium',
-      distance = mouthDistance(this.state.position),
-      inTank = this.waterWorld === 'aquarium';
+      p = this.state.position;
     if (!this.outer) {
       if (swimming && !this.outerModule && !this.outerModuleLoading) {
         this.outerModuleLoading = true;
@@ -905,7 +864,10 @@ export class Application {
         );
       }
       const module = this.outerModule;
-      if (module && swimming && inTank && distance < PASSAGE.preload) {
+      if (
+        module &&
+        worldWanted('outer', this.waterWorld, p, swimming, PASSAGE, 'preload')
+      ) {
         // v0.6 Pass 046 review: measured (its reef dresses itself later, in the tunnel).
         const begun = performance.now();
         this.outer = new module.OuterWatersScene(this.world!.renderer, {
@@ -929,8 +891,10 @@ export class Application {
       this.outerIdle = 0;
       return;
     }
+    // Mobile memory: kept only while in it or near one of its entrances (and during a dive).
     const keep =
-      !inTank || (swimming && distance < PASSAGE.release) || !!this.dive;
+      worldWanted('outer', this.waterWorld, p, swimming, PASSAGE, 'release') ||
+      !!this.dive;
     this.outerIdle = keep ? 0 : this.outerIdle + dt;
     if (this.outerIdle > PASSAGE.releaseDelay) {
       this.outer.dispose();
@@ -940,8 +904,8 @@ export class Application {
   }
   /**
    * v0.6 Pass 032: load the kelp forest as the swimmer nears the cleft in the outer reef, and
-   * release it once well away (after a delay); it stays while the swimmer is in it. The outer
-   * waters stay loaded while the swimmer is in the kelp forest, so the way back is seamless.
+   * release it once well away (after a delay); it stays while the swimmer is in it or near one
+   * of its entrances (see `worldWanted`).
    */
   private manageKelp(dt: number): void {
     const swimming = this.mode === 'aquarium',
@@ -971,15 +935,16 @@ export class Application {
       this.kelpIdle = 0;
       return;
     }
-    const keep =
-      this.waterWorld === 'kelp' ||
-      // v0.6 Pass 034: kept while in the sea cave beyond it, so the way back is seamless.
-      this.waterWorld === 'cave' ||
-      // v0.6 Pass 046: and under the ice beyond that.
-      this.waterWorld === 'ice' ||
-      // And the shipwreck, down its sinkhole.
-      this.waterWorld === 'wreck' ||
-      (swimming && distance < CLEFT.release);
+    // Mobile memory: the worlds beyond no longer hold the kelp forest; it loads again near its
+    // entrances, from whichever side.
+    const keep = worldWanted(
+      'kelp',
+      this.waterWorld,
+      this.state.position,
+      swimming,
+      CLEFT,
+      'release',
+    );
     this.kelpIdle = keep ? 0 : this.kelpIdle + dt;
     if (this.kelpIdle > PASSAGE.releaseDelay) {
       this.kelp.dispose();
@@ -1017,11 +982,14 @@ export class Application {
       this.caveIdle = 0;
       return;
     }
-    const keep =
-      this.waterWorld === 'cave' ||
-      // v0.6 Pass 046: kept while under the ice beyond it, so the way back is seamless.
-      this.waterWorld === 'ice' ||
-      (swimming && distance < GROTTO.release);
+    const keep = worldWanted(
+      'cave',
+      this.waterWorld,
+      this.state.position,
+      swimming,
+      GROTTO,
+      'release',
+    );
     this.caveIdle = keep ? 0 : this.caveIdle + dt;
     if (this.caveIdle > PASSAGE.releaseDelay) {
       this.cave.dispose();
@@ -1103,8 +1071,14 @@ export class Application {
       this.iceIdle = 0;
       return;
     }
-    const keep =
-      this.waterWorld === 'ice' || (swimming && distance < GROTTO.release);
+    const keep = worldWanted(
+      'ice',
+      this.waterWorld,
+      this.state.position,
+      swimming,
+      GROTTO,
+      'release',
+    );
     this.iceIdle = keep ? 0 : this.iceIdle + dt;
     if (this.iceIdle > PASSAGE.releaseDelay) {
       this.ice.dispose();
@@ -1142,8 +1116,14 @@ export class Application {
       this.wreckIdle = 0;
       return;
     }
-    const keep =
-      this.waterWorld === 'wreck' || (swimming && distance < SINKHOLE.release);
+    const keep = worldWanted(
+      'wreck',
+      this.waterWorld,
+      this.state.position,
+      swimming,
+      SINKHOLE,
+      'release',
+    );
     this.wreckIdle = keep ? 0 : this.wreckIdle + dt;
     if (this.wreckIdle > PASSAGE.releaseDelay) {
       this.wreck.dispose();
@@ -1308,8 +1288,6 @@ export class Application {
     this.halted = true;
     cancelAnimationFrame(this.frame);
     this.controls?.release();
-    this.audio?.setActive(false);
-    this.officeAudio?.setActive(false);
     this.ui.showError(
       'Something went wrong and the water stopped. Your tank, sightings and settings are saved. Reload to dive back in.',
       true,
@@ -1353,7 +1331,9 @@ export class Application {
         ? null
         : this.mode === 'office'
           ? canDive(pose)
-            ? 'dive'
+            ? this.waterReady
+              ? 'dive'
+              : 'settling'
             : !this.dived && this.officeVisit > HINT_DELAY
               ? 'hint'
               : null
@@ -1446,7 +1426,6 @@ export class Application {
       0,
       'YXZ',
     );
-    this.audio?.update(dt, this.state, this.tuning, this.controls.yaw);
     this.ui.setDepth(water.bounds.max.y - this.state.position.y);
     this.arrival = Math.max(0, this.arrival - dt / PASSAGE.arrivalFade);
     this.ui.setDarkness(
@@ -1466,9 +1445,6 @@ export class Application {
         this.controls.locked,
         this.playerPresence,
       );
-    // v0.6 Pass 047: the Weddell seal's call, heard where it is.
-    const call = this.waterWorld === 'ice' ? this.ice?.life?.call : undefined;
-    if (call) this.audio?.call(call);
     this.frame = requestAnimationFrame(this.tick);
   };
   /** Walk the office and draw it with the live miniature aquarium. */
@@ -1500,7 +1476,6 @@ export class Application {
     const p = this.walk.position;
     office.camera.position.set(p.x, p.y, p.z);
     office.camera.rotation.set(controls.pitch, controls.yaw, 0, 'YXZ');
-    this.officeAudio?.update(tankDistance(p));
     this.playerPresence.active = false;
     if (!document.hidden && !this.album?.isOpen && !this.tankBook?.isOpen)
       office.render(
@@ -1517,8 +1492,6 @@ export class Application {
     this.building.clear();
     cancelAnimationFrame(this.frame);
     this.abort.abort();
-    this.audio?.dispose();
-    this.officeAudio?.dispose();
     this.music?.dispose();
     this.controls?.dispose();
     this.gamepad?.clear();

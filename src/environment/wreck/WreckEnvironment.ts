@@ -408,6 +408,9 @@ export class WreckEnvironment {
       if (o instanceof THREE.InstancedMesh) o.dispose();
     });
     this.root.clear();
+    // Beta playtest (iPhone reloads): its coral gardens were never released.
+    this.attachment?.dispose();
+    this.attachment = undefined;
     this.geometries.forEach((g) => g.dispose());
     this.materials.forEach((m) => m.dispose());
     this.stone.dispose();

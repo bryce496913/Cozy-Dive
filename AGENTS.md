@@ -2,7 +2,11 @@
 
 ## Vision and scope
 
-Build a peaceful browser aquarium for relaxing exploration: enjoyable swimming, inviting scenery, no pressure. The office and the dive are done (v0.3). v0.4 adds a hidden passage from the tank into larger outer waters; v0.5 lets the player personalize the tank. v0.6 adds new environments beyond the outer reef, reached through hidden passages, starting with a kelp forest. Follow the requested pass; do not add quests, combat, accounts, backends, multiplayer, or unrequested frameworks. The one agreed form of progression is gentle discovery: things seen in the outer waters unlock for the tank, with no counters, currency, timers, scores or anything to lose. Use code-generated scenery and local assets; never depend on externally hosted runtime assets.
+Build a peaceful browser aquarium for relaxing exploration: enjoyable swimming, inviting scenery, no pressure. The player starts in an office, dives into a tank, and finds hidden passages to larger waters (outer reef, kelp forest, sea cave, under the ice and beyond). Things seen out there unlock for the tank. The current release is the v0.8 public beta; see [ROADMAP.md](docs/ROADMAP.md) for milestone status.
+
+Follow the requested pass; do not add quests, combat, accounts, backends, multiplayer, or unrequested frameworks. The one agreed form of progression is gentle discovery, with no counters, currency, timers, scores or anything to lose. Use code-generated scenery and local assets; never depend on externally hosted runtime assets.
+
+Desktop uses mouse and keyboard (pointer lock); touch-only devices use the touch scheme in [TOUCH_CONTROLS.md](docs/TOUCH_CONTROLS.md). Depth on every device comes only from swimming where you look: never add rise/sink keys or buttons.
 
 ## Authoritative art direction
 
@@ -38,6 +42,22 @@ npm run lint
 
 Extend meaningful tests for new behavior. Prefer pure logic tests for simulation, bounds, input direction, and settings. Test frame-rate consistency and nontrivial boundary cases. Never replace gameplay validation with GPU screenshot equality tests or claim browser behavior based only on unit tests. If browser tooling is available, exercise actual rendering, pointer lock, key input, pause/resume, and preferences. Record browser/renderer limits honestly. Do not claim cross-browser or laptop performance without measuring it.
 
-## Future Codex passes
+## Branches and releases
 
-Use the existing isolated checkout; do not create worktrees unless explicitly requested. Inspect status and preserve user changes. Work on the dedicated requested branch, never merge into main without authorization. Keep each pass reviewable, document architectural choices and known limitations, and update the provisional roadmap only when scope changes are agreed. If an empty repository lacks a PR base, report that blocker rather than creating main against the user's instructions.
+Read [RELEASE_FLOW.md](docs/RELEASE_FLOW.md) before touching `beta` or `production`.
+
+- `main` is development. Work on a feature branch (e.g. `codex/<topic>` or `claude/<topic>`) and open a PR into `main`.
+- `beta` is the public beta at **beta.cozydiver.com**; `production` is the V1 launch at **cozydiver.com**. They only receive promotion PRs (`main` → `beta` → `production`); never commit to them directly.
+- A version bump (`package.json`, `package-lock.json`, the README version line) is its own PR into `main`, before promotion.
+- CI (`.github/workflows/ci.yml`) must pass before any merge. Merge or promote only when the user asks.
+- Never force-push. Preserve user changes; inspect status first. Do not create worktrees unless asked.
+
+## Publishing (ChatGPT Sites)
+
+Both sites are hosted on ChatGPT Sites and published by hand; there is no deploy automation. To publish, take the branch and commit the user names, run `npm ci`, then `npm run build:beta` (beta.cozydiver.com) or `npm run build:production` (cozydiver.com), and publish `dist/`. Afterwards Settings must show the version from that commit's `package.json`.
+
+## Notes for each agent
+
+- **Codex / ChatGPT:** this file is your instructions. Keep each pass reviewable, document architectural choices and known limitations, and update the roadmap only when scope changes are agreed.
+- **Claude / Claude Code:** `CLAUDE.md` imports this file; follow it the same way.
+- **All agents:** do not put model names or personal details in commits, PRs or docs. Historical pass reports in `docs/` describe what was true then; current behaviour is in the topic guides (e.g. TOUCH_CONTROLS.md, RELEASE_FLOW.md) and the code.

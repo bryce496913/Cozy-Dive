@@ -1,4 +1,5 @@
 import type { Settings } from '../ui/settings';
+import { preferPlaybackSession } from './audioSession';
 import type { AudioStatus } from './AudioSystem';
 
 /**
@@ -81,6 +82,15 @@ export class OfficeAmbience {
       !this.failed
     );
   }
+  /**
+   * Beta playtest (Safari): only a hidden page or muted audio suspends the context. Merely not
+   * playing yet (Enter is pressed before the mouse is captured) or paused keeps it running,
+   * silent: Safari will not resume a suspended context without a fresh click or tap, so the
+   * first Enter used to leave the game silent until mute and unmute.
+   */
+  private get sleeping(): boolean {
+    return !this.visible || !this.enabled || this.volume === 0;
+  }
   private get level(): number {
     return this.wanted ? this.volume * this.mix : 0;
   }
@@ -93,6 +103,7 @@ export class OfficeAmbience {
   }
   /** Call from the Enter click or an explicit unmute. */
   unlockFromGesture(): void {
+    preferPlaybackSession();
     if (
       this.disposed ||
       this.failed ||
@@ -229,7 +240,14 @@ export class OfficeAmbience {
   }
   private suspend(): void {
     const c = this.context;
-    if (!c || this.disposed || this.wanted || c.state === 'closed') return;
+    if (
+      !c ||
+      this.disposed ||
+      this.wanted ||
+      !this.sleeping ||
+      c.state === 'closed'
+    )
+      return;
     try {
       void c.suspend().then(
         () => {
@@ -258,7 +276,7 @@ export class OfficeAmbience {
         OFFICE_AUDIO.fade / 3,
       );
       this.scheduled = Math.max(this.scheduled, c.currentTime);
-      if (!this.wanted) {
+      if (!this.wanted && this.sleeping) {
         if (immediate) this.suspend();
         else
           this.suspendTimer = setTimeout(() => {
