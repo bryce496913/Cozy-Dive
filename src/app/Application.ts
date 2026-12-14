@@ -3,7 +3,6 @@ import { pushOutOfBlockers } from '../player/creatureBlock';
 import { Album } from '../ui/album/Album';
 import { TankBook } from '../ui/tankbook/TankBook';
 import { TankEditor } from '../catalog/TankEditor';
-import { AudioSystem } from '../audio/AudioSystem';
 import { AreaMusic, musicArea } from '../audio/AreaMusic';
 import { AQUARIUM, SPAWN, SWIMMING, type Vec3 } from '../config/world';
 import type { PlayerControls } from '../controls/PlayerControls';
@@ -31,7 +30,6 @@ import {
   facingTank,
   canSurfaceAt,
   interruptedChoice,
-  tankDistance,
   type DiveFrame,
   type Pose,
 } from '../player/dive';
@@ -64,7 +62,6 @@ import {
   type Sighting,
 } from '../discovery/journal';
 import { seenList } from '../discovery/sights';
-import { OfficeAmbience } from '../audio/OfficeAmbience';
 import { OFFICE, OFFICE_FOOTPRINTS } from '../config/office';
 import { FrameMeter, formatFrameSummary } from '../ui/frameMeter';
 import {
@@ -158,7 +155,6 @@ export class Application {
   private readonly lookForward = { x: 0, y: 0, z: -1 };
   /** Pass 024: the tank's sound spots, and the outer reef's edge current (reused). */
   private tankSoundSpots: readonly Vec3[] = [];
-  private officeAudio?: OfficeAmbience;
   private mode: ExperienceMode;
   private readonly walk = createWalkState(OFFICE.spawn);
   private officeTime = 0;
@@ -201,7 +197,6 @@ export class Application {
   /** Local time of day when the app started, for the office clock (no per-frame Date). */
   private readonly clockBase: number;
   private controls?: PlayerControls;
-  private audio?: AudioSystem;
   /** Each area's backing loop, crossfaded as the player moves between them. */
   private music?: AreaMusic;
   private readonly state = createSwimState(SPAWN);
@@ -313,7 +308,6 @@ export class Application {
       this.world = new UnderwaterScene(this.ui.sceneHost, () => {
         this.controls?.release();
         cancelAnimationFrame(this.frame);
-        this.audio?.setActive(false);
         this.ui.showError(
           'The graphics connection was interrupted. Reload this page to return to the water.',
           true,
@@ -365,32 +359,16 @@ export class Application {
           .filter((a) => a.ornament === 'chest' || a.ornament === 'filter')
           .map((a) => a.position),
       ];
-      this.audio = new AudioSystem(this.tankSoundSpots, {
-        onStatus: (status) => this.ui.audioStatus(status),
-      });
-      this.audio.setVisible(!document.hidden);
       this.music = new AreaMusic();
       this.music.setVisible(!document.hidden);
       // Browsers only start sound from a gesture: the menu music begins with the first click or
-      // key on the page (each later gesture just keeps the context running). Beta playtest: once
-      // in, a gesture also wakes the current space's soundscape, should Safari have held it back.
+      // key on the page (each later gesture just keeps the context running).
       const music = this.music;
       for (const type of ['pointerdown', 'keydown'] as const)
-        document.addEventListener(
-          type,
-          () => {
-            music.unlockFromGesture();
-            if (!this.entered) return;
-            if (this.mode === 'office') this.officeAudio?.unlockFromGesture();
-            else this.audio?.unlockFromGesture();
-          },
-          { signal: this.abort.signal },
-        );
+        document.addEventListener(type, () => music.unlockFromGesture(), {
+          signal: this.abort.signal,
+        });
       this.office = new OfficeScene(this.world);
-      this.officeAudio = new OfficeAmbience({
-        onStatus: (status) => this.ui.audioStatus(status),
-      });
-      this.officeAudio.setVisible(!document.hidden);
       const onLock = (locked: boolean): void => {
         if (locked) this.entered = true;
         this.updateAudio(locked);
@@ -423,8 +401,6 @@ export class Application {
         'visibilitychange',
         () => {
           this.previous = 0;
-          this.audio?.setVisible(!document.hidden);
-          this.officeAudio?.setVisible(!document.hidden);
           this.music?.setVisible(!document.hidden);
           this.controls?.clear();
           resetSwimming(this.state);
@@ -439,8 +415,6 @@ export class Application {
           // Cached pages retain their systems and resume after pageshow.
           if (!event.persisted) this.dispose();
           else {
-            this.audio?.setVisible(false);
-            this.officeAudio?.setVisible(false);
             this.music?.setVisible(false);
           }
         },
@@ -449,8 +423,6 @@ export class Application {
       window.addEventListener(
         'pageshow',
         () => {
-          this.audio?.setVisible(!document.hidden);
-          this.officeAudio?.setVisible(!document.hidden);
           this.music?.setVisible(!document.hidden);
         },
         { signal: this.abort.signal },
@@ -489,8 +461,6 @@ export class Application {
         });
       this.frame = requestAnimationFrame(this.tick);
     } catch (error) {
-      this.audio?.dispose();
-      this.officeAudio?.dispose();
       this.office?.dispose();
       this.office = undefined;
       this.album?.dispose();
@@ -551,9 +521,6 @@ export class Application {
         splashed: false,
       };
     }
-    // Only the space being entered needs its audio; the other unlocks on its own Enter click.
-    if (mode === 'office') this.officeAudio?.unlockFromGesture();
-    else this.audio?.unlockFromGesture();
     this.music?.unlockFromGesture();
     // Phone pass: on a phone, ask for full screen locked to landscape (Android; quietly nothing on
     // iPhone). This tap is the gesture both need.
@@ -583,18 +550,8 @@ export class Application {
    * transition (Pass 022) both play, crossfaded by the frame's underwater share.
    */
   private updateAudio(locked: boolean): void {
-    const audible = locked && !document.hidden,
-      crossfading = !!this.dive;
-    this.audio?.setActive(audible && (crossfading || this.mode === 'aquarium'));
-    this.officeAudio?.setActive(
-      audible && (crossfading || this.mode === 'office'),
-    );
-    this.musicAudible = audible;
+    this.musicAudible = locked && !document.hidden;
     this.syncMusic();
-    if (!crossfading) {
-      this.audio?.setMix(1);
-      this.officeAudio?.setMix(1);
-    }
   }
   /** The loop for where the player is now; switching areas crossfades. */
   private musicAudible = false;
@@ -610,10 +567,8 @@ export class Application {
     this.music.setActive(menu ? !document.hidden : this.musicAudible);
   }
   private lockError = (): void => {
-    this.audio?.setActive(false);
     this.musicAudible = false;
     this.syncMusic();
-    this.officeAudio?.setActive(false);
     this.ui.showError(
       'Mouse capture was not granted. Choose Enter the Office or Dive In again, or allow mouse capture for this page in your browser.',
     );
@@ -623,8 +578,6 @@ export class Application {
     this.applySettings();
     // Settings changes are direct user gestures; the initial preview still cannot unlock audio.
     if (this.entered) {
-      if (this.mode === 'office') this.officeAudio?.unlockFromGesture();
-      else this.audio?.unlockFromGesture();
       this.music?.unlockFromGesture();
     }
     try {
@@ -634,8 +587,6 @@ export class Application {
     }
   };
   private applySettings(): void {
-    this.audio?.configure(this.settings);
-    this.officeAudio?.configure(this.settings);
     this.music?.configure(this.settings);
     this.tuning.speed = this.settings.speed;
     this.tuning.feel = this.settings.swimmingFeel;
@@ -691,9 +642,8 @@ export class Application {
       pose = this.pose();
     }
     this.tankEditor?.suspend();
-    // The key press is a user gesture: unlock the destination's audio now.
-    if (kind === 'dive') this.audio?.unlockFromGesture();
-    else this.officeAudio?.unlockFromGesture();
+    // The key press is a user gesture: keep the music's audio unlocked.
+    this.music?.unlockFromGesture();
     // The dive always lands in the tank (the outer waters are released once out of range).
     if (kind === 'dive') this.setWaterWorld('aquarium');
     if (kind === 'dive' && !this.dived) {
@@ -736,8 +686,6 @@ export class Application {
       this.updateAudio(controls.locked);
     }
     this.ui.setVeil(f.veil);
-    this.audio?.setMix(f.water);
-    this.officeAudio?.setMix(1 - f.water);
     if (f.bubbles > 0.95 && !dive.splashed) {
       dive.splashed = true;
       if (!this.settings.reducedMotion) this.ui.burst();
@@ -745,7 +693,6 @@ export class Application {
     if (f.space === 'office') {
       this.office!.camera.position.set(f.x, f.y, f.z);
       this.office!.camera.rotation.set(f.pitch, f.yaw, 0, 'YXZ');
-      this.officeAudio?.update(tankDistance(f));
       if (!document.hidden)
         this.office!.render(
           this.clockBase + this.officeTime,
@@ -776,7 +723,6 @@ export class Application {
       this.state.position.x = f.x;
       this.state.position.y = f.y;
       this.state.position.z = f.z;
-      this.audio?.update(dt, this.state, this.tuning, f.yaw);
       this.playerPresence.active = false;
       if (!document.hidden)
         w.render(
@@ -854,20 +800,6 @@ export class Application {
     this.syncMusic();
     // Return to the tank is offered from either of the waters beyond it.
     this.ui.setOuter(id !== 'aquarium');
-    // Pass 024: the soundscape's small sounds come from the current world's places.
-    this.audio?.setLocations(
-      id === 'kelp' && this.kelp
-        ? this.kelp.soundSpots
-        : id === 'cave' && this.cave
-          ? this.cave.soundSpots
-          : id === 'ice' && this.ice
-            ? this.ice.soundSpots
-            : id === 'wreck' && this.wreck
-              ? this.wreck.soundSpots
-              : id === 'outer' && this.outer
-                ? this.outer.soundSpots
-                : this.tankSoundSpots,
-    );
   }
   /**
    * Load the outer waters as the swimmer nears the crevice and release them once well away from
@@ -1295,8 +1227,6 @@ export class Application {
     this.halted = true;
     cancelAnimationFrame(this.frame);
     this.controls?.release();
-    this.audio?.setActive(false);
-    this.officeAudio?.setActive(false);
     this.ui.showError(
       'Something went wrong and the water stopped. Your tank, sightings and settings are saved. Reload to dive back in.',
       true,
@@ -1427,7 +1357,6 @@ export class Application {
       0,
       'YXZ',
     );
-    this.audio?.update(dt, this.state, this.tuning, this.controls.yaw);
     this.ui.setDepth(water.bounds.max.y - this.state.position.y);
     this.arrival = Math.max(0, this.arrival - dt / PASSAGE.arrivalFade);
     this.ui.setDarkness(
@@ -1447,9 +1376,6 @@ export class Application {
         this.controls.locked,
         this.playerPresence,
       );
-    // v0.6 Pass 047: the Weddell seal's call, heard where it is.
-    const call = this.waterWorld === 'ice' ? this.ice?.life?.call : undefined;
-    if (call) this.audio?.call(call);
     this.frame = requestAnimationFrame(this.tick);
   };
   /** Walk the office and draw it with the live miniature aquarium. */
@@ -1481,7 +1407,6 @@ export class Application {
     const p = this.walk.position;
     office.camera.position.set(p.x, p.y, p.z);
     office.camera.rotation.set(controls.pitch, controls.yaw, 0, 'YXZ');
-    this.officeAudio?.update(tankDistance(p));
     this.playerPresence.active = false;
     if (!document.hidden && !this.album?.isOpen && !this.tankBook?.isOpen)
       office.render(
@@ -1498,8 +1423,6 @@ export class Application {
     this.building.clear();
     cancelAnimationFrame(this.frame);
     this.abort.abort();
-    this.audio?.dispose();
-    this.officeAudio?.dispose();
     this.music?.dispose();
     this.controls?.dispose();
     this.office?.dispose();
