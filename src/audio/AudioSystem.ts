@@ -53,6 +53,15 @@ export class AudioSystem {
       !this.failed
     );
   }
+  /**
+   * Beta playtest (Safari): only a hidden page or muted audio suspends the context. Merely not
+   * playing yet (Enter is pressed before the mouse is captured) or paused keeps it running,
+   * silent: Safari will not resume a suspended context without a fresh click or tap, so the
+   * first Enter used to leave the game silent until mute and unmute.
+   */
+  private get sleeping(): boolean {
+    return !this.visible || !this.enabled || this.volume === 0;
+  }
   private report(status: AudioStatus): void {
     if (status === this.status) return;
     this.status = status;
@@ -177,6 +186,7 @@ export class AudioSystem {
         this.playing = false;
         this.graph.quietSwimming();
         this.graph.fade(0, AUDIO.fadeOut);
+        if (!this.sleeping) return;
         if (immediate) this.suspend();
         else
           this.suspendTimer = setTimeout(() => {
@@ -190,7 +200,7 @@ export class AudioSystem {
   }
 
   private suspend(): void {
-    if (!this.context || this.disposed || this.wanted) return;
+    if (!this.context || this.disposed || this.wanted || !this.sleeping) return;
     try {
       void this.context.suspend().then(
         () => {
