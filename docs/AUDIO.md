@@ -1,5 +1,7 @@
 # Ambient audio — v0.2 Pass 005B mood refinement
 
+> **Current state (0.8.0-beta.8):** the game plays only the area music (`src/audio/AreaMusic.ts`): one looping track per area plus the menu track and the discovery chime. The procedural soundscapes described below, the underwater `AudioSystem` (water bed, bubbles, seal call) and the office's `OfficeAmbience` (rain and tank bubbling), were replaced by the area tracks and are no longer created by `Application`. The rest of this page is kept as history. Settings' **Ambient audio** and **Master volume** now control the music.
+
 Audio is optional and conveys no gameplay information. The preview stays silent. Enter starts a quiet procedural soundscape after a user gesture; Escape fades it out. Settings contains **Ambient audio** and **Master volume**, initially enabled at **30%**. The top-bar button toggles audio in one click; **M** does the same while swimming. Muting retains the chosen volume. Reduced motion remains independent of audio.
 
 ## Ownership and integration
