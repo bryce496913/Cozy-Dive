@@ -26,18 +26,18 @@ await page.route('**/src/main.ts*', async (r) => {
 await page.goto(process.env.COZY_URL || 'http://127.0.0.1:5173/');
 await page.waitForFunction(() => window.__cozy?.office);
 await page.evaluate(() =>
-  Promise.all([__cozy.world.prepared, __cozy.office.prepared]),
+  Promise.all([window.__cozy.world.prepared, window.__cozy.office.prepared]),
 );
 await page.evaluate(() => {
-  cancelAnimationFrame(__cozy.frame);
-  __cozy.tick = () => {};
+  cancelAnimationFrame(window.__cozy.frame);
+  window.__cozy.tick = () => {};
 });
 const snap = (l) =>
   page.evaluate(async (l) => {
-    gc();
+    window.gc();
     await new Promise((r) => setTimeout(r, 300));
-    gc();
-    const i = __cozy.world.renderer.info.memory;
+    window.gc();
+    const i = window.__cozy.world.renderer.info.memory;
     return `${l}: heap ${(performance.memory.usedJSHeapSize / 1e6).toFixed(0)}MB geometries ${i.geometries} textures ${i.textures}`;
   }, l);
 console.log(await snap('tank only'));
@@ -54,7 +54,7 @@ for (const id of process.argv.length > 2
   for (let round = 1; round <= 3; round++) {
     await page.evaluate(
       async ([id, [fn, from, frame]]) => {
-        const a = __cozy,
+        const a = window.__cozy,
           cfg = await import('/src/config/passage.ts');
         a.mode = 'aquarium';
         a.waterWorld = from;
@@ -80,7 +80,7 @@ for (const id of process.argv.length > 2
     );
     console.log(await snap(`${id} round ${round} loaded`));
     const left = await page.evaluate((id) => {
-      const w = __cozy[id],
+      const w = window.__cozy[id],
         pending = new Map(),
         mats = new Map();
       w.scene.traverse((o) => {
@@ -99,7 +99,7 @@ for (const id of process.argv.length > 2
           }
       });
       w.dispose();
-      __cozy[id] = undefined;
+      window.__cozy[id] = undefined;
       const names = {};
       for (const n of pending.values()) names[n] = (names[n] || 0) + 1;
       const mn = {};
