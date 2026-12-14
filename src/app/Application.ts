@@ -241,6 +241,8 @@ export class Application {
   /** Phone pass: the "turn your phone sideways" screen (touch-only phones in portrait). */
   private rotate?: RotatePrompt;
   private touchOnly = false;
+  /** Beta playtest: whether the tank has finished loading (the water can be entered). */
+  private waterReady = false;
   /** V0.8 Pass 099: the field album. */
   album?: Album;
   /** The "For your tank" book. */
@@ -468,10 +470,14 @@ export class Application {
       });
       this.ui.setLoading(true);
       const world = this.world;
-      void Promise.all([world.prepared, this.office.prepared])
+      // Beta playtest: the water opens only once the tank has finished loading (a failure still
+      // opens it, with the tank's own "could not load" note).
+      void world.prepared
         .catch(() => undefined)
         .then(() => {
-          if (!this.disposed) this.ui.setLoading(false);
+          if (this.disposed) return;
+          this.waterReady = true;
+          this.ui.setLoading(false);
         });
       this.frame = requestAnimationFrame(this.tick);
     } catch (error) {
@@ -496,6 +502,9 @@ export class Application {
   private enter = (mode: ExperienceMode): void => {
     const canvas = this.world?.renderer.domElement;
     if (!canvas || !this.controls || this.rotate?.showing) return;
+    // Beta playtest: the water opens once the tank has loaded (its button waits until then).
+    if (mode === 'aquarium' && !this.waterReady && this.mode !== 'aquarium')
+      return;
     // A transition paused by Escape: choosing its destination resumes it; choosing where it came
     // from cancels it and puts the player back where they pressed E.
     const resuming =
@@ -653,7 +662,9 @@ export class Application {
     let pose = this.pose();
     const kind =
       this.mode === 'office' && canDive(pose)
-        ? 'dive'
+        ? this.waterReady
+          ? 'dive'
+          : undefined
         : this.mode === 'aquarium' && canSurfaceAt(pose, this.waterWorld)
           ? 'surface'
           : undefined;
@@ -1313,7 +1324,9 @@ export class Application {
         ? null
         : this.mode === 'office'
           ? canDive(pose)
-            ? 'dive'
+            ? this.waterReady
+              ? 'dive'
+              : 'settling'
             : !this.dived && this.officeVisit > HINT_DELAY
               ? 'hint'
               : null
