@@ -78,6 +78,10 @@ A phone is a touch-only screen whose shorter side is under 500 px (`src/ui/phone
 - **Full height:** the game is sized to the space the browser actually leaves (`100dvh`), and touch screens drop the desktop's 600 px minimum height, which used to push the bottom third of a sideways phone off screen.
 - **Short landscape layout:** on a sideways phone the start and pause screens fit without scrolling: a smaller headline, tighter spacing, and the captions, tagline and duplicate loading line left out.
 
+## Graphics detail
+
+Touch-only devices (phones and tablets) start on **Settings → Graphics detail: Lighter**. On Full, iPhones ran out of memory deep into a tour of the areas and Safari reloaded the page; on Lighter a beta playtest explored every area without a reload. Desktop still starts on Full. A saved choice is kept, so players who already saved Full keep it and can switch in Settings.
+
 ## Known limits
 
 - **Not verified on iOS Safari or on real devices.** The checks so far ran in Chromium with

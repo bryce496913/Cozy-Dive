@@ -384,7 +384,7 @@ Fish beyond 14 body lengths switch to a morphing distance level (about 1.8k inst
 
 - **Smoother passages:** the longest frame crossing into a world fell from about 500–720 ms to 40–130 ms (software rendering). The warm-up no longer compiles a second, unused set of shaders, and spreads its uploads over frames.
 - **Less memory kept** after leaving the outer worlds: fish that only live there are released, about half of what stayed before. Nothing accumulates.
-- **Settings → Graphics detail:** Full detail is the default; Lighter draws fewer pixels for modest laptops.
+- **Settings → Graphics detail:** Full detail is the default on desktop and Lighter on touch-only devices (phones ran out of memory on Full); Lighter draws fewer pixels. Swimming feel defaults to Relaxed and look sensitivity to 1.40×; a saved choice always wins.
 - **Profiling harness:** `validation/perf-profile.mjs`, with priorities for next steps in the report. Real-GPU numbers are still to be taken.
 
 See [performance](docs/PERFORMANCE_V06.md).

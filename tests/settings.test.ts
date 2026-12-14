@@ -4,6 +4,7 @@ import {
   LEGACY_SETTINGS,
   SETTINGS_KEY,
   SWIM_SPEED,
+  defaultSettings,
   loadSettings,
   saveSettings,
   validateSettings,
@@ -37,7 +38,7 @@ describe('settings', () => {
       speed: 3,
       sensitivity: 0.25,
       reducedMotion: true,
-      swimmingFeel: 'natural',
+      swimmingFeel: 'relaxed',
       audioEnabled: true,
       masterVolume: 0.3,
       frameTime: false,
@@ -99,7 +100,7 @@ it('migrates old preferences and validates swimming feel', () => {
     speed: 2.4,
     sensitivity: 1.4,
     reducedMotion: true,
-    swimmingFeel: 'natural',
+    swimmingFeel: 'relaxed',
     audioEnabled: true,
     masterVolume: 0.3,
     frameTime: false,
@@ -114,7 +115,49 @@ it('migrates old preferences and validates swimming feel', () => {
     expect(loadSettings(store).swimmingFeel).toBe(swimmingFeel);
   }
   for (const swimmingFeel of [null, 3, 'fast', {}, true])
-    expect(validateSettings({ swimmingFeel }).swimmingFeel).toBe('natural');
+    expect(validateSettings({ swimmingFeel }).swimmingFeel).toBe('relaxed');
+});
+describe('beta playtest defaults', () => {
+  it('starts relaxed at 1.40x look sensitivity on every device', () => {
+    for (const touchOnly of [false, true]) {
+      const first = loadSettings(memoryStore(), false, touchOnly);
+      expect(first.swimmingFeel).toBe('relaxed');
+      expect(first.sensitivity).toBe(1.4);
+    }
+  });
+  it('starts touch-only devices on lighter graphics and desktops on full', () => {
+    expect(loadSettings(memoryStore()).graphics).toBe('full');
+    expect(loadSettings(memoryStore(), false, true).graphics).toBe('lighter');
+    expect(defaultSettings(true)).toEqual({
+      ...DEFAULT_SETTINGS,
+      graphics: 'lighter',
+    });
+    const denied: SettingsStore = {
+      getItem() {
+        throw new Error('denied');
+      },
+      setItem() {},
+    };
+    expect(loadSettings(denied, false, true).graphics).toBe('lighter');
+  });
+  it('keeps a saved choice over the device default', () => {
+    const store = memoryStore();
+    saveSettings(store, {
+      ...DEFAULT_SETTINGS,
+      graphics: 'full',
+      swimmingFeel: 'natural',
+      sensitivity: 1,
+    });
+    expect(loadSettings(store, false, true)).toMatchObject({
+      graphics: 'full',
+      swimmingFeel: 'natural',
+      sensitivity: 1,
+    });
+    // A save without a graphics choice takes the device default.
+    store.setItem(SETTINGS_KEY, JSON.stringify({ speed: 1.2 }));
+    expect(loadSettings(store, false, true).graphics).toBe('lighter');
+    expect(loadSettings(store, false, false).graphics).toBe('full');
+  });
 });
 it('swims at 60% of the v1 scale and migrates v1 and v2 saves onto it', () => {
   expect(DEFAULT_SETTINGS.speed).toBeCloseTo(2.8 * 0.6, 10);
