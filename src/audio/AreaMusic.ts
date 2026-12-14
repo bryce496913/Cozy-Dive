@@ -138,6 +138,15 @@ export class AreaMusic {
       !this.disposed
     );
   }
+  /**
+   * Beta playtest (Safari): only a hidden page or muted audio suspends the context. Merely not
+   * playing yet (Enter is pressed before the mouse is captured) or paused keeps it running,
+   * silent: Safari will not resume a suspended context without a fresh click or tap, so the
+   * first Enter used to leave the game silent until mute and unmute.
+   */
+  private get sleeping(): boolean {
+    return !this.visible || !this.enabled || this.volume === 0;
+  }
   /** Call synchronously from the same Enter/unmute gesture that unlocks the other audio. */
   unlockFromGesture(): void {
     preferPlaybackSession();
@@ -247,11 +256,12 @@ export class AreaMusic {
       this.suspendTimer = undefined;
       if (!this.wanted) {
         master.gain.setTargetAtTime(0, now, MUSIC.fade);
-        this.suspendTimer = setTimeout(() => {
-          this.suspendTimer = undefined;
-          if (!this.wanted && !this.disposed)
-            void context.suspend().catch(() => {});
-        }, MUSIC.suspendDelay);
+        if (this.sleeping)
+          this.suspendTimer = setTimeout(() => {
+            this.suspendTimer = undefined;
+            if (!this.wanted && this.sleeping && !this.disposed)
+              void context.suspend().catch(() => {});
+          }, MUSIC.suspendDelay);
         return;
       }
       if (context.state === 'suspended') this.resume();

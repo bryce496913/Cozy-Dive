@@ -372,12 +372,20 @@ export class Application {
       this.music = new AreaMusic();
       this.music.setVisible(!document.hidden);
       // Browsers only start sound from a gesture: the menu music begins with the first click or
-      // key on the page (each later gesture just keeps the context running).
+      // key on the page (each later gesture just keeps the context running). Beta playtest: once
+      // in, a gesture also wakes the current space's soundscape, should Safari have held it back.
       const music = this.music;
       for (const type of ['pointerdown', 'keydown'] as const)
-        document.addEventListener(type, () => music.unlockFromGesture(), {
-          signal: this.abort.signal,
-        });
+        document.addEventListener(
+          type,
+          () => {
+            music.unlockFromGesture();
+            if (!this.entered) return;
+            if (this.mode === 'office') this.officeAudio?.unlockFromGesture();
+            else this.audio?.unlockFromGesture();
+          },
+          { signal: this.abort.signal },
+        );
       this.office = new OfficeScene(this.world);
       this.officeAudio = new OfficeAmbience({
         onStatus: (status) => this.ui.audioStatus(status),
