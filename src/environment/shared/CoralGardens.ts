@@ -5,6 +5,7 @@ import { colonySolid } from './CoralColonies';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 const IDENTITY = new THREE.Matrix4();
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { packAttributes } from './packAttributes';
 import {
   CORAL_PALETTES,
   coralGeometry,
@@ -712,6 +713,10 @@ export function* gardenSteps(
         near.forEach((g) => g.dispose());
         far.forEach((g) => g.dispose());
         if (nearG && farG) {
+          // Beta playtest (iPhone memory): the merged colonies are the largest meshes beyond
+          // the tank; 8-bit normals and colours nearly halve them.
+          packAttributes(nearG);
+          packAttributes(farG);
           owned.push(nearG, farG);
           lod.addLevel(new THREE.Mesh(nearG, coral), 0);
           lod.addLevel(new THREE.Mesh(farG, coral), world.lodDistance);
@@ -723,6 +728,7 @@ export function* gardenSteps(
         const merged = mergeGeometries(stones);
         stones.forEach((g) => g.dispose());
         if (merged) {
+          packAttributes(merged);
           owned.push(merged);
           const mesh = new THREE.Mesh(merged, stone);
           mesh.name = `Coral garden ${spec.id} foundations`;

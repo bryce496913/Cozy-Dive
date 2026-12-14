@@ -42,6 +42,7 @@ import {
 import type { WaterWorld } from './WaterWorld';
 import { WorldPreparation } from './WorldPreparation';
 import { warmUpScene } from './warmUp';
+import { packLargeGeometry } from '../environment/shared/packAttributes';
 import {
   nextFrame,
   Staging,
@@ -266,6 +267,9 @@ export class ShipwreckScene implements WaterWorld {
     this.sightings.push(...life.sightings);
     // Compiled with the torch lit, so it never compiles on the way into the ship.
     this.torch.intensity = WRECK.torch.intensity;
+    // Beta playtest (iPhone memory): 8-bit normals and colours for the large terrain meshes,
+    // before anything is uploaded.
+    packLargeGeometry(this.scene);
     await warmUpScene(
       this.renderer,
       this.scene,
