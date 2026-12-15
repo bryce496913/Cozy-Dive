@@ -1,4 +1,5 @@
 import { FileLoader, type LoadingManager } from 'three';
+import { installMainThreadWorkers } from './mainThreadWorker';
 
 /**
  * NX-001 (hardware finding): in Brewser, three's FileLoader never settles. It
@@ -63,6 +64,8 @@ export function installSwitchShims(
 ): boolean {
   if (installed) return false;
   installed = true;
+  // Blob-URL Workers never answer in Brewser (stage 3P); decode on the main thread.
+  if (typeof URL.createObjectURL === 'function') installMainThreadWorkers();
   FileLoader.prototype.load = function (
     this: FileLoader & LoaderFields,
     url: string,

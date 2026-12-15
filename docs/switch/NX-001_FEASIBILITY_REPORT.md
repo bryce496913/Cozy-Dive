@@ -112,6 +112,23 @@ Draw calls, shader count and memory vary by space and must be measured per space
 - Stage 3 now times out to a visible `FAIL` instead of stalling.
 - A new stage 3P probes each loading layer separately (fetch, a `?v=` query, the body stream, three's `Request` options, the decoder files, WASM compile, and Blob-URL workers with transfer).
 
+**Second hardware run (Bryce, 15 Dec 2026, 0.8.0-beta.9 build, handheld):**
+
+| Stage             | Result                                                                                                                     |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 1 Runtime boot    | **Pass**, as before.                                                                                                       |
+| 2 Basic Three.js  | **Pass.** 48.1 FPS average.                                                                                                |
+| 3P Loading probe  | Every fetch layer, the decoder files and the WASM compile **pass**. **`FAIL` Blob-URL Worker round trip: `TIMEOUT 15 s`.** |
+| 3 Assets          | Generated fish passes; the GLBs still do not finish.                                                                       |
+| 4 Underwater tank | Renders (built in 9.8 s); "Preparing aquarium details…" stays up.                                                          |
+| 5/6 Game          | Green clear colour, no movement.                                                                                           |
+
+**Reading:** the fetch patch works; the remaining blocker is risk 1. Brewser's `Worker` never answers a worker made from a Blob URL, which is how three's DRACOLoader and KTX2Loader build their decoders.
+
+**Response (third hardware build):** `src/platform/mainThreadWorker.ts`, installed by `installSwitchShims()`, replaces `Worker` for Blob-URL scripts with a main-thread stand-in. The decoder script runs once in its own scope object (`self`, `onmessage`, `postMessage`, `addEventListener`; `self` still reaches page globals such as `Float32Array`), and messages are structured-cloned with transfer, as a real Worker does. Cloning is required: DRACOLoader posts one shared config object to every decoder worker. Other worker URLs still use the runtime's Worker.
+
+In Chromium (headless, software GL, from `dist-switch/`), stage 3P now passes every step, stage 3 loads all five models, stage 4 builds, and the game reaches the office with the full reef in the tank and no load errors. The frame rates measured there are software rendering, not the Switch. Decoding now runs on the main thread, so loading may stutter or take longer on hardware. It also needs Brewser to allow `new Function`; that is unverified until the next hardware run.
+
 ## 12. NX-002 recommendation
 
 1. Bryce runs the hardware guide and reports the first failing stage.

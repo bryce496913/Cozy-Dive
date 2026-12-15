@@ -32,9 +32,7 @@ export function createHarness(title: string): Harness {
     log: write,
     pass: (line) => write(`PASS ${line}`),
     fail: (line, error) =>
-      write(
-        `FAIL ${line}${error ? `: ${error instanceof Error ? error.message : String(error)}` : ''}`,
-      ),
+      write(`FAIL ${line}${error ? `: ${describeError(error)}` : ''}`),
   };
 }
 
@@ -45,4 +43,23 @@ export function reportCapabilities(h: Harness): void {
   );
   for (const [key, value] of Object.entries(report))
     h.log(`  ${key}: ${String(value)}`);
+}
+
+/** Error, ErrorEvent-like ({ message, error }) or anything else, as one line. */
+export function describeError(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === 'object') {
+    const { message, error: inner } = error as {
+      message?: unknown;
+      error?: unknown;
+    };
+    if (inner instanceof Error) return inner.message;
+    if (typeof message === 'string' && message) return message;
+    try {
+      return JSON.stringify(error);
+    } catch {
+      return Object.prototype.toString.call(error);
+    }
+  }
+  return String(error);
 }
