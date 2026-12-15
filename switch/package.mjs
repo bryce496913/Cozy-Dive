@@ -65,12 +65,20 @@ writeFileSync(
     '\n',
 );
 const zipName = 'CozyDiver-Switch-Brewser-sideload.zip';
+// Windows has no `zip`, but Windows 10+ ships bsdtar, which writes zips with -a.
+const zipTool =
+  process.platform === 'win32'
+    ? [
+        'tar',
+        ['-a', '-c', '-f', join(root, zipName), 'switch', 'BUILD_INFO.json'],
+      ]
+    : [
+        'zip',
+        ['-X', '-q', '-r', join(root, zipName), 'switch', 'BUILD_INFO.json'],
+      ];
 try {
-  execFileSync(
-    'zip',
-    ['-X', '-q', '-r', join(root, zipName), 'switch', 'BUILD_INFO.json'],
-    { cwd: stage },
-  );
+  rmSync(join(root, zipName), { force: true });
+  execFileSync(zipTool[0], zipTool[1], { cwd: stage });
   console.log(
     `packaged ${files.length} files (${(total / 1024).toFixed(0)} KiB) → ${zipName}`,
   );
