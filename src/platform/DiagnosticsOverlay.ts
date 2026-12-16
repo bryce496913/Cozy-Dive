@@ -36,10 +36,10 @@ export class DiagnosticsOverlay {
     errors: 0,
     glErrors: null,
   };
-  constructor(
-    host: HTMLElement,
-    private readonly renderer: WebGLRenderer,
-  ) {
+  private renderer?: WebGLRenderer;
+  /** Startup step, shown until frames arrive, so a hang during boot says where it stopped. */
+  private bootPhase = 'starting';
+  constructor(host: HTMLElement, renderer?: WebGLRenderer) {
     this.element.className = 'nx-diagnostics';
     this.element.setAttribute('aria-hidden', 'true');
     Object.assign(this.element.style, {
@@ -68,6 +68,12 @@ export class DiagnosticsOverlay {
       (event) => this.noteError(`unhandled: ${String(event.reason)}`),
       { signal },
     );
+    if (renderer) this.attach(renderer);
+    this.phase('starting');
+  }
+  /** Connects the renderer once it exists (the overlay is created before it, at boot). */
+  attach(renderer: WebGLRenderer): void {
+    this.renderer = renderer;
     // Replaces three's console report (console output can switch Brewser to text rendering).
     renderer.debug.checkShaderErrors = true;
     renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
@@ -85,6 +91,19 @@ export class DiagnosticsOverlay {
         .slice(0, 600);
     };
   }
+  /** Records a startup step and shows it at once (frames may not be running yet). */
+  phase(step: string): void {
+    this.bootPhase = step;
+    if (this.state.frame) return;
+    let text = `boot: ${step}`;
+    if (this.firstError) text += `\nfirst error: ${this.firstError}`;
+    this.element.textContent = text;
+  }
+  /** An error caught by the game itself (not thrown to the window). */
+  report(error: unknown): void {
+    this.noteError(error instanceof Error ? error.message : String(error));
+    this.phase(`${this.bootPhase} (failed)`);
+  }
   set bootMs(ms: number) {
     this.state.bootMs = ms;
   }
@@ -95,7 +114,7 @@ export class DiagnosticsOverlay {
   frame(now: number, world: string, worldMs: number | null): void {
     const summary = this.meter.record(this.lastAt ? now - this.lastAt : 0);
     this.lastAt = now;
-    if (!summary) return;
+    if (!summary || !this.renderer) return;
     const s = this.state;
     s.frame = summary;
     s.world = world;
@@ -121,6 +140,7 @@ export class DiagnosticsOverlay {
   private noteError(message: string): void {
     this.errors++;
     if (!this.firstError) this.firstError = message.slice(0, 300);
+    if (!this.state.frame) this.phase(this.bootPhase);
   }
   dispose(): void {
     this.abort.abort();

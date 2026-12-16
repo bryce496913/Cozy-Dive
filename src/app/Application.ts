@@ -277,17 +277,15 @@ export class Application {
     // v0.6 Pass 056: try what the page needs before building anything (no browser sniffing).
     // Checked before the settings load: touch-only devices start on lighter graphics.
     const capabilities = detectCapabilities(browserProbe());
+    // NX-001: the Switch starts on the lighter graphics setting, as touch devices do.
+    const lighter = capabilities.touchOnly || this.profile.id === 'switch';
     // NX-001: a gamepad platform swims without pointer lock, so its absence is not news there.
     if (!this.profile.pointerLock) capabilities.pointerLock = true;
     try {
-      this.settings = loadSettings(
-        localStorage,
-        prefersReduced,
-        capabilities.touchOnly,
-      );
+      this.settings = loadSettings(localStorage, prefersReduced, lighter);
     } catch {
       this.settings = {
-        ...defaultSettings(capabilities.touchOnly),
+        ...defaultSettings(lighter),
         reducedMotion: prefersReduced,
       };
     }
@@ -331,6 +329,13 @@ export class Application {
       return;
     }
     if (notice) this.ui.showError(notice.message);
+    // NX-001: created before the world so a hang or failure while building is visible.
+    if (
+      diagnosticsEnabled(location.search, this.profile.diagnosticsByDefault)
+    ) {
+      this.diagnostics = new DiagnosticsOverlay(root);
+      this.diagnostics.phase('building the water and tank');
+    }
     try {
       this.world = new UnderwaterScene(this.ui.sceneHost, () => {
         this.controls?.release();
@@ -341,6 +346,8 @@ export class Application {
           true,
         );
       });
+      this.diagnostics?.attach(this.world.renderer);
+      this.diagnostics?.phase('setting up the tank tools and album');
       configureWorld?.(this.world, this.state);
       this.tankEditor = new TankEditor(
         root,
@@ -395,7 +402,9 @@ export class Application {
         document.addEventListener(type, () => music.unlockFromGesture(), {
           signal: this.abort.signal,
         });
+      this.diagnostics?.phase('building the office room');
       this.office = new OfficeScene(this.world);
+      this.diagnostics?.phase('setting up controls');
       const onLock = (locked: boolean): void => {
         if (locked) this.entered = true;
         this.updateAudio(locked);
@@ -424,11 +433,9 @@ export class Application {
       this.ui.setMode(this.mode);
       this.applySettings();
       if (this.profile.gamepadControls) this.gamepad = new GamepadControls();
-      if (
-        diagnosticsEnabled(location.search, this.profile.diagnosticsByDefault)
-      ) {
-        this.diagnostics = new DiagnosticsOverlay(root, this.world.renderer);
+      if (this.diagnostics) {
         this.diagnostics.bootMs = performance.now() - booted;
+        this.diagnostics.phase('starting the frame loop');
       }
       document.addEventListener('pointerlockerror', this.lockError, {
         signal: this.abort.signal,
@@ -501,6 +508,7 @@ export class Application {
         });
       this.frame = requestAnimationFrame(this.tick);
     } catch (error) {
+      this.diagnostics?.report(error);
       this.office?.dispose();
       this.office = undefined;
       this.album?.dispose();
