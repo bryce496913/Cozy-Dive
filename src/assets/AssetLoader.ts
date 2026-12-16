@@ -24,6 +24,13 @@ export interface AssetLease {
 export type AssetState = 'loading' | 'ready' | 'error';
 
 /** Basis transcoder support needs only renderer capabilities (WebGL extensions). */
+/**
+ * Decoder workers per loader. The Switch build (NX-001) runs each "worker" on the main thread as
+ * a full Draco/Basis instance, so extra ones add memory and no parallelism: one each there.
+ */
+export const DECODER_WORKERS =
+  import.meta.env.VITE_PLATFORM === 'switch' ? 1 : 2;
+
 export type Ktx2Renderer = Parameters<KTX2Loader['detectSupport']>[0];
 export interface Ktx2Lease {
   readonly loader: KTX2Loader;
@@ -43,7 +50,7 @@ export function leaseKtx2(renderer: Ktx2Renderer): Ktx2Lease {
     // Local Basis transcoder (public/assets/basis): picks ASTC / BC7 / ETC2 / BC1-3 per device.
     const loader = new KTX2Loader()
       .setTranscoderPath(`${import.meta.env.BASE_URL}assets/basis/`)
-      .setWorkerLimit(2)
+      .setWorkerLimit(DECODER_WORKERS)
       .detectSupport(renderer);
     shared = { loader, refs: 0 };
     ktx2Shared.set(renderer, shared);
@@ -122,7 +129,7 @@ export class AssetLoader {
       // without competing with the main thread for every core.
       this.draco = new DRACOLoader(manager)
         .setDecoderPath(`${import.meta.env.BASE_URL}assets/draco/`)
-        .setWorkerLimit(2);
+        .setWorkerLimit(DECODER_WORKERS);
     }
     const gltf = new GLTFLoader(manager).setDRACOLoader(this.draco);
     if (this.renderer) {
