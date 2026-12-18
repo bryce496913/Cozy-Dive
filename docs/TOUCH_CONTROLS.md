@@ -78,6 +78,10 @@ A phone is a touch-only screen whose shorter side is under 500 px (`src/ui/phone
 - **Full height:** the game is sized to the space the browser actually leaves (`100dvh`), and touch screens drop the desktop's 600 px minimum height, which used to push the bottom third of a sideways phone off screen.
 - **Short landscape layout:** on a sideways phone the start and pause screens fit without scrolling: a smaller headline, tighter spacing, and the captions, tagline and duplicate loading line left out.
 
+## Collection links on the pause screen
+
+The **Field album** and **For your tank** links sit together in one row (`.collection-links`). On touch screens each link is a 44 px target, with its underline kept on the text. On a sideways phone the row is right-aligned under the buttons, so the depth readout at the bottom left can't cover it.
+
 ## Home-screen icon
 
 Adding Cozy Diver to a phone's home screen shows the wave mark (from the header and favicon) on deep water, labelled "Cozy Diver".

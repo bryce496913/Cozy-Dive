@@ -79,7 +79,10 @@ export class TankEditor {
     this.toggle.textContent = 'For your tank';
     this.toggle.className = 'seen-toggle';
     this.toggle.hidden = true;
-    root.querySelector('.welcome')!.append(this.toggle);
+    // Beside the field album's entry point, so the two collection links lay out together.
+    (
+      root.querySelector('.collection-links') ?? root.querySelector('.welcome')!
+    ).append(this.toggle);
     this.panel.className = 'settings-panel tank-catalog';
     this.panel.hidden = true;
     this.panel.setAttribute('aria-label', 'For your tank');

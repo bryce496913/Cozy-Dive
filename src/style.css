@@ -743,6 +743,35 @@ kbd {
 .seen-toggle:hover {
   border-bottom-color: #d6e3bb;
 }
+/*
+ * Mobile pause menu fix: the field album and "For your tank" links. On touch screens they sit in
+ * a row of 44 px targets (the underline stays on the text); on sideways phones the row is
+ * right-aligned, clear of the depth readout at the bottom left.
+ */
+@media (pointer: coarse) {
+  .collection-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 24px;
+    margin-top: 6px;
+  }
+  .collection-links .seen-toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin: 0;
+    border-bottom: 0;
+    text-decoration: underline;
+    text-decoration-color: #d6e3bb55;
+    text-underline-offset: 4px;
+  }
+  .collection-links .seen-toggle:hover {
+    text-decoration-color: #d6e3bb;
+  }
+  .collection-links .seen-toggle[hidden] {
+    display: none;
+  }
+}
 .seen-toggle:focus-visible {
   outline: 2px solid #f4f8ec;
   outline-offset: 3px;
@@ -1843,6 +1872,10 @@ button.album-card:hover {
   .touch-note {
     margin-top: 10px;
     font-size: 12px;
+  }
+  .collection-links {
+    justify-content: flex-end;
+    margin-top: 0;
   }
   .scene-label {
     display: none;

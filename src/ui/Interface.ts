@@ -101,7 +101,7 @@ export class Interface {
         <p class="entry-note" id="entry-note">Walk with W A S D and look around with the mouse.</p>
         <p class="touch-note" id="touch-note" hidden>${TOUCH_ONBOARDING}</p>
         <p class="load-note" id="load-note" aria-live="polite" hidden>Settling the water…</p>
-        <button class="seen-toggle" id="seen-toggle" type="button" aria-expanded="false" aria-controls="seen-panel" hidden>Field album</button>
+        <div class="collection-links"><button class="seen-toggle" id="seen-toggle" type="button" aria-expanded="false" aria-controls="seen-panel" hidden>Field album</button></div>
         <p class="status" id="status" role="status" aria-live="polite"></p>
         <button class="enter secondary reload" id="reload" type="button" hidden>Reload</button>
       </div><div class="scene-label"><span class="label-line"></span><span>THE SUNLIT REEF AQUARIUM<small>01 / FIRST DIVE</small></span></div></main>
