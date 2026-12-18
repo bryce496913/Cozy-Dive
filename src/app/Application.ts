@@ -329,6 +329,12 @@ export class Application {
         this.world,
         () => this.sightings,
         () => this.enter('aquarium'),
+        {
+          // Mobile Pass 3: touch screens place with on-screen buttons; editing follows the
+          // engaged controls (pointer lock on desktop, the touch controls on a touch screen).
+          touch: capabilities.touchOnly,
+          engaged: () => this.controls?.locked ?? false,
+        },
       );
       this.newGame = new NewGameControl(
         root.querySelector<HTMLElement>('#settings-panel')!,

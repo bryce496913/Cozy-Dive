@@ -22,6 +22,7 @@ import {
 import type { Sighting } from '../../discovery/journal';
 import { keepFocusIn } from '../focus';
 import { turnPage } from '../pageTurn';
+import { attachBookSwipe, type SwipeGesture } from '../bookSwipe';
 import { addHint } from '../hintBubble';
 import { discoveryHint } from '../../collection/hints';
 
@@ -107,7 +108,7 @@ export class Album {
   private opener?: HTMLElement;
   private selected?: CollectionEntry;
   private remembered?: { entry: CollectionEntry; page: number };
-  private swipeX?: number;
+  private readonly swipe: SwipeGesture;
   private actions?: HTMLElement;
   private actionKey: string | undefined = '';
   private nextActions = 0;
@@ -154,23 +155,11 @@ export class Album {
       },
       { signal, capture: true },
     );
-    // A sideways swipe turns the page (pointer: mouse, pen or touch).
-    this.spread.addEventListener(
-      'pointerdown',
-      (e) => {
-        this.swipeX = e.clientX;
-      },
-      { signal },
-    );
-    this.spread.addEventListener(
-      'pointerup',
-      (e) => {
-        if (this.swipeX === undefined) return;
-        const dx = e.clientX - this.swipeX;
-        this.swipeX = undefined;
-        if (Math.abs(dx) > 60) this.go(this.index + (dx < 0 ? 1 : -1));
-      },
-      { signal },
+    // A sideways swipe turns the page (mouse, pen or touch); taps on controls never do.
+    this.swipe = attachBookSwipe(
+      this.spread,
+      (direction) => this.go(this.index + direction),
+      signal,
     );
   }
   get isOpen(): boolean {
@@ -227,6 +216,7 @@ export class Album {
   close(): void {
     if (!this.open_) return;
     this.open_ = false;
+    this.swipe.reset();
     cancelAnimationFrame(this.frame);
     this.remembered = this.selected
       ? { entry: this.selected, page: this.index }
@@ -397,6 +387,8 @@ export class Album {
     canvas.height = CARD.h;
     canvas.setAttribute('aria-hidden', 'true');
     card.dataset.id = entry.id;
+    // The card only opens its detail view: a swipe may start on it (a tap has no travel).
+    card.dataset.swipe = 'through';
     card.setAttribute(
       'aria-label',
       `${entry.name}, ${SECTION_NAMES[entry.section]}, ${RARITY_LABEL[entry.rarity]}${placed ? `, ${residentNote.toLowerCase()}` : ''}. Open card.`,

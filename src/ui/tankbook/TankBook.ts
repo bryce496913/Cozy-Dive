@@ -15,6 +15,7 @@ import {
 import type { Sighting } from '../../discovery/journal';
 import type { AlbumTank } from '../album/Album';
 import { keepFocusIn } from '../focus';
+import { attachBookSwipe, type SwipeGesture } from '../bookSwipe';
 import { turnPage } from '../pageTurn';
 import { addHint } from '../hintBubble';
 
@@ -104,7 +105,7 @@ export class TankBook {
   private open_ = false;
   private frame = 0;
   private opener?: HTMLElement;
-  private swipeX?: number;
+  private readonly swipe: SwipeGesture;
 
   constructor(
     host: HTMLElement,
@@ -151,22 +152,11 @@ export class TankBook {
       },
       { signal, capture: true },
     );
-    this.spread.addEventListener(
-      'pointerdown',
-      (e) => {
-        if (!(e.target instanceof HTMLButtonElement)) this.swipeX = e.clientX;
-      },
-      { signal },
-    );
-    this.spread.addEventListener(
-      'pointerup',
-      (e) => {
-        if (this.swipeX === undefined) return;
-        const dx = e.clientX - this.swipeX;
-        this.swipeX = undefined;
-        if (Math.abs(dx) > 60) this.go(this.index + (dx < 0 ? 1 : -1));
-      },
-      { signal },
+    // A sideways swipe on the page turns it; taps on its buttons never do (see bookSwipe).
+    this.swipe = attachBookSwipe(
+      this.spread,
+      (direction) => this.go(this.index + direction),
+      signal,
     );
   }
   get isOpen(): boolean {
@@ -205,6 +195,7 @@ export class TankBook {
   close(): void {
     if (!this.open_) return;
     this.open_ = false;
+    this.swipe.reset();
     cancelAnimationFrame(this.frame);
     this.actions = undefined;
     this.previews?.dispose();
