@@ -82,6 +82,16 @@ A phone is a touch-only screen whose shorter side is under 500 px (`src/ui/phone
 
 The **Field album** and **For your tank** links sit together in one row (`.collection-links`). On touch screens each link is a 44 px target, with its underline kept on the text. On a sideways phone the row is right-aligned under the buttons, so the depth readout at the bottom left can't cover it.
 
+## Books: taps versus swipes
+
+In the field album and the "For your tank" book, a sideways swipe on the page turns it, and a tap on a button does what the button says. The rules are in `src/ui/bookSwipe.ts`:
+
+- A gesture that starts on a button, link or tab is never a swipe.
+- Only a drag of at least 60 px that is clearly sideways turns the page. A short drag, or a vertical one (scrolling the book on a phone), turns nothing.
+- Each new touch starts afresh. A scroll that ends in `pointercancel` and a second finger both clear the gesture.
+
+These rules fix a playtest bug: tapping **Add one** after scrolling the book turned the page and added nothing. `validation/book-touch.mjs` checks the rules on the production build.
+
 ## Home-screen icon
 
 Adding Cozy Diver to a phone's home screen shows the wave mark (from the header and favicon) on deep water, labelled "Cozy Diver".
