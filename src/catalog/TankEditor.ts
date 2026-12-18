@@ -29,6 +29,11 @@ import { BABY_CAP } from '../config/babies';
 import { fishDefinition, fishRoom } from './fishCatalog';
 import { TankDecoration } from '../environment/TankDecoration';
 import { insideRock, safeFishPosition } from '../fish/FishHabitat';
+import {
+  TouchPlacementControls,
+  UNDO_WINDOW,
+  placementView,
+} from './touchPlacement';
 
 export interface EditorState {
   eligible: boolean;
@@ -37,6 +42,16 @@ export interface EditorState {
   yaw: number;
   pitch: number;
   time: number;
+}
+/** How the editor learns about the device's controls (from the application). */
+export interface EditorInput {
+  /** A touch-only screen: placing uses on-screen buttons instead of keys and the mouse. */
+  readonly touch?: boolean;
+  /**
+   * Whether the player's controls are engaged (pointer locked on desktop; touch controls showing
+   * on touch). Defaults to the desktop check: the mouse captured by the canvas.
+   */
+  readonly engaged?: () => boolean;
 }
 /** Owns catalog DOM and editing input; application supplies world eligibility and explicit resume. */
 export class TankEditor {
@@ -64,11 +79,16 @@ export class TankEditor {
   private lastHint = '';
   private lastProbe = -Infinity;
   private readonly direction = new THREE.Vector3();
+  /** Mobile Pass 3: Place, Turn, Cancel and Undo by touch (touch-only screens). */
+  private readonly touchPlacement?: TouchPlacementControls;
+  /** Until when (editor time) the touch Undo stays after a placement. */
+  private undoUntil = -Infinity;
   constructor(
     private readonly root: HTMLElement,
     private readonly world: UnderwaterScene,
     private readonly seen: () => readonly Sighting[],
     private readonly resume: () => void,
+    private readonly input: EditorInput = {},
   ) {
     this.decoration = new TankDecoration(
       world.reefLoader,
@@ -86,7 +106,7 @@ export class TankEditor {
     this.panel.className = 'settings-panel tank-catalog';
     this.panel.hidden = true;
     this.panel.setAttribute('aria-label', 'For your tank');
-    this.hint.className = 'dive-prompt';
+    this.hint.className = 'dive-prompt tank-hint';
     this.hint.hidden = true;
     this.hint.setAttribute('role', 'status');
     this.notice.setAttribute('role', 'status');
@@ -157,16 +177,39 @@ export class TankEditor {
       { signal },
     );
     document.addEventListener('keydown', this.key, { signal });
-    // A left click places, too (while swimming, with the mouse captured).
+    // A left click places, too (while swimming, with the mouse captured). Only with the mouse
+    // captured: a touch screen sends compatibility mouse events for every tap, and those must
+    // never place (touch placing has its own Place button).
     document.addEventListener(
       'mousedown',
       (e) => {
-        if (e.button !== 0 || !this.editing()) return;
+        if (
+          e.button !== 0 ||
+          !this.editing() ||
+          document.pointerLockElement !== this.world.renderer.domElement
+        )
+          return;
         const m = this.model;
         if (m?.preview && this.canPlace() && m.place()) this.changed();
       },
       { signal },
     );
+    if (input.touch)
+      this.touchPlacement = new TouchPlacementControls(
+        root,
+        {
+          place: () => this.placeByTouch(),
+          turn: () => this.turnByTouch(),
+          cancel: () => this.cancelPlacing(),
+          undo: () => {
+            if (!this.editing()) return;
+            this.undoUntil = -Infinity;
+            this.undo();
+            this.refresh();
+          },
+        },
+        signal,
+      );
     this.ready = world.prepared
       .then(async () => {
         if (this.disposed) return;
@@ -526,6 +569,8 @@ export class TankEditor {
       this.hint.hidden = true;
       this.model?.cancel();
       this.decoration.showPreview(null, false);
+      this.undoUntil = -Infinity;
+      this.hideTouchPlacement();
     }
     this.panel.hidden = true;
     this.confirmation.hidden = true;
@@ -541,6 +586,7 @@ export class TankEditor {
     const model = this.model;
     if (!model || !state.eligible || !state.active) {
       this.hint.hidden = true;
+      this.hideTouchPlacement();
       this.decoration.showPreview(null, false);
       if (!state.eligible) {
         model?.cancel();
@@ -586,22 +632,29 @@ export class TankEditor {
       if (!model.valid) this.snap(model, x, z);
       const ok = this.canPlace();
       this.decoration.showPreview(model.preview, ok);
-      this.setHint(
-        ok
-          ? 'R turn (Shift+R back) · F or click to place · Z or Esc cancel'
-          : model.valid
-            ? 'Wait for the fish to pass · Esc cancel'
-            : 'Too close to rock, the sand channel or a fish route — look for open sand · Esc cancel',
-      );
+      if (this.touchPlacement)
+        this.setHint(this.showTouchPlacement(state.time, ok).hint);
+      else
+        this.setHint(
+          ok
+            ? 'R turn (Shift+R back) · F or click to place · Z or Esc cancel'
+            : model.valid
+              ? 'Wait for the fish to pass · Esc cancel'
+              : 'Too close to rock, the sand channel or a fish route — look for open sand · Esc cancel',
+        );
     } else {
       this.decoration.showPreview(null, false);
-      this.setHint(
-        this.selected
-          ? `G move · X remove${model.canUndo ? ' · Z undo' : ''}`
-          : model.canUndo
-            ? 'Z undo'
-            : '',
-      );
+      if (this.touchPlacement)
+        // Touch has no G/X/Z keys: moving stays a desktop action; removing is in the book.
+        this.setHint(this.showTouchPlacement(state.time, false).hint);
+      else
+        this.setHint(
+          this.selected
+            ? `G move · X remove${model.canUndo ? ' · Z undo' : ''}`
+            : model.canUndo
+              ? 'Z undo'
+              : '',
+        );
     }
   }
   /** Try spots in widening rings around (x, z), and keep the first one that is valid. */
@@ -640,14 +693,63 @@ export class TankEditor {
     }
     this.hint.hidden = !text;
   }
-  /** Whether editing input applies now: in the tank, swimming, with the mouse captured. */
+  /**
+   * Whether editing input applies now: in the home aquarium, swimming, with the player's controls
+   * engaged (the mouse captured on desktop; the touch controls showing on a touch screen).
+   */
   private editing(): boolean {
+    const engaged =
+      this.input.engaged?.() ??
+      document.pointerLockElement === this.world.renderer.domElement;
     return (
-      !!this.current?.eligible &&
-      this.current.active &&
-      document.pointerLockElement === this.world.renderer.domElement &&
-      !!this.model
+      !!this.current?.eligible && this.current.active && engaged && !!this.model
     );
+  }
+  /** Update the touch buttons for this moment; returns what they show. */
+  private showTouchPlacement(time: number, ready: boolean) {
+    const m = this.model,
+      view = placementView({
+        touch: !!this.touchPlacement,
+        editing: this.editing(),
+        previewing: !!m?.preview,
+        valid: !!m?.valid,
+        ready,
+        canUndo: !!m?.canUndo,
+        time,
+        undoUntil: this.undoUntil,
+      });
+    this.touchPlacement?.render(view);
+    return view;
+  }
+  private hideTouchPlacement() {
+    this.touchPlacement?.render({ mode: 'none', placeReady: false, hint: '' });
+  }
+  /** Re-aim and redraw on the next update (after a touch action changed the preview). */
+  private refresh() {
+    this.lastProbe = -Infinity;
+  }
+  /** Touch Place: the same rules as F or a click; nothing is placed when it does not fit. */
+  private placeByTouch() {
+    const m = this.model;
+    if (!this.editing() || !m?.preview) return;
+    // Re-check at the moment of the tap (fish move between updates).
+    if (this.canPlace() && m.place()) {
+      this.changed();
+      this.undoUntil = (this.current?.time ?? 0) + UNDO_WINDOW;
+    }
+    this.refresh();
+  }
+  private turnByTouch() {
+    if (!this.editing() || !this.model?.preview) return;
+    this.model.turn(1);
+    this.refresh();
+  }
+  /** Touch Cancel: the preview goes (a move keeps the original where it was). */
+  private cancelPlacing() {
+    if (!this.model?.preview) return;
+    this.model.cancel();
+    this.decoration.showPreview(null, false);
+    this.refresh();
   }
   private key = (e: KeyboardEvent) => {
     if (!this.editing() || e.repeat || e.ctrlKey || e.metaKey || e.altKey)
@@ -681,6 +783,7 @@ export class TankEditor {
     this.world.aquarium.replacePresentationColliders(this.colliders, []);
     this.decoration.dispose();
     this.world.decoration = undefined;
+    this.touchPlacement?.dispose();
     for (const el of [
       this.panel,
       this.toggle,

@@ -82,6 +82,41 @@ A phone is a touch-only screen whose shorter side is under 500 px (`src/ui/phone
 
 The **Field album** and **For your tank** links sit together in one row (`.collection-links`). On touch screens each link is a 44 px target, with its underline kept on the text. On a sideways phone the row is right-aligned under the buttons, so the depth readout at the bottom left can't cover it.
 
+## Placing decorations
+
+Touch players place decorations from the "For your tank" book, with no mouse or keyboard:
+
+1. Pause, then open **For your tank**.
+2. On a coral, plant, rock or decoration, tap **Place in tank**. The book closes and you are back in your aquarium.
+3. A preview of the piece appears in the water and follows the centre of your view. Look around with the touch-look drag to aim it; looking down brings it closer.
+4. Tap **Place** to set it down. The tank saves at once.
+
+While a preview is showing, a small group of buttons sits at the bottom right:
+
+- **Place:** the wide, light main action.
+- **⟳ Turn:** turns the preview one step.
+- **× Cancel:** removes the preview without changing the tank.
+
+After a placement, the group shows only **Undo** for 8 seconds. The book's Undo works at any time.
+
+**Placement rules.** Place uses exactly the rules of F and the mouse click on desktop: the surface and snapping, rock and channel collisions, fish routes and clearance, capacity, the aquarium's bounds, undo history and saving.
+
+- When the piece can't go where you are looking, Place is dashed and does nothing, and the hint at the top says why: too close to rock or a fish route, or wait for a fish to pass.
+- Place has to be ready at the moment of the tap, and a placement clears the preview, so quick double taps place one piece.
+
+**Layout.** The group is inside the safe areas, on the look side of the screen: the thumb pad is on the left and the pause button is top left. Each button is at least 52 px. The placing hint moves to the top centre, below the header, so it covers neither the preview nor the group. Presses on the buttons never become look drags, thumb-pad moves, page swipes or clicks on the scene. A tap's compatibility mouse events never place, because the desktop click-to-place needs the mouse captured.
+
+**Ending placement.** Placing ends cleanly, with no preview left in the water, when you:
+
+- pause;
+- turn the phone upright;
+- switch tabs or apps;
+- leave the aquarium.
+
+**How it's wired.** The editor follows the engaged controls (`PlayerControls.locked`: pointer lock on desktop, the touch controls on a touch screen), passed in by `Application`; it no longer checks pointer lock directly. The buttons are in `src/catalog/touchPlacement.ts`.
+
+`validation/touch-placement.mjs` checks all of this on the production build.
+
 ## Books: taps versus swipes
 
 In the field album and the "For your tank" book, a sideways swipe on the page turns it, and a tap on a button does what the button says. The rules are in `src/ui/bookSwipe.ts`:
@@ -115,9 +150,11 @@ Touch-only devices (phones and tablets) start on **Settings → Graphics detail:
 
   See "Validation" below.
 
-- **Tank editing stays mouse-only.** `TankEditor` places, moves and rotates pieces only while the
-  mouse is captured. On touch you can swim in the tank and open the books, but you cannot place
-  pieces.
+- **Moving a placed decoration is desktop-only.** On a keyboard, G picks up the piece you are
+  looking at and X removes it. Touch has no move. To change a piece by touch, remove it in the
+  "For your tank" book (**Remove one**) and place it again.
+- **Turning is one way by touch.** Turn steps one way (Shift+R turns back on a keyboard); keep
+  tapping to come round.
 - **Photo mode** has no on-screen shortcut (P on a keyboard). It is still reachable from the
   pause screen's Photo mode button.
 - **No mobile quality tier.** The renderer, fish counts and far planes are as on desktop.
