@@ -45,7 +45,7 @@ Model files keep fixed names, but every request carries the build's version (`ch
 | `/assets/draco/*`, `/assets/basis/*`  | `public, max-age=86400, must-revalidate` | Fixed names, rarely change                                                                                 |
 | Everything else                       | `public, max-age=3600`                   | Small text files                                                                                           |
 
-Serve `.wasm` as `application/wasm` and `.glb` as `model/gltf-binary`. Most hosts do this already.
+Serve `.wasm` as `application/wasm`, `.glb` as `model/gltf-binary` and `.webmanifest` as `application/manifest+json`. Most hosts do this already.
 
 Example for Netlify or Cloudflare Pages (a `_headers` file published alongside `index.html`):
 
