@@ -18,14 +18,14 @@ npm run build
 
 The build writes `dist/`, about 36 MB (as of this pass):
 
-| Path                                         | What                                                 | Changes per release?                     |
-| -------------------------------------------- | ---------------------------------------------------- | ---------------------------------------- |
-| `index.html`                                 | The page                                             | Yes                                      |
-| `assets/index-<hash>.js`, `.css`             | The app (three.js bundled in), named by content hash | New name whenever content changes        |
-| `assets/models/**.glb`                       | 46 original models (about 32 MB), fixed names        | Sometimes; requests carry `?v=<version>` |
-| `assets/draco/`, `assets/basis/`             | Geometry and texture decoders (WASM)                 | Rarely (with three.js upgrades)          |
-| `assets/LICENSE.txt`, `assets/manifest.json` | Art licence and inventory                            | With art changes                         |
-| `third-party-notices.txt`                    | Licences for three.js, Draco and Basis               | With dependency changes                  |
+| Path                                         | What                                                 | Changes per release?                          |
+| -------------------------------------------- | ---------------------------------------------------- | --------------------------------------------- |
+| `index.html`                                 | The page                                             | Yes                                           |
+| `assets/index-<hash>.js`, `.css`             | The app (three.js bundled in), named by content hash | New name whenever content changes             |
+| `assets/models/**.glb`                       | 46 original models (about 32 MB), fixed names        | Sometimes; requests carry `?v=<content hash>` |
+| `assets/draco/`, `assets/basis/`             | Geometry and texture decoders (WASM)                 | Rarely (with three.js upgrades)               |
+| `assets/LICENSE.txt`, `assets/manifest.json` | Art licence and inventory                            | With art changes                              |
+| `third-party-notices.txt`                    | Licences for three.js, Draco and Basis               | With dependency changes                       |
 
 **Build-time options:**
 
@@ -35,7 +35,7 @@ The build writes `dist/`, about 36 MB (as of this pass):
 
 ## Caching
 
-Model files keep fixed names, but every request carries the build's version (`chromis.glb?v=0.8.0-beta.1`). An update therefore always fetches fresh models, even from a long-lived cache, provided the host or CDN includes the query string in its cache key (most do by default).
+Model files keep fixed names, but every request carries the first 12 hex characters of the file's SHA-256 (`chromis.glb?v=7152dd94fb08`), computed at build time by `tools/build/assetVersions.ts`. An update therefore fetches a model only when its contents changed, even from a long-lived cache, provided the host or CDN includes the query string in its cache key (most do by default). Unchanged models stay cached across updates. (Up to `0.8.0-beta.10` the build's version was used instead, so every update re-downloaded every model: about 15 MB before the tank opened.)
 
 | Path                                  | Cache-Control                            | Why                                                                                                        |
 | ------------------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -121,6 +121,6 @@ Everything a player keeps lives in their own browser's `localStorage`, under ver
 Releases are immutable artifacts, so rolling back means redeploying the previous one:
 
 1. Redeploy the previous `cozy-diver-<version>.tgz`, or re-run the previous deployment in the host's dashboard. Netlify, Cloudflare Pages and GitHub Pages all keep previous deployments.
-2. `index.html` is `no-cache`, so visitors get the previous release on their next load. Models are re-requested under the previous version's `?v=`.
+2. `index.html` is `no-cache`, so visitors get the previous release on their next load. Models are requested under the previous release's content hashes, so any that are still cached are reused.
 3. **Saves stay compatible both ways.** An older build ignores fields it does not know, and keeps them in place. One exception to check before rolling back: if a release added a new storage _format_ (not just fields), the older build cannot read it. Its data is then kept, not destroyed, and comes back when the newer release returns. The tank save already works this way for a "newer version" save.
 4. Note the rollback in the beta notes, and re-run the smoke test against the restored URL.
