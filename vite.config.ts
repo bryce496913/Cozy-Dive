@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
+import { assetVersions } from './tools/build/assetVersions.ts';
 
 /** v0.8 Pass 060: the version, stamped into the build (shown in Settings, on asset URLs). */
 const pkg: unknown = JSON.parse(readFileSync('package.json', 'utf8'));
@@ -13,8 +14,15 @@ const version =
     ? pkg.version
     : '0.0.0');
 
+// Beta playtest: each model's URL carries a hash of its contents, so an update re-downloads only
+// the models that changed (see tools/build/assetVersions.ts and `versioned`).
+const models = assetVersions('public', 'assets/models');
+
 export default defineConfig(({ mode }) => ({
-  define: { __COZY_VERSION__: JSON.stringify(version) },
+  define: {
+    __COZY_VERSION__: JSON.stringify(version),
+    __COZY_ASSET_VERSIONS__: JSON.stringify(models),
+  },
   build:
     mode === 'benchmark'
       ? {

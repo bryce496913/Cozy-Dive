@@ -8,10 +8,11 @@
  * Uses only the public page (no source hooks), in a persistent browser profile so storage and the
  * HTTP cache carry over between the two phases, as they would for a returning player.
  *   - every request stays on the site's own origin (no third-party runtime dependencies);
- *   - model requests carry the build's version;
+ *   - model requests carry a hash of the model's contents (`?v=`);
  *   - Settings shows the version; Beta feedback shows details only when opened;
  *   - before: dive in, change preferences, pause; after: the preferences and the onboarding state
- *     survive the update, and the new version's models are fetched.
+ *     survive the update, and models that did not change are not fetched again (their URLs carry
+ *     a hash of their contents, not the version).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -103,10 +104,10 @@ try {
   assert.deepEqual(report.requests.foreign, [], 'no third-party requests');
   assert(report.requests.models.length > 0, 'models requested');
   assert(
-    report.requests.models.every((m) =>
-      m.includes(`?v=${encodeURIComponent(version)}`),
-    ),
-    'every model request carries the version',
+    // Beta playtest (0.8.0-beta.10): a model's version is a hash of its contents, so an update
+    // re-downloads only the models that changed.
+    report.requests.models.every((m) => /[?&]v=[0-9a-f]{12}$/.test(m)),
+    'every model request carries its content version',
   );
   assert.equal(report.detailsBeforeOpen, '', 'nothing filled until opened');
   assert.match(report.details, /^Cozy Diver /);

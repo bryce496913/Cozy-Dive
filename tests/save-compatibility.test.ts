@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { TANK_BABIES } from '../src/config/babies';
 import {
@@ -17,7 +18,9 @@ import {
   loadSettings,
 } from '../src/ui/settings';
 import { ONBOARDING_KEY, loadOnboarding } from '../src/ui/onboarding';
-import { diagnostics, versioned } from '../src/config/release';
+import { ASSET_VERSIONS, diagnostics, versioned } from '../src/config/release';
+import { assetVersions } from '../tools/build/assetVersions';
+import { ASSET_REGISTRY } from '../src/assets/AssetRegistry';
 
 /**
  * v0.8 Pass 060 (public beta readiness): a player's whole saved profile, as earlier releases
@@ -174,11 +177,38 @@ describe('save compatibility across updates (Pass 060)', () => {
 });
 
 describe('release details (Pass 060)', () => {
-  it('stamps asset URLs with the version, so updates are fetched afresh', () => {
-    expect(versioned('/assets/models/fish/chromis.glb', '0.8.0-beta.1')).toBe(
-      '/assets/models/fish/chromis.glb?v=0.8.0-beta.1',
+  it('stamps a model the build does not know with the app version', () => {
+    expect(
+      versioned('/assets/models/fish/chromis.glb', '0.8.0-beta.1', {}),
+    ).toBe('/assets/models/fish/chromis.glb?v=0.8.0-beta.1');
+    expect(versioned('/a.glb?x=1', '1.0', {})).toBe('/a.glb?x=1&v=1.0');
+  });
+  it('stamps a known model with its content hash, whatever the base or app version (beta.10 playtest)', () => {
+    const versions = { 'assets/models/fish/chromis.glb': '7152dd94fb08' };
+    for (const base of ['/', '/cozy/', 'https://beta.cozydiver.com/', ''])
+      for (const version of ['0.8.0-beta.9', '0.8.0-beta.10'])
+        expect(
+          versioned(`${base}assets/models/fish/chromis.glb`, version, versions),
+        ).toBe(`${base}assets/models/fish/chromis.glb?v=7152dd94fb08`);
+    expect(versioned('/assets/models/fish/other.glb', '1.0', versions)).toBe(
+      '/assets/models/fish/other.glb?v=1.0',
     );
-    expect(versioned('/a.glb?x=1', '1.0')).toBe('/a.glb?x=1&v=1.0');
+  });
+  it('the build knows every model shipped, each by a hash of its contents', () => {
+    const shipped = assetVersions('public', 'assets/models'),
+      manifest = JSON.parse(
+        readFileSync('public/assets/manifest.json', 'utf8'),
+      ) as { file: string; sha256: string }[];
+    expect(Object.keys(shipped).length).toBeGreaterThan(50);
+    expect(ASSET_VERSIONS).toEqual(shipped);
+    for (const hash of Object.values(shipped))
+      expect(hash).toMatch(/^[0-9a-f]{12}$/);
+    // Where the asset manifest records a model's SHA-256, the URL's version is its prefix.
+    for (const { file, sha256 } of manifest)
+      if (shipped[file]) expect(sha256.startsWith(shipped[file])).toBe(true);
+    for (const { path } of Object.values(ASSET_REGISTRY))
+      if (path.startsWith('assets/models/'))
+        expect(shipped[path]).toBeDefined();
   });
   it('describes the browser and graphics only, and skips what it does not know', () => {
     const text = diagnostics({

@@ -17,7 +17,7 @@
 
 ## 2. Changes in this pass
 
-- **Updates never serve stale models.** Model requests carry the build's version (`?v=`), so long-lived caches are safe. The version comes from `package.json`, or from `COZY_VERSION` for staging builds.
+- **Updates never serve stale models.** Each model request carries a hash of that model's contents (`?v=`, 12 hex characters), so long-lived caches are safe. Since `0.8.0-beta.11`, a model that did not change keeps its URL and stays cached across an update; before that, the build's version was used, so every update re-downloaded every model. A model the build does not know falls back to the version from `package.json` (or `COZY_VERSION` for staging builds).
 - **Calm recovery from a crash.** If anything throws inside the frame loop, the page releases the mouse, goes quiet, and says: "Something went wrong and the water stopped. Your tank, sightings and settings are saved. Reload to dive back in." It offers a Reload button. Before, the picture froze with the mouse still captured.
 - **Beta feedback, optional and private.** Settings → Beta feedback:
   - a short thank-you;
