@@ -8,7 +8,7 @@ One page-turning trading-card album replaces the separate "Seen" list and the ta
 - **Moving around:**
   - The album opens on a contents spread.
   - Habitat tabs show how many you have found, for example "Kelp Forest 4/14".
-  - Turn pages with ‹ ›, the Left/Right arrows, Page Up/Down, or a horizontal swipe of more than 60 px.
+  - Turn pages with ‹ ›, the Left/Right arrows, Page Up/Down, or a horizontal swipe of more than 60 px that is clearly sideways (at least 1.5× its vertical travel) and starts on the page, not on a button, link or tab (`src/ui/bookSwipe.ts`, shared with the "For your tank" book). Album cards are the exception: a swipe may start on one, and a tap on one still opens it.
   - The album remembers your last page for the rest of the session.
 - **Cards:**
   - A discovered card shows a live 3D model, the name, habitat and rarity (with silver or gold foil), a one-line note, and an "In your aquarium" badge when placed.

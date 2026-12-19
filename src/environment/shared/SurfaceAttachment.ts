@@ -21,6 +21,7 @@ import {
   worldSpheres,
   type AttachmentShape,
 } from './AttachmentShape';
+import { PackedCells } from './PackedCells';
 
 /** What a supporting surface is made of. */
 export type SurfaceKind =
@@ -275,9 +276,10 @@ interface TriangleGrid {
   readonly support: SupportSurface;
   readonly box: THREE.Box3;
   readonly tris: Float32Array;
-  readonly cells: Map<number, number[]>;
+  /** Triangle indices by 0.25 m cell, packed in typed arrays (see `PackedCells`). */
+  readonly cells: PackedCells;
   /** Triangles spanning too many cells (large terrain faces), in a coarse grid of their own. */
-  readonly large: Map<number, number[]>;
+  readonly large: PackedCells;
   /** Per-triangle stamp of the last cast that tested it (no per-cast set to clear). */
   readonly stamp: Uint32Array;
 }
@@ -363,65 +365,61 @@ export class SurfaceQuery {
   add(support: SupportSurface): void {
     const tris = worldTriangles(support.mesh),
       box = new THREE.Box3(),
-      cells = new Map<number, number[]>(),
-      large = new Map<number, number[]>(),
+      cells = new PackedCells(tris.length / 9),
+      large = new PackedCells(64),
       t = new THREE.Box3(),
       v = new THREE.Vector3();
+    // Two passes over the same triangles (count, then put), so each cell's list is packed in
+    // place; triangles are filed in increasing order, so each cell's list keeps that order.
+    const each = (
+      file: (grid: PackedCells, key: number, i: number) => void,
+    ): void => {
+      for (let i = 0; i < tris.length; i += 9) {
+        t.makeEmpty();
+        for (let j = 0; j < 9; j += 3)
+          t.expandByPoint(v.fromArray(tris, i + j));
+        const span =
+            (Math.floor(t.max.x / GRID_CELL) -
+              Math.floor(t.min.x / GRID_CELL) +
+              1) *
+            (Math.floor(t.max.y / GRID_CELL) -
+              Math.floor(t.min.y / GRID_CELL) +
+              1) *
+            (Math.floor(t.max.z / GRID_CELL) -
+              Math.floor(t.min.z / GRID_CELL) +
+              1),
+          [grid, size] =
+            span > MAX_CELLS_PER_TRIANGLE
+              ? [large, LARGE_CELL]
+              : [cells, GRID_CELL];
+        for (
+          let x = Math.floor(t.min.x / size);
+          x <= Math.floor(t.max.x / size);
+          x++
+        )
+          for (
+            let y = Math.floor(t.min.y / size);
+            y <= Math.floor(t.max.y / size);
+            y++
+          )
+            for (
+              let z = Math.floor(t.min.z / size);
+              z <= Math.floor(t.max.z / size);
+              z++
+            )
+              file(grid, cellKey(x, y, z), i);
+      }
+    };
+    each((grid, key) => grid.count(key));
+    cells.seal();
+    large.seal();
+    each((grid, key, i) => grid.put(key, i));
+    cells.finish();
+    large.finish();
     for (let i = 0; i < tris.length; i += 9) {
       t.makeEmpty();
       for (let j = 0; j < 9; j += 3) t.expandByPoint(v.fromArray(tris, i + j));
       box.union(t);
-      const span =
-        (Math.floor(t.max.x / GRID_CELL) -
-          Math.floor(t.min.x / GRID_CELL) +
-          1) *
-        (Math.floor(t.max.y / GRID_CELL) -
-          Math.floor(t.min.y / GRID_CELL) +
-          1) *
-        (Math.floor(t.max.z / GRID_CELL) - Math.floor(t.min.z / GRID_CELL) + 1);
-      if (span > MAX_CELLS_PER_TRIANGLE) {
-        for (
-          let x = Math.floor(t.min.x / LARGE_CELL);
-          x <= Math.floor(t.max.x / LARGE_CELL);
-          x++
-        )
-          for (
-            let y = Math.floor(t.min.y / LARGE_CELL);
-            y <= Math.floor(t.max.y / LARGE_CELL);
-            y++
-          )
-            for (
-              let z = Math.floor(t.min.z / LARGE_CELL);
-              z <= Math.floor(t.max.z / LARGE_CELL);
-              z++
-            ) {
-              const k = cellKey(x, y, z);
-              let list = large.get(k);
-              if (!list) large.set(k, (list = []));
-              list.push(i);
-            }
-        continue;
-      }
-      for (
-        let x = Math.floor(t.min.x / GRID_CELL);
-        x <= Math.floor(t.max.x / GRID_CELL);
-        x++
-      )
-        for (
-          let y = Math.floor(t.min.y / GRID_CELL);
-          y <= Math.floor(t.max.y / GRID_CELL);
-          y++
-        )
-          for (
-            let z = Math.floor(t.min.z / GRID_CELL);
-            z <= Math.floor(t.max.z / GRID_CELL);
-            z++
-          ) {
-            const k = cellKey(x, y, z);
-            let list = cells.get(k);
-            if (!list) cells.set(k, (list = []));
-            list.push(i);
-          }
     }
     this.grids.push({
       support,
@@ -484,10 +482,12 @@ export class SurfaceQuery {
         }
       };
       const visit = (x: number, y: number, z: number) => {
-        const list = grid.cells.get(cellKey(x, y, z));
-        if (!list) return;
-        for (const i of list) {
-          const k = i / 9;
+        const cells = grid.cells,
+          slot = cells.find(cellKey(x, y, z));
+        if (slot < 0) return;
+        for (let n = cells.start(slot), e = cells.end(slot); n < e; n++) {
+          const i = cells.items[n],
+            k = i / 9;
           if (stamp[k] === id) continue;
           stamp[k] = id;
           test(i);
@@ -527,8 +527,15 @@ export class SurfaceQuery {
             );
           if (key === last) continue;
           last = key;
-          for (const i of grid.large.get(key) ?? []) {
-            const k2 = i / 9;
+          const slot = grid.large.find(key);
+          if (slot < 0) continue;
+          for (
+            let n = grid.large.start(slot), e = grid.large.end(slot);
+            n < e;
+            n++
+          ) {
+            const i = grid.large.items[n],
+              k2 = i / 9;
             if (stamp[k2] === id) continue;
             stamp[k2] = id;
             test(i);
