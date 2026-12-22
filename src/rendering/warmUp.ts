@@ -14,6 +14,7 @@ export function sceneTextures(
   root: THREE.Object3D,
   out = new Set<THREE.Texture>(),
 ): Set<THREE.Texture> {
+  const seen = new Set<THREE.Material>();
   const visit = (value: unknown): void => {
     if (value instanceof THREE.Texture) out.add(value);
   };
@@ -24,6 +25,8 @@ export function sceneTextures(
       ? object.material
       : [object.material];
     for (const material of materials) {
+      if (seen.has(material)) continue;
+      seen.add(material);
       for (const value of Object.values(material)) visit(value);
       if (material instanceof THREE.ShaderMaterial)
         for (const uniform of Object.values(material.uniforms))
@@ -186,6 +189,7 @@ export async function renderGradually(
   alive: () => boolean = () => true,
   frame: FrameWait = nextFrame,
 ): Promise<void> {
+  if (!alive()) return;
   const all = drawables(scene);
   let size: number = WARM_UP.firstChunk;
   for (let at = 0; at < all.length;) {
@@ -233,6 +237,7 @@ export async function warmUpScene(
   alive: () => boolean = () => true,
   frame: FrameWait = nextFrame,
 ): Promise<void> {
+  if (!alive()) return;
   const restore = revealLodLevels(scene);
   let compiled: Promise<unknown> | undefined;
   try {

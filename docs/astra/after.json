@@ -1,0 +1,78 @@
+{
+  "Office": {
+    "readyMs": 7499,
+    "samples": [2775, 1121, 1143, 1304],
+    "calls": 226,
+    "triangles": 1133082,
+    "geometries": 367,
+    "textures": 34
+  },
+  "Underwater": {
+    "readyMs": 0,
+    "samples": [1135, 966, 1049, 1000],
+    "calls": 121,
+    "triangles": 1119298,
+    "geometries": 367,
+    "textures": 34
+  },
+  "OuterWaters": {
+    "readyMs": 3323,
+    "samples": [861, 462, 476, 479],
+    "calls": 81,
+    "triangles": 496564,
+    "geometries": 462,
+    "textures": 90,
+    "afterDispose": {
+      "geometries": 381,
+      "textures": 42
+    }
+  },
+  "KelpForest": {
+    "readyMs": 3524,
+    "samples": [1944, 1799, 1717, 1687],
+    "calls": 40,
+    "triangles": 2161511,
+    "geometries": 440,
+    "textures": 75,
+    "afterDispose": {
+      "geometries": 385,
+      "textures": 46
+    }
+  },
+  "Shipwreck": {
+    "readyMs": 9321,
+    "samples": [2479, 2191, 2158, 2134],
+    "calls": 116,
+    "triangles": 2423332,
+    "geometries": 567,
+    "textures": 89,
+    "afterDispose": {
+      "geometries": 385,
+      "textures": 46
+    }
+  },
+  "SeaCave": {
+    "readyMs": 9266,
+    "samples": [1000, 711, 711, 703],
+    "calls": 68,
+    "triangles": 1039227,
+    "geometries": 529,
+    "textures": 68,
+    "afterDispose": {
+      "geometries": 387,
+      "textures": 48
+    }
+  },
+  "UnderIce": {
+    "readyMs": 9777,
+    "samples": [1989, 1239, 1332, 1234],
+    "calls": 91,
+    "triangles": 1939822,
+    "geometries": 534,
+    "textures": 76,
+    "afterDispose": {
+      "geometries": 388,
+      "textures": 49
+    }
+  }
+}

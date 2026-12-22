@@ -197,6 +197,7 @@ export class KelpForestScene implements WaterWorld {
   ) {
     this.environment = parts.environment;
     this.stalks = parts.stalks;
+    this.stalks.prepareVisibility();
     this.dressing = parts.dressing;
     this.light = parts.light;
     this.grotto = parts.grotto;
@@ -431,6 +432,7 @@ export class KelpForestScene implements WaterWorld {
       this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();
     }
+    if (this.ready) this.stalks.cull(this.camera);
     this.stalks.update(dt, active, reducedMotion, this.camera.position);
     this.dressing.update(dt, active, reducedMotion);
     this.light.update(dt, active, reducedMotion, this.camera.position);
