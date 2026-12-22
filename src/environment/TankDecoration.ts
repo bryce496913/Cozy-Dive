@@ -102,6 +102,15 @@ export class TankDecoration {
         // Pass 027E: the sea cave's code (and its creature tables) only for the arch, on demand.
         const { caveArchGeometry } = await import('./cave/CaveEnvironment');
         if (this.disposed) return false;
+        // Only one ghost can be active. Every piece uses its validity colour.
+        const preview = new THREE.MeshBasicMaterial({
+          color: 0xa9dbcd,
+          transparent: true,
+          opacity: 0.32,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        this.ownedMaterials.add(preview);
         for (const d of TANK_ITEMS) {
           const pieces: Piece[] = [],
             box = new THREE.Box3();
@@ -169,14 +178,6 @@ export class TankDecoration {
             const far = procedural
               ? undefined
               : lease.model.getObjectByName(d.node + suffix + '_LOD1');
-            const preview = new THREE.MeshBasicMaterial({
-              color: 0xa9dbcd,
-              transparent: true,
-              opacity: 0.32,
-              depthWrite: false,
-              side: THREE.DoubleSide,
-            });
-            this.ownedMaterials.add(preview);
             pieces.push({
               geometry,
               far: far instanceof THREE.Mesh ? far.geometry : undefined,

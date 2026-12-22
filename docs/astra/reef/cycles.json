@@ -1,0 +1,26 @@
+{
+  "baseline": 4,
+  "visits": [
+    {
+      "cancel": true,
+      "readyMs": 1751,
+      "frames": 77,
+      "placements": 412,
+      "leases": 4
+    },
+    {
+      "cancel": false,
+      "readyMs": 2324,
+      "frames": 108,
+      "placements": 412,
+      "leases": 4
+    },
+    {
+      "cancel": false,
+      "readyMs": 1837,
+      "frames": 92,
+      "placements": 412,
+      "leases": 4
+    }
+  ]
+}

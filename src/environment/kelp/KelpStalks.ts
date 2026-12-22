@@ -1,3 +1,4 @@
+import { StaticInstances } from '../../rendering/StaticInstances';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KELP } from '../../config/passage';
@@ -637,10 +638,36 @@ export class KelpStalks {
       });
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();
-      // The sway moves vertices beyond the static bounds; the forest is large, so draw it whole.
+      // The sway moves vertices beyond the static bounds; cull individual stalks with expanded bounds.
       mesh.frustumCulled = false;
       this.root.add(mesh);
     });
+  }
+  private readonly batches: StaticInstances[] = [];
+  private readonly frustum = new THREE.Frustum();
+  private readonly clip = new THREE.Matrix4();
+  /** Capture final holdfast transforms after attachment, before the first visible draw. */
+  prepareVisibility(): void {
+    // SWAY_VERTEX adds sway and flutter in local space, then a world-space push.
+    const margin = new THREE.Vector3(
+      STALKS.sway + 0.14 * 0.6,
+      0.14,
+      STALKS.sway * 0.6,
+    );
+    for (const mesh of this.root.children)
+      if (mesh instanceof THREE.InstancedMesh)
+        this.batches.push(
+          new StaticInstances(mesh, margin, KELP_PUSH.strength),
+        );
+  }
+  cull(camera: THREE.Camera): void {
+    camera.updateWorldMatrix(true, false);
+    this.root.updateWorldMatrix(true, false);
+    this.clip
+      .multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      .multiply(this.root.matrixWorld);
+    this.frustum.setFromProjectionMatrix(this.clip);
+    for (const batch of this.batches) batch.update(this.frustum);
   }
   /** Advance the sway (seconds of simulation). Frozen with reduced motion or while paused. */
   update(
@@ -671,6 +698,9 @@ export class KelpStalks {
     if (this.disposed) return;
     this.disposed = true;
     this.root.removeFromParent();
+    for (const mesh of this.root.children)
+      if (mesh instanceof THREE.InstancedMesh) mesh.dispose();
+    this.batches.length = 0;
     this.root.clear();
     this.geometries.forEach((g) => g.dispose());
     this.material.dispose();

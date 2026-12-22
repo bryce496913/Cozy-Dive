@@ -15,8 +15,8 @@ export interface DetailLevel {
 export class LevelInstances {
   /** One instanced mesh per drawn level (null where a level is not drawn). */
   readonly meshes: readonly (THREE.InstancedMesh | null)[];
-  private readonly centres: Float32Array;
-  private readonly matrices: readonly THREE.Matrix4[];
+  private readonly dirty: Uint8Array;
+  private readonly matrices: Float32Array;
   private readonly level: Uint8Array;
   constructor(
     name: string,
@@ -24,16 +24,11 @@ export class LevelInstances {
     material: THREE.Material,
     matrices: readonly THREE.Matrix4[],
   ) {
-    this.matrices = matrices;
-    this.centres = new Float32Array(matrices.length * 3);
+    // Snapshot immutable placements once at the same precision as instanceMatrix.
+    this.matrices = new Float32Array(matrices.length * 16);
+    matrices.forEach((m, i) => m.toArray(this.matrices, i * 16));
     this.level = new Uint8Array(matrices.length).fill(255);
-    const p = new THREE.Vector3();
-    matrices.forEach((m, i) => {
-      p.setFromMatrixPosition(m);
-      this.centres[i * 3] = p.x;
-      this.centres[i * 3 + 1] = p.y;
-      this.centres[i * 3 + 2] = p.z;
-    });
+    this.dirty = new Uint8Array(levels.length).fill(1);
     this.meshes = levels.map((l, i) => {
       if (!l.geometry) return null;
       const mesh = new THREE.InstancedMesh(
@@ -51,29 +46,47 @@ export class LevelInstances {
     });
   }
   get count(): number {
-    return this.matrices.length;
+    return this.level.length;
   }
   /** Re-sort copies into levels for an eye at (x, y, z). */
   update(x: number, y: number, z: number): void {
-    for (const m of this.meshes) if (m) m.count = 0;
     const last = this.levels.length - 1;
-    for (let i = 0; i < this.matrices.length; i++) {
-      const dx = this.centres[i * 3] - x,
-        dy = this.centres[i * 3 + 1] - y,
-        dz = this.centres[i * 3 + 2] - z,
-        d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    for (let i = 0; i < this.count; i++) {
+      const at = i * 16 + 12,
+        dx = this.matrices[at] - x,
+        dy = this.matrices[at + 1] - y,
+        dz = this.matrices[at + 2] - z,
+        distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
       let l = 0;
-      while (l < last && d >= this.levels[l].until) l++;
+      while (l < last && distance >= this.levels[l].until) l++;
+      if (this.level[i] === l) continue;
+      if (this.level[i] !== 255) this.dirty[this.level[i]] = 1;
+      this.dirty[l] = 1;
       this.level[i] = l;
-      const mesh = this.meshes[l];
-      if (mesh) mesh.setMatrixAt(mesh.count++, this.matrices[i]);
     }
-    for (const mesh of this.meshes) {
-      if (!mesh) continue;
+    // A swap can change membership without changing counts. Repack both affected
+    // bands in placement order and leave all other GPU buffers and bounds intact.
+    if (!this.dirty.includes(1)) return;
+    for (let l = 0; l < this.meshes.length; l++) {
+      const mesh = this.meshes[l];
+      if (mesh && this.dirty[l]) mesh.count = 0;
+    }
+    for (let i = 0; i < this.count; i++) {
+      const l = this.level[i],
+        mesh = this.meshes[l];
+      if (!mesh || !this.dirty[l]) continue;
+      const dest = mesh.count++ * 16;
+      for (let k = 0; k < 16; k++)
+        mesh.instanceMatrix.array[dest + k] = this.matrices[i * 16 + k];
+    }
+    for (let l = 0; l < this.meshes.length; l++) {
+      const mesh = this.meshes[l];
+      if (!mesh || !this.dirty[l]) continue;
       mesh.instanceMatrix.needsUpdate = true;
       mesh.visible = mesh.count > 0;
       if (mesh.count) mesh.computeBoundingSphere();
     }
+    this.dirty.fill(0);
   }
   /**
    * v0.6 Pass 041: show one copy at every level, so a warm-up draw uploads each level's geometry
@@ -81,10 +94,11 @@ export class LevelInstances {
    * The next `update` sorts the copies properly again.
    */
   primeAll(): void {
-    if (!this.matrices.length) return;
+    if (!this.count) return;
+    this.dirty.fill(1);
     for (const mesh of this.meshes) {
       if (!mesh) continue;
-      mesh.setMatrixAt(0, this.matrices[0]);
+      mesh.instanceMatrix.array.set(this.matrices.subarray(0, 16));
       mesh.count = 1;
       mesh.instanceMatrix.needsUpdate = true;
       mesh.visible = true;

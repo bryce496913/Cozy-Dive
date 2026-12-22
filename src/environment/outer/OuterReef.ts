@@ -15,10 +15,8 @@ import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import type { AssetLease, AssetLoader } from '../../assets/AssetLoader';
 import { isCollisionNode } from '../../assets/AssetValidation';
 import type { ConvexCollider } from '../../player/collision';
-import { triplanarMaterial } from '../../rendering/Triplanar';
 import { authoredPlantGeometry } from '../AuthoredReef';
 import { boxCollider } from '../passage/Crevice';
-import { REEF_LAYOUT } from '../ReefLayout';
 import { createRockGeometry } from '../RockGeometry';
 import { rockCollider } from '../rockCollider';
 import {
@@ -256,9 +254,30 @@ export class OuterReef {
     return m;
   }
 
+  /** Only the default seeded layout is used here. Keep its compact priority
+   * order across visits, never world objects, surfaces or accepted transforms. */
+  private static growthOrder?: Uint32Array;
+  private planGrowth(): Uint32Array {
+    const rank = (f: ReefFamily) =>
+      HARD.has(f) ? 0 : f === 'soft' || f === 'fan' ? 1 : 2;
+    const size = (p: ReefPlacement) => Math.max(p.scale.x, p.scale.z);
+    const indices: number[] = [];
+    this.placements.forEach((p, i) => {
+      if (ATTACHED.has(p.family)) indices.push(i);
+    });
+    indices.sort((i, j) => {
+      const a = this.placements[i],
+        b = this.placements[j];
+      return rank(a.family) - rank(b.family) || size(b) - size(a) || i - j;
+    });
+    return Uint32Array.from(indices);
+  }
+
   private async load(loader: AssetLoader): Promise<boolean> {
     try {
-      this.lease = await loader.acquire('reef');
+      const library = loader.acquire('reef');
+      OuterReef.growthOrder ??= this.planGrowth();
+      this.lease = await library;
     } catch {
       if (!this.disposed) this.buildFallback();
       return false;
@@ -437,9 +456,12 @@ export class OuterReef {
     // Pass 024: the faceted rock surface (tinted a little, as the reef's limestone was).
     this.rock = this.own(naturalMaterial('greyStone'));
     const v = this.variants?.model;
-    // V0.8 Pass 085: the composed variants' own families (as in the tank): limestone reading its
-    // painted weathering, colonies with relief maps of their kind and their painted colour.
-    const composed = v ? this.composedMaterials() : undefined;
+    const composed = v
+      ? {
+          rock: this.own(naturalMaterial('sandstone')),
+          backdrop: this.own(naturalMaterial('reefFoundation')),
+        }
+      : undefined;
     // Pass 027C.2: the visible rock each colony may grow on (one support per rock).
     const rockSupports: {
       geometry: THREE.BufferGeometry;
@@ -520,17 +542,7 @@ export class OuterReef {
     }
     // Pass 027C.2: attach colonies, soft corals, fans and seagrass to the visible rock and sand
     // through the shared attachment system (was: collider hull tops, minus a fixed 12 cm).
-    this.seated = this.attachGrowth(rockSupports);
-    // Corals: authored materials (the massive colonies triplanar, as in the tank).
-    const massive = this.own(
-      triplanarMaterial(this.standard('Coral_Massive_0'), {
-        scale: REEF_LAYOUT.coralTexelScale,
-        ao: 0.5,
-        // Playtest: the brain corals' ridges, on their light model, at every distance.
-        ridges: { frequency: 22, depth: 0.035 },
-      }),
-    );
-    massive.vertexColors = true;
+    this.seated = await this.attachGrowth(rockSupports, yieldBuild);
     const colonies: {
       geometry: THREE.BufferGeometry;
       matrices: THREE.Matrix4[];
@@ -627,59 +639,6 @@ export class OuterReef {
     this.sand = m;
   }
 
-  /**
-   * V0.8 Pass 085: the Pass 082B material families for the authored variants (shared shader
-   * programs with the tank's composed reef): rock reads its weathering from vertex alpha.
-   */
-  private composedMaterials(): Record<
-    'rock' | 'backdrop' | 'branching' | 'massive' | 'plate',
-    THREE.MeshStandardMaterial
-  > {
-    const relief = (name: string) => {
-      const m = this.own(this.standard(name).clone());
-      m.map = null;
-      return m;
-    };
-    const family = (
-      source: THREE.MeshStandardMaterial,
-      scale: number,
-      roughness: number,
-      surface = false,
-    ) => {
-      const m = this.own(
-        triplanarMaterial(source, { scale, ao: 0.4, surface }),
-      );
-      m.vertexColors = true;
-      m.roughness = roughness;
-      return m;
-    };
-    // Pass 024: composed rock and distant silhouettes share the faceted rock surface.
-    const rock = this.own(naturalMaterial('sandstone')),
-      backdrop = this.own(naturalMaterial('reefFoundation'));
-    const massive = family(
-      relief('Coral_Massive_2'),
-      REEF_LAYOUT.coralTexelScale * 1.4,
-      0.7,
-    );
-    massive.side = THREE.DoubleSide;
-    const plate = family(
-      relief('Coral_Massive_2'),
-      REEF_LAYOUT.coralTexelScale * 1.4,
-      0.65,
-    );
-    plate.side = THREE.DoubleSide;
-    return {
-      rock,
-      backdrop,
-      branching: family(
-        relief('Coral_Branching_0'),
-        REEF_LAYOUT.coralTexelScale * 2.2,
-        0.6,
-      ),
-      massive,
-      plate,
-    };
-  }
   private release(): void {
     this.lease?.release();
     this.lease = undefined;
@@ -750,26 +709,27 @@ export class OuterReef {
         v && (family === 'grass' || family === 'blade')
           ? this.variant(`OuterPlant_${family}`)
           : undefined;
-    g = this.own(
-      family === 'soft' || family === 'fan'
-        ? coralMotion(
-            coralGeometry({ family, seed: 2320 + t * 47 }),
-            motion.sway,
-            motion.frequency,
-            t * 1.3,
-          )
-        : authoredPlantGeometry(
-            // Pass 023: the plant library, fitted to the template it replaces.
-            this.own(
-              fittedPlant(
-                family === 'blade' ? 'meadowBlade' : 'seagrass',
-                2400 + t * 53,
-                (organic ?? this.part(`${PLANT_NODES[family]}_${t}`)).geometry,
-              ),
-            ),
-            motion,
-          ),
-    );
+    if (family === 'soft' || family === 'fan') {
+      g = this.own(
+        coralMotion(
+          coralGeometry({ family, seed: 2320 + t * 47 }),
+          motion.sway,
+          motion.frequency,
+          t * 1.3,
+        ),
+      );
+    } else {
+      const fitted = fittedPlant(
+        family === 'blade' ? 'meadowBlade' : 'seagrass',
+        2400 + t * 53,
+        (organic ?? this.part(`${PLANT_NODES[family]}_${t}`)).geometry,
+      );
+      try {
+        g = this.own(authoredPlantGeometry(fitted, motion));
+      } finally {
+        fitted.dispose();
+      }
+    }
     this.growthGeometry.set(key, g);
     return g;
   }
@@ -782,141 +742,146 @@ export class OuterReef {
    * Each placement's real shape is validated at its final transform; a placement that finds no
    * acceptable spot within its bounded search is left out (reported), never left floating.
    */
-  private attachGrowth(
+  private async attachGrowth(
     rocks: readonly {
       geometry: THREE.BufferGeometry;
       matrices: THREE.Matrix4[];
     }[],
-  ): ReefPlacement[] {
+    yieldBuild: FrameWait,
+  ): Promise<ReefPlacement[]> {
     const query = new SurfaceQuery(),
       index = new OccupancyIndex(1),
       report = this.placementReport,
       basic = new THREE.MeshBasicMaterial();
-    let n = 0;
-    const rockMeshes: THREE.Mesh[] = [];
-    for (const { geometry, matrices } of rocks)
-      for (const m of matrices) {
-        const mesh = new THREE.Mesh(geometry, basic);
-        mesh.matrixAutoUpdate = false;
-        mesh.matrix.copy(m);
-        mesh.matrixWorld.copy(m);
-        query.add({ mesh, kind: 'reef', id: `outer-rock-${n++}` });
-        rockMeshes.push(mesh);
-      }
-    query.addHeightField({
-      id: 'outer-seabed',
-      kind: 'sand',
-      height: seabedHeight,
-    });
-    const profileFor = (f: ReefFamily) =>
-      f === 'grass' || f === 'blade'
-        ? OUTER_PROFILES.seagrass
-        : f === 'soft' || f === 'fan'
-          ? ATTACHMENT_PROFILES[f]
-          : f === 'massive'
-            ? OUTER_PROFILES.massive
-            : ATTACHMENT_PROFILES[f as 'branching' | 'plate'];
-    const geometryFor = (p: ReefPlacement) =>
-      p.family === 'branching' || p.family === 'massive' || p.family === 'plate'
-        ? this.coralFor(p.family, p.template)
-        : this.plantFor(
-            p.family as 'soft' | 'fan' | 'grass' | 'blade',
-            p.template,
+    const release = () => {
+      query.dispose();
+      basic.dispose();
+    };
+    try {
+      let n = 0;
+      const rockMeshes: THREE.Mesh[] = [];
+      for (const { geometry, matrices } of rocks)
+        for (const m of matrices) {
+          const mesh = new THREE.Mesh(geometry, basic);
+          mesh.matrixAutoUpdate = false;
+          mesh.matrix.copy(m);
+          mesh.matrixWorld.copy(m);
+          query.add({ mesh, kind: 'reef', id: `outer-rock-${n++}` });
+          rockMeshes.push(mesh);
+        }
+      query.addHeightField({
+        id: 'outer-seabed',
+        kind: 'sand',
+        height: seabedHeight,
+      });
+      const profileFor = (f: ReefFamily) =>
+        f === 'grass' || f === 'blade'
+          ? OUTER_PROFILES.seagrass
+          : f === 'soft' || f === 'fan'
+            ? ATTACHMENT_PROFILES[f]
+            : f === 'massive'
+              ? OUTER_PROFILES.massive
+              : ATTACHMENT_PROFILES[f as 'branching' | 'plate'];
+      const geometryFor = (p: ReefPlacement) =>
+        p.family === 'branching' ||
+        p.family === 'massive' ||
+        p.family === 'plate'
+          ? this.coralFor(p.family, p.template)
+          : this.plantFor(
+              p.family as 'soft' | 'fan' | 'grass' | 'blade',
+              p.template,
+            );
+      const placed = new Map<number, ReefPlacement | null>();
+      // Preserve occupancy order across slices. The next frame checks cancellation
+      // before touching any geometry that may have been released in the meantime.
+      let deadline = performance.now() + 8;
+      for (const k of OuterReef.growthOrder!) {
+        const p = this.placements[k];
+        if (performance.now() >= deadline) {
+          await yieldBuild();
+          deadline = performance.now() + 8;
+        }
+        const shape = shapeOf(geometryFor(p)),
+          extent = shape.max.clone().sub(shape.min),
+          scale = new THREE.Vector3(p.scale.x, p.scale.y, p.scale.z),
+          span = Math.max(extent.x * scale.x, extent.z * scale.z),
+          height = extent.y * scale.y,
+          ground = seabedHeight(p.position.x, p.position.z),
+          request = (f: number): AttachmentRequest => ({
+            id: `outer-${p.family}-${k}`,
+            profile: profileFor(p.family),
+            x: p.position.x,
+            z: p.position.z,
+            // From above the tallest rock here, down to the seabed.
+            top: Math.max(p.position.y, ground) + height + 3,
+            far: Math.max(p.position.y, ground) - ground + height + 4,
+            span: span * f,
+            height: height * f,
+            yaw: p.yaw,
+            reach: Math.max(0.2, 0.6 * span),
+            shape,
+            scale: scale.clone().multiplyScalar(f),
+          }),
+          result = placeAsset(
+            [request(1), request(0.85), request(0.7)],
+            query,
+            index,
+            report,
           );
-    const growth = this.placements
-        .map((p, k) => ({ p, k }))
-        .filter(({ p }) => ATTACHED.has(p.family)),
-      rank = (f: ReefFamily) =>
-        HARD.has(f) ? 0 : f === 'soft' || f === 'fan' ? 1 : 2,
-      size = (p: ReefPlacement) => Math.max(p.scale.x, p.scale.z);
-    growth.sort(
-      (a, b) =>
-        rank(a.p.family) - rank(b.p.family) ||
-        size(b.p) - size(a.p) ||
-        a.k - b.k,
-    );
-    const placed = new Map<number, ReefPlacement | null>();
-    for (const { p, k } of growth) {
-      const shape = shapeOf(geometryFor(p)),
-        extent = shape.max.clone().sub(shape.min),
-        scale = new THREE.Vector3(p.scale.x, p.scale.y, p.scale.z),
-        span = Math.max(extent.x * scale.x, extent.z * scale.z),
-        height = extent.y * scale.y,
-        ground = seabedHeight(p.position.x, p.position.z),
-        request = (f: number): AttachmentRequest => ({
-          id: `outer-${p.family}-${k}`,
-          profile: profileFor(p.family),
-          x: p.position.x,
-          z: p.position.z,
-          // From above the tallest rock here, down to the seabed.
-          top: Math.max(p.position.y, ground) + height + 3,
-          far: Math.max(p.position.y, ground) - ground + height + 4,
-          span: span * f,
-          height: height * f,
-          yaw: p.yaw,
-          reach: Math.max(0.2, 0.6 * span),
-          shape,
-          scale: scale.clone().multiplyScalar(f),
-        }),
-        result = placeAsset(
-          [request(1), request(0.85), request(0.7)],
+        if (!result) {
+          placed.set(k, null);
+          continue;
+        }
+        const position = new THREE.Vector3().setFromMatrixPosition(
+          result.record.matrix,
+        );
+        placed.set(k, {
+          ...p,
+          position: { x: position.x, y: position.y, z: position.z },
+          attached: result.record.matrix.toArray(),
+        });
+      }
+      // Pass 027D.2: coral gardens across the reef, one per area of rock, after the reef's own
+      // growth (so they fill around it, never through it), through the same query and occupancy.
+      // Pass 027D.2: coral gardens across the reef, after the reef's own growth, in the same query
+      // and occupancy. Pass 028: built a garden at a time by `load()` (see `pendingGardens`).
+      this.pendingGardens = {
+        specs: areaGardens(
+          rockMeshes,
+          OUTER_GARDENS.cell,
+          OUTER_GARDENS.formations,
+        ),
+        world: {
           query,
           index,
           report,
-        );
-      if (!result) {
-        placed.set(k, null);
-        continue;
-      }
-      const position = new THREE.Vector3().setFromMatrixPosition(
-        result.record.matrix,
-      );
-      placed.set(k, {
-        ...p,
-        position: { x: position.x, y: position.y, z: position.z },
-        attached: result.record.matrix.toArray(),
+          supports: rockMeshes,
+          palette: 'tank',
+          span: OUTER_GARDENS.span,
+          lodDistance: OUTER_GARDENS.lodDistance,
+          boulders: GARDEN_BOULDERS.outer,
+          keepOut: [
+            // The tunnel's mouth in the cliff, the octopus's den and its creeping ground.
+            {
+              x: OUTER.tunnel[OUTER.tunnel.length - 1].x,
+              z: OUTER.cliffZ - 3,
+              r: 4.5,
+            },
+            ...OUTER_GARDENS.keepOut,
+          ],
+        },
+        release,
+      };
+      this.occupancy = index;
+      return this.placements.flatMap((p, k) => {
+        if (!placed.has(k)) return [p];
+        const q = placed.get(k);
+        return q ? [q] : [];
       });
+    } catch (error) {
+      release();
+      throw error;
     }
-    // Pass 027D.2: coral gardens across the reef, one per area of rock, after the reef's own
-    // growth (so they fill around it, never through it), through the same query and occupancy.
-    // Pass 027D.2: coral gardens across the reef, after the reef's own growth, in the same query
-    // and occupancy. Pass 028: built a garden at a time by `load()` (see `pendingGardens`).
-    this.pendingGardens = {
-      specs: areaGardens(
-        rockMeshes,
-        OUTER_GARDENS.cell,
-        OUTER_GARDENS.formations,
-      ),
-      world: {
-        query,
-        index,
-        report,
-        supports: rockMeshes,
-        palette: 'tank',
-        span: OUTER_GARDENS.span,
-        lodDistance: OUTER_GARDENS.lodDistance,
-        boulders: GARDEN_BOULDERS.outer,
-        keepOut: [
-          // The tunnel's mouth in the cliff, the octopus's den and its creeping ground.
-          {
-            x: OUTER.tunnel[OUTER.tunnel.length - 1].x,
-            z: OUTER.cliffZ - 3,
-            r: 4.5,
-          },
-          ...OUTER_GARDENS.keepOut,
-        ],
-      },
-      release: () => {
-        query.dispose();
-        basic.dispose();
-      },
-    };
-    this.occupancy = index;
-    return this.placements.flatMap((p, k) => {
-      if (!placed.has(k)) return [p];
-      const q = placed.get(k);
-      return q ? [q] : [];
-    });
   }
   /** Pass 027C.2: the reef's shared occupancy (accepted growth), for audits and habitats. */
   occupancy?: OccupancyIndex;
@@ -973,6 +938,10 @@ export class OuterReef {
   }
 
   private clear(): void {
+    this.pendingGardens?.release();
+    this.pendingGardens = undefined;
+    this.occupancy = undefined;
+    this.growthGeometry.clear();
     this.worms?.dispose();
     this.worms = undefined;
     this.sightings.length = 0;
