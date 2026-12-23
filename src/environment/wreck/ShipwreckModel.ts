@@ -1467,6 +1467,37 @@ interface PreparedShipwreck {
   readonly parts: readonly THREE.BufferGeometry[];
 }
 
+function seeded(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+/** Astra A11B: where growth takes the ship's bare ends and port side, and how much of it. */
+export const RECLAIM = {
+  seed: 111201,
+  /** `band`: height up the side, 0 at the turn of the bilge to 1 at the rail. */
+  clumps: [
+    { side: -1, z: SHIP.bowZ + 2.2, band: 0.85, spread: 1.8 },
+    { side: 1, z: SHIP.bowZ + 2.6, band: 0.7, spread: 2 },
+    { side: -1, z: SHIP.bowZ + 5.5, band: 0.45, spread: 2 },
+    { side: -1, z: SHIP.bowZ + 10, band: 0.95, spread: 2.6 },
+    { side: -1, z: -36, band: 0.8, spread: 2.4 },
+    { side: -1, z: -22, band: 0.95, spread: 2 },
+    { side: -1, z: SHIP.sternZ - 5, band: 0.8, spread: 2.2 },
+    { side: -1, z: SHIP.sternZ - 2, band: 0.5, spread: 1.4 },
+    { side: 1, z: SHIP.sternZ - 2, band: 0.85, spread: 1.4 },
+  ],
+  kinds: [
+    ['Wreck encrusting mats', 60],
+    ['Wreck encrusting sponges', 54],
+    ['Wreck soft corals', 40],
+    ['Wreck sea fans', 16],
+    ['Wreck plate corals', 16],
+  ],
+} as const;
+
 export class ShipwreckModel {
   readonly root = new THREE.Group();
   private readonly geometries: THREE.BufferGeometry[] = [];
@@ -1755,6 +1786,96 @@ export class ShipwreckModel {
         mesh.userData.currentReach = currentReach(kind.current);
       }
     }
+    this.reclaimed = { surfaces, clear: clearOfOpenings };
+  }
+  /** What the later growth needs of the first. */
+  private reclaimed?: {
+    readonly surfaces: Record<GrowthSurface, THREE.MeshStandardMaterial>;
+    readonly clear: (x: number, y: number, z: number) => boolean;
+  };
+  /**
+   * Astra A11B: the ends and the port side, which the shared sites had left almost bare plate:
+   * growth takes hold along the edges first (the rail, the rubbing strake, the stem and the
+   * counter), in a few clumps, so it breaks up the steel's long lines while the outline of the
+   * ship still reads. Outside only, seated on the hull as drawn. In steps, and only once the
+   * gardens stand: they read the growth round them, so it would otherwise move them and their
+   * boulders.
+   */
+  *reclaim(): Generator<void, void> {
+    const from = this.reclaimed,
+      hull = this.root.getObjectByName('Wreck hull');
+    if (!from || !(hull instanceof THREE.Mesh)) return;
+    this.reclaimed = undefined;
+    const { surfaces, clear } = from,
+      // In the ship's own frame.
+      plate = new THREE.Mesh(
+        hull.geometry as THREE.BufferGeometry,
+        new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
+      ),
+      ray = new THREE.Raycaster();
+    const rand = seeded(RECLAIM.seed),
+      m = new THREE.Matrix4(),
+      q = new THREE.Quaternion(),
+      turn = new THREE.Quaternion(),
+      n = new THREE.Vector3(),
+      up = new THREE.Vector3(0, 1, 0),
+      at = new THREE.Vector3(),
+      s = new THREE.Vector3(),
+      colour = new THREE.Color();
+    for (const [name, count] of RECLAIM.kinds) {
+      const kind = WRECK_GROWTH.find((k) => k.name === name)!,
+        geometry = kind.build(),
+        mesh = new THREE.InstancedMesh(geometry, surfaces[kind.surface], count);
+      mesh.name = name;
+      this.geometries.push(geometry);
+      let placed = 0;
+      for (let tries = 0; placed < count && tries < count * 30; tries++) {
+        const clump =
+            RECLAIM.clumps[Math.floor(rand() * RECLAIM.clumps.length)],
+          z = clump.z + (rand() + rand() - 1) * clump.spread,
+          band = clump.band + (rand() + rand() - 1) * 0.2,
+          size = kind.size[0] + (kind.size[1] - kind.size[0]) * rand() * rand();
+        if (z < SHIP.bowZ + 0.6 || z > SHIP.sternZ - 0.4) continue;
+        const y = 1.2 + Math.min(1, Math.max(0, band)) * (railAt(z) - 1.6),
+          x = clump.side * (hullX(z, y) - hullInset(y, z));
+        if (Math.abs(x) < 0.3 || !clear(x, y, z)) continue;
+        yield;
+        ray.set(at.set(x + clump.side, y, z), s.set(-clump.side, 0, 0));
+        const hit = ray.intersectObject(plate, false)[0];
+        // Not through a breach to the far side.
+        if (!hit || Math.abs(hit.point.x - x) > 0.25) continue;
+        at.copy(hit.point);
+        at.x -= clump.side * 0.01;
+        n.set(
+          clump.side,
+          kind.mode === 'fan'
+            ? 1.6
+            : kind.mode === 'shelf'
+              ? 4
+              : kind.mode === 'crust'
+                ? 0.02
+                : 0.15,
+          0,
+        ).normalize();
+        q.setFromUnitVectors(up, n).multiply(
+          turn.setFromAxisAngle(
+            up,
+            kind.mode === 'fan'
+              ? Math.PI / 2 + (rand() - 0.5) * 0.5
+              : rand() * Math.PI * 2,
+          ),
+        );
+        mesh.setMatrixAt(placed, m.compose(at, q, s.setScalar(size)));
+        const [r, g, b] =
+          kind.palette[Math.floor(rand() * kind.palette.length)];
+        mesh.setColorAt(placed++, colour.setRGB(r, g, b));
+      }
+      mesh.count = placed;
+      mesh.computeBoundingSphere();
+      this.root.add(mesh);
+      this.growthMeshes.push({ mesh, mode: kind.mode });
+    }
+    plate.material.dispose();
   }
   private readonly currentTime = { value: 0 };
   /** A09: advance the algae's current (simulation seconds; still while paused or with reduced motion). */

@@ -129,9 +129,11 @@ export const WATER_PROFILES: Readonly<Record<WaterWorldId, WaterProfile>> = {
     // Pass 026: the cavern was the darkest world (mean frame brightness 43 to 53 of 255, against 70
     // to 120 elsewhere) and its near-black ground light flattened the faceted hull's undersides. A
     // lighter ground and a little more sky and fill keep its murk but let the planes read.
-    hemisphere: { sky: 0x9fc8c4, ground: 0x2c3a3a, intensity: 1.05 },
-    sun: { color: 0xd8eee6, intensity: 0.7, position: [4, 60, -20] },
-    fill: { color: 0x3f7f86, intensity: 0.5, position: [-20, 10, 30] },
+    // Astra A11B: from the bow and the stern the hull was the same value as the water behind it.
+    // More light from the shaft and the open side models its plates; the water stays as dark.
+    hemisphere: { sky: 0xa8d2cc, ground: 0x2c3a3a, intensity: 1.25 },
+    sun: { color: 0xd8eee6, intensity: 1.25, position: [4, 60, -20] },
+    fill: { color: 0x5fa3a6, intensity: 1.0, position: [-20, 10, 30] },
     shafts: null, // too deep for surface shafts; the mystery is the point
     caustics: null,
   },
@@ -139,10 +141,12 @@ export const WATER_PROFILES: Readonly<Record<WaterWorldId, WaterProfile>> = {
     label: 'Sea cave',
     water: CAVE.water,
     fogDensity: CAVE.fog,
-    hemisphere: { sky: 0x8fc4c4, ground: 0x6a6452, intensity: 1.1 },
+    // Astra A11B: less light from everywhere and more from the one opening, so the walls' ledges
+    // and hollows model and the floor under the skylight is the bright, sheltered place.
+    hemisphere: { sky: 0x8fc4c4, ground: 0x4c4a40, intensity: 0.85 },
     sun: {
       color: 0xfff0cf,
-      intensity: 1.7,
+      intensity: 2.3,
       position: [CAVE.skylight.x + 6, 60, CAVE.skylight.z - 4],
     },
     fill: { color: 0x6aaabb, intensity: 0.35, position: [-20, 10, 30] },

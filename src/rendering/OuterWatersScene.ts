@@ -1,6 +1,9 @@
 import { RemoraRiders } from '../environment/shared/RemoraRiders';
 import { BlockerPool, type Blocker } from '../player/creatureBlock';
 import * as THREE from 'three';
+import { DrawnScenery } from '../discovery/DrawnScenery';
+import { inSlices } from '../environment/shared/Slices';
+import { ReefCrests, crestSeats } from '../environment/outer/ReefCrests';
 import { WATER_PROFILES } from '../config/waterProfiles';
 import { createLightRig } from './atmosphere/lightRig';
 import { advanceCaustics } from './atmosphere/Caustics';
@@ -311,6 +314,7 @@ export class OuterWatersScene implements WaterWorld {
           ...this.secret.colliders,
           ...this.reef.colliders,
         ]);
+      void this.dressCrests();
     });
     // Pass 026: one map of the reef's tops places the schools and lifts the creatures' routes.
     const drawn = this.reef.drawnPlacements,
@@ -400,7 +404,10 @@ export class OuterWatersScene implements WaterWorld {
           solid.contains(c, x, y, z),
       ),
     );
+    // Astra A11B: seated in plain sight of the reef as drawn, not only of its hulls.
     this.minis = minis;
+    await inSlices(minis.settle(this.sceneryBeside), () => !this.disposed);
+    if (this.disposed) return false;
     const prep = this.preparation;
     const [, loaded, visiting, , schooling, living, small] = await Promise.all([
       prep.track('schools', this.schools.ready),
@@ -478,6 +485,43 @@ export class OuterWatersScene implements WaterWorld {
   }
   get bounds(): Bounds {
     return OUTER.bounds;
+  }
+  /** The reef as it is drawn from `at` (it draws only what is near the eye). Initialization only. */
+  private readonly sceneryBeside = (at: Readonly<Vec3>): DrawnScenery => {
+    this.reef.resort(this.beside.set(at.x, at.y, at.z));
+    const scenery = new DrawnScenery(
+      [this.reef.root, this.environment.root],
+      at,
+      3,
+      /water|light|beam|glow|mote|worms/i,
+    );
+    // Copied: back to what the swimmer sees before another frame is drawn.
+    this.reef.resort(this.camera.position);
+    return scenery;
+  };
+  private readonly beside = new THREE.Vector3();
+  private crests?: ReefCrests;
+  /** Astra A11B: soft corals on the rocks' bare tops, once the gardens have taken their ledges. */
+  private async dressCrests(): Promise<void> {
+    // The miniatures choose their places first.
+    if (!(await this.reefPrepared) || this.disposed) return;
+    const seats = await inSlices(
+      crestSeats(
+        this.reef.drawnPlacements,
+        (template) => {
+          const rock = this.reef.root.getObjectByName(
+            `Outer rock ${template} (detail 0)`,
+          );
+          return rock instanceof THREE.Mesh ? rock.geometry : undefined;
+        },
+        this.reef.gardens?.root,
+        Object.values(this.minis?.homes ?? {}).map((h) => h.position),
+      ),
+      () => !this.disposed,
+    );
+    if (!seats?.length || this.disposed) return;
+    this.crests = new ReefCrests(seats);
+    this.scene.add(this.crests.mesh);
   }
   get collision(): CollisionWorld {
     return this.world;
@@ -592,6 +636,7 @@ export class OuterWatersScene implements WaterWorld {
     this.minis?.dispose();
     this.riders?.dispose();
     this.sightings.length = 0;
+    this.crests?.dispose();
     this.reef.dispose();
     this.environment.dispose();
     this.dome.dispose();

@@ -345,7 +345,8 @@ export const CAVE = {
    * stay the landmark at its heart. (Was 0.042, clear enough to see the far walls.)
    */
   fog: DENSE_WATER_FOG,
-  water: 0x1a4550,
+  // Astra A11B: a step darker, so the far walls go to shadow and the skylight is what draws.
+  water: 0x12343d,
 } as const;
 /** v0.6 Pass 046: the threshold at the end of the cave's back tunnel, to the waters under the ice. */
 export const ICE_GATE_FRAME: PassageFrame = {

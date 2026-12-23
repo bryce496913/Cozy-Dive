@@ -301,6 +301,7 @@ export class SeaCaveScene implements WaterWorld {
       this.environment,
       this.dressing.root,
       this.visitors.root,
+      this.lobsters.root,
     );
     const prep = this.preparation;
     const [schooled, cruising, resting, visiting] = await Promise.all([

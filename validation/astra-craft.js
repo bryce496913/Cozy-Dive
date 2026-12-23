@@ -114,7 +114,11 @@ function census(scene) {
       for (const v of m.matrixWorld.elements) h.add(v);
       if (m.isInstancedMesh) for (const v of m.instanceMatrix.array) h.add(v);
       else for (const v of g.attributes.position.array) h.add(v);
-      growth[`${parent}/${m.name}/${triangles}`] = h.hex;
+      // Later meshes of the same kind are numbered, so one never stands in for another.
+      const key = `${parent}/${m.name}/${triangles}`;
+      let id = key;
+      for (let i = 2; id in growth; i++) id = `${key}#${i}`;
+      growth[id] = h.hex;
     }
   });
   return { made, growth };

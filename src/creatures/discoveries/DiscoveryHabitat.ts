@@ -40,6 +40,8 @@ export function discoveryView(
   h: FishHabitat,
   distance = 1.25,
   lift = DISCOVERY_VIEW_LIFT,
+  /** Also asked of each spot: whether the tank as drawn leaves the animal in sight. */
+  sees: (eye: Readonly<Vec3>) => boolean = () => true,
 ): { view: Vec3; focus: Vec3; approach: readonly Vec3[] } | undefined {
   const sky = { x: SPAWN.x, y: 11, z: SPAWN.z };
   for (const d of [distance, distance + 0.35])
@@ -63,6 +65,7 @@ export function discoveryView(
         !clearFishRoute(above, view, 0.65, h)
       )
         continue;
+      if (!sees(view)) continue;
       return {
         view,
         focus: { ...center },

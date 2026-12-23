@@ -17,6 +17,7 @@ import {
   type DiscoveryHome,
   type DiscoverySurfaceGroup,
 } from './DiscoveryHabitat';
+import type { DrawnScenery } from '../../discovery/DrawnScenery';
 
 /**
  * V0.8 Pass 100: the aquarium's three rare miniatures. Each has one fixed, persistent home in a
@@ -57,6 +58,8 @@ export const RARE_MINI_TUNING = {
    * here so that, once found, they can be made out).
    */
   scale: { pikachu: 1, leafSheep: 1.35, candyCrab: 1.3 },
+  /** The part of a Caulerpa frond (of its height) the leaf sheep may graze on. */
+  leaf: { low: 0.12, high: 0.4 },
   /** The crab shifts its grip now and then: every `every` s, over `takes` s. */
   shift: { every: 26, takes: 3 },
 } as const;
@@ -241,6 +244,7 @@ export class RareMinis {
     };
   }
   private readonly crabOptions: readonly RareMiniHome[];
+  private readonly sheepOptions: readonly RareMiniHome[];
   /** Sighting candidates, present once the models are shown (updated in place). */
   readonly sightings: SightCandidate[] = [];
   private readonly animals: Record<RareMiniKind, Animal>;
@@ -309,6 +313,13 @@ export class RareMinis {
       { ...homes.leafSheep.position, clearance: RARE_MINI_TUNING.clearance },
     ];
     this.crabOptions = candyCrabHomes(h, plants, this.excluded);
+    this.sheepOptions = plantHomes(
+      'leafSheep',
+      plants,
+      'caulerpa',
+      h,
+      clearances([...used, homes.pikachu.position, homes.candyCrab.position]),
+    );
     this.pose(0, 0, false);
   }
   /** Show the canonical models (once). Resolves false if the library is unavailable. */
@@ -487,6 +498,80 @@ export class RareMinis {
     const i = this.sightings.indexOf(a.sight);
     if (i >= 0) this.sightings.splice(i, 1);
     this.crabHidden = true;
+    return false;
+  }
+  /**
+   * Astra A11B: lift the leaf sheep off the sand onto one of its Caulerpa's own leaflets, as
+   * drawn, with a viewing spot that no other plant or coral stands in front of (it used to sit at
+   * the patch's foot behind a branching alga). The lowest third of the frond hardly sways, so it
+   * stays on its leaf. Falls back to its home on the ground. Initialization only.
+   */
+  climbLeafSheep(
+    lookup: CoralLookup,
+    around: (at: Readonly<Vec3>) => DrawnScenery,
+  ): boolean {
+    const a = this.animals.leafSheep,
+      p = new THREE.Vector3(),
+      t = RARE_MINI_TUNING;
+    for (const home of [
+      a.home,
+      ...this.sheepOptions.filter((o) => o.sourceId !== a.home.sourceId),
+    ]) {
+      const found = home.plant && lookup(home.plant);
+      if (!found?.points) continue;
+      const scenery = around(home.position);
+      for (let i = 0; i + 2 < found.points.length; i += 3) {
+        p.set(found.points[i], found.points[i + 1], found.points[i + 2]);
+        if (p.y < t.leaf.low || p.y > t.leaf.high) continue;
+        p.applyMatrix4(found.toWorld);
+        const under = p.y;
+        p.y += 0.03;
+        const hit = scenery.below(p, 0.05);
+        // On the leaflet itself: level enough to crawl on, and not the ground beneath it.
+        if (!hit || hit.normal.y < 0.6 || Math.abs(hit.point.y - under) > 0.015)
+          continue;
+        const n = hit.normal.normalize(),
+          origin = hit.point.addScaledVector(n, 0.002),
+          target = origin.clone().addScaledVector(n, 0.05);
+        const view = discoveryView(target, n, this.habitat, 1, 0.6, (eye) =>
+          [-0.05, 0, 0.05].every((d) =>
+            scenery.clear(eye, {
+              x: origin.x + d,
+              y: origin.y + 0.05,
+              z: origin.z,
+            }),
+          ),
+        );
+        if (
+          !view ||
+          Math.hypot(
+            view.view.x - origin.x,
+            view.view.y - origin.y,
+            view.view.z - origin.z,
+          ) >
+            t.reach - 0.08
+        )
+          continue;
+        a.origin.copy(origin);
+        // Side on to the viewer, so its leafy back shows.
+        const side = new THREE.Vector3(
+          view.view.z - origin.z,
+          0,
+          origin.x - view.view.x,
+        );
+        a.rotation = frame(n, side);
+        a.home = {
+          ...home,
+          position: { x: origin.x, y: origin.y, z: origin.z },
+          orientation: { x: n.x, y: n.y, z: n.z },
+          rotation: a.rotation,
+          ...view,
+          channelOccluded: occludedFromChannel(target, this.habitat),
+        };
+        this.pose(0, 0, false);
+        return true;
+      }
+    }
     return false;
   }
   /** Lower the nudibranch onto the authored rock `distance` m beneath its home (from its normal). */
