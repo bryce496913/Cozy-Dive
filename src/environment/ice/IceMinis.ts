@@ -1,3 +1,4 @@
+import { SmallCreatureDetail } from '../../rendering/CreatureDetail';
 import * as THREE from 'three';
 import type { AssetLease, AssetLoader } from '../../assets/AssetLoader';
 import type { Vec3 } from '../../config/world';
@@ -219,6 +220,7 @@ interface Animal {
 }
 /** Three meshes, three pose updates, one shared lease. No schooling or new scenery. */
 export class IceMinis {
+  readonly detail = new SmallCreatureDetail();
   readonly root = new THREE.Group();
   readonly sightings: SightCandidate[] = [];
   readonly homes: Record<IceMiniKind, IceMiniHome>;
@@ -308,6 +310,7 @@ export class IceMinis {
         : own(mesh.material);
       a.root.add(mesh);
       a.mesh = mesh;
+      this.detail.add(mesh);
       a.root.visible = true;
       this.sightings.push(a.sight);
     }
@@ -346,6 +349,7 @@ export class IceMinis {
     return !!this.lease;
   }
   dispose(): void {
+    this.detail.dispose();
     if (this.disposed) return;
     this.disposed = true;
     this.sightings.length = 0;

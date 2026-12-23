@@ -1,3 +1,7 @@
+import {
+  finishLargeCreature,
+  finishMiniatures,
+} from '../creatures/lowPoly/CreatureArt';
 import { rebuildAnchoredFish } from '../fish/lowPoly/anchored';
 import { CORE_FISH, CORE_FISH_IDS } from '../fish/lowPoly/designs';
 import { coreFishAsset } from '../fish/lowPoly/model';
@@ -104,9 +108,13 @@ export class AssetLoader {
     );
     if (creature) {
       const spec = ASSET_REGISTRY[creature];
-      return Promise.resolve(
-        largeCreatureAsset(creature, spec.requiredNodes[0], spec.requiredNodes),
+      const result = largeCreatureAsset(
+        creature,
+        spec.requiredNodes[0],
+        spec.requiredNodes,
       );
+      finishLargeCreature(result.scene, creature);
+      return Promise.resolve(result);
     }
     const manager = new THREE.LoadingManager();
     manager.setURLModifier((request) => {
@@ -132,6 +140,23 @@ export class AssetLoader {
     // v0.8 Pass 060: the version on the request, so an update is never served a stale model.
     return gltf.loadAsync(versioned(url)).then((asset) => {
       try {
+        const large = LARGE_CREATURE_IDS.find((id) =>
+          url.endsWith(ASSET_REGISTRY[id].path),
+        );
+        if (large) finishLargeCreature(asset.scene, large);
+        if (
+          (
+            [
+              'rareMinis',
+              'reefMinis',
+              'iceMinis',
+              'kelpMinis',
+              'wreckMinis',
+              'caveMinis',
+            ] as const
+          ).some((id) => url.endsWith(ASSET_REGISTRY[id].path))
+        )
+          finishMiniatures(asset.scene);
         return url.endsWith(ASSET_REGISTRY.anchored.path)
           ? rebuildAnchoredFish(asset)
           : asset;

@@ -561,6 +561,7 @@ export class OuterWatersScene implements WaterWorld {
       this.camera,
       player.position,
     );
+    this.minis?.detail.update(this.camera);
     this.renderer.render(this.scene, this.camera);
   }
   /** Remoras on the whale shark, the manta and the great white, seated once each appears. */

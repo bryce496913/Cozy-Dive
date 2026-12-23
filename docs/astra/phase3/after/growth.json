@@ -1,0 +1,75 @@
+{
+  "templates": [
+    {
+      "name": "Wreck encrusting sponges",
+      "count": 285,
+      "triangles": 800,
+      "bounds": [
+        -1.196791172027588, -0.03680000081658363, -1.0175845623016357,
+        1.5947275161743164, 0.6819387078285217, 1.3191848993301392
+      ],
+      "matrixDigest": "c5ee8f86f4f16a20d9c442d43610562e4ffc29944105bdb485d7c170b81a1296"
+    },
+    {
+      "name": "Wreck barrel sponges",
+      "count": 70,
+      "triangles": 1632,
+      "bounds": [
+        -0.5002551674842834, -0.029600000008940697, -0.5017240643501282,
+        0.5107677578926086, 0.7878885269165039, 0.5288043022155762
+      ],
+      "matrixDigest": "6cd24b78e53a00974f801b29a9807c63b65e8f7e1c27d4aca1b7c9f880d55869"
+    },
+    {
+      "name": "Wreck soft corals",
+      "count": 195,
+      "triangles": 1403,
+      "bounds": [
+        -0.20667588710784912, -0.0016399198211729527, -0.20778512954711914,
+        0.22825723886489868, 0.6623764634132385, 0.24300363659858704
+      ],
+      "matrixDigest": "2380fe062d2cc2ef066f34cebdd2e1b3164680e6ac4cf9d0dd235e39c6dfa3d3"
+    }
+  ],
+  "views": {
+    "deck": {
+      "samples": [1930, 1911, 2033, 1948],
+      "triangles": 1057661,
+      "calls": 115,
+      "batches": {
+        "Wreck encrusting sponges": 52000,
+        "Wreck barrel sponges": 48960,
+        "Wreck soft corals": 63135,
+        "Wreck encrusting sponges distant": 16786,
+        "Wreck barrel sponges distant": 4158,
+        "Wreck soft corals distant": 38304
+      }
+    },
+    "exterior": {
+      "samples": [1875, 1866, 1842, 1852],
+      "triangles": 1251537,
+      "calls": 125,
+      "batches": {
+        "Wreck encrusting sponges": 53600,
+        "Wreck barrel sponges": 53856,
+        "Wreck soft corals": 63135,
+        "Wreck encrusting sponges distant": 22792,
+        "Wreck barrel sponges distant": 9828,
+        "Wreck soft corals distant": 56392
+      }
+    },
+    "hold": {
+      "samples": [1386, 1384, 1352, 1412],
+      "triangles": 814124,
+      "calls": 89,
+      "batches": {
+        "Wreck encrusting sponges": 16800,
+        "Wreck barrel sponges": 26112,
+        "Wreck soft corals": 19642,
+        "Wreck encrusting sponges distant": 17556,
+        "Wreck barrel sponges distant": 6804,
+        "Wreck soft corals distant": 41496
+      }
+    }
+  }
+}

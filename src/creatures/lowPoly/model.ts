@@ -153,6 +153,40 @@ function bodySections(
       { x: 0.24, width: d.width * 0.78, height: d.depth * 0.88 },
       { x: 0.44, width: d.width * 0.3, height: d.depth * 0.42 },
     ];
+  // A lamnid's deep chest tapers to a narrow caudal keel. The minke
+  // has a shallow rostrum and a long low back ahead of the dorsal.
+  if (id === 'greatWhite' || id === 'minkeWhale') {
+    const stations =
+      id === 'greatWhite'
+        ? [
+            [-0.44, 0.018, 0.022],
+            [-0.37, 0.03, 0.028],
+            [-0.29, 0.05, 0.048],
+            [-0.16, 0.075, 0.083],
+            [0.04, 0.106, 0.113],
+            [0.2, 0.11, 0.11],
+            [0.32, 0.089, 0.089],
+            [0.41, 0.059, 0.052],
+            [0.49, 0.014, 0.012],
+          ]
+        : [
+            [-0.45, 0.015, 0.016],
+            [-0.37, 0.024, 0.03],
+            [-0.25, 0.046, 0.05],
+            [-0.08, 0.075, 0.071],
+            [0.12, 0.09, 0.082],
+            [0.27, 0.085, 0.071],
+            [0.36, 0.065, 0.047],
+            [0.44, 0.043, 0.024],
+            [0.5, 0.013, 0.009],
+          ];
+    return stations.map(([x, width, height]) => ({
+      x,
+      width,
+      height,
+      lowerHeight: height * (id === 'minkeWhale' ? 1.08 : 0.91),
+    }));
+  }
   const hammer = id === 'hammerhead' || id === 'scallopedHammerhead';
   const broad = id === 'whaleShark' || id === 'nurseShark';
   return [
@@ -402,11 +436,27 @@ export function largeCreatureGeometry(
     const tallHammer = id === 'hammerhead';
     const orca = id === 'killerWhale';
     const dorsal = sheet(
-      [
-        [-0.2, 0.02],
-        [-0.08, d.appendage * (tallHammer ? 1.28 : orca ? 1.45 : 1)],
-        [0.14, 0.02],
-      ],
+      id === 'minkeWhale'
+        ? [
+            [-0.28, 0.035],
+            [-0.245, 0.07],
+            [-0.26, 0.105],
+            [-0.205, 0.088],
+            [-0.13, 0.04],
+          ]
+        : id === 'greatWhite'
+          ? [
+              [-0.14, 0.06],
+              [-0.095, 0.13],
+              [-0.11, 0.208],
+              [-0.03, 0.17],
+              [0.065, 0.06],
+            ]
+          : [
+              [-0.2, 0.02],
+              [-0.08, d.appendage * (tallHammer ? 1.28 : orca ? 1.45 : 1)],
+              [0.14, 0.02],
+            ],
       shark ? 0.024 : 0.015,
     );
     dorsal.rotateX(Math.PI / 2);
@@ -434,13 +484,37 @@ export function largeCreatureGeometry(
     }
     const vertical = d.family === 'whale';
     const tail = sheet(
-      [
-        [-0.34, 0.025],
-        [-0.5, vertical ? d.tail : d.tail],
-        [-0.43, 0],
-        [-0.5, vertical ? -d.tail : -d.tail],
-        [-0.34, -0.025],
-      ],
+      id === 'greatWhite'
+        ? [
+            [-0.35, 0.018],
+            [-0.48, 0.166],
+            [-0.469, 0.122],
+            [-0.43, 0.01],
+            [-0.49, -0.125],
+            [-0.45, -0.109],
+            [-0.35, -0.015],
+          ]
+        : id === 'minkeWhale'
+          ? [
+              [-0.352, 0.017],
+              [-0.388, 0.108],
+              [-0.465, 0.155],
+              [-0.435, 0.065],
+              [-0.449, 0.01],
+              [-0.432, 0],
+              [-0.449, -0.01],
+              [-0.435, -0.065],
+              [-0.465, -0.155],
+              [-0.388, -0.108],
+              [-0.352, -0.017],
+            ]
+          : [
+              [-0.34, 0.025],
+              [-0.5, d.tail],
+              [-0.43, 0],
+              [-0.5, -d.tail],
+              [-0.34, -0.025],
+            ],
       0.018,
     );
     if (!vertical) tail.rotateX(Math.PI / 2);
@@ -531,11 +605,37 @@ export function largeCreatureGeometry(
         0.006,
       );
       eye.rotateX(Math.PI / 2);
-      eye.translate(0, d.depth * 0.14, side * d.width * 0.72);
+      eye.translate(
+        0,
+        id === 'minkeWhale' ? 0.006 : d.depth * 0.14,
+        side *
+          (id === 'greatWhite'
+            ? 0.066
+            : id === 'minkeWhale'
+              ? 0.064
+              : d.width * 0.72),
+      );
       parts.push(eye);
     }
   let raw = join(parts);
   raw = colorRegions(raw, d.palette, (p) => {
+    if (id === 'greatWhite' || id === 'minkeWhale') {
+      if (
+        p.x > 0.33 &&
+        p.x < 0.4 &&
+        Math.abs(p.z) > 0.057 &&
+        p.y > (id === 'greatWhite' ? 0.019 : -0.006)
+      )
+        return 2;
+      if (
+        id === 'minkeWhale' &&
+        Math.abs(p.z) > 0.136 &&
+        Math.abs(p.z) < 0.2 &&
+        p.x > -0.2
+      )
+        return 3;
+      return p.y < -0.018 && p.x > -0.35 ? 1 : 0;
+    }
     if (
       p.x > 0.33 &&
       p.x < 0.4 &&

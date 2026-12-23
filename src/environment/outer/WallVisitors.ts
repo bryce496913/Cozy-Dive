@@ -100,7 +100,7 @@ export const WALL_VISITORS: Readonly<Record<WallVisitorId, CruiseGroup>> = {
   'humpback-whale': {
     species: 'humpback-whale',
     openWater: true,
-    waypoints: stadium(0, -72, 32, 7, (x) => 10 + 0.5 * Math.sin(x * 0.05)),
+    waypoints: stadium(0, -76, 32, 11, (x) => 10 + 0.5 * Math.sin(x * 0.05)),
     members: alone,
   },
   'whale-shark': {

@@ -153,13 +153,16 @@ export class PosedFish {
         rig = this.rigs[i];
       rig.position.set(p.position.x, p.position.y, p.position.z);
       rig.rotation.set(p.roll, p.yaw, p.pitch);
+      const distance = canSwitch ? rig.position.distanceTo(this.eye) : 0;
+      const finGain =
+        1 -
+        THREE.MathUtils.smoothstep(
+          distance / (this.length * this.detailLengths),
+          0.72,
+          1,
+        );
       const near = canSwitch
-        ? fishLevel(
-            rig.position.distanceTo(this.eye),
-            this.length,
-            this.level[i],
-            this.detailLengths,
-          )
+        ? fishLevel(distance, this.length, this.level[i], this.detailLengths)
         : true;
       this.level[i] = near;
       const parts = near ? this.nearParts[i] : this.farParts[i],
@@ -175,7 +178,7 @@ export class PosedFish {
             -effort,
           );
         }
-      for (const part of parts) fishFinStroke(part, p.fins);
+      for (const part of parts) fishFinStroke(part, p.fins * finGain);
       if (near) {
         const [left, right] = this.pectorals[i];
         if (left) left.rotation.y = 0.35 * p.fins;
@@ -194,6 +197,7 @@ export class PosedFish {
     ] as const)
       for (const mesh of list) {
         mesh.count = n;
+        if (!n) continue;
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.morphTexture) mesh.morphTexture.needsUpdate = true;
       }

@@ -15,6 +15,7 @@ const { chromium } = await import(process.env.COZY_PLAYWRIGHT || 'playwright');
 const output = process.env.COZY_OUTPUT || '/tmp/cozy027d-guide';
 fs.mkdirSync(output, { recursive: true });
 const browser = await chromium.launch({
+  executablePath: process.env.COZY_CHROMIUM || undefined,
   args: [
     '--no-sandbox',
     '--disable-dev-shm-usage',
@@ -123,7 +124,7 @@ try {
       return {
         id: c.entry.id,
         name: c.entry.name,
-        model: `${c.entry.model.kind}:${c.entry.model.id ?? ''}`,
+        model: `${c.entry.model.type}:${c.entry.model.asset ?? ''}`,
         motion: c.entry.motion,
         coverage: +(cover / (W * H)).toFixed(3),
         clipped:

@@ -23,6 +23,12 @@ export class FishSchooling {
    * own simulation stays exactly as it was.
    */
   private readonly all: readonly FishEntity[];
+  // Each word keeps 32 candidates in original accumulation order. Spatial
+  // hash collisions only add candidates, never discard a nearby swimmer.
+  private readonly words: number;
+  private readonly cells: Uint32Array;
+  private readonly sameSpecies: Uint32Array[];
+  private readonly cellSize: number;
   private readonly forces = new Map<FishEntity, SchoolForces>();
   private readonly neighbors: Int32Array;
   private readonly distances: Float64Array;
@@ -34,6 +40,24 @@ export class FishSchooling {
     this.all = [...this.order, ...companions];
     if (new Set(this.all.map((f) => f.id)).size !== this.all.length)
       throw new Error('Schooling requires unique fish ids.');
+    this.words = Math.ceil(this.all.length / 32);
+    this.cells = new Uint32Array(64 * this.words);
+    const species = new Map<string, Uint32Array>();
+    let radius = 0,
+      extra = 0;
+    this.sameSpecies = this.all.map((f, i) => {
+      radius = Math.max(radius, f.radius);
+      const config = f.species.schooling;
+      extra = Math.max(extra, config.spacing + config.separationRange);
+      let mask = species.get(f.species.id);
+      if (!mask) {
+        mask = new Uint32Array(this.words);
+        species.set(f.species.id, mask);
+      }
+      mask[i >>> 5] |= 1 << (i & 31);
+      return mask;
+    });
+    this.cellSize = Math.max(1, 2 * radius + extra);
     this.neighbors = new Int32Array(this.all.length);
     this.distances = new Float64Array(this.all.length);
     for (const f of fish)
@@ -53,7 +77,21 @@ export class FishSchooling {
     return result;
   }
   calculate(): void {
-    for (const fish of this.order) {
+    const indexed = this.all.length >= 32;
+    if (indexed) {
+      this.cells.fill(0);
+      for (let i = 0; i < this.all.length; i++) {
+        const p = this.all[i].position,
+          x = Math.floor(p.x / this.cellSize),
+          z = Math.floor(p.z / this.cellSize);
+        for (let row = z - 1; row <= z + 1; row++)
+          for (let col = x - 1; col <= x + 1; col++)
+            this.cells[((row & 7) * 8 + (col & 7)) * this.words + (i >>> 5)] |=
+              1 << (i & 31);
+      }
+    }
+    for (let index = 0; index < this.order.length; index++) {
+      const fish = this.order[index];
       const out = this.forFish(fish),
         config = fish.species.schooling,
         p = fish.position;
@@ -64,80 +102,93 @@ export class FishSchooling {
       out.pressure = 0;
       out.neighbors = 0;
       let count = 0;
-      for (let j = 0; j < this.all.length; j++) {
-        const other = this.all[j];
-        if (other === fish) continue;
-        let dx = other.position.x - p.x,
-          dy = other.position.y - p.y,
-          dz = other.position.z - p.z;
-        const distanceSquared = dx * dx + dy * dy + dz * dz;
-        const comfort = fish.radius + other.radius + config.spacing;
-        const separationRange = comfort + config.separationRange;
-        if (
-          config.separationWeight > 0 &&
-          distanceSquared < separationRange * separationRange
-        ) {
-          let distance = Math.sqrt(distanceSquared);
-          const actualDistance = distance;
-          if (distance < 1e-8) {
-            // Deterministic antisymmetric fallback for coincident bodies; never consumes RNG.
-            const low = Math.min(fish.id, other.id),
-              high = Math.max(fish.id, other.id);
-            const angle =
-              (((Math.imul(low + 1, 73856093) ^
-                Math.imul(high + 1, 19349663)) >>>
-                0) /
-                4294967296) *
-              Math.PI *
-              2;
-            const sign = fish.id < other.id ? 1 : -1;
-            dx = Math.cos(angle) * sign;
-            dy = 0;
-            dz = Math.sin(angle) * sign;
-            distance = 1;
+      const offset =
+        ((Math.floor(p.z / this.cellSize) & 7) * 8 +
+          (Math.floor(p.x / this.cellSize) & 7)) *
+        this.words;
+      for (let word = 0; word < this.words; word++) {
+        // A school can reconnect well beyond separation distance.
+        let mask = indexed
+          ? this.cells[offset + word] |
+            (config.enabled ? this.sameSpecies[index][word] : 0)
+          : 0xffffffff >>> (32 - this.all.length);
+        while (mask) {
+          const j = word * 32 + 31 - Math.clz32(mask & -mask);
+          mask &= mask - 1;
+          const other = this.all[j];
+          if (other === fish) continue;
+          let dx = other.position.x - p.x,
+            dy = other.position.y - p.y,
+            dz = other.position.z - p.z;
+          const distanceSquared = dx * dx + dy * dy + dz * dz;
+          const comfort = fish.radius + other.radius + config.spacing;
+          const separationRange = comfort + config.separationRange;
+          if (
+            config.separationWeight > 0 &&
+            distanceSquared < separationRange * separationRange
+          ) {
+            let distance = Math.sqrt(distanceSquared);
+            const actualDistance = distance;
+            if (distance < 1e-8) {
+              // Deterministic antisymmetric fallback for coincident bodies; never consumes RNG.
+              const low = Math.min(fish.id, other.id),
+                high = Math.max(fish.id, other.id);
+              const angle =
+                (((Math.imul(low + 1, 73856093) ^
+                  Math.imul(high + 1, 19349663)) >>>
+                  0) /
+                  4294967296) *
+                Math.PI *
+                2;
+              const sign = fish.id < other.id ? 1 : -1;
+              dx = Math.cos(angle) * sign;
+              dy = 0;
+              dz = Math.sin(angle) * sign;
+              distance = 1;
+            }
+            const nx = -dx / distance,
+              ny = -dy / distance,
+              nz = -dz / distance;
+            const closeness = clamp01(
+              (separationRange - actualDistance) /
+                (config.separationRange + config.spacing),
+            );
+            const weight = closeness * closeness * config.separationWeight;
+            out.separation.x += (nx - nz * 0.3) * weight;
+            out.separation.y += ny * weight;
+            out.separation.z += (nz + nx * 0.3) * weight;
+            const closing = Math.max(
+              0,
+              -(
+                (fish.velocity.x - other.velocity.x) * nx +
+                (fish.velocity.y - other.velocity.y) * ny +
+                (fish.velocity.z - other.velocity.z) * nz
+              ),
+            );
+            out.pressure = Math.max(
+              out.pressure,
+              closeness * clamp01(closing / Math.max(0.01, fish.species.speed)),
+            );
           }
-          const nx = -dx / distance,
-            ny = -dy / distance,
-            nz = -dz / distance;
-          const closeness = clamp01(
-            (separationRange - actualDistance) /
-              (config.separationRange + config.spacing),
-          );
-          const weight = closeness * closeness * config.separationWeight;
-          out.separation.x += (nx - nz * 0.3) * weight;
-          out.separation.y += ny * weight;
-          out.separation.z += (nz + nx * 0.3) * weight;
-          const closing = Math.max(
-            0,
-            -(
-              (fish.velocity.x - other.velocity.x) * nx +
-              (fish.velocity.y - other.velocity.y) * ny +
-              (fish.velocity.z - other.velocity.z) * nz
-            ),
-          );
-          out.pressure = Math.max(
-            out.pressure,
-            closeness * clamp01(closing / Math.max(0.01, fish.species.speed)),
-          );
+          if (
+            !config.enabled ||
+            other.species.id !== fish.species.id ||
+            distanceSquared >= config.reconnectRadius ** 2
+          )
+            continue;
+          // Bounded nearest-neighbor insertion. Ties retain stable id order; buffers are reused.
+          let at = count;
+          while (at > 0 && this.distances[at - 1] > distanceSquared) at--;
+          if (at >= config.maxNeighbors) continue;
+          const end = Math.min(count, config.maxNeighbors - 1);
+          for (let k = end; k > at; k--) {
+            this.neighbors[k] = this.neighbors[k - 1];
+            this.distances[k] = this.distances[k - 1];
+          }
+          this.neighbors[at] = j;
+          this.distances[at] = distanceSquared;
+          count = Math.min(count + 1, config.maxNeighbors);
         }
-        if (
-          !config.enabled ||
-          other.species.id !== fish.species.id ||
-          distanceSquared >= config.reconnectRadius ** 2
-        )
-          continue;
-        // Bounded nearest-neighbor insertion. Ties retain stable id order; buffers are reused.
-        let at = count;
-        while (at > 0 && this.distances[at - 1] > distanceSquared) at--;
-        if (at >= config.maxNeighbors) continue;
-        const end = Math.min(count, config.maxNeighbors - 1);
-        for (let k = end; k > at; k--) {
-          this.neighbors[k] = this.neighbors[k - 1];
-          this.distances[k] = this.distances[k - 1];
-        }
-        this.neighbors[at] = j;
-        this.distances[at] = distanceSquared;
-        count = Math.min(count + 1, config.maxNeighbors);
       }
       const separationLength = Math.hypot(
         out.separation.x,

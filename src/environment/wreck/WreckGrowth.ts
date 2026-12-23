@@ -77,6 +77,7 @@ export function taperedTube(
   r1: number,
   sides: number,
   shade: (t: number) => number = () => 1,
+  cap = false,
 ): THREE.BufferGeometry {
   const n = path.length,
     positions: number[] = [],
@@ -120,6 +121,13 @@ export function taperedTube(
         d = (i + 1) * sides + ((k + 1) % sides);
       index.push(a, c, b, b, c, d);
     }
+  if (cap) {
+    const tip = path[n - 1].clone().addScaledVector(tangent, r1 * 0.6);
+    positions.push(tip.x, tip.y, tip.z);
+    const start = (n - 1) * sides;
+    for (let k = 0; k < sides; k++)
+      index.push(start + k, n * sides, start + ((k + 1) % sides));
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   g.setIndex(index);
@@ -181,7 +189,7 @@ export function seaFan(seed = 3): THREE.BufferGeometry {
 }
 
 /** A Dendronephthya soft coral: a pale trunk, branching, its twigs tipped with polyp bunches. */
-export function softCoral(seed = 5): THREE.BufferGeometry {
+export function softCoral(seed = 5, detail?: 0 | 1): THREE.BufferGeometry {
   const rand = random(seed),
     parts: THREE.BufferGeometry[] = [],
     up = new THREE.Vector3(0, 1, 0);
@@ -197,6 +205,40 @@ export function softCoral(seed = 5): THREE.BufferGeometry {
   // V0.7 Pass 069: polyp clusters are short, fleshy catkins continuing each twig (they were loose
   // low-poly spheres floating at the tips).
   const bunch = (at: THREE.Vector3) => {
+    if (detail !== undefined) {
+      // A fleshy, flared crown. At distance the three lobes read as one.
+      const phase = rand() * Math.PI * 2;
+      const length = 0.067 + rand() * 0.023;
+      const count = detail ? 3 : 1;
+      for (let i = 0; i < count; i++) {
+        const angle = phase + i * 2.4;
+        const lateral = detail ? 0.43 : 0;
+        const axis = new THREE.Vector3(
+          Math.cos(angle) * lateral,
+          1,
+          Math.sin(angle) * lateral,
+        );
+        const path = curve(
+          at,
+          axis,
+          length * (1 - 0.12 * i),
+          new THREE.Vector3(0, 0.32, 0),
+          2,
+        );
+        const radius = detail ? 0.023 : 0.044;
+        parts.push(
+          taperedTube(
+            path,
+            radius * 0.74,
+            radius,
+            detail ? 5 : 4,
+            (t) => 0.76 + 0.24 * t,
+            true,
+          ),
+        );
+      }
+      return;
+    }
     for (let i = 0; i < 3; i++) {
       const a = rand() * Math.PI * 2,
         lobe = curve(
@@ -217,8 +259,14 @@ export function softCoral(seed = 5): THREE.BufferGeometry {
         from,
         dir,
         0.18 + rand() * 0.08,
-        new THREE.Vector3(0, 0.3, 0),
-        3,
+        detail === undefined
+          ? new THREE.Vector3(0, 0.3, 0)
+          : new THREE.Vector3(
+              0.26 * Math.sin(a),
+              0.3 + 0.32 * Math.cos(a * 2),
+              0.13,
+            ),
+        detail === 0 ? 2 : 3,
       );
     parts.push(taperedTube(branch, 0.035, 0.022, 5, () => 0.8));
     const end = branch[branch.length - 1];
@@ -226,13 +274,15 @@ export function softCoral(seed = 5): THREE.BufferGeometry {
       const twig = curve(
         end,
         new THREE.Vector3(
-          Math.cos(a + (k - 0.5)) * 0.6,
+          Math.cos(a + (k - 0.5)) * (detail === undefined ? 0.6 : 0.72),
           1,
           Math.sin(a + (k - 0.5)) * 0.6,
         ),
         0.08 + rand() * 0.05,
-        new THREE.Vector3(),
-        2,
+        detail === undefined
+          ? new THREE.Vector3()
+          : new THREE.Vector3(0.16, 0.2, k ? 0.18 : -0.18),
+        detail === 0 ? 1 : 2,
       );
       parts.push(taperedTube(twig, 0.02, 0.014, 4, () => 0.9));
       bunch(twig[twig.length - 1]);
@@ -272,19 +322,21 @@ export function wireCoral(): THREE.BufferGeometry {
  * spread over the plate, its uneven rolled lip opening into a dark atrium (was a lathe with even
  * cosine ridges).
  */
-export function barrelSponge(): THREE.BufferGeometry {
+export function barrelSponge(detail?: 0 | 1): THREE.BufferGeometry {
   return vaseSponge({
     seed: 9201,
+    sides: detail === undefined ? 44 : detail ? 32 : 14,
+    segments: detail === undefined ? 16 : detail ? 9 : 3,
     height: 0.74,
     radius: (u) => 0.27 + 0.17 * Math.sin(u * Math.PI * 0.8) + 0.07 * u,
     wall: 0.1,
     floor: 0.4,
-    ridges: 11,
-    ridgeDepth: 0.16,
+    ridges: detail === undefined ? 11 : 7,
+    ridgeDepth: detail === undefined ? 0.16 : 0.21,
     ridgeBreak: 0.55,
     lumps: 0.05,
     rings: 0,
-    lipWave: 0.07,
+    lipWave: detail === undefined ? 0.07 : 0.105,
     lean: [0.06, -0.03],
     flare: 0.4,
   });
@@ -294,9 +346,12 @@ export function barrelSponge(): THREE.BufferGeometry {
  * plate at its margin, its surface raised into volcano-like oscula with dark openings (was a
  * squashed, uniformly lumpy hemisphere).
  */
-export function cushionSponge(): THREE.BufferGeometry {
+export function cushionSponge(detail?: 0 | 1): THREE.BufferGeometry {
   return encrustingSponge({
     seed: 9202,
+    ventShadow: detail === undefined ? undefined : 2.8,
+    sides: detail === undefined ? 56 : detail ? 32 : 14,
+    rings: detail === undefined ? 20 : detail ? 13 : 6,
     radius: 1,
     thickness: 0.46,
     lobes: 0.3,
@@ -458,6 +513,8 @@ export interface GrowthKind {
   readonly name: string;
   readonly surface: GrowthSurface;
   readonly build: () => THREE.BufferGeometry;
+  /** The original template is the attachment proxy. Both draw tiers inherit its envelope. */
+  readonly draw?: (detail: 0 | 1) => THREE.BufferGeometry;
   readonly count: number;
   /** Share placed on the decks (the rest on the hull's sides). */
   readonly onDeck: number;
@@ -465,6 +522,43 @@ export interface GrowthKind {
   readonly palette: readonly RGB[];
   readonly mode: GrowthMode;
 }
+/** Match the contact plane and extent of the attachment template, even for
+ * sparsely sampled rims. Preserve the builder's smooth normals. */
+export function growthTier(
+  kind: GrowthKind,
+  bounds: THREE.Box3,
+  detail: 0 | 1,
+) {
+  const g = kind.draw!(detail);
+  g.computeBoundingBox();
+  const size = bounds
+    .getSize(new THREE.Vector3())
+    .divide(g.boundingBox!.getSize(new THREE.Vector3()));
+  g.scale(size.x, size.y, size.z);
+  const shift = bounds.min.clone().sub(g.boundingBox!.min);
+  g.translate(shift.x, shift.y, shift.z);
+  const { position: p, color } = g.attributes;
+  const height = bounds.max.y - bounds.min.y;
+  for (let i = 0; i < p.count; i++) {
+    const h = (p.getY(i) - bounds.min.y) / height;
+    const ridge = Math.sin(13 * p.getX(i) + 7 * p.getZ(i) + h * 4);
+    const tone = color.getX(i);
+    const k = tone * (0.72 + 0.29 * h + 0.095 * ridge);
+    // Pale polyp tips gather in clusters against the darker branch forks.
+    const bloom =
+      kind.surface === 'tissue' ? Math.max(0, (tone - 0.9) * 10) : 0;
+    // Cool, shaded holdfasts and warmer growing edges. Retain dark vent interiors.
+    color.setXYZ(
+      i,
+      k * (0.78 + 0.32 * h + 0.14 * bloom),
+      k * (0.89 + 0.11 * h + 0.45 * bloom),
+      k * (1.13 - 0.19 * h + 0.27 * bloom),
+    );
+  }
+  g.computeBoundingSphere();
+  return g;
+}
+
 /** Everything growing on the wreck, as on the Yongala: hardly a bare plate left. */
 export const WRECK_GROWTH: readonly GrowthKind[] = [
   {
@@ -490,6 +584,7 @@ export const WRECK_GROWTH: readonly GrowthKind[] = [
     name: 'Wreck encrusting sponges',
     surface: 'sponge',
     build: cushionSponge,
+    draw: cushionSponge,
     count: 285,
     onDeck: 0.5,
     size: [0.07, 0.3],
@@ -505,6 +600,7 @@ export const WRECK_GROWTH: readonly GrowthKind[] = [
     name: 'Wreck barrel sponges',
     surface: 'sponge',
     build: barrelSponge,
+    draw: barrelSponge,
     count: 70,
     onDeck: 0.8,
     size: [0.35, 0.8],
@@ -520,6 +616,7 @@ export const WRECK_GROWTH: readonly GrowthKind[] = [
     name: 'Wreck soft corals',
     surface: 'tissue',
     build: softCoral,
+    draw: (detail) => softCoral(5, detail),
     count: 195,
     onDeck: 0.5,
     size: [0.5, 1.1],

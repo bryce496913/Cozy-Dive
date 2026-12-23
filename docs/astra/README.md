@@ -1,5 +1,16 @@
 # Astra phase 1
 
+[Phase 3 coral and sponge review](phase3/README.md) · [Illustrated PDF](phase3/reef-review.pdf)
+
+[Phase 2B](phase2b/README.md) records the restored candy crab and revised swimming baseline.
+
+See the [pre-Phase 3 habitat reference](pre-phase3/README.md) or [illustrated PDF](pre-phase3/Habitat-reference.pdf).
+The final presentation pass includes a [field album framing review](phase2/README.md#final-presentation-pass--field-album-framing).
+
+See [Phase 2](phase2/README.md) for creature geometry, comparison sheets and the dense swim.
+
+See [Phase 1B](phase1b/README.md) for the animated journeys, retained resources and targeted rendering results.
+
 ## A01 · Fixed views and asset audit
 
 Baseline revision `a3789d0`. Each scene name opens its original capture. Counts include every pass in the sampled frame, including the office aquarium. Geometry and texture counts are renderer-wide live resources, so they include the resident tank and office. They do not measure bytes.

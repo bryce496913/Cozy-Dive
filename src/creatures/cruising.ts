@@ -199,7 +199,13 @@ export class Cruiser {
   /** Set the lane shift it eases to (or jumps to, with `snap`, while out of sight). */
   setLane(shift: number, snap = false): void {
     this.laneTarget = shift;
-    if (snap) this.laneNow = shift;
+    if (snap) {
+      // A hidden lane change is a translation, not swimming velocity.
+      const dz = shift - this.laneNow;
+      this.laneNow = shift;
+      this.position.z += dz;
+      this.previous.z += dz;
+    }
   }
   get lane(): number {
     return this.laneTarget;
@@ -276,9 +282,18 @@ export class Cruiser {
         ),
         // The route ahead, in its current lane.
         az = a.z + this.laneNow,
+        // Anticipate a crossing diver, keeping the current position in the
+        // envelope so a departing swimmer never causes a sudden release.
+        lead = Math.min(0.75, CRUISING.lookAhead),
+        v = player.velocity,
         d = Math.min(
           Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z),
           Math.hypot(a.x - p.x, a.y - p.y, az - p.z),
+          Math.hypot(
+            a.x - p.x - v.x * lead,
+            a.y + this.placement.up - p.y - v.y * lead,
+            az - p.z - v.z * lead,
+          ),
         ),
         strength = smoothstep(0, 1, 1 - d / s.comfort);
       if (strength > 0) {

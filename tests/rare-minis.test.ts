@@ -325,6 +325,34 @@ describe('rare miniature discoveries: homes and behaviour', () => {
     );
     expect(r.sightings.some((s) => s.id === IDS.candyCrab)).toBe(true);
     r.dispose();
+    // A composed soft field replaces all the legacy plants.
+    const composed = await make(),
+      clock = { value: 0 },
+      field = new THREE.BufferGeometry();
+    const at = composed.homes.candyCrab.position;
+    field.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute([at.x, at.y, at.z], 3),
+    );
+    field.setAttribute(
+      'normal',
+      new THREE.Float32BufferAttribute([0, 1, 0], 3),
+    );
+    field.setAttribute(
+      'plantMotion',
+      new THREE.Float32BufferAttribute([0.05, 0, 0.1, 0.7], 4),
+    );
+    expect(composed.perchCrab(() => undefined, [field], clock)).toBe(true);
+    const before = { ...composed.positionOf('candyCrab') };
+    clock.value = 5;
+    composed.update(5, 0.03, false);
+    const after = { ...composed.positionOf('candyCrab') };
+    expect(after.x).not.toBeCloseTo(before.x, 4);
+    expect(after.y).toBe(before.y);
+    composed.update(6, 0.03, true);
+    expect(composed.positionOf('candyCrab')).toEqual(after);
+    composed.dispose();
+    field.dispose();
     // No coral drawn at all: it is not shown and cannot be sighted (nothing perches on nothing).
     const none = await make();
     expect(none.perchCrab(() => undefined)).toBe(false);

@@ -1,3 +1,4 @@
+import { SmallCreatureDetail } from '../../rendering/CreatureDetail';
 import * as THREE from 'three';
 import type { AssetLease, AssetLoader } from '../../assets/AssetLoader';
 import type { SightCandidate } from '../../discovery/journal';
@@ -297,6 +298,7 @@ interface Animal {
 
 /** Owner of the four animals' scene objects, behaviour and sighting candidates. */
 export class ReefMinis {
+  readonly detail = new SmallCreatureDetail();
   readonly root = new THREE.Group();
   readonly homes: Readonly<Record<ReefMiniKind, ReefMiniHome>>;
   /** Sighting candidates (once the models are shown), updated in place. */
@@ -385,6 +387,7 @@ export class ReefMinis {
         a.meshes.push(mate);
       }
       for (const m of a.meshes) {
+        this.detail.add(m);
         const k = m.morphTargetDictionary;
         if (k?.Stroke_Left === undefined || k.Stroke_Right === undefined)
           continue;
@@ -531,6 +534,7 @@ export class ReefMinis {
     return !!this.lease;
   }
   dispose(): void {
+    this.detail.dispose();
     if (this.disposed) return;
     this.disposed = true;
     this.sightings.length = 0;

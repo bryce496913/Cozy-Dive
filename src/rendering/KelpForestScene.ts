@@ -444,6 +444,7 @@ export class KelpForestScene implements WaterWorld {
     if (this.ready)
       this.visitors?.update(dt, active, reducedMotion, player, this.camera);
     if (this.ready) this.minis?.update(dt, active, reducedMotion);
+    this.minis?.detail.update(this.camera);
     this.renderer.render(this.scene, this.camera);
   }
   dispose(): void {

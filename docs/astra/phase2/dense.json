@@ -1,0 +1,356 @@
+{
+  "renderer": "WebKit WebGL",
+  "timer": true,
+  "size": [320, 300],
+  "quick": true,
+  "rounds": [
+    {
+      "visit": 1,
+      "start": {
+        "geometries": 390,
+        "textures": 42,
+        "programs": 91,
+        "reef": 4,
+        "fish": 65,
+        "heap": 258439859
+      },
+      "swims": [
+        {
+          "name": "aquarium",
+          "frameMs": {
+            "n": 30,
+            "p50": 1039.6,
+            "p95": 1708,
+            "p99": 1774.8
+          },
+          "mainThreadMs": {
+            "n": 30,
+            "p50": 18.6,
+            "p95": 145.9,
+            "p99": 165.1
+          },
+          "gpuMs": {
+            "n": 30,
+            "p50": 1011.308,
+            "p95": 1468.916,
+            "p99": 1785.165
+          },
+          "triangles": {
+            "n": 30,
+            "p50": 1147308,
+            "p95": 1205164,
+            "p99": 1205164
+          },
+          "calls": {
+            "n": 30,
+            "p50": 133,
+            "p95": 147,
+            "p99": 147
+          },
+          "miniTriangles": null,
+          "miniSubmitMs": null,
+          "memory": {
+            "geometries": 390,
+            "textures": 42,
+            "programs": 91,
+            "reef": 4,
+            "fish": 65,
+            "heap": 268656420
+          },
+          "travel": 4.082944587139482
+        }
+      ],
+      "transitions": [],
+      "assetsBefore": [
+        {
+          "id": "reef",
+          "refs": 2
+        },
+        {
+          "id": "reefBenchmark",
+          "refs": 1
+        },
+        {
+          "id": "reefHabitat",
+          "refs": 1
+        },
+        {
+          "id": "reefProps",
+          "refs": 1
+        },
+        {
+          "id": "anchored",
+          "refs": 1
+        },
+        {
+          "id": "nudibranchs",
+          "refs": 1
+        },
+        {
+          "id": "chromis",
+          "refs": 40
+        },
+        {
+          "id": "cardinalfish",
+          "refs": 6
+        },
+        {
+          "id": "firefish",
+          "refs": 6
+        },
+        {
+          "id": "assessor",
+          "refs": 4
+        },
+        {
+          "id": "gramma",
+          "refs": 2
+        },
+        {
+          "id": "clownfish",
+          "refs": 3
+        },
+        {
+          "id": "rareMinis",
+          "refs": 1
+        }
+      ],
+      "simulationMs": {
+        "n": 30,
+        "p50": 7.4,
+        "p95": 32.2,
+        "p99": 74.5
+      },
+      "schoolingMs": {
+        "n": 88,
+        "p50": 0.2,
+        "p95": 1.8,
+        "p99": 14.5
+      }
+    },
+    {
+      "visit": 2,
+      "start": {
+        "geometries": 390,
+        "textures": 42,
+        "programs": 91,
+        "reef": 4,
+        "fish": 65,
+        "heap": 268669124
+      },
+      "swims": [
+        {
+          "name": "aquarium",
+          "frameMs": {
+            "n": 30,
+            "p50": 963.8,
+            "p95": 1082.7,
+            "p99": 1095
+          },
+          "mainThreadMs": {
+            "n": 30,
+            "p50": 12.3,
+            "p95": 26.7,
+            "p99": 27.6
+          },
+          "gpuMs": {
+            "n": 30,
+            "p50": 959.678,
+            "p95": 1083.068,
+            "p99": 1088.623
+          },
+          "triangles": {
+            "n": 30,
+            "p50": 1148361,
+            "p95": 1205164,
+            "p99": 1205164
+          },
+          "calls": {
+            "n": 30,
+            "p50": 133,
+            "p95": 147,
+            "p99": 147
+          },
+          "miniTriangles": null,
+          "miniSubmitMs": null,
+          "memory": {
+            "geometries": 390,
+            "textures": 42,
+            "programs": 91,
+            "reef": 4,
+            "fish": 65,
+            "heap": 269344820
+          },
+          "travel": 3.9287204881629827
+        }
+      ],
+      "transitions": [],
+      "assetsBefore": [
+        {
+          "id": "reef",
+          "refs": 2
+        },
+        {
+          "id": "reefBenchmark",
+          "refs": 1
+        },
+        {
+          "id": "reefHabitat",
+          "refs": 1
+        },
+        {
+          "id": "reefProps",
+          "refs": 1
+        },
+        {
+          "id": "anchored",
+          "refs": 1
+        },
+        {
+          "id": "nudibranchs",
+          "refs": 1
+        },
+        {
+          "id": "chromis",
+          "refs": 40
+        },
+        {
+          "id": "cardinalfish",
+          "refs": 6
+        },
+        {
+          "id": "firefish",
+          "refs": 6
+        },
+        {
+          "id": "assessor",
+          "refs": 4
+        },
+        {
+          "id": "gramma",
+          "refs": 2
+        },
+        {
+          "id": "clownfish",
+          "refs": 3
+        },
+        {
+          "id": "rareMinis",
+          "refs": 1
+        }
+      ],
+      "simulationMs": {
+        "n": 30,
+        "p50": 7,
+        "p95": 9.3,
+        "p99": 22.4
+      },
+      "schoolingMs": {
+        "n": 85,
+        "p50": 0.2,
+        "p95": 0.4,
+        "p99": 2.9
+      }
+    }
+  ],
+  "population": 61,
+  "office": {
+    "name": "office",
+    "frameMs": {
+      "n": 30,
+      "p50": 1273.1,
+      "p95": 2648.9,
+      "p99": 3161.1
+    },
+    "mainThreadMs": {
+      "n": 30,
+      "p50": 18.6,
+      "p95": 56.2,
+      "p99": 1345.7
+    },
+    "gpuMs": {
+      "n": 30,
+      "p50": 1102.594,
+      "p95": 2208.17,
+      "p99": 4520.731
+    },
+    "triangles": {
+      "n": 30,
+      "p50": 685678,
+      "p95": 685678,
+      "p99": 685678
+    },
+    "calls": {
+      "n": 30,
+      "p50": 227,
+      "p95": 227,
+      "p99": 227
+    },
+    "miniTriangles": {
+      "n": 30,
+      "p50": 627624,
+      "p95": 627624,
+      "p99": 627624
+    },
+    "miniSubmitMs": {
+      "n": 30,
+      "p50": 5.1,
+      "p95": 20.2,
+      "p99": 1324.5
+    },
+    "memory": {
+      "geometries": 390,
+      "textures": 42,
+      "programs": 91,
+      "reef": 4,
+      "fish": 65,
+      "heap": 257876902
+    }
+  },
+  "away": {
+    "name": "away",
+    "frameMs": {
+      "n": 3,
+      "p50": 16.5,
+      "p95": 61.5,
+      "p99": 61.5
+    },
+    "mainThreadMs": {
+      "n": 3,
+      "p50": 4.2,
+      "p95": 10.3,
+      "p99": 10.3
+    },
+    "gpuMs": {
+      "n": 3,
+      "p50": 66.935,
+      "p95": 84.21,
+      "p99": 84.21
+    },
+    "triangles": {
+      "n": 3,
+      "p50": 51402,
+      "p95": 51402,
+      "p99": 51402
+    },
+    "calls": {
+      "n": 3,
+      "p50": 24,
+      "p95": 24,
+      "p99": 24
+    },
+    "miniTriangles": null,
+    "miniSubmitMs": null,
+    "memory": {
+      "geometries": 390,
+      "textures": 42,
+      "programs": 91,
+      "reef": 4,
+      "fish": 65,
+      "heap": 258505726
+    }
+  },
+  "profile": "smoke",
+  "browser": "156.0.8078.79",
+  "errors": []
+}

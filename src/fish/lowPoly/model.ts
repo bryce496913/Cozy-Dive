@@ -1,3 +1,5 @@
+import { distantCreature } from '../../rendering/CreatureDetail';
+import { packAttributes } from '../../environment/shared/packAttributes';
 import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
 import { BLENDER_CORE_FISH_MESHES } from './blender/fishMeshes';
 import * as THREE from 'three';
@@ -112,11 +114,20 @@ function color(d: FishDesign, p: THREE.Vector3): number {
   }
   if (d.pattern === 'tang') {
     if (x < -0.31) return 3;
-    if (y > 0.05 && x < 0.28 && x > -0.23) return 2;
+    // A blue island inside the regal tang's dark palette marking.
+    if (
+      x < 0.28 &&
+      x > -0.31 &&
+      y > 0.02 - 0.42 * x &&
+      ((x - 0.08) / 0.13) ** 2 + ((y - 0.19) / 0.095) ** 2 > 1
+    )
+      return 2;
   }
   if (d.pattern === 'idol' || d.pattern === 'banner') {
     if ((x > -0.2 && x < -0.07) || (x > 0.2 && x < 0.34)) return 2;
-    if (x < -0.3) return 3;
+    if (d.pattern === 'idol' && x > -0.07 && x < 0.2 && y > -0.18) return 3;
+    if (x < -0.3) return d.pattern === 'idol' ? 2 : 3;
+    return 0;
   }
   if (d.pattern === 'eye-band') {
     if (x > 0.3 && x < 0.43) return 2;
@@ -130,8 +141,7 @@ function color(d: FishDesign, p: THREE.Vector3): number {
       (x > 0.23 && x < 0.3))
   )
     return 2;
-  if (d.pattern === 'horizontal' && Math.abs(y) < 0.07) return 3;
-  if (d.pattern === 'cleaner' && Math.abs(y) < 0.16) return 2;
+
   if (d.pattern === 'tailspot' && x < -0.2 && Math.abs(y) < 0.23) return 3;
   if (d.pattern === 'sheephead') {
     if (x > 0.27 || x < -0.24) return 2;
@@ -145,7 +155,7 @@ function color(d: FishDesign, p: THREE.Vector3): number {
 function paint(
   raw: THREE.BufferGeometry,
   palette: readonly string[],
-  region: (p: THREE.Vector3) => number,
+  region: (p: THREE.Vector3, triangle: number) => number,
 ): THREE.BufferGeometry {
   const result = colorRegions(raw, palette, region);
   raw.dispose();
@@ -201,27 +211,67 @@ function codedFishBody(
   d: FishDesign,
   h: number,
   w: number,
+  distant: boolean,
 ): THREE.BufferGeometry {
   // Put rings at every hard longitudinal color boundary so markings follow the body volume.
   const marks = markingStations(d.pattern);
-  const xs = [...new Set([...STATIONS, ...ANATOMY_STATIONS, ...marks])].sort(
-    (a, b) => a - b,
-  );
+  const xs = [
+    ...new Set([...STATIONS, ...(distant ? [] : ANATOMY_STATIONS), ...marks]),
+  ].sort((a, b) => a - b);
+  const striped = d.pattern === 'horizontal' || d.pattern === 'cleaner';
+  const sides = distant && !striped ? 8 : 12;
   const body = profileBody(
     xs.map((x) => {
       const face = faceShape(id, d.pattern, x),
-        height = h * sample(d.heights, x);
+        // Fast cruisers carry their mass forward. Deep reef fish have a
+        // fuller belly behind the gill and a short, narrow peduncle.
+        shoulder = Math.max(0, 1 - Math.abs(x - 0.17) / 0.22),
+        cruiser = d.tail === 'swept' || d.tail === 'fork',
+        height =
+          h * sample(d.heights, x) * (1 + shoulder * (cruiser ? 0.045 : 0.02));
       return {
         x,
-        width: w * sample(d.widths, x) * face.width,
+        width: w * sample(d.widths, x) * face.width * (1 + shoulder * 0.06),
         height: height * face.upper,
-        lowerHeight: height * 0.85 * face.lower,
+        lowerHeight:
+          height * (0.85 + (cruiser ? 0 : shoulder * 0.07)) * face.lower,
         y: (x > 0.2 ? (d.forehead * (x - 0.2)) / 0.3 : 0) + face.lift,
       };
     }),
-    12,
+    sides,
   );
-  const parts = [paint(body, d.palette, (p) => color(d, p))];
+  const positions = body.attributes.position;
+  if (striped) {
+    // Move the two rings of flank vertices toward the lateral line.
+    // Each band then follows the full length of the flank as it narrows.
+    for (let i = 0; i < xs.length; i++)
+      for (const j of [1, 5, 7, 11]) {
+        const k = i * sides + j,
+          centre = positions.getY(i * sides);
+        positions.setY(
+          k,
+          centre +
+            (positions.getY(k) - centre) *
+              (d.pattern === 'cleaner' ? 0.72 : 0.39),
+        );
+        positions.setZ(k, positions.getZ(k) * 1.105);
+      }
+    body.computeVertexNormals();
+  }
+  const middle = new THREE.Vector3(),
+    diagonal = new THREE.Vector3();
+  const torso = paint(body, d.palette, (p, triangle) => {
+    const quad = Math.floor(triangle / 2);
+    if (quad >= (xs.length - 1) * sides) return color(d, p);
+    if (striped && [0, 5, 6, 11].includes(quad % sides))
+      return d.pattern === 'cleaner' ? 2 : 3;
+    // Both triangles use the same diagonal midpoint. Facets cannot split a marking.
+    const corner = quad * 6;
+    middle.fromBufferAttribute(positions, body.index!.getX(corner + 1));
+    diagonal.fromBufferAttribute(positions, body.index!.getX(corner + 2));
+    return color(d, middle.lerp(diagonal, 0.5));
+  });
+  const parts = [torso];
   const fork =
     d.tail === 'swept'
       ? 0.23
@@ -268,7 +318,7 @@ function codedFishBody(
     paint(tail, d.palette, (p) =>
       d.pattern === 'tang' || d.pattern === 'gramma' || d.pattern === 'banner'
         ? 3
-        : d.pattern === 'clown' && p.x < -0.475
+        : d.pattern === 'idol' || (d.pattern === 'clown' && p.x < -0.475)
           ? 2
           : Math.abs(p.y) > fork * 0.7
             ? 2
@@ -284,6 +334,17 @@ function codedFishBody(
       [0.135, h * 3.45],
       [0.16, h * 3.58],
       [0.19, h * 0.62],
+    ];
+  else if (d.pattern === 'idol')
+    dorsal = [
+      [-0.28, h * 0.35],
+      [-0.2, h * 1.04],
+      [0.02, h * 1.22],
+      [-0.23, h * 1.37],
+      [-0.34, h * 1.25],
+      [-0.24, h * 1.46],
+      [0.08, h * 1.52],
+      [0.24, h * 0.55],
     ];
   else if (d.dorsal === 'banner')
     // A narrow swept streamer, not a tall solid crest. Keep the established height envelope.
@@ -403,7 +464,7 @@ function codedFishBody(
     pelvic.translate(0, 0, side * w * 0.45);
     parts.push(paint(pelvic, d.palette, () => 1));
   }
-  if (d.pattern === 'cardinal')
+  if (!distant && d.pattern === 'cardinal')
     for (const x of [-0.26, -0.15])
       for (const row of [-1, 0, 1])
         for (const side of [-1, 1]) {
@@ -444,17 +505,49 @@ function codedFishBody(
   const hh = h * sample(d.heights, ex),
     ww = w * sample(d.widths, ex),
     ratio = (ey - (d.forehead * 0.19) / 0.3) / hh;
-  const ez = ww * (1 - ((1 - Math.SQRT1_2) * ratio) / Math.SQRT1_2) + 0.001;
+  // Seat a shallow convex iris against the cheek. The smaller distance
+  // disc keeps the pupil legible without the iris rim or catchlight.
+  const ez = ww * (1 - (distant ? 0.414 : 0.268) * ratio) + 0.001;
   for (const side of [-1, 1]) {
-    const eye = outlined(
-      Array.from({ length: 8 }, (_, i): [number, number] => [
-        ex + Math.cos((i * Math.PI) / 4) * rx,
-        ey + Math.sin((i * Math.PI) / 4) * rx,
-      ]),
-      0.002,
+    const vertices: number[] = [],
+      colors: number[] = [];
+    const sectors = distant ? 6 : 8;
+    const iris = new THREE.Color(
+      d.pattern === 'cardinal' ? '#d56248' : '#e4c483',
     );
-    eye.translate(0, 0, side * ez);
-    parts.push(paint(eye, ['#172d30'], () => 0));
+    const black = new THREE.Color('#11262e'),
+      glint = new THREE.Color('#def5ed');
+    function point(i: number, r: number, tint: THREE.Color) {
+      const a = (2 * Math.PI * i * side) / sectors;
+      const dx = Math.cos(a) * rx * r,
+        dy = Math.sin(a) * rx * r;
+      vertices.push(
+        ex + dx,
+        ey + dy,
+        side * (ez + rx * (0.45 - 0.55 * r) - dx * 0.25 - dy * 0.2),
+      );
+      colors.push(tint.r, tint.g, tint.b);
+    }
+    for (let i = 0; i < sectors; i++) {
+      const pupil = distant ? 1 : 0.75;
+      const highlight = !distant && i === (side > 0 ? 1 : 6);
+      point(i, 0, black);
+      point(i, pupil, highlight ? glint : black);
+      point(i + 1, pupil, black);
+      if (!distant) {
+        point(i, pupil, iris);
+        point(i, 1.18, iris);
+        point(i + 1, 1.18, iris);
+        point(i, pupil, iris);
+        point(i + 1, 1.18, iris);
+        point(i + 1, pupil, iris);
+      }
+    }
+    const eye = new THREE.BufferGeometry();
+    eye.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    eye.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    eye.computeVertexNormals();
+    parts.push(eye);
   }
   const beaked = d.pattern === 'beak',
     heavyMouth =
@@ -508,13 +601,18 @@ function codedFishBody(
   }
   return join(parts);
 }
-export function coreFishGeometry(id: SpeciesId): THREE.BufferGeometry {
+export function coreFishGeometry(
+  id: SpeciesId,
+  distant = false,
+): THREE.BufferGeometry {
   const d: FishDesign = CORE_FISH[id],
     h = d.depth / 2,
     w = d.width / 2;
   const blender = BLENDER_FISH[id];
   // Pass B6: Blender-authored species replace the coded rest shape; both share every pose below.
-  const g = blender ? blenderFishBody(blender) : codedFishBody(id, d, h, w);
+  const g = blender
+    ? blenderFishBody(blender)
+    : codedFishBody(id, d, h, w, distant);
   g.scale(d.length, d.length, d.length);
   for (const sign of [1, -1])
     addPose(g, sign > 0 ? 'Stroke_Left' : 'Stroke_Right', (p, out) => {
@@ -524,14 +622,26 @@ export function coreFishGeometry(id: SpeciesId): THREE.BufferGeometry {
       if (d.dorsal === 'banner' || d.dorsal === 'thread')
         out.z += sign * 0.035 * Math.max(0, p.y - h * d.length * 1.05);
     });
-  for (const sign of [1, -1])
-    addPose(g, sign > 0 ? 'Fin_Left' : 'Fin_Right', (p, out) => {
-      // Only the outboard pectoral web moves. Coincident root/body vertices remain identical.
-      if (p.x > -0.12 * d.length && p.x < 0.2 * d.length)
-        out.y += sign * 0.22 * Math.max(0, Math.abs(p.z) - w * d.length);
-    });
+  if (!distant)
+    for (const sign of [1, -1])
+      addPose(g, sign > 0 ? 'Fin_Left' : 'Fin_Right', (p, out) => {
+        // Only the outboard pectoral web moves. Coincident root/body vertices remain identical.
+        if (p.x > -0.12 * d.length && p.x < 0.2 * d.length) {
+          const reach = Math.max(0, Math.abs(p.z) - w * d.length);
+          const strong = Math.sign(p.z) === sign;
+          out.y += sign * (strong ? 0.34 : 0.17) * reach;
+          out.x -= (strong ? 0.14 : 0.04) * reach;
+        }
+      });
   // Fin and tail weights may be active together; enclose their combined axis bounds.
   g.boundingBox!.getBoundingSphere(g.boundingSphere!);
+  if (distant && blender) {
+    const far = distantCreature(g, 32);
+    if (far) {
+      g.dispose();
+      return far;
+    }
+  }
   return g;
 }
 /** The cache owns the returned resources, exactly as it owns decoded GLBs. Named compatibility
@@ -550,8 +660,30 @@ export function coreFishAsset(
   root.name = rootName;
   scene.add(root);
   scene.userData.coreFish = id;
+  const far = coreFishGeometry(id, true);
+  // WebGLRenderer reads pose components through getX/Y/Z before building
+  // its float morph texture. Keep the cache's two CPU tiers in half precision.
+  for (const level of [geometry, far]) {
+    packAttributes(level);
+    level.morphAttributes.position = level.morphAttributes.position!.map(
+      (pose) => {
+        const bits = new Uint16Array(pose.count * 3);
+        for (let i = 0; i < pose.count; i++) {
+          bits[i * 3] = THREE.DataUtils.toHalfFloat(pose.getX(i));
+          bits[i * 3 + 1] = THREE.DataUtils.toHalfFloat(pose.getY(i));
+          bits[i * 3 + 2] = THREE.DataUtils.toHalfFloat(pose.getZ(i));
+        }
+        const packed = new THREE.Float16BufferAttribute(bits, 3);
+        packed.name = pose.name;
+        return packed;
+      },
+    );
+    level.computeBoundingBox();
+    level.computeBoundingSphere();
+    level.boundingBox!.getBoundingSphere(level.boundingSphere!);
+  }
   for (const name of ['Body', 'Body_LOD1']) {
-    const mesh = new THREE.Mesh(geometry, material);
+    const mesh = new THREE.Mesh(name === 'Body' ? geometry : far, material);
     mesh.name = name;
     root.add(mesh);
   }

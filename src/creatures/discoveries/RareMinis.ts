@@ -1,3 +1,5 @@
+import { plantFlowAt } from '../../environment/PlantAnimation';
+import { SmallCreatureDetail } from '../../rendering/CreatureDetail';
 import * as THREE from 'three';
 import type { AssetLease, AssetLoader } from '../../assets/AssetLoader';
 import type { PlantPlacement } from '../../environment/HabitatRegions';
@@ -228,6 +230,7 @@ interface Animal {
 }
 
 export class RareMinis {
+  readonly detail = new SmallCreatureDetail();
   readonly root = new THREE.Group();
   /** Where each lives (the crab's may change once, when it perches on a drawn coral). */
   get homes(): Readonly<Record<RareMiniKind, RareMiniHome>> {
@@ -246,6 +249,9 @@ export class RareMinis {
   private disposed = false;
   /** No coral to perch on was drawn: the crab is not shown. */
   private crabHidden = false;
+  private readonly excluded: readonly DiscoveryClearance[];
+  private grip?: { motion: THREE.Vector4; clock: { value: number } };
+  private readonly flow = new THREE.Vector3();
   private readonly point = new THREE.Vector3();
   constructor(
     private readonly habitat: FishHabitat,
@@ -297,11 +303,12 @@ export class RareMinis {
       leafSheep: make('leafSheep'),
       candyCrab: make('candyCrab'),
     };
-    this.crabOptions = candyCrabHomes(h, plants, [
+    this.excluded = [
       ...used,
       { ...homes.pikachu.position, clearance: RARE_MINI_TUNING.clearance },
       { ...homes.leafSheep.position, clearance: RARE_MINI_TUNING.clearance },
-    ]);
+    ];
+    this.crabOptions = candyCrabHomes(h, plants, this.excluded);
     this.pose(0, 0, false);
   }
   /** Show the canonical models (once). Resolves false if the library is unavailable. */
@@ -333,6 +340,7 @@ export class RareMinis {
       node.frustumCulled = true;
       a.pose.add(node);
       a.mesh = node;
+      this.detail.add(node);
       const keys = node.morphTargetDictionary;
       if (keys?.Stroke_Left !== undefined && keys.Stroke_Right !== undefined)
         a.strokes = {
@@ -353,7 +361,11 @@ export class RareMinis {
    * moved with the coral. If none of its corals is shown, the crab stays hidden (and cannot be
    * sighted) rather than perch on nothing. Initialization only.
    */
-  perchCrab(lookup: CoralLookup): boolean {
+  perchCrab(
+    lookup: CoralLookup,
+    fields: readonly THREE.BufferGeometry[] = [],
+    clock = { value: 0 },
+  ): boolean {
     const a = this.animals.candyCrab;
     for (const home of [
       a.home,
@@ -414,6 +426,62 @@ export class RareMinis {
       a.rotation = frame(outward.multiplyScalar(0.6).add(n), n);
       this.pose(0, 0, false);
       return true;
+    }
+    // The composed reef can suppress every legacy instance. Use a real,
+    // upward-facing finger on its replacement, with a clear diver approach.
+    const point = new THREE.Vector3(),
+      normal = new THREE.Vector3();
+    for (const field of fields) {
+      const { position, normal: n, plantMotion: m } = field.attributes;
+      if (!m || !n) continue;
+      // Start at the exposed crown. Buried points between adjacent
+      // branches can have a clear collider route yet be visually occluded.
+      let crown = -1;
+      for (let i = 0; i < position.count; i++) {
+        if (
+          n.getY(i) >= 0.8 &&
+          m.getX(i) > 0.015 &&
+          (crown < 0 || position.getY(i) > position.getY(crown))
+        )
+          crown = i;
+      }
+      if (crown < 0) continue;
+      for (let j = 0; j < position.count; j++) {
+        const i = (j + crown) % position.count;
+        if (n.getY(i) < 0.8 || m.getX(i) < 0.015) continue;
+        point.fromBufferAttribute(position, i);
+        normal.fromBufferAttribute(n, i).normalize();
+        const origin = point.clone().addScaledVector(normal, 0.006);
+        if (!far(origin, this.excluded)) continue;
+        const target = origin.clone().addScaledVector(normal, 0.05);
+        const view = discoveryView(target, normal, this.habitat, 1, 0.85);
+        if (
+          !view ||
+          origin.distanceTo(
+            new THREE.Vector3(view.view.x, view.view.y, view.view.z),
+          ) >
+            RARE_MINI_TUNING.reach - 0.08
+        )
+          continue;
+        a.origin.copy(origin);
+        a.rotation = frame(normal, up);
+        a.home = {
+          ...a.home,
+          plant: undefined,
+          sourceId: 'soft-field-' + fields.indexOf(field) + '-' + i,
+          position: origin,
+          orientation: normal.clone(),
+          rotation: a.rotation,
+          ...view,
+          channelOccluded: occludedFromChannel(target, this.habitat),
+        };
+        this.grip = {
+          motion: new THREE.Vector4(m.getX(i), m.getY(i), m.getZ(i), m.getW(i)),
+          clock,
+        };
+        this.pose(0, 0, false);
+        return true;
+      }
     }
     a.pose.visible = false;
     const i = this.sightings.indexOf(a.sight);
@@ -500,6 +568,19 @@ export class RareMinis {
       this.point.y += lift;
       this.point.applyQuaternion(a.rotation);
       a.pose.position.copy(a.origin).add(this.point);
+      if (kind === 'candyCrab' && this.grip) {
+        const { motion: m, clock } = this.grip;
+        plantFlowAt(
+          clock.value,
+          m.z > 1e-5 ? (2 * m.x) / m.z : 0,
+          m.y,
+          m.w,
+          0,
+          0,
+          this.flow,
+        );
+        a.pose.position.addScaledVector(this.flow, m.x);
+      }
       a.pose.quaternion.copy(a.rotation);
       a.pose.rotateY(yaw);
       if (nod) a.pose.rotateX(nod);
@@ -521,6 +602,7 @@ export class RareMinis {
     return !!this.lease;
   }
   dispose(): void {
+    this.detail.dispose();
     if (this.disposed) return;
     this.disposed = true;
     this.sightings.length = 0;

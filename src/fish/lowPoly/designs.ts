@@ -1,4 +1,4 @@
-import type { SpeciesId } from '../FishSpecies';
+import type { SpeciesId } from '../FishSpecies.ts';
 export type TailShape = 'fork' | 'round' | 'truncate' | 'swept' | 'notched';
 export type DorsalShape =
   'swept' | 'split' | 'long' | 'pennant' | 'spiny' | 'thread' | 'banner';
