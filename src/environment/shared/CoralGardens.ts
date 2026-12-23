@@ -11,6 +11,7 @@ import {
   coralGeometry,
   coralMaterial,
   coralPlacementShape,
+  seedHash,
   type CoralFamily,
 } from './CoralLibrary';
 import {
@@ -100,7 +101,7 @@ export interface GardenWorld {
    * wreck's hold and rooms, which stay dark and bare.
    */
   readonly exclude?: (p: THREE.Vector3) => boolean;
-  /** Distance (m) beyond which the far tier draws. */
+  /** Distance (m) from a garden's edge beyond which its far tier draws. */
   readonly lodDistance: number;
   /**
    * Playtest: share of foundations laid as tall boulders (2.2-4x a stone, up to as tall as wide),
@@ -131,6 +132,9 @@ export const GARDEN_CANDIDATES_PER_COLONY = 7;
  * and menu) stays responsive while a world's gardens grow.
  */
 export const GARDEN_SLICE_MS = 12;
+/** Share of the switch distance a garden must come back by before it is redrawn in full. */
+const GARDEN_LOD_HYSTERESIS = 0.12;
+const GARDEN_LOD_RADIUS = 9;
 /** Template seeds per family: geometry is shared by every colony drawn from one template. */
 const TEMPLATE_SEEDS = [11, 29, 47, 83, 131, 197] as const;
 
@@ -282,6 +286,41 @@ export function samplePoint(
   return out;
 }
 
+/** Astra A08: how far one species spreads before another takes over, in medium colonies. */
+export const GARDEN_PATCH = 3.4;
+/** Share of colonies that keep to their patch's species and colour; the rest are strays. */
+export const GARDEN_PATCH_SHARE = 0.8;
+/**
+ * Astra A08: the species patch at (x, z). Corals spread by budding and by larvae settling near
+ * their own kind, so a garden is a few irregular patches with strays between them, not a random
+ * family for every colony. Patches are the areas nearest to jittered points, one per cell of
+ * `size` metres; the result is the patch's own two numbers in [0, 1): one picks its family from
+ * the garden's mix, the other its colour.
+ */
+export function gardenPatch(
+  x: number,
+  z: number,
+  size: number,
+  seed: number,
+): { family: number; colour: number } {
+  const gx = Math.floor(x / size),
+    gz = Math.floor(z / size);
+  let best = Infinity,
+    id = 0;
+  for (let i = gx - 1; i <= gx + 1; i++)
+    for (let k = gz - 1; k <= gz + 1; k++) {
+      const cell = (Math.imul(i, 73856093) ^ Math.imul(k, 19349663)) + seed,
+        px = (i + 0.15 + 0.7 * seedHash(cell, 21)) * size,
+        pz = (k + 0.15 + 0.7 * seedHash(cell, 22)) * size,
+        d = (px - x) ** 2 + (pz - z) ** 2;
+      if (d < best) {
+        best = d;
+        id = cell;
+      }
+    }
+  return { family: seedHash(id, 23), colour: seedHash(id, 24) };
+}
+
 /** Shared per-template geometry (family, template, palette, detail), built once per build. */
 class Templates {
   private readonly cache = new Map<string, THREE.BufferGeometry>();
@@ -289,31 +328,18 @@ class Templates {
     family: GardenFamily,
     seed: number,
     variant: number,
+    design: number,
     detail: 0 | 1,
   ): THREE.BufferGeometry {
-    const key = `${family}/${seed}/${variant}/${detail}`;
+    const key = `${family}/${seed}/${variant}/${design}/${detail}`;
     let g = this.cache.get(key);
     if (!g) {
-      const built = coralGeometry({ family, seed, variant, detail });
+      const built = coralGeometry({ family, seed, variant, design, detail });
       g = built.index ? built.toNonIndexed() : built;
       if (g !== built) built.dispose();
       for (const name of Object.keys(g.attributes))
         if (!['position', 'normal', 'color'].includes(name))
           g.deleteAttribute(name);
-      // Playtest: the far tier sits exactly where the near one does (its base and centre), so a
-      // colony seen from beyond the switch distance neither floats nor sinks.
-      if (detail === 0) {
-        const near = this.get(family, seed, variant, 1);
-        near.computeBoundingBox();
-        g.computeBoundingBox();
-        const a = near.boundingBox!,
-          b = g.boundingBox!;
-        g.translate(
-          (a.min.x + a.max.x - b.min.x - b.max.x) / 2,
-          a.min.y - b.min.y,
-          (a.min.z + a.max.z - b.min.z - b.max.z) / 2,
-        );
-      }
       this.cache.set(key, g);
     }
     return g;
@@ -596,22 +622,30 @@ export function* gardenSteps(
           candidates++;
           const at = samplePoint(surface, random(), random(), random(), point);
           if (!at) break;
-          const family = pick(random()),
+          // The same draws as ever, so only the choice made with them follows the patch.
+          const patch = gardenPatch(
+              at.x,
+              at.z,
+              world.span * GARDEN_PATCH,
+              spec.seed,
+            ),
+            strayFamily = random(),
+            stray =
+              seedHash(Math.floor(strayFamily * 1e6), 25) > GARDEN_PATCH_SHARE,
+            family = pick(stray ? strayFamily : patch.family),
             seed = TEMPLATE_SEEDS[Math.floor(random() * TEMPLATE_SEEDS.length)],
             palettes = tonePalettes(family, spec.tone),
-            // Mostly the garden's tone, now and then a compatible accent from the family.
-            variant =
-              random() < 0.85
-                ? palettes[Math.floor(random() * palettes.length)]
-                : Math.floor(random() * CORAL_PALETTES[family].length),
+            // Mostly the patch's own colour in the garden's tone, now and then an accent.
+            toned = random() < 0.85,
+            shade = random(),
+            variant = toned
+              ? palettes[
+                  Math.floor((stray ? shade : patch.colour) * palettes.length)
+                ]
+              : Math.floor(shade * CORAL_PALETTES[family].length),
             span = world.span * size.span * (0.85 + random() * 0.3);
           if (blocked(at.x, at.z, span / 2)) continue;
-          const { shape, scale: k0 } = coralPlacementShape(
-              family,
-              seed,
-              1,
-              variant,
-            ),
+          const { shape, scale: k0 } = coralPlacementShape(family, seed, 1),
             own = shape.max.clone().sub(shape.min),
             unit = span / Math.max(1e-6, own.x * k0.x, own.z * k0.z),
             profile = world.profiles?.[family] ?? ATTACHMENT_PROFILES[family],
@@ -671,7 +705,9 @@ export function* gardenSteps(
             [near, 1],
             [far, 0],
           ] as const) {
-            const g = templates.get(family, seed, variant, detail).clone();
+            const g = templates
+              .get(family, seed, variant, accepted % 2, detail)
+              .clone();
             g.applyMatrix4(m);
             const colors = g.getAttribute('color');
             for (let i = 0; i < colors.count; i++)
@@ -737,8 +773,22 @@ export function* gardenSteps(
           packAttributes(nearG);
           packAttributes(farG);
           owned.push(nearG, farG);
-          lod.addLevel(new THREE.Mesh(nearG, coral), 0);
-          lod.addLevel(new THREE.Mesh(farG, coral), world.lodDistance);
+          // Astra A08: the level follows the distance to this garden. Its colonies are baked in
+          // world space, so the switch measured from the world's origin instead, and most gardens
+          // showed one level wherever the diver was.
+          nearG.computeBoundingSphere();
+          const { center, radius } = nearG.boundingSphere!;
+          lod.position.copy(center);
+          for (const [g, from] of [
+            [nearG, 0],
+            // From its edge, so no colony changes nearer than the distance asked for (a garden
+            // spilling down a cliff counts as an ordinary one).
+            [farG, world.lodDistance + Math.min(radius, GARDEN_LOD_RADIUS)],
+          ] as const) {
+            const mesh = new THREE.Mesh(g, coral);
+            mesh.position.copy(lod.position).negate();
+            lod.addLevel(mesh, from, GARDEN_LOD_HYSTERESIS);
+          }
           lod.name = `Coral garden ${spec.id} colonies`;
           group.add(lod);
         }

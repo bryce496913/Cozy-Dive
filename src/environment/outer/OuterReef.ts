@@ -77,6 +77,8 @@ export const OUTER_DETAIL = {
   rock: [4.5, 12, 30],
   /** Large backdrop silhouettes get extra room for their footprint before disappearing. */
   backdrop: 36,
+  /** Astra A08: colonies' two levels share one form and swap in the murk (90%). */
+  coral: 9,
   /** Coral colonies: full, far level, then a 1.3k-triangle mound in their own colour. */
   massive: [3, 20, 30],
   branching: [4, 20],
@@ -552,7 +554,8 @@ export class OuterReef {
     for (const family of ['branching', 'massive', 'plate'] as const)
       for (const [t, matrices] of this.groups(family)) {
         await yieldBuild();
-        const geometry = this.coralFor(family, t);
+        const geometry = this.coralFor(family, t),
+          far = this.coralFor(family, t, 0);
         if (v && composed) {
           // V0.8 Pass 085: colonies that grow over the rock (encrusting fields with skirts that
           // drape over its edges, thickets and bush clusters, tables on short stalks).
@@ -561,7 +564,8 @@ export class OuterReef {
           this.add(
             `Outer coral ${name}`,
             [
-              { geometry, until: D.drawn },
+              { geometry, until: D.coral },
+              { geometry: far, until: D.drawn },
               { geometry: null, until: Infinity },
             ],
             coralSurface,
@@ -576,7 +580,8 @@ export class OuterReef {
         this.add(
           `Outer coral ${name}`,
           [
-            { geometry, until: D.drawn },
+            { geometry, until: D.coral },
+            { geometry: far, until: D.drawn },
             { geometry: null, until: Infinity },
           ],
           material,
@@ -678,8 +683,9 @@ export class OuterReef {
   private coralFor(
     family: 'branching' | 'massive' | 'plate',
     t: number,
+    detail: 0 | 1 = 1,
   ): THREE.BufferGeometry {
-    const key = `${family}/${t}`;
+    const key = `${family}/${t}/${detail}`;
     let g = this.growthGeometry.get(key);
     if (!g)
       this.growthGeometry.set(
@@ -689,7 +695,9 @@ export class OuterReef {
             family:
               family === 'massive' ? (t === 0 ? 'brain' : 'massive') : family,
             seed: 2290 + t * 83,
-            detail: 0,
+            detail,
+            // These colonies were laid out with the distant tier's seat.
+            seat: 0,
           }),
         )),
       );

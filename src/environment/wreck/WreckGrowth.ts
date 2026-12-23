@@ -297,8 +297,15 @@ export function softCoral(seed = 5, detail?: 0 | 1): THREE.BufferGeometry {
 }
 
 /** A black coral tree: a slender curving stem with feathery side branchlets all the way up. */
-export function blackCoral(seed = 7): THREE.BufferGeometry {
-  const geometry = coralGeometry({ family: 'branching', seed, detail: 0 });
+export function blackCoral(seed = 7, detail: 0 | 1 = 1): THREE.BufferGeometry {
+  const geometry = coralGeometry({
+    family: 'branching',
+    seed,
+    // Astra A08: the whorled design, branchlets all the way up.
+    shape: 0,
+    design: 1,
+    detail,
+  });
   geometry.scale(0.55, 1.15, 0.55);
   const bounds = WRECK_GROWTH_BOUNDS[`black${seed}`];
   return bounds ? fitToBox(geometry, bounds) : geometry;
@@ -411,11 +418,11 @@ export function encrustingMat(): THREE.BufferGeometry {
  * base, thick at their roots and thin at wavy, pale growing margins with growth rings (was two flat
  * discs, a mirrored underside and a cylinder foot).
  */
-export function plateCoral(): THREE.BufferGeometry {
+export function plateCoral(detail: 0 | 1 = 1): THREE.BufferGeometry {
   return fitToBox(
     // Pass 027A: the layered-shelf form (a broad core, not the stalked table coral): the
     // perch contract needs a broad base.
-    coralGeometry({ family: 'plate', seed: 9203, shape: 1 }),
+    coralGeometry({ family: 'plate', seed: 9203, shape: 1, design: 0, detail }),
     WRECK_GROWTH_BOUNDS.plate9203,
   );
 }
@@ -519,6 +526,8 @@ export interface GrowthKind {
   readonly build: () => THREE.BufferGeometry;
   /** The original template is the attachment proxy. Both draw tiers inherit its envelope. */
   readonly draw?: (detail: 0 | 1) => THREE.BufferGeometry;
+  /** Astra A08: a library colony's own distant tier, in the same box; near keeps the template. */
+  readonly distant?: () => THREE.BufferGeometry;
   readonly count: number;
   /** Share placed on the decks (the rest on the hull's sides). */
   readonly onDeck: number;
@@ -655,6 +664,7 @@ export const WRECK_GROWTH: readonly GrowthKind[] = [
     name: 'Wreck black coral',
     surface: 'tissue',
     build: blackCoral,
+    distant: () => blackCoral(7, 0),
     count: 55,
     onDeck: 0.25,
     size: [0.9, 1.7],
@@ -683,6 +693,7 @@ export const WRECK_GROWTH: readonly GrowthKind[] = [
     name: 'Wreck plate corals',
     surface: 'tissue',
     build: plateCoral,
+    distant: () => plateCoral(0),
     count: 82,
     onDeck: 0.25,
     size: [0.6, 1.4],

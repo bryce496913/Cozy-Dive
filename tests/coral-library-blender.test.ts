@@ -14,13 +14,14 @@ import {
   libraryField,
 } from '../src/environment/shared/CoralColonies';
 import {
+  CORAL_DESIGNS,
   CORAL_MESHES,
   CORAL_SHAPES,
 } from '../src/environment/shared/coralMeshes';
 
 /**
  * Pass 022 (Blender rebuild): the shared coral library is authored in Blender
- * (tools/art/lowpoly/coral_library.py): six families, four variants each, near and far tiers with
+ * (tools/art/lowpoly/coral_library.py): eight families, three slots of two designs, near and far tiers with
  * one growth form, in the envelopes the placements were tuned to.
  */
 const FAMILIES: CoralFamily[] = [
@@ -51,11 +52,12 @@ describe('Pass 022 Blender coral library', () => {
   it('ships every family, variant and tier', () => {
     for (const f of FAMILIES)
       for (let v = 0; v < CORAL_SHAPES; v++)
-        for (const d of [0, 1])
-          expect(
-            CORAL_MESHES[`${f}_${v}_${d}`],
-            `${f}_${v}_${d}`,
-          ).toBeDefined();
+        for (const w of ['a', 'b'].slice(0, CORAL_DESIGNS))
+          for (const d of [0, 1])
+            expect(
+              CORAL_MESHES[`${f}_${v}${w}_${d}`],
+              `${f}_${v}${w}_${d}`,
+            ).toBeDefined();
   });
 
   it.each(FAMILIES)(

@@ -1,15 +1,24 @@
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CORAL_MESHES, CORAL_SHAPES, type CompactMesh } from './coralMeshes';
-import { shapeOf, type AttachmentShape } from './AttachmentShape';
+import {
+  CORAL_DESIGNS,
+  CORAL_MESHES,
+  CORAL_SHAPES,
+  type CompactMesh,
+} from './coralMeshes';
+import { CORAL_SEATS } from './coralSeats';
+import {
+  forgetShape,
+  seatShape,
+  type AttachmentShape,
+} from './AttachmentShape';
 
 /**
- * Pass 022 (Blender rebuild): the shared faceted low-poly coral library. Every family is authored
- * in Blender (tools/art/lowpoly/coral_library.py) as four designed variants, each with a near and a
- * far tier sharing one growth form, in the envelope the placements were tuned to (base at y 0,
- * centred footprint, the family's height). A seed picks the variant and adds deterministic
- * variation (a few percent smaller and a restrained tone shift), so neighbouring colonies
- * differ while staying recognisable.
+ * Astra A08: the shared faceted low-poly coral library. Every family has three silhouette slots,
+ * which placement knows (`coralSeats.ts`: the box, footprint and body the reefs were laid out
+ * with), and two designs per slot, which is what is drawn (tools/art/lowpoly/coral_designs.py),
+ * each with a near and a far tier of one growth form. A seed picks the slot, the design and the
+ * palette and adds a few percent of size and tone, so neighbouring colonies differ.
  */
 export type CoralFamily =
   | 'branching'
@@ -105,59 +114,25 @@ export interface CoralBuild {
    * species patch); otherwise the seed picks it. Independent of the shape.
    */
   readonly variant?: number;
-  /** Pass 027A: pick the designed silhouette directly; otherwise the seed picks it. */
+  /** Pass 027A: pick the silhouette slot directly; otherwise the seed picks it. */
   readonly shape?: number;
+  /** Astra A08: pick which of the slot's designs is drawn; otherwise the seed picks it. */
+  readonly design?: number;
+  /**
+   * Astra A08: the seat the colony was laid out with (1, the default: the near tier's; 0: the
+   * slightly smaller distant one, for placements measured on it). Both tiers fill the same seat.
+   */
+  readonly seat?: 0 | 1;
 }
 
 /** A well-mixed 32-bit hash of the seed (deterministic, platform-independent). */
-function hash(seed: number, salt: number): number {
+export function seedHash(seed: number, salt: number): number {
   let h = Math.imul((seed | 0) ^ Math.imul(salt, 0x9e3779b1), 0x85ebca6b);
   h ^= h >>> 13;
   h = Math.imul(h, 0xc2b2ae35);
   h ^= h >>> 16;
   return (h >>> 0) / 4294967296;
 }
-
-/**
- * The envelope of each family and tier before this rebuild (min x, min z, max x, max z, height):
- * a library colony never exceeds it.
- */
-const ENVELOPE: Record<CoralFamily, readonly [Env, Env]> = {
-  branching: [
-    [-0.649, -0.591, 0.779, 0.746, 1.055],
-    [-0.796, -0.725, 0.782, 0.788, 1.111],
-  ],
-  massive: [
-    [-0.68, -0.646, 0.778, 0.646, 0.829],
-    [-0.704, -0.662, 0.776, 0.662, 0.828],
-  ],
-  brain: [
-    [-0.7, -0.625, 0.793, 0.666, 0.829],
-    [-0.704, -0.678, 0.753, 0.655, 0.828],
-  ],
-  plate: [
-    [-0.801, -0.62, 0.588, 0.769, 0.61],
-    [-0.81, -0.701, 0.726, 0.765, 0.81],
-  ],
-  fan: [
-    [-0.546, -0.111, 0.512, 0.111, 0.941],
-    [-0.546, -0.128, 0.512, 0.128, 0.941],
-  ],
-  soft: [
-    [-0.379, -0.329, 0.482, 0.452, 0.927],
-    [-0.444, -0.341, 0.478, 0.431, 0.927],
-  ],
-  // Pass 027A: compact cauliflower colonies and tube sponges.
-  cauliflower: [
-    [-0.6, -0.6, 0.6, 0.6, 0.7],
-    [-0.6, -0.6, 0.6, 0.6, 0.7],
-  ],
-  sponge: [
-    [-0.45, -0.45, 0.45, 0.45, 0.95],
-    [-0.45, -0.45, 0.45, 0.45, 0.95],
-  ],
-};
-type Env = readonly [number, number, number, number, number];
 
 /**
  * Expand a compact authored mesh into caller-owned, unindexed geometry. Triangles that millimetre
@@ -264,6 +239,7 @@ export function scaleLibraryGeometry(
   sz: number,
 ): THREE.BufferGeometry {
   geometry.scale(sx, sy, sz);
+  forgetShape(geometry);
   const normal = geometry.getAttribute('normal');
   if (geometry.userData.smoothNormals && normal) {
     for (let i = 0; i < normal.count; i++) {
@@ -383,38 +359,82 @@ function toneGeometry(
   return g;
 }
 
-/**
- * Pass 027C.2: a colony's real attachment shape without rebuilding its geometry: the shape of
- * its library silhouette (measured once per family, silhouette and detail, from the first colony
- * built with it) and the per-seed scale that colony gets relative to that one (the library's
- * "a few percent smaller" variation). Shape × scale is the colony as `coralGeometry` builds it.
- */
-const shapeCache = new Map<
-  string,
-  { shape: AttachmentShape; k: THREE.Vector3 }
->();
 const seedScale = (seed: number) => {
-  const k = 0.92 + hash(seed, 3) * 0.08;
-  return new THREE.Vector3(k, k * (0.97 + hash(seed, 4) * 0.03), k);
+  const k = 0.92 + seedHash(seed, 3) * 0.08;
+  return new THREE.Vector3(k, k * (0.97 + seedHash(seed, 4) * 0.03), k);
 };
+const wrap = (value: number, count: number) =>
+  ((Math.floor(value) % count) + count) % count;
+const slotOf = (seed: number, chosen?: number) =>
+  chosen === undefined
+    ? Math.floor(seedHash(seed, 1) * CORAL_SHAPES)
+    : wrap(chosen, CORAL_SHAPES);
+
+/**
+ * The attachment shape of a slot, from its frozen seat (metres), or that shape at a seed's size.
+ * Distances scale evenly but for the few percent of height a seed takes off.
+ */
+const shapes = new Map<string, AttachmentShape>();
+function slotShape(
+  family: CoralFamily,
+  slot: number,
+  seat: 0 | 1,
+): AttachmentShape {
+  const key = `${family}_${slot}_${seat}`;
+  let shape = shapes.get(key);
+  if (!shape) {
+    const { box, f, s } = CORAL_SEATS[key],
+      metres = (a: readonly number[]) => Float32Array.from(a, (v) => v / 1000),
+      min = new THREE.Vector3(...box.slice(0, 3)).divideScalar(1000),
+      max = new THREE.Vector3(...box.slice(3)).divideScalar(1000),
+      spheres = metres(s),
+      rootHeight = 0.12 * (max.y - min.y),
+      body: number[] = [];
+    for (let i = 0; i < spheres.length; i += 4)
+      if (spheres[i + 1] > min.y + rootHeight)
+        body.push(spheres[i], spheres[i + 1], spheres[i + 2]);
+    shape = {
+      footprint: metres(f),
+      body: new Float32Array(body),
+      spheres,
+      min,
+      max,
+      rootHeight,
+    };
+    shapes.set(key, shape);
+  }
+  return shape;
+}
+function scaledShape(
+  shape: AttachmentShape,
+  k: THREE.Vector3,
+): AttachmentShape {
+  const by = (a: Float32Array, stride: 3 | 4) =>
+    a.map(
+      (v, i) => v * (i % stride === 1 ? k.y : i % stride === 2 ? k.z : k.x),
+    );
+  return {
+    footprint: by(shape.footprint, 3),
+    body: by(shape.body, 3),
+    spheres: by(shape.spheres, 4),
+    min: shape.min.clone().multiply(k),
+    max: shape.max.clone().multiply(k),
+    rootHeight: shape.rootHeight * k.y,
+  };
+}
+
+/**
+ * Pass 027C.2: a colony's attachment shape without building its geometry, and the scale a seed
+ * gives it. Shape × scale is the colony as `coralGeometry` seats it.
+ */
 export function coralPlacementShape(
   family: CoralFamily,
   seed: number,
   detail: 0 | 1 = 1,
-  variant?: number,
 ): { shape: AttachmentShape; scale: THREE.Vector3 } {
-  const silhouette = Math.floor(hash(seed, 1) * CORAL_SHAPES),
-    key = `${family}/${silhouette}/${detail}`;
-  let entry = shapeCache.get(key);
-  if (!entry) {
-    const g = coralGeometry({ family, seed, detail, variant });
-    entry = { shape: shapeOf(g), k: seedScale(seed) };
-    g.dispose();
-    shapeCache.set(key, entry);
-  }
   return {
-    shape: entry.shape,
-    scale: seedScale(seed).divide(entry.k),
+    shape: slotShape(family, slotOf(seed), detail),
+    scale: seedScale(seed),
   };
 }
 
@@ -424,49 +444,41 @@ export function coralGeometry({
   detail = 1,
   variant: chosen,
   shape: chosenShape,
+  design: chosenDesign,
+  seat = 1,
 }: CoralBuild): THREE.BufferGeometry {
   const palettes = CORAL_PALETTES[family],
-    shape =
-      chosenShape === undefined
-        ? Math.floor(hash(seed, 1) * CORAL_SHAPES)
-        : ((Math.floor(chosenShape) % CORAL_SHAPES) + CORAL_SHAPES) %
-          CORAL_SHAPES,
+    slot = slotOf(seed, chosenShape),
     variant =
       chosen === undefined
-        ? Math.floor(hash(seed, 2) * palettes.length)
-        : ((Math.floor(chosen) % palettes.length) + palettes.length) %
-          palettes.length,
-    mesh = CORAL_MESHES[`${family}_${shape}_${detail}`];
-  if (!mesh) throw Error(`Missing coral ${family} ${shape} ${detail}`);
+        ? Math.floor(seedHash(seed, 2) * palettes.length)
+        : wrap(chosen, palettes.length),
+    design =
+      chosenDesign === undefined
+        ? Math.floor(seedHash(seed, 6) * CORAL_DESIGNS)
+        : wrap(chosenDesign, CORAL_DESIGNS),
+    name = `${family}_${slot}${'ab'[design]}_${detail}`,
+    mesh = CORAL_MESHES[name];
+  if (!mesh) throw Error(`Missing coral ${name}`);
   const geometry = toneGeometry(
     mesh,
     palettes[variant],
     CREASE[family],
     family,
   );
-  // Never larger than the family's envelope (placements, colliders, perches and rare-miniature
-  // seats were tuned to it): fit inside it, then vary a few percent smaller. Callers already turn
-  // each instance, so the library adds no yaw of its own.
-  geometry.computeBoundingBox();
-  const box = geometry.boundingBox!,
-    [x0, z0, x1, z1, height] = ENVELOPE[family][detail],
-    fit = Math.min(
-      1,
-      x0 / Math.min(-1e-6, box.min.x),
-      x1 / Math.max(1e-6, box.max.x),
-      z0 / Math.min(-1e-6, box.min.z),
-      z1 / Math.max(1e-6, box.max.z),
-      height / Math.max(1e-6, box.max.y),
-    ),
-    size = fit * (0.92 + hash(seed, 3) * 0.08);
+  // Designs fill their slot's near seat exactly; a seed makes a colony a few percent smaller.
+  // Callers already turn each instance, so the library adds no yaw of its own.
+  const near = slotShape(family, slot, 1),
+    own = slotShape(family, slot, seat),
+    k = seedScale(seed);
   scaleLibraryGeometry(
     geometry,
-    size,
-    size * (0.97 + hash(seed, 4) * 0.03),
-    size,
+    (k.x * (own.max.x - own.min.x)) / (near.max.x - near.min.x),
+    (k.y * own.max.y) / near.max.y,
+    (k.z * (own.max.z - own.min.z)) / (near.max.z - near.min.z),
   );
   // Restrained tonal variation between neighbouring colonies.
-  const shift = 0.92 + hash(seed, 5) * 0.14,
+  const shift = 0.92 + seedHash(seed, 5) * 0.14,
     colour = geometry.getAttribute('color');
   for (let i = 0; i < colour.count; i++)
     colour.setXYZ(
@@ -477,7 +489,9 @@ export function coralGeometry({
     );
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
-  geometry.name = `Pass027A_${family}_${shape}_${detail}_p${variant}`;
+  // Whoever measures this colony for placement gets its seat, not its drawn branches.
+  seatShape(geometry, scaledShape(own, k));
+  geometry.name = `A08_${name}_p${variant}`;
   return geometry;
 }
 
