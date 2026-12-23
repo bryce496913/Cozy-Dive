@@ -1,3 +1,4 @@
+import { GrowthVisibility } from './StaticInstances';
 import { BlockerPool, type Blocker } from '../player/creatureBlock';
 import { WreckInteriorLife } from '../environment/wreck/WreckInteriorLife';
 import {
@@ -115,6 +116,7 @@ export class ShipwreckScene implements WaterWorld {
   private readonly fog: THREE.FogExp2;
   private readonly size = new THREE.Vector2();
   private readonly ahead = new THREE.Vector3();
+  private visibility = new GrowthVisibility([]);
   private ready = false;
   private disposed = false;
   /** Its fish: the sea bass in the hold, and the schools round the ship. */
@@ -248,6 +250,14 @@ export class ShipwreckScene implements WaterWorld {
     this.minis = minis;
     const extras = new WreckExtras(this.environment.root);
     this.extras = extras;
+    // Wildlife chooses homes and resting routes against the original
+    // attachment envelopes before any draw-only LOD meshes join the scene.
+    const { ship } = this.environment;
+    ship.prepareGrowthDetail();
+    this.visibility = new GrowthVisibility(
+      ship.growthMeshes.map(({ mesh }) => mesh),
+      ship.distantGrowth,
+    );
     const riders = new RemoraRiders(
       this.scene,
       [TIGER_SHARK_NAME, 'Manta ray'],
@@ -463,11 +473,14 @@ export class ShipwreckScene implements WaterWorld {
     if (player) this.interior.update(dt, active, reducedMotion, player);
     this.snow.update(dt, active, reducedMotion, this.camera.position);
     this.environment.updatePassages(this.camera.position);
+    if (this.ready) this.visibility.update(this.camera);
+    this.minis?.detail.update(this.camera);
     this.renderer.render(this.scene, this.camera);
   }
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.visibility.dispose();
     this.link.dispose();
     this.hold?.traverse((o) => {
       if (o instanceof THREE.Mesh) {

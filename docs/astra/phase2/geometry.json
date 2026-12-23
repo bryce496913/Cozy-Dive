@@ -1,0 +1,610 @@
+[
+  {
+    "name": "chromis",
+    "triangles": 472,
+    "distant": 236,
+    "morphBytes": 33984,
+    "distantBytes": 8496,
+    "kind": "fish"
+  },
+  {
+    "name": "cardinalfish",
+    "triangles": 764,
+    "distant": 272,
+    "morphBytes": 55008,
+    "distantBytes": 9792,
+    "kind": "fish"
+  },
+  {
+    "name": "gramma",
+    "triangles": 520,
+    "distant": 276,
+    "morphBytes": 37440,
+    "distantBytes": 9936,
+    "kind": "fish"
+  },
+  {
+    "name": "assessor",
+    "triangles": 496,
+    "distant": 260,
+    "morphBytes": 35712,
+    "distantBytes": 9360,
+    "kind": "fish"
+  },
+  {
+    "name": "firefish",
+    "triangles": 288,
+    "distant": 204,
+    "morphBytes": 20736,
+    "distantBytes": 7344,
+    "kind": "fish"
+  },
+  {
+    "name": "clownfish",
+    "triangles": 792,
+    "distant": 460,
+    "morphBytes": 57024,
+    "distantBytes": 16560,
+    "kind": "fish"
+  },
+  {
+    "name": "garibaldi",
+    "triangles": 484,
+    "distant": 248,
+    "morphBytes": 34848,
+    "distantBytes": 8928,
+    "kind": "fish"
+  },
+  {
+    "name": "kelpBass",
+    "triangles": 560,
+    "distant": 292,
+    "morphBytes": 40320,
+    "distantBytes": 10512,
+    "kind": "fish"
+  },
+  {
+    "name": "blacksmith",
+    "triangles": 472,
+    "distant": 236,
+    "morphBytes": 33984,
+    "distantBytes": 8496,
+    "kind": "fish"
+  },
+  {
+    "name": "senorita",
+    "triangles": 520,
+    "distant": 276,
+    "morphBytes": 37440,
+    "distantBytes": 9936,
+    "kind": "fish"
+  },
+  {
+    "name": "sweeper",
+    "triangles": 476,
+    "distant": 240,
+    "morphBytes": 34272,
+    "distantBytes": 8640,
+    "kind": "fish"
+  },
+  {
+    "name": "soldierfish",
+    "triangles": 484,
+    "distant": 304,
+    "morphBytes": 34848,
+    "distantBytes": 10944,
+    "kind": "fish"
+  },
+  {
+    "name": "blueTang",
+    "triangles": 532,
+    "distant": 272,
+    "morphBytes": 38304,
+    "distantBytes": 9792,
+    "kind": "fish"
+  },
+  {
+    "name": "butterflyfish",
+    "triangles": 572,
+    "distant": 312,
+    "morphBytes": 41184,
+    "distantBytes": 11232,
+    "kind": "fish"
+  },
+  {
+    "name": "moorishIdol",
+    "triangles": 568,
+    "distant": 300,
+    "morphBytes": 40896,
+    "distantBytes": 10800,
+    "kind": "fish"
+  },
+  {
+    "name": "bannerfish",
+    "triangles": 572,
+    "distant": 304,
+    "morphBytes": 41184,
+    "distantBytes": 10944,
+    "kind": "fish"
+  },
+  {
+    "name": "parrotfish",
+    "triangles": 358,
+    "distant": 314,
+    "morphBytes": 25776,
+    "distantBytes": 11304,
+    "kind": "fish"
+  },
+  {
+    "name": "trevally",
+    "triangles": 476,
+    "distant": 240,
+    "morphBytes": 34272,
+    "distantBytes": 8640,
+    "kind": "fish"
+  },
+  {
+    "name": "humpheadWrasse",
+    "triangles": 520,
+    "distant": 276,
+    "morphBytes": 37440,
+    "distantBytes": 9936,
+    "kind": "fish"
+  },
+  {
+    "name": "flashlightFish",
+    "triangles": 500,
+    "distant": 256,
+    "morphBytes": 36000,
+    "distantBytes": 9216,
+    "kind": "fish"
+  },
+  {
+    "name": "silverfish",
+    "triangles": 476,
+    "distant": 296,
+    "morphBytes": 34272,
+    "distantBytes": 10656,
+    "kind": "fish"
+  },
+  {
+    "name": "barracuda",
+    "triangles": 572,
+    "distant": 304,
+    "morphBytes": 41184,
+    "distantBytes": 10944,
+    "kind": "fish"
+  },
+  {
+    "name": "icefish",
+    "triangles": 568,
+    "distant": 300,
+    "morphBytes": 40896,
+    "distantBytes": 10800,
+    "kind": "fish"
+  },
+  {
+    "name": "notothen",
+    "triangles": 592,
+    "distant": 324,
+    "morphBytes": 42624,
+    "distantBytes": 11664,
+    "kind": "fish"
+  },
+  {
+    "name": "toothfish",
+    "triangles": 556,
+    "distant": 288,
+    "morphBytes": 40032,
+    "distantBytes": 10368,
+    "kind": "fish"
+  },
+  {
+    "name": "giantSeaBass",
+    "triangles": 604,
+    "distant": 336,
+    "morphBytes": 43488,
+    "distantBytes": 12096,
+    "kind": "fish"
+  },
+  {
+    "name": "grouper",
+    "triangles": 592,
+    "distant": 324,
+    "morphBytes": 42624,
+    "distantBytes": 11664,
+    "kind": "fish"
+  },
+  {
+    "name": "sheephead",
+    "triangles": 484,
+    "distant": 240,
+    "morphBytes": 34848,
+    "distantBytes": 8640,
+    "kind": "fish"
+  },
+  {
+    "name": "cleanerWrasse",
+    "triangles": 496,
+    "distant": 316,
+    "morphBytes": 35712,
+    "distantBytes": 11376,
+    "kind": "fish"
+  },
+  {
+    "name": "reefShark",
+    "triangles": 320,
+    "distant": 252,
+    "morphBytes": 18048,
+    "distantBytes": 15168,
+    "kind": "large"
+  },
+  {
+    "name": "whitetipShark",
+    "triangles": 320,
+    "distant": 254,
+    "morphBytes": 18048,
+    "distantBytes": 15264,
+    "kind": "large"
+  },
+  {
+    "name": "greatWhite",
+    "triangles": 276,
+    "distant": 276,
+    "morphBytes": 19872,
+    "distantBytes": 19872,
+    "kind": "large"
+  },
+  {
+    "name": "hammerhead",
+    "triangles": 388,
+    "distant": 310,
+    "morphBytes": 21264,
+    "distantBytes": 17568,
+    "kind": "large"
+  },
+  {
+    "name": "scallopedHammerhead",
+    "triangles": 404,
+    "distant": 320,
+    "morphBytes": 21768,
+    "distantBytes": 17592,
+    "kind": "large"
+  },
+  {
+    "name": "leopardShark",
+    "triangles": 320,
+    "distant": 234,
+    "morphBytes": 18048,
+    "distantBytes": 14016,
+    "kind": "large"
+  },
+  {
+    "name": "nurseShark",
+    "triangles": 332,
+    "distant": 262,
+    "morphBytes": 18672,
+    "distantBytes": 15696,
+    "kind": "large"
+  },
+  {
+    "name": "whaleShark",
+    "triangles": 620,
+    "distant": 304,
+    "morphBytes": 39648,
+    "distantBytes": 18528,
+    "kind": "large"
+  },
+  {
+    "name": "eagleRay",
+    "triangles": 368,
+    "distant": 256,
+    "morphBytes": 22464,
+    "distantBytes": 14976,
+    "kind": "large"
+  },
+  {
+    "name": "batRay",
+    "triangles": 138,
+    "distant": 114,
+    "morphBytes": 6864,
+    "distantBytes": 5568,
+    "kind": "large"
+  },
+  {
+    "name": "mantaRay",
+    "triangles": 158,
+    "distant": 134,
+    "morphBytes": 7824,
+    "distantBytes": 6768,
+    "kind": "large"
+  },
+  {
+    "name": "seaTurtle",
+    "triangles": 280,
+    "distant": 238,
+    "morphBytes": 14496,
+    "distantBytes": 13080,
+    "kind": "large"
+  },
+  {
+    "name": "sunfish",
+    "triangles": 222,
+    "distant": 196,
+    "morphBytes": 11760,
+    "distantBytes": 10704,
+    "kind": "large"
+  },
+  {
+    "name": "humpbackWhale",
+    "triangles": 340,
+    "distant": 268,
+    "morphBytes": 18720,
+    "distantBytes": 15600,
+    "kind": "large"
+  },
+  {
+    "name": "minkeWhale",
+    "triangles": 244,
+    "distant": 244,
+    "morphBytes": 17568,
+    "distantBytes": 17568,
+    "kind": "large"
+  },
+  {
+    "name": "killerWhale",
+    "triangles": 280,
+    "distant": 232,
+    "morphBytes": 15312,
+    "distantBytes": 13440,
+    "kind": "large"
+  },
+  {
+    "name": "seaLion",
+    "triangles": 288,
+    "distant": 234,
+    "morphBytes": 15648,
+    "distantBytes": 13344,
+    "kind": "large"
+  },
+  {
+    "name": "harbourSeal",
+    "triangles": 268,
+    "distant": 238,
+    "morphBytes": 14400,
+    "distantBytes": 13152,
+    "kind": "large"
+  },
+  {
+    "name": "weddellSeal",
+    "triangles": 268,
+    "distant": 240,
+    "morphBytes": 14400,
+    "distantBytes": 13200,
+    "kind": "large"
+  },
+  {
+    "name": "weddellSealPup",
+    "triangles": 268,
+    "distant": 244,
+    "morphBytes": 14400,
+    "distantBytes": 13344,
+    "kind": "large"
+  },
+  {
+    "name": "leopardSeal",
+    "triangles": 268,
+    "distant": 242,
+    "morphBytes": 14400,
+    "distantBytes": 13296,
+    "kind": "large"
+  },
+  {
+    "name": "emperorPenguin",
+    "triangles": 276,
+    "distant": 244,
+    "morphBytes": 15120,
+    "distantBytes": 13728,
+    "kind": "large"
+  },
+  {
+    "name": "adeliePenguin",
+    "triangles": 276,
+    "distant": 238,
+    "morphBytes": 15120,
+    "distantBytes": 13680,
+    "kind": "large"
+  },
+  {
+    "name": "seaOtter",
+    "triangles": 420,
+    "distant": 350,
+    "morphBytes": 22464,
+    "distantBytes": 18576,
+    "kind": "large"
+  },
+  {
+    "name": "polarBear",
+    "triangles": 482,
+    "distant": 448,
+    "morphBytes": 25152,
+    "distantBytes": 23184,
+    "kind": "large"
+  },
+  {
+    "name": "Candy_Crab",
+    "triangles": 688,
+    "distant": 576,
+    "morphBytes": 36864,
+    "distantBytes": 31680,
+    "kind": "small"
+  },
+  {
+    "name": "Leaf_Sheep",
+    "triangles": 576,
+    "distant": 488,
+    "morphBytes": 31008,
+    "distantBytes": 26784,
+    "kind": "small"
+  },
+  {
+    "name": "Pikachu_Nudibranch",
+    "triangles": 214,
+    "distant": 192,
+    "morphBytes": 11232,
+    "distantBytes": 10512,
+    "kind": "small"
+  },
+  {
+    "name": "Ghost_Pipefish",
+    "triangles": 148,
+    "distant": 106,
+    "morphBytes": 8448,
+    "distantBytes": 6384,
+    "kind": "small"
+  },
+  {
+    "name": "Hairy_Frogfish",
+    "triangles": 1068,
+    "distant": 848,
+    "morphBytes": 62928,
+    "distantBytes": 51672,
+    "kind": "small"
+  },
+  {
+    "name": "Harlequin_Shrimp",
+    "triangles": 332,
+    "distant": 252,
+    "morphBytes": 17568,
+    "distantBytes": 14736,
+    "kind": "small"
+  },
+  {
+    "name": "Mimic_Octopus",
+    "triangles": 764,
+    "distant": 662,
+    "morphBytes": 74880,
+    "distantBytes": 67008,
+    "kind": "small"
+  },
+  {
+    "name": "Red_Octopus",
+    "triangles": 10768,
+    "distant": 6966,
+    "morphBytes": 205632,
+    "distantBytes": 160272,
+    "kind": "small"
+  },
+  {
+    "name": "Sarcastic_Fringehead",
+    "triangles": 4814,
+    "distant": 3426,
+    "morphBytes": 89712,
+    "distantBytes": 78696,
+    "kind": "small"
+  },
+  {
+    "name": "Spanish_Shawl",
+    "triangles": 560,
+    "distant": 426,
+    "morphBytes": 8112,
+    "distantBytes": 8016,
+    "kind": "small"
+  },
+  {
+    "name": "Weedy_Seadragon",
+    "triangles": 5966,
+    "distant": 812,
+    "morphBytes": 72576,
+    "distantBytes": 27792,
+    "kind": "small"
+  },
+  {
+    "name": "Clione_Antarctica",
+    "triangles": 274,
+    "distant": 254,
+    "morphBytes": 14640,
+    "distantBytes": 13776,
+    "kind": "small"
+  },
+  {
+    "name": "Glyptonotus_Antarcticus",
+    "triangles": 12456,
+    "distant": 4248,
+    "morphBytes": 152160,
+    "distantBytes": 111672,
+    "kind": "small"
+  },
+  {
+    "name": "Tritoniella_Belli",
+    "triangles": 4208,
+    "distant": 2118,
+    "morphBytes": 53232,
+    "distantBytes": 41712,
+    "kind": "small"
+  },
+  {
+    "name": "Banded_Coral_Shrimp",
+    "triangles": 2976,
+    "distant": 1094,
+    "morphBytes": 37296,
+    "distantBytes": 24072,
+    "kind": "small"
+  },
+  {
+    "name": "Psychedelic_Frogfish",
+    "triangles": 528,
+    "distant": 528,
+    "morphBytes": 56736,
+    "distantBytes": 56736,
+    "kind": "small"
+  },
+  {
+    "name": "Stargazer",
+    "triangles": 3280,
+    "distant": 1428,
+    "morphBytes": 81216,
+    "distantBytes": 55776,
+    "kind": "small"
+  },
+  {
+    "name": "Wonderpus",
+    "triangles": 9844,
+    "distant": 7482,
+    "morphBytes": 248736,
+    "distantBytes": 217920,
+    "kind": "small"
+  },
+  {
+    "name": "Decorator_Crab",
+    "triangles": 3624,
+    "distant": 1294,
+    "morphBytes": 71640,
+    "distantBytes": 49176,
+    "kind": "small"
+  },
+  {
+    "name": "Juvenile_Wolf_Eel",
+    "triangles": 2692,
+    "distant": 1022,
+    "morphBytes": 52272,
+    "distantBytes": 37440,
+    "kind": "small"
+  },
+  {
+    "name": "Painted_Greenling",
+    "triangles": 2261,
+    "distant": 1022,
+    "morphBytes": 60288,
+    "distantBytes": 43152,
+    "kind": "small"
+  },
+  {
+    "name": "Skeleton_Shrimp",
+    "triangles": 2708,
+    "distant": 672,
+    "morphBytes": 34560,
+    "distantBytes": 21264,
+    "kind": "small"
+  }
+]

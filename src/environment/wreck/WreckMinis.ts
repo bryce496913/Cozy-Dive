@@ -1,3 +1,4 @@
+import { SmallCreatureDetail } from '../../rendering/CreatureDetail';
 import * as THREE from 'three';
 import type { AssetLease, AssetLoader } from '../../assets/AssetLoader';
 import type { Vec3 } from '../../config/world';
@@ -307,6 +308,7 @@ interface Animal {
 }
 /** Four meshes, four pose updates, one shared lease. No schooling or new scenery. */
 export class WreckMinis {
+  readonly detail = new SmallCreatureDetail();
   readonly root = new THREE.Group();
   readonly sightings: SightCandidate[] = [];
   readonly homes: Record<WreckMiniKind, WreckMiniHome>;
@@ -389,6 +391,7 @@ export class WreckMinis {
         : own(mesh.material);
       a.root.add(mesh);
       a.mesh = mesh;
+      this.detail.add(mesh);
       a.root.visible = true;
       this.sightings.push(a.sight);
     }
@@ -429,6 +432,7 @@ export class WreckMinis {
     return !!this.lease;
   }
   dispose(): void {
+    this.detail.dispose();
     if (this.disposed) return;
     this.disposed = true;
     this.sightings.length = 0;

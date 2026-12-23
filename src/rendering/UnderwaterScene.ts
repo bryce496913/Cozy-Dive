@@ -243,18 +243,25 @@ export class UnderwaterScene implements WaterWorld {
   private async showRareMinis(): Promise<void> {
     const rare = this.aquarium.anchoredLife.hidden.rare;
     if (!(await rare.load(this.authored.loader))) return;
-    rare.perchCrab((plant) => {
-      const toWorld = new THREE.Matrix4();
-      if (
-        plant.species.id !== 'soft-coral' ||
-        !this.aquarium.plants.drawnMatrix(plant, toWorld)
-      )
-        return undefined;
-      return {
-        points: this.reef.plantTemplatePositions('soft-coral', plant.template),
-        toWorld,
-      };
-    });
+    rare.perchCrab(
+      (plant) => {
+        const toWorld = new THREE.Matrix4();
+        if (
+          plant.species.id !== 'soft-coral' ||
+          !this.aquarium.plants.drawnMatrix(plant, toWorld)
+        )
+          return undefined;
+        return {
+          points: this.reef.plantTemplatePositions(
+            'soft-coral',
+            plant.template,
+          ),
+          toWorld,
+        };
+      },
+      this.reef.softFields,
+      this.aquarium.plants.timeUniform,
+    );
     const home = rare.homes.pikachu,
       n = home.orientation,
       down = new THREE.Vector3(-n.x, -n.y, -n.z),
@@ -303,6 +310,7 @@ export class UnderwaterScene implements WaterWorld {
     player?: PlayerPresence,
   ): void {
     this.simulate(time, reducedMotion, dt, active, player, this.camera);
+    this.aquarium.anchoredLife.hidden.rare.detail.update(this.camera);
     this.renderer.render(this.scene, this.camera);
   }
   /**
@@ -361,6 +369,7 @@ export class UnderwaterScene implements WaterWorld {
     active: boolean,
     player: PlayerPresence | undefined,
     camera: THREE.Camera,
+    miniature = false,
   ): void {
     if (this.babies) {
       this.babies.update(dt, active, reducedMotion, player, camera);
@@ -373,7 +382,7 @@ export class UnderwaterScene implements WaterWorld {
     this.aquarium.update(time, reducedMotion, dt, active, player);
     // After the home fish move, so the added fish school with where they are now.
     this.tankFish?.update(dt, active, reducedMotion, player, camera);
-    this.authored.update(camera);
+    this.authored.update(camera, miniature);
     this.decoration?.update(camera);
     this.presentation?.update();
   }
@@ -406,6 +415,7 @@ export class UnderwaterScene implements WaterWorld {
     try {
       this.renderer.setRenderTarget(target);
       this.renderer.clear();
+      this.aquarium.anchoredLife.hidden.rare.detail.update(camera);
       this.renderer.render(this.scene, camera);
     } finally {
       this.renderer.setRenderTarget(previous);

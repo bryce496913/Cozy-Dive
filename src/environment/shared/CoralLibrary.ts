@@ -32,14 +32,14 @@ export const CORAL_PALETTES: Readonly<
   Record<CoralFamily, readonly (readonly [number, number, number, number])[]>
 > = {
   branching: [
-    [0x8a4a44, 0xb86a62, 0xc98072, 0xe4baa0],
+    [0x672946, 0xb65061, 0xc98072, 0xffe5bf],
     [0x5e5478, 0x8a7aa4, 0x9e87b2, 0xc5c5d8],
     [0x8c7a62, 0xbca88c, 0xd6c5aa, 0xe6d1b5],
-    [0x3f6670, 0x5f8a96, 0x739eaa, 0xa6c4c8],
+    [0x263859, 0x386e89, 0x739eaa, 0xc4f4db],
   ],
   cauliflower: [
     [0x8a5448, 0xc08672, 0xd8a08a, 0xe8c2ac],
-    [0x7a4a56, 0xb07a86, 0xc8949c, 0xe0bcbe],
+    [0x703258, 0xac526d, 0xc8949c, 0xffd6ba],
     [0x6a5a44, 0x9a8466, 0xb2a48c, 0xd0c2a6],
     [0x5e5072, 0x86749c, 0x9e87b2, 0xc4b6d2],
   ],
@@ -52,11 +52,11 @@ export const CORAL_PALETTES: Readonly<
   brain: [
     [0x5e5642, 0x8c7e60, 0xb2a48c, 0xcfc2a6],
     [0x5a6046, 0x7f8a64, 0x939e78, 0xb6bc98],
-    [0x6e6040, 0xa0905c, 0xbca870, 0xd8c898],
+    [0x364540, 0x92834b, 0xbca870, 0xe7ef97],
     [0x56604e, 0x7e8a72, 0xa6b8a2, 0xc4d0bc],
   ],
   plate: [
-    [0x6e3a36, 0x9e5450, 0xb85d56, 0xd89482],
+    [0x53283c, 0x913641, 0xb85d56, 0xffbe83],
     [0x8a5a48, 0xc08a70, 0xe4baa0, 0xf0d6c2],
     [0x4e4a6a, 0x7a6e98, 0x9e87b2, 0xc0b4d2],
     [0x44604a, 0x5f8a66, 0x6f9a74, 0xa6c4a0],
@@ -64,19 +64,19 @@ export const CORAL_PALETTES: Readonly<
   sponge: [
     [0x5a3a14, 0x9a6a2a, 0xc0903e, 0xd8b062],
     [0x6a3a2a, 0xb0704e, 0xd8a08a, 0xe8c0a8],
-    [0x3a2a4e, 0x6a5288, 0x8a74a8, 0xa896c4],
+    [0x211833, 0x60396f, 0x8a74a8, 0xd2b9f6],
     [0x6a2e1e, 0xb0582e, 0xd07a3e, 0xe8a066],
   ],
   soft: [
     [0x7a6a52, 0xb8a88c, 0xd6c5aa, 0xe8dcc6],
-    [0x7a5258, 0xb08088, 0xc8a0a2, 0xe0c4c2],
+    [0x85456b, 0xc47782, 0xc8a0a2, 0xffe1c2],
     [0x5e5470, 0x8c80a4, 0xa69ab8, 0xc8c0d8],
     [0x5a4a3a, 0x8a7258, 0xa08a6e, 0xc4ae90],
   ],
   fan: [
     [0x7a5a1e, 0xb08a36, 0xc8a24a, 0xe0c27a],
     [0x4e3a5e, 0x765a8c, 0x8e72a4, 0xb4a0c4],
-    [0x6e2a24, 0xa8443a, 0xc05a4c, 0xd88a7a],
+    [0x50223e, 0xaa3d48, 0xc05a4c, 0xf89855],
     [0x7a5a3a, 0xb08a62, 0xd0b08a, 0xe8d6b8],
   ],
 };
@@ -294,8 +294,18 @@ function toneGeometry(
   mesh: CompactMesh,
   palette: readonly [number, number, number, number],
   creaseDegrees: number,
+  family?: CoralFamily,
 ): THREE.BufferGeometry {
   palette.forEach((hex, i) => stops[i].setHex(hex));
+  // Keep the authored ridges, pores and cavities. Layer a growth pattern
+  // over the face tones without adding texture samplers or shader variants.
+  let top = 1,
+    radius = 1;
+  if (family)
+    for (let i = 0; i < mesh.v.length; i += 3) {
+      top = Math.max(top, mesh.v[i + 1]);
+      radius = Math.max(radius, mesh.v[i] ** 2 + mesh.v[i + 2] ** 2);
+    }
   const tones = mesh.t ?? [],
     v = mesh.v,
     position: number[] = [],
@@ -316,7 +326,42 @@ function toneGeometry(
       ux * wy - uy * wx === 0
     )
       continue;
-    const x = Math.min(0.9999, Math.max(0, (tones[t / 3] ?? 50) / 100)) * 3,
+    let tone = (tones[t / 3] ?? 50) / 100;
+    if (family) {
+      const h = (v[a + 1] + v[b + 1] + v[c + 1]) / (3 * top);
+      const radial =
+        ((v[a] + v[b] + v[c]) ** 2 + (v[a + 2] + v[b + 2] + v[c + 2]) ** 2) /
+        (9 * radius);
+      let edge = 0;
+      switch (family) {
+        case 'plate':
+          edge = 0.21 * radial ** 2 + 0.045 * Math.cos(28 * radial);
+          break;
+        case 'fan':
+          edge = 0.12 * radial + 0.09 * h;
+          break;
+        case 'branching':
+          edge = 0.24 * h ** 4;
+          break;
+        case 'cauliflower':
+          edge = 0.14 * h * h + 0.065 * radial;
+          break;
+        case 'soft':
+          edge = 0.18 * h ** 3;
+          break;
+        case 'brain':
+          edge = 0.17 * (tone - 0.5);
+          break;
+        case 'sponge':
+          edge = 0.19 * h * h * tone;
+          break;
+        case 'massive':
+          edge = 0.06 * Math.cos(13 * h + 3 * radial);
+          break;
+      }
+      tone = Math.round(80 * (tone + edge - 0.13 * (1 - h))) / 80;
+    }
+    const x = Math.min(0.9999, Math.max(0, tone)) * 3,
       k = Math.floor(x);
     scratch.copy(stops[k]).lerp(stops[k + 1], x - k);
     for (const i of [a, b, c]) {
@@ -393,7 +438,12 @@ export function coralGeometry({
           palettes.length,
     mesh = CORAL_MESHES[`${family}_${shape}_${detail}`];
   if (!mesh) throw Error(`Missing coral ${family} ${shape} ${detail}`);
-  const geometry = toneGeometry(mesh, palettes[variant], CREASE[family]);
+  const geometry = toneGeometry(
+    mesh,
+    palettes[variant],
+    CREASE[family],
+    family,
+  );
   // Never larger than the family's envelope (placements, colliders, perches and rare-miniature
   // seats were tuned to it): fit inside it, then vary a few percent smaller. Callers already turn
   // each instance, so the library adds no yaw of its own.

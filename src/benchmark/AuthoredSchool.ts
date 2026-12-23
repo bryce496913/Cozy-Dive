@@ -182,12 +182,12 @@ export class AuthoredSchool {
     this.update();
   }
   /** Fish beyond the distance threshold of `camera` use the distance level when one exists. */
-  update(camera?: THREE.Camera): void {
+  update(camera?: THREE.Camera, miniature = false): void {
     if (this.disposed) return;
     let n0 = 0,
       n1 = 0;
     const canSwitch = !!camera && this.far.length > 0;
-    if (camera) camera.getWorldPosition(this.eye);
+    if (camera && !miniature) camera.getWorldPosition(this.eye);
     for (let i = 0; i < this.indices.length; i++) {
       const source = this.fish.visuals[this.indices[i]],
         sim = this.fish.simulation.fish[this.indices[i]],
@@ -207,9 +207,21 @@ export class AuthoredSchool {
         -1,
         Math.min(1, source.tail.rotation.y / sim.species.tailAngle),
       );
+      const distance =
+        canSwitch && !miniature
+          ? source.root.getWorldPosition(this.scratch).distanceTo(this.eye)
+          : 0;
+      const finGain =
+        1 -
+        THREE.MathUtils.smoothstep(
+          distance / (sim.species.length * sim.size * this.detailLengths),
+          0.72,
+          1,
+        );
       const near = canSwitch
-        ? fishLevel(
-            source.root.getWorldPosition(this.scratch).distanceTo(this.eye),
+        ? !miniature &&
+          fishLevel(
+            distance,
             sim.species.length * sim.size,
             this.level[i],
             this.detailLengths,
@@ -229,9 +241,10 @@ export class AuthoredSchool {
       for (const part of parts)
         fishFinStroke(
           part,
-          typeof source.root.userData.finEffort === 'number'
-            ? source.root.userData.finEffort
-            : (source.leftPectoral.rotation.y - 0.45) / 0.14,
+          finGain *
+            (typeof source.root.userData.finEffort === 'number'
+              ? source.root.userData.finEffort
+              : (source.leftPectoral.rotation.y - 0.45) / 0.14),
         );
       if (near) {
         const left = rig.getObjectByName('Pectoral_Left'),
@@ -254,6 +267,8 @@ export class AuthoredSchool {
     ] as const)
       for (const mesh of list) {
         mesh.count = count;
+        // Empty tiers have no matrices, tints or morph weights to upload.
+        if (!count) continue;
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         if (mesh.morphTexture) mesh.morphTexture.needsUpdate = true;

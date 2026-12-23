@@ -1,3 +1,4 @@
+import { GrowthVisibility } from './StaticInstances';
 import {
   attachIceGrowthSteps,
   type WorldAttachment,
@@ -89,6 +90,7 @@ export class UnderIceScene implements WaterWorld {
   // Playtest: the same crevice formation as every other world tunnel, solid.
   private readonly secret = creviceMouth(SECRET_ICE_FRAME, 1);
   private readonly size = new THREE.Vector2();
+  private readonly visibility: GrowthVisibility;
   private ready = false;
   /** v0.6 Pass 047: its everyday life. */
   life?: IceLife;
@@ -184,6 +186,11 @@ export class UnderIceScene implements WaterWorld {
     this.scene.background = new THREE.Color(profile.water);
     this.scene.fog = new THREE.FogExp2(profile.water, profile.fogDensity);
     this.garden = parts.garden;
+    // Feather stars change their matrices each frame and remain fully dynamic.
+    // Keep translucent glass sponges in their original draw. Repacking them
+    // changed the blended colour at the edge of the Antarctic view.
+    const { corals, columns, crowns } = this.garden.attachable;
+    this.visibility = new GrowthVisibility([corals, columns, crowns]);
     this.scene.add(
       this.secret.root,
       this.environment.root,
@@ -354,11 +361,14 @@ export class UnderIceScene implements WaterWorld {
       this.schools?.update(dt, active, reducedMotion, player, this.camera);
     }
     this.snow.update(dt, active, reducedMotion, this.camera.position);
+    if (this.ready) this.visibility.update(this.camera);
+    this.minis?.detail.update(this.camera);
     this.renderer.render(this.scene, this.camera);
   }
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.visibility.dispose();
     this.secret.dispose();
     this.preparation.dispose();
     this.ready = false;

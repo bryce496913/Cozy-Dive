@@ -16,6 +16,7 @@ import {
 } from './WreckLayout';
 import {
   WRECK_GROWTH,
+  growthTier,
   type GrowthMode,
   type GrowthSurface,
 } from './WreckGrowth';
@@ -1709,7 +1710,19 @@ export class ShipwreckModel {
         s.set(k * (0.8 + rand() * 0.5), k, k * (0.8 + rand() * 0.5));
         mesh.setMatrixAt(placed, m.compose(at, q, s));
         const [r, g, bl] = palette[Math.floor(rand() * palette.length)];
-        mesh.setColorAt(placed, colour.setRGB(r, g, bl));
+        // Related colonies share the local current and silt exposure. No
+        // extra random samples: every authored transform stays reproducible.
+        const exposure =
+          Math.sin(at.z * 0.73 + at.x * 0.35) +
+          0.45 * Math.cos(at.y * 1.7 - at.z * 0.3);
+        mesh.setColorAt(
+          placed,
+          colour.setRGB(
+            r * (1 + 0.075 * exposure),
+            g * (1 + 0.035 * exposure),
+            bl * (1 - 0.055 * exposure),
+          ),
+        );
         placed++;
       }
       mesh.count = placed;
@@ -1733,6 +1746,24 @@ export class ShipwreckModel {
       );
     }
   }
+  readonly distantGrowth = new Map<THREE.InstancedMesh, THREE.BufferGeometry>();
+  /** Only after seating. Keep transforms and materials, retire the dense
+   * placement proxy before the first shader warm-up. */
+  prepareGrowthDetail(): void {
+    for (const { mesh } of this.growthMeshes) {
+      const kind = WRECK_GROWTH.find((k) => k.name === mesh.name);
+      if (!kind?.draw || this.distantGrowth.has(mesh)) continue;
+      const proxy = mesh.geometry;
+      proxy.computeBoundingBox();
+      const near = growthTier(kind, proxy.boundingBox!, 1);
+      const far = growthTier(kind, proxy.boundingBox!, 0);
+      this.geometries[this.geometries.indexOf(proxy)] = near;
+      this.geometries.push(far);
+      this.distantGrowth.set(mesh, far);
+      mesh.geometry = near;
+      proxy.dispose();
+    }
+  }
   /** Pass 027C.2: the surface growth meshes and how each kind grows (for attachment). */
   readonly growthMeshes: { mesh: THREE.InstancedMesh; mode: GrowthMode }[] = [];
   dispose(): void {
@@ -1743,6 +1774,7 @@ export class ShipwreckModel {
       if (o instanceof THREE.InstancedMesh) o.dispose();
     });
     this.root.clear();
+    this.distantGrowth.clear();
     this.geometries.forEach((g) => g.dispose());
     this.materials.forEach((m) => m.dispose());
   }

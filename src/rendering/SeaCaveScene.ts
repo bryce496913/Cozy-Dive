@@ -412,6 +412,7 @@ export class SeaCaveScene implements WaterWorld {
     // Only once warmed up, so everything is drawn (and compiled) in the warm-up first.
     if (this.ready) this.visitors?.update(dt, active, reducedMotion, player);
     if (this.ready) this.minis?.update(dt, active, reducedMotion);
+    this.minis?.detail.update(this.camera);
     this.renderer.render(this.scene, this.camera);
   }
   dispose(): void {

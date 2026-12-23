@@ -1,0 +1,54 @@
+{
+  "Office": {
+    "readyMs": 15722,
+    "samples": [6874, 5956, 5992, 3205],
+    "calls": 227,
+    "triangles": 680434,
+    "geometries": 392,
+    "textures": 44,
+    "fullTriangles": null,
+    "identical": null
+  },
+  "Shipwreck": {
+    "readyMs": 30061,
+    "samples": [10656, 13754, 11819, 5924],
+    "calls": 119,
+    "triangles": 1131009,
+    "geometries": 598,
+    "textures": 108,
+    "fullTriangles": 1378195,
+    "identical": true,
+    "afterDispose": {
+      "geometries": 402,
+      "textures": 54
+    }
+  },
+  "UnderIce": {
+    "readyMs": 34796,
+    "samples": [3745, 3728, 3229, 3344],
+    "calls": 91,
+    "triangles": 1415082,
+    "geometries": 554,
+    "textures": 86,
+    "fullTriangles": 1776518,
+    "identical": true,
+    "afterDispose": {
+      "geometries": 404,
+      "textures": 56
+    }
+  },
+  "Hold": {
+    "readyMs": 15965,
+    "samples": [3657, 2239, 2112, 2276],
+    "calls": 85,
+    "triangles": 792638,
+    "geometries": 596,
+    "textures": 105,
+    "fullTriangles": 1348242,
+    "identical": true,
+    "afterDispose": {
+      "geometries": 404,
+      "textures": 56
+    }
+  }
+}

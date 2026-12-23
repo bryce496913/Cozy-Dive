@@ -1,0 +1,1789 @@
+{
+  "renderer": "WebKit WebGL",
+  "timer": true,
+  "size": [320, 300],
+  "quick": true,
+  "rounds": [
+    {
+      "visit": 1,
+      "start": {
+        "geometries": 382,
+        "textures": 34,
+        "programs": 89,
+        "reef": 4,
+        "fish": 45,
+        "heap": 336929412
+      },
+      "swims": [
+        {
+          "name": "aquarium",
+          "frameMs": {
+            "n": 6,
+            "p50": 995.6,
+            "p95": 1282.4,
+            "p99": 1282.4
+          },
+          "mainThreadMs": {
+            "n": 6,
+            "p50": 12.3,
+            "p95": 16.6,
+            "p99": 16.6
+          },
+          "gpuMs": {
+            "n": 6,
+            "p50": 997.26,
+            "p95": 1275.433,
+            "p99": 1275.433
+          },
+          "triangles": {
+            "n": 6,
+            "p50": 1208070,
+            "p95": 1208070,
+            "p99": 1208070
+          },
+          "calls": {
+            "n": 6,
+            "p50": 146,
+            "p95": 146,
+            "p99": 146
+          },
+          "miniTriangles": null,
+          "miniSubmitMs": null,
+          "memory": {
+            "geometries": 382,
+            "textures": 34,
+            "programs": 89,
+            "reef": 4,
+            "fish": 45,
+            "heap": 338374823
+          },
+          "travel": 0.17032012290933385
+        },
+        {
+          "name": "outer",
+          "frameMs": {
+            "n": 6,
+            "p50": 418.1,
+            "p95": 462.2,
+            "p99": 462.2
+          },
+          "mainThreadMs": {
+            "n": 6,
+            "p50": 23.8,
+            "p95": 38.6,
+            "p99": 38.6
+          },
+          "gpuMs": {
+            "n": 6,
+            "p50": 408.986,
+            "p95": 498.171,
+            "p99": 498.171
+          },
+          "triangles": {
+            "n": 6,
+            "p50": 497448,
+            "p95": 497448,
+            "p99": 497448
+          },
+          "calls": {
+            "n": 6,
+            "p50": 84,
+            "p95": 84,
+            "p99": 84
+          },
+          "miniTriangles": null,
+          "miniSubmitMs": null,
+          "memory": {
+            "geometries": 477,
+            "textures": 90,
+            "programs": 102,
+            "reef": 6,
+            "fish": 468,
+            "heap": 453721506
+          },
+          "travel": 0.21455514837418316
+        },
+        {
+          "name": "kelp",
+          "frameMs": {
+            "n": 6,
+            "p50": 1455.1,
+            "p95": 1473.2,
+            "p99": 1473.2
+          },
+          "mainThreadMs": {
+            "n": 6,
+            "p50": 8.6,
+            "p95": 28.2,
+            "p99": 28.2
+          },
+          "gpuMs": {
+            "n": 6,
+            "p50": 1465.814,
+            "p95": 1917.83,
+            "p99": 1917.83
+          },
+          "triangles": {
+            "n": 6,
+            "p50": 2239579,
+            "p95": 2239579,
+            "p99": 2239579
+          },
+          "calls": {
+            "n": 6,
+            "p50": 42,
+            "p95": 42,
+            "p99": 42
+          },
+          "miniTriangles": null,
+          "miniSubmitMs": null,
+          "memory": {
+            "geometries": 536,
+            "textures": 123,
+            "programs": 109,
+            "reef": 6,
+            "fish": 628,
+            "heap": 596262206
+          },
+          "travel": 0.17381879910201975
+        },
+        {
+          "name": "wreck",
+          "frameMs": {
+            "n": 6,
+            "p50": 1676.1,
+            "p95": 1762.7,
+            "p99": 1762.7
+          },
+          "mainThreadMs": {
+            "n": 6,
+            "p50": 16.1,
+            "p95": 33.4,
+            "p99": 33.4
+          },
+          "gpuMs": {
+            "n": 6,
+            "p50": 1701.332,
+            "p95": 1864.638,
+            "p99": 1864.638
+          },
+          "triangles": {
+            "n": 6,
+            "p50": 2016551,
+            "p95": 2020027,
+            "p99": 2020027
+          },
+          "calls": {
+            "n": 6,
+            "p50": 119,
+            "p95": 119,
+            "p99": 119
+          },
+          "miniTriangles": null,
+          "miniSubmitMs": null,
+          "memory": {
+            "geometries": 637,
+            "textures": 118,
+            "programs": 110,
+            "reef": 4,
+            "fish": 506,
+            "heap": 451924739
+          },
+          "travel": 0.16943168209125237
+        },
+        {
+          "name": "hold",
+          "frameMs": {
+            "n": 6,
+            "p50": 1294.5,
+            "p95": 2064.5,
+            "p99": 2064.5
+          },
+          "mainThreadMs": {
+            "n": 6,
+            "p50": 17.3,
+            "p95": 543.9,
+            "p99": 543.9
+          },
+          "gpuMs": {
+            "n": 6,
+            "p50": 1286.357,
+            "p95": 2056.231,
+            "p99": 2056.231
+          },
+          "triangles": {
+            "n": 6,
+            "p50": 1383998,
+            "p95": 1384278,
+            "p99": 1384278
+          },
+          "calls": {
+            "n": 6,
+            "p50": 88,
+            "p95": 88,
+            "p99": 88
+          },
+          "miniTriangles": null,
+          "miniSubmitMs": null,
+          "memory": {
+            "geometries": 637,
+            "textures": 118,
+            "programs": 128,
+            "reef": 4,
+            "fish": 506,
+            "heap": 456256105
+          },
+          "travel": 0.9152228275788599
+        },
+        {
+          "name": "cave",
+          "frameMs": {
+            "n": 6,
+            "p50": 644.1,
+            "p95": 699.5,
+            "p99": 699.5
+          },
+          "mainThreadMs": {
+            "n": 6,
+            "p50": 7.9,
+            "p95": 28.9,
+            "p99": 28.9
+          },
+          "gpuMs": {
+            "n": 6,
+            "p50": 669.194,
+            "p95": 715.263,
+            "p99": 715.263
+          },
+          "triangles": {
+            "n": 6,
+            "p50": 1235062,
+            "p95": 1235062,
+            "p99": 1235062
+          },
+          "calls": {
+            "n": 6,
+            "p50": 75,
+            "p95": 75,
+            "p99": 75
+          },
+          "miniTriangles": null,
+          "miniSubmitMs": null,
+          "memory": {
+            "geometries": 599,
+            "textures": 97,
+            "programs": 116,
+            "reef": 4,
+            "fish": 337,
+            "heap": 708323101
+          },
+          "travel": 0.16536139049100063
+        },
+        {
+          "name": "ice",
+          "frameMs": {
+            "n": 6,
+            "p50": 939.5,
+            "p95": 1020.2,
+            "p99": 1020.2
+          },
+          "mainThreadMs": {
+            "n": 6,
+            "p50": 12,
+            "p95": 32,
+            "p99": 32
+          },
+          "gpuMs": {
+            "n": 6,
+            "p50": 980.687,
+            "p95": 1135.465,
+            "p99": 1135.465
+          },
+          "triangles": {
+            "n": 6,
+            "p50": 1478331,
+            "p95": 1478331,
+            "p99": 1478331
+          },
+          "calls": {
+            "n": 6,
+            "p50": 112,
+            "p95": 112,
+            "p99": 112
+          },
+          "miniTriangles": null,
+          "miniSubmitMs": null,
+          "memory": {
+            "geometries": 691,
+            "textures": 96,
+            "programs": 125,
+            "reef": 4,
+            "fish": 388,
+            "heap": 701199741
+          },
+          "travel": 0.17195512507952712
+        }
+      ],
+      "transitions": [
+        {
+          "id": "outer",
+          "resident": false,
+          "waitMs": 2328,
+          "totalMs": 6573,
+          "loading": null,
+          "crossing": {
+            "name": "cross outer",
+            "frameMs": {
+              "n": 6,
+              "p50": 158.9,
+              "p95": 1932.8,
+              "p99": 1932.8
+            },
+            "mainThreadMs": {
+              "n": 6,
+              "p50": 8.8,
+              "p95": 74.1,
+              "p99": 74.1
+            },
+            "gpuMs": {
+              "n": 6,
+              "p50": 546.662,
+              "p95": 666.002,
+              "p99": 666.002
+            },
+            "triangles": {
+              "n": 6,
+              "p50": 863569,
+              "p95": 863929,
+              "p99": 863929
+            },
+            "calls": {
+              "n": 6,
+              "p50": 94,
+              "p95": 95,
+              "p99": 95
+            },
+            "miniTriangles": null,
+            "miniSubmitMs": null,
+            "memory": {
+              "geometries": 477,
+              "textures": 90,
+              "programs": 102,
+              "reef": 6,
+              "fish": 467,
+              "heap": 367093102
+            }
+          }
+        },
+        {
+          "id": "kelp",
+          "resident": false,
+          "waitMs": 3727,
+          "totalMs": 8558,
+          "loading": null,
+          "crossing": {
+            "name": "cross kelp",
+            "frameMs": {
+              "n": 6,
+              "p50": 358,
+              "p95": 515,
+              "p99": 515
+            },
+            "mainThreadMs": {
+              "n": 6,
+              "p50": 19.4,
+              "p95": 30.6,
+              "p99": 30.6
+            },
+            "gpuMs": {
+              "n": 6,
+              "p50": 350.782,
+              "p95": 2723.826,
+              "p99": 2723.826
+            },
+            "triangles": {
+              "n": 6,
+              "p50": 501351,
+              "p95": 2808179,
+              "p99": 2808179
+            },
+            "calls": {
+              "n": 6,
+              "p50": 104,
+              "p95": 105,
+              "p99": 105
+            },
+            "miniTriangles": null,
+            "miniSubmitMs": null,
+            "memory": {
+              "geometries": 536,
+              "textures": 123,
+              "programs": 109,
+              "reef": 6,
+              "fish": 628,
+              "heap": 590551062
+            }
+          }
+        },
+        {
+          "id": "wreck",
+          "resident": false,
+          "waitMs": 9223,
+          "totalMs": 11948,
+          "loading": null,
+          "crossing": {
+            "name": "cross wreck",
+            "frameMs": {
+              "n": 6,
+              "p50": 220.7,
+              "p95": 259.9,
+              "p99": 259.9
+            },
+            "mainThreadMs": {
+              "n": 6,
+              "p50": 7.4,
+              "p95": 39.8,
+              "p99": 39.8
+            },
+            "gpuMs": {
+              "n": 6,
+              "p50": 216.802,
+              "p95": 1443.549,
+              "p99": 1443.549
+            },
+            "triangles": {
+              "n": 6,
+              "p50": 757433,
+              "p95": 1665190,
+              "p99": 1665190
+            },
+            "calls": {
+              "n": 6,
+              "p50": 19,
+              "p95": 99,
+              "p99": 99
+            },
+            "miniTriangles": null,
+            "miniSubmitMs": null,
+            "memory": {
+              "geometries": 637,
+              "textures": 118,
+              "programs": 110,
+              "reef": 4,
+              "fish": 506,
+              "heap": 538361306
+            }
+          }
+        },
+        {
+          "id": "kelp",
+          "resident": true,
+          "waitMs": 0,
+          "totalMs": 1759,
+          "loading": null,
+          "crossing": {
+            "name": "cross kelp",
+            "frameMs": {
+              "n": 6,
+              "p50": 71.5,
+              "p95": 185.9,
+              "p99": 185.9
+            },
+            "mainThreadMs": {
+              "n": 6,
+              "p50": 9.3,
+              "p95": 28.8,
+              "p99": 28.8
+            },
+            "gpuMs": {
+              "n": 6,
+              "p50": 73.136,
+              "p95": 1139.181,
+              "p99": 1139.181
+            },
+            "triangles": {
+              "n": 6,
+              "p50": 260269,
+              "p95": 1891689,
+              "p99": 1891689
+            },
+            "calls": {
+              "n": 6,
+              "p50": 22,
+              "p95": 33,
+              "p99": 33
+            },
+            "miniTriangles": null,
+            "miniSubmitMs": null,
+            "memory": {
+              "geometries": 637,
+              "textures": 118,
+              "programs": 129,
+              "reef": 4,
+              "fish": 506,
+              "heap": 454188765
+            }
+          }
+        },
+        {
+          "id": "cave",
+          "resident": false,
+          "waitMs": 9235,
+          "totalMs": 12084,
+          "loading": null,
+          "crossing": {
+            "name": "cross cave",
+            "frameMs": {
+              "n": 6,
+              "p50": 331.5,
+              "p95": 374,
+              "p99": 374
+            },
+            "mainThreadMs": {
+              "n": 6,
+              "p50": 4.7,
+              "p95": 15.8,
+              "p99": 15.8
+            },
+            "gpuMs": {
+              "n": 6,
+              "p50": 339.416,
+              "p95": 1057.62,
+              "p99": 1057.62
+            },
+            "triangles": {
+              "n": 6,
+              "p50": 705813,
+              "p95": 1470534,
+              "p99": 1470534
+            },
+            "calls": {
+              "n": 6,
+              "p50": 28,
+              "p95": 120,
+              "p99": 120
+            },
+            "miniTriangles": null,
+            "miniSubmitMs": null,
+            "memory": {
+              "geometries": 599,
+              "textures": 97,
+              "programs": 116,
+              "reef": 4,
+              "fish": 337,
+              "heap": 712244829
+            }
+          }
+        },
+        {
+          "id": "ice",
+          "resident": false,
+          "waitMs": 10586,
+          "totalMs": 12676,
+          "loading": null,
+          "crossing": {
+            "name": "cross ice",
+            "frameMs": {
+              "n": 6,
+              "p50": 98.7,
+              "p95": 123.8,
+              "p99": 123.8
+            },
+            "mainThreadMs": {
+              "n": 6,
+              "p50": 5.9,
+              "p95": 23,
+              "p99": 23
+            },
+            "gpuMs": {
+              "n": 6,
+              "p50": 101.159,
+              "p95": 1454.49,
+              "p99": 1454.49
+            },
+            "triangles": {
+              "n": 6,
+              "p50": 380844,
+              "p95": 1793970,
+              "p99": 1793970
+            },
+            "calls": {
+              "n": 6,
+              "p50": 22,
+              "p95": 135,
+              "p99": 135
+            },
+            "miniTriangles": null,
+            "miniSubmitMs": null,
+            "memory": {
+              "geometries": 691,
+              "textures": 96,
+              "programs": 125,
+              "reef": 4,
+              "fish": 388,
+              "heap": 686247045
+            }
+          }
+        }
+      ],
+      "assetsBefore": [
+        {
+          "id": "reef",
+          "refs": 2
+        },
+        {
+          "id": "reefBenchmark",
+          "refs": 1
+        },
+        {
+          "id": "reefHabitat",
+          "refs": 1
+        },
+        {
+          "id": "reefProps",
+          "refs": 1
+        },
+        {
+          "id": "anchored",
+          "refs": 1
+        },
+        {
+          "id": "nudibranchs",
+          "refs": 1
+        },
+        {
+          "id": "chromis",
+          "refs": 20
+        },
+        {
+          "id": "cardinalfish",
+          "refs": 6
+        },
+        {
+          "id": "firefish",
+          "refs": 6
+        },
+        {
+          "id": "assessor",
+          "refs": 4
+        },
+        {
+          "id": "gramma",
+          "refs": 2
+        },
+        {
+          "id": "clownfish",
+          "refs": 3
+        },
+        {
+          "id": "rareMinis",
+          "refs": 1
+        }
+      ],
+      "released": {
+        "geometries": 403,
+        "textures": 49,
+        "programs": 89,
+        "reef": 4,
+        "fish": 45,
+        "heap": 648421471
+      },
+      "assetsAfter": [
+        {
+          "id": "reef",
+          "refs": 2
+        },
+        {
+          "id": "reefBenchmark",
+          "refs": 1
+        },
+        {
+          "id": "reefHabitat",
+          "refs": 1
+        },
+        {
+          "id": "reefOuter",
+          "refs": 0
+        },
+        {
+          "id": "reefProps",
+          "refs": 1
+        },
+        {
+          "id": "anchored",
+          "refs": 1
+        },
+        {
+          "id": "nudibranchs",
+          "refs": 1
+        },
+        {
+          "id": "chromis",
+          "refs": 20
+        },
+        {
+          "id": "cardinalfish",
+          "refs": 6
+        },
+        {
+          "id": "firefish",
+          "refs": 6
+        },
+        {
+          "id": "assessor",
+          "refs": 4
+        },
+        {
+          "id": "gramma",
+          "refs": 2
+        },
+        {
+          "id": "clownfish",
+          "refs": 3
+        },
+        {
+          "id": "rareMinis",
+          "refs": 1
+        },
+        {
+          "id": "blueTang",
+          "refs": 0
+        },
+        {
+          "id": "butterflyfish",
+          "refs": 0
+        },
+        {
+          "id": "moorishIdol",
+          "refs": 0
+        },
+        {
+          "id": "parrotfish",
+          "refs": 0
+        },
+        {
+          "id": "cleanerWrasse",
+          "refs": 0
+        },
+        {
+          "id": "bannerfish",
+          "refs": 0
+        },
+        {
+          "id": "geology",
+          "refs": 0
+        },
+        {
+          "id": "garibaldi",
+          "refs": 0
+        },
+        {
+          "id": "kelpBass",
+          "refs": 0
+        },
+        {
+          "id": "blacksmith",
+          "refs": 0
+        },
+        {
+          "id": "senorita",
+          "refs": 0
+        },
+        {
+          "id": "sweeper",
+          "refs": 0
+        },
+        {
+          "id": "grouper",
+          "refs": 0
+        },
+        {
+          "id": "soldierfish",
+          "refs": 0
+        },
+        {
+          "id": "flashlightFish",
+          "refs": 0
+        },
+        {
+          "id": "silverfish",
+          "refs": 0
+        }
+      ]
+    },
+    {
+      "visit": 2,
+      "start": {
+        "geometries": 403,
+        "textures": 49,
+        "programs": 89,
+        "reef": 4,
+        "fish": 45,
+        "heap": 648428383
+      },
+      "swims": [
+        {
+          "name": "aquarium",
+          "frameMs": {
+            "n": 6,
+            "p50": 30.5,
+            "p95": 2064.5,
+            "p99": 2064.5
+          },
+          "mainThreadMs": {
+            "n": 6,
+            "p50": 12.3,
+            "p95": 28.9,
+            "p99": 28.9
+          },
+          "gpuMs": {
+            "n": 6,
+            "p50": 1000.797,
+            "p95": 1062.925,
+            "p99": 1062.925
+          },
+          "triangles": {
+            "n": 6,
+            "p50": 1208070,
+            "p95": 1208070,
+            "p99": 1208070
+          },
+          "calls": {
+            "n": 6,
+            "p50": 146,
+            "p95": 146,
+            "p99": 146
+          },
+          "miniTriangles": null,
+          "miniSubmitMs": null,
+          "memory": {
+            "geometries": 403,
+            "textures": 49,
+            "programs": 89,
+            "reef": 4,
+            "fish": 45,
+            "heap": 670557867
+          },
+          "travel": 0.10886485963972063
+        },
+        {
+          "name": "outer",
+          "frameMs": {
+            "n": 6,
+            "p50": 368.7,
+            "p95": 947.9,
+            "p99": 947.9
+          },
+          "mainThreadMs": {
+            "n": 6,
+            "p50": 16.5,
+            "p95": 39.1,
+            "p99": 39.1
+          },
+          "gpuMs": {
+            "n": 6,
+            "p50": 398.413,
+            "p95": 541.826,
+            "p99": 541.826
+          },
+          "triangles": {
+            "n": 6,
+            "p50": 497448,
+            "p95": 497448,
+            "p99": 497448
+          },
+          "calls": {
+            "n": 6,
+            "p50": 84,
+            "p95": 84,
+            "p99": 84
+          },
+          "miniTriangles": null,
+          "miniSubmitMs": null,
+          "memory": {
+            "geometries": 486,
+            "textures": 99,
+            "programs": 102,
+            "reef": 6,
+            "fish": 468,
+            "heap": 413155226
+          },
+          "travel": 0.17377293526873747
+        },
+        {
+          "name": "kelp",
+          "frameMs": {
+            "n": 6,
+            "p50": 1422.2,
+            "p95": 2968.6,
+            "p99": 2968.6
+          },
+          "mainThreadMs": {
+            "n": 6,
+            "p50": 5.6,
+            "p95": 8.8,
+            "p99": 8.8
+          },
+          "gpuMs": {
+            "n": 6,
+            "p50": 1449.389,
+            "p95": 1496.111,
+            "p99": 1496.111
+          },
+          "triangles": {
+            "n": 6,
+            "p50": 2239579,
+            "p95": 2239579,
+            "p99": 2239579
+          },
+          "calls": {
+            "n": 6,
+            "p50": 42,
+            "p95": 42,
+            "p99": 42
+          },
+          "miniTriangles": null,
+          "miniSubmitMs": null,
+          "memory": {
+            "geometries": 541,
+            "textures": 128,
+            "programs": 109,
+            "reef": 6,
+            "fish": 628,
+            "heap": 623019886
+          },
+          "travel": 0.16458148160584027
+        },
+        {
+          "name": "wreck",
+          "frameMs": {
+            "n": 6,
+            "p50": 1987.7,
+            "p95": 3548.3,
+            "p99": 3548.3
+          },
+          "mainThreadMs": {
+            "n": 6,
+            "p50": 17,
+            "p95": 73.5,
+            "p99": 73.5
+          },
+          "gpuMs": {
+            "n": 6,
+            "p50": 2000.62,
+            "p95": 3538.75,
+            "p99": 3538.75
+          },
+          "triangles": {
+            "n": 6,
+            "p50": 2016551,
+            "p95": 2020027,
+            "p99": 2020027
+          },
+          "calls": {
+            "n": 6,
+            "p50": 119,
+            "p95": 119,
+            "p99": 119
+          },
+          "miniTriangles": null,
+          "miniSubmitMs": null,
+          "memory": {
+            "geometries": 640,
+            "textures": 121,
+            "programs": 110,
+            "reef": 4,
+            "fish": 506,
+            "heap": 458294689
+          },
+          "travel": 0.1715409790584104
+        },
+        {
+          "name": "hold",
+          "frameMs": {
+            "n": 6,
+            "p50": 1578,
+            "p95": 3772.4,
+            "p99": 3772.4
+          },
+          "mainThreadMs": {
+            "n": 6,
+            "p50": 28.3,
+            "p95": 670.8,
+            "p99": 670.8
+          },
+          "gpuMs": {
+            "n": 6,
+            "p50": 1584.367,
+            "p95": 3760.618,
+            "p99": 3760.618
+          },
+          "triangles": {
+            "n": 6,
+            "p50": 1383998,
+            "p95": 1384278,
+            "p99": 1384278
+          },
+          "calls": {
+            "n": 6,
+            "p50": 88,
+            "p95": 88,
+            "p99": 88
+          },
+          "miniTriangles": null,
+          "miniSubmitMs": null,
+          "memory": {
+            "geometries": 640,
+            "textures": 121,
+            "programs": 128,
+            "reef": 4,
+            "fish": 506,
+            "heap": 461081851
+          },
+          "travel": 0.9193752325547474
+        },
+        {
+          "name": "cave",
+          "frameMs": {
+            "n": 6,
+            "p50": 852.4,
+            "p95": 1593,
+            "p99": 1593
+          },
+          "mainThreadMs": {
+            "n": 6,
+            "p50": 6.4,
+            "p95": 8.4,
+            "p99": 8.4
+          },
+          "gpuMs": {
+            "n": 6,
+            "p50": 888.383,
+            "p95": 1589.263,
+            "p99": 1589.263
+          },
+          "triangles": {
+            "n": 6,
+            "p50": 1235062,
+            "p95": 1235062,
+            "p99": 1235062
+          },
+          "calls": {
+            "n": 6,
+            "p50": 75,
+            "p95": 75,
+            "p99": 75
+          },
+          "miniTriangles": null,
+          "miniSubmitMs": null,
+          "memory": {
+            "geometries": 600,
+            "textures": 98,
+            "programs": 116,
+            "reef": 4,
+            "fish": 337,
+            "heap": 436046031
+          },
+          "travel": 0.1635155325595124
+        },
+        {
+          "name": "ice",
+          "frameMs": {
+            "n": 6,
+            "p50": 1185.5,
+            "p95": 1308,
+            "p99": 1308
+          },
+          "mainThreadMs": {
+            "n": 6,
+            "p50": 11.2,
+            "p95": 13.2,
+            "p99": 13.2
+          },
+          "gpuMs": {
+            "n": 6,
+            "p50": 1300.438,
+            "p95": 1627.991,
+            "p99": 1627.991
+          },
+          "triangles": {
+            "n": 6,
+            "p50": 1478331,
+            "p95": 1478331,
+            "p99": 1478331
+          },
+          "calls": {
+            "n": 6,
+            "p50": 112,
+            "p95": 112,
+            "p99": 112
+          },
+          "miniTriangles": null,
+          "miniSubmitMs": null,
+          "memory": {
+            "geometries": 691,
+            "textures": 96,
+            "programs": 125,
+            "reef": 4,
+            "fish": 388,
+            "heap": 557309167
+          },
+          "travel": 0.16507948871612976
+        }
+      ],
+      "transitions": [
+        {
+          "id": "outer",
+          "resident": false,
+          "waitMs": 2301,
+          "totalMs": 6296,
+          "loading": null,
+          "crossing": {
+            "name": "cross outer",
+            "frameMs": {
+              "n": 6,
+              "p50": 115.2,
+              "p95": 1926.7,
+              "p99": 1926.7
+            },
+            "mainThreadMs": {
+              "n": 6,
+              "p50": 9.3,
+              "p95": 26.5,
+              "p99": 26.5
+            },
+            "gpuMs": {
+              "n": 6,
+              "p50": 548.124,
+              "p95": 679.915,
+              "p99": 679.915
+            },
+            "triangles": {
+              "n": 6,
+              "p50": 863569,
+              "p95": 863929,
+              "p99": 863929
+            },
+            "calls": {
+              "n": 6,
+              "p50": 94,
+              "p95": 95,
+              "p99": 95
+            },
+            "miniTriangles": null,
+            "miniSubmitMs": null,
+            "memory": {
+              "geometries": 486,
+              "textures": 99,
+              "programs": 102,
+              "reef": 6,
+              "fish": 467,
+              "heap": 366423818
+            }
+          }
+        },
+        {
+          "id": "kelp",
+          "resident": false,
+          "waitMs": 3345,
+          "totalMs": 7432,
+          "loading": null,
+          "crossing": {
+            "name": "cross kelp",
+            "frameMs": {
+              "n": 5,
+              "p50": 306.5,
+              "p95": 332.8,
+              "p99": 332.8
+            },
+            "mainThreadMs": {
+              "n": 5,
+              "p50": 19.6,
+              "p95": 29.5,
+              "p99": 29.5
+            },
+            "gpuMs": {
+              "n": 5,
+              "p50": 315.261,
+              "p95": 2704.841,
+              "p99": 2704.841
+            },
+            "triangles": {
+              "n": 5,
+              "p50": 501711,
+              "p95": 2808179,
+              "p99": 2808179
+            },
+            "calls": {
+              "n": 5,
+              "p50": 104,
+              "p95": 105,
+              "p99": 105
+            },
+            "miniTriangles": null,
+            "miniSubmitMs": null,
+            "memory": {
+              "geometries": 541,
+              "textures": 128,
+              "programs": 109,
+              "reef": 6,
+              "fish": 628,
+              "heap": 619130874
+            }
+          }
+        },
+        {
+          "id": "wreck",
+          "resident": false,
+          "waitMs": 11635,
+          "totalMs": 15318,
+          "loading": null,
+          "crossing": {
+            "name": "cross wreck",
+            "frameMs": {
+              "n": 6,
+              "p50": 299,
+              "p95": 388.2,
+              "p99": 388.2
+            },
+            "mainThreadMs": {
+              "n": 6,
+              "p50": 8.5,
+              "p95": 21.2,
+              "p99": 21.2
+            },
+            "gpuMs": {
+              "n": 6,
+              "p50": 303.741,
+              "p95": 1797.449,
+              "p99": 1797.449
+            },
+            "triangles": {
+              "n": 6,
+              "p50": 757433,
+              "p95": 1665718,
+              "p99": 1665718
+            },
+            "calls": {
+              "n": 6,
+              "p50": 19,
+              "p95": 99,
+              "p99": 99
+            },
+            "miniTriangles": null,
+            "miniSubmitMs": null,
+            "memory": {
+              "geometries": 640,
+              "textures": 121,
+              "programs": 110,
+              "reef": 4,
+              "fish": 506,
+              "heap": 547322092
+            }
+          }
+        },
+        {
+          "id": "kelp",
+          "resident": true,
+          "waitMs": 0,
+          "totalMs": 2161,
+          "loading": null,
+          "crossing": {
+            "name": "cross kelp",
+            "frameMs": {
+              "n": 6,
+              "p50": 125.4,
+              "p95": 205.7,
+              "p99": 205.7
+            },
+            "mainThreadMs": {
+              "n": 6,
+              "p50": 9.1,
+              "p95": 20.9,
+              "p99": 20.9
+            },
+            "gpuMs": {
+              "n": 6,
+              "p50": 116.482,
+              "p95": 1461.358,
+              "p99": 1461.358
+            },
+            "triangles": {
+              "n": 6,
+              "p50": 260269,
+              "p95": 1891689,
+              "p99": 1891689
+            },
+            "calls": {
+              "n": 6,
+              "p50": 22,
+              "p95": 33,
+              "p99": 33
+            },
+            "miniTriangles": null,
+            "miniSubmitMs": null,
+            "memory": {
+              "geometries": 640,
+              "textures": 121,
+              "programs": 129,
+              "reef": 4,
+              "fish": 506,
+              "heap": 459302255
+            }
+          }
+        },
+        {
+          "id": "cave",
+          "resident": false,
+          "waitMs": 10372,
+          "totalMs": 13834,
+          "loading": null,
+          "crossing": {
+            "name": "cross cave",
+            "frameMs": {
+              "n": 6,
+              "p50": 386.1,
+              "p95": 416.3,
+              "p99": 416.3
+            },
+            "mainThreadMs": {
+              "n": 6,
+              "p50": 5.7,
+              "p95": 9.1,
+              "p99": 9.1
+            },
+            "gpuMs": {
+              "n": 6,
+              "p50": 388.73,
+              "p95": 1312.749,
+              "p99": 1312.749
+            },
+            "triangles": {
+              "n": 6,
+              "p50": 705813,
+              "p95": 1470534,
+              "p99": 1470534
+            },
+            "calls": {
+              "n": 6,
+              "p50": 28,
+              "p95": 120,
+              "p99": 120
+            },
+            "miniTriangles": null,
+            "miniSubmitMs": null,
+            "memory": {
+              "geometries": 600,
+              "textures": 98,
+              "programs": 116,
+              "reef": 4,
+              "fish": 337,
+              "heap": 442226418
+            }
+          }
+        },
+        {
+          "id": "ice",
+          "resident": false,
+          "waitMs": 12788,
+          "totalMs": 15617,
+          "loading": null,
+          "crossing": {
+            "name": "cross ice",
+            "frameMs": {
+              "n": 5,
+              "p50": 163,
+              "p95": 240.7,
+              "p99": 240.7
+            },
+            "mainThreadMs": {
+              "n": 5,
+              "p50": 12.3,
+              "p95": 32.2,
+              "p99": 32.2
+            },
+            "gpuMs": {
+              "n": 5,
+              "p50": 157.022,
+              "p95": 1889.809,
+              "p99": 1889.809
+            },
+            "triangles": {
+              "n": 5,
+              "p50": 380844,
+              "p95": 1794998,
+              "p99": 1794998
+            },
+            "calls": {
+              "n": 5,
+              "p50": 22,
+              "p95": 135,
+              "p99": 135
+            },
+            "miniTriangles": null,
+            "miniSubmitMs": null,
+            "memory": {
+              "geometries": 691,
+              "textures": 96,
+              "programs": 125,
+              "reef": 4,
+              "fish": 388,
+              "heap": 543850031
+            }
+          }
+        }
+      ],
+      "assetsBefore": [
+        {
+          "id": "reef",
+          "refs": 2
+        },
+        {
+          "id": "reefBenchmark",
+          "refs": 1
+        },
+        {
+          "id": "reefHabitat",
+          "refs": 1
+        },
+        {
+          "id": "reefOuter",
+          "refs": 0
+        },
+        {
+          "id": "reefProps",
+          "refs": 1
+        },
+        {
+          "id": "anchored",
+          "refs": 1
+        },
+        {
+          "id": "nudibranchs",
+          "refs": 1
+        },
+        {
+          "id": "chromis",
+          "refs": 20
+        },
+        {
+          "id": "cardinalfish",
+          "refs": 6
+        },
+        {
+          "id": "firefish",
+          "refs": 6
+        },
+        {
+          "id": "assessor",
+          "refs": 4
+        },
+        {
+          "id": "gramma",
+          "refs": 2
+        },
+        {
+          "id": "clownfish",
+          "refs": 3
+        },
+        {
+          "id": "rareMinis",
+          "refs": 1
+        },
+        {
+          "id": "blueTang",
+          "refs": 0
+        },
+        {
+          "id": "butterflyfish",
+          "refs": 0
+        },
+        {
+          "id": "moorishIdol",
+          "refs": 0
+        },
+        {
+          "id": "parrotfish",
+          "refs": 0
+        },
+        {
+          "id": "cleanerWrasse",
+          "refs": 0
+        },
+        {
+          "id": "bannerfish",
+          "refs": 0
+        },
+        {
+          "id": "geology",
+          "refs": 0
+        },
+        {
+          "id": "garibaldi",
+          "refs": 0
+        },
+        {
+          "id": "kelpBass",
+          "refs": 0
+        },
+        {
+          "id": "blacksmith",
+          "refs": 0
+        },
+        {
+          "id": "senorita",
+          "refs": 0
+        },
+        {
+          "id": "sweeper",
+          "refs": 0
+        },
+        {
+          "id": "grouper",
+          "refs": 0
+        },
+        {
+          "id": "soldierfish",
+          "refs": 0
+        },
+        {
+          "id": "flashlightFish",
+          "refs": 0
+        },
+        {
+          "id": "silverfish",
+          "refs": 0
+        }
+      ],
+      "released": {
+        "geometries": 403,
+        "textures": 49,
+        "programs": 89,
+        "reef": 4,
+        "fish": 45,
+        "heap": 514002930
+      },
+      "assetsAfter": [
+        {
+          "id": "reef",
+          "refs": 2
+        },
+        {
+          "id": "reefBenchmark",
+          "refs": 1
+        },
+        {
+          "id": "reefHabitat",
+          "refs": 1
+        },
+        {
+          "id": "reefOuter",
+          "refs": 0
+        },
+        {
+          "id": "reefProps",
+          "refs": 1
+        },
+        {
+          "id": "anchored",
+          "refs": 1
+        },
+        {
+          "id": "nudibranchs",
+          "refs": 1
+        },
+        {
+          "id": "chromis",
+          "refs": 20
+        },
+        {
+          "id": "cardinalfish",
+          "refs": 6
+        },
+        {
+          "id": "firefish",
+          "refs": 6
+        },
+        {
+          "id": "assessor",
+          "refs": 4
+        },
+        {
+          "id": "gramma",
+          "refs": 2
+        },
+        {
+          "id": "clownfish",
+          "refs": 3
+        },
+        {
+          "id": "rareMinis",
+          "refs": 1
+        },
+        {
+          "id": "blueTang",
+          "refs": 0
+        },
+        {
+          "id": "butterflyfish",
+          "refs": 0
+        },
+        {
+          "id": "moorishIdol",
+          "refs": 0
+        },
+        {
+          "id": "parrotfish",
+          "refs": 0
+        },
+        {
+          "id": "cleanerWrasse",
+          "refs": 0
+        },
+        {
+          "id": "bannerfish",
+          "refs": 0
+        },
+        {
+          "id": "geology",
+          "refs": 0
+        },
+        {
+          "id": "garibaldi",
+          "refs": 0
+        },
+        {
+          "id": "kelpBass",
+          "refs": 0
+        },
+        {
+          "id": "blacksmith",
+          "refs": 0
+        },
+        {
+          "id": "senorita",
+          "refs": 0
+        },
+        {
+          "id": "sweeper",
+          "refs": 0
+        },
+        {
+          "id": "grouper",
+          "refs": 0
+        },
+        {
+          "id": "soldierfish",
+          "refs": 0
+        },
+        {
+          "id": "flashlightFish",
+          "refs": 0
+        },
+        {
+          "id": "silverfish",
+          "refs": 0
+        }
+      ]
+    }
+  ],
+  "office": {
+    "name": "office",
+    "frameMs": {
+      "n": 6,
+      "p50": 615.1,
+      "p95": 1476.3,
+      "p99": 1476.3
+    },
+    "mainThreadMs": {
+      "n": 6,
+      "p50": 14.6,
+      "p95": 865.3,
+      "p99": 865.3
+    },
+    "gpuMs": {
+      "n": 6,
+      "p50": 590.167,
+      "p95": 2385.18,
+      "p99": 2385.18
+    },
+    "triangles": {
+      "n": 6,
+      "p50": 691952,
+      "p95": 691952,
+      "p99": 691952
+    },
+    "calls": {
+      "n": 6,
+      "p50": 227,
+      "p95": 227,
+      "p99": 227
+    },
+    "miniTriangles": {
+      "n": 6,
+      "p50": 633898,
+      "p95": 633898,
+      "p99": 633898
+    },
+    "miniSubmitMs": {
+      "n": 6,
+      "p50": 4.1,
+      "p95": 856.7,
+      "p99": 856.7
+    },
+    "memory": {
+      "geometries": 382,
+      "textures": 34,
+      "programs": 89,
+      "reef": 4,
+      "fish": 45,
+      "heap": 335973630
+    }
+  },
+  "away": {
+    "name": "away",
+    "frameMs": {
+      "n": 3,
+      "p50": 42.3,
+      "p95": 71.8,
+      "p99": 71.8
+    },
+    "mainThreadMs": {
+      "n": 3,
+      "p50": 2.3,
+      "p95": 5.5,
+      "p99": 5.5
+    },
+    "gpuMs": {
+      "n": 3,
+      "p50": 47.923,
+      "p95": 68.63,
+      "p99": 68.63
+    },
+    "triangles": {
+      "n": 3,
+      "p50": 51402,
+      "p95": 51402,
+      "p99": 51402
+    },
+    "calls": {
+      "n": 3,
+      "p50": 24,
+      "p95": 24,
+      "p99": 24
+    },
+    "miniTriangles": null,
+    "miniSubmitMs": null,
+    "memory": {
+      "geometries": 382,
+      "textures": 34,
+      "programs": 89,
+      "reef": 4,
+      "fish": 45,
+      "heap": 336917826
+    }
+  },
+  "profile": "smoke",
+  "browser": "156.0.8078.79",
+  "errors": []
+}

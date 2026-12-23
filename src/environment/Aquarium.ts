@@ -437,9 +437,10 @@ export class Aquarium {
       player,
       this.fish.simulation.fish,
     );
+    // Surface riders sample this frame’s shader clock.
+    this.plants.update(dt, active, reducedMotion);
     this.anchoredLife.update(dt, active, reducedMotion, player);
     this.fish.update(dt, active, reducedMotion, player);
-    this.plants.update(dt, active, reducedMotion);
     this.motes.position.y = reducedMotion ? 0 : Math.sin(time * 0.15) * 0.18;
     this.beams.rotation.y = reducedMotion ? 0 : Math.sin(time * 0.12) * 0.015;
   }

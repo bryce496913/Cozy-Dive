@@ -1,0 +1,1177 @@
+{
+  "loaded": 130,
+  "total": 130,
+  "report": [
+    {
+      "id": "species:blue-green-chromis",
+      "name": "Blue-green chromis",
+      "model": "fish:chromis",
+      "motion": "school",
+      "coverage": 0.12,
+      "clipped": false,
+      "moving": 0.22
+    },
+    {
+      "id": "species:ocellaris-clownfish",
+      "name": "Ocellaris clownfish",
+      "model": "fish:clownfish",
+      "motion": "swim",
+      "coverage": 0.144,
+      "clipped": false,
+      "moving": 0.288
+    },
+    {
+      "id": "species:royal-gramma",
+      "name": "Royal gramma",
+      "model": "fish:gramma",
+      "motion": "swim",
+      "coverage": 0.099,
+      "clipped": false,
+      "moving": 0.222
+    },
+    {
+      "id": "species:yellow-assessor",
+      "name": "Yellow assessor",
+      "model": "fish:assessor",
+      "motion": "swim",
+      "coverage": 0.101,
+      "clipped": false,
+      "moving": 0.123
+    },
+    {
+      "id": "species:firefish-goby",
+      "name": "Firefish",
+      "model": "fish:firefish",
+      "motion": "swim",
+      "coverage": 0.058,
+      "clipped": false,
+      "moving": 0.445
+    },
+    {
+      "id": "species:pajama-cardinalfish",
+      "name": "Pajama cardinalfish",
+      "model": "fish:cardinalfish",
+      "motion": "school",
+      "coverage": 0.154,
+      "clipped": false,
+      "moving": 0.284
+    },
+    {
+      "id": "species:seahorse",
+      "name": "Seahorse",
+      "model": "asset:anchored",
+      "motion": "still",
+      "coverage": 0.05,
+      "clipped": false,
+      "moving": 1.011
+    },
+    {
+      "id": "species:frogfish",
+      "name": "Frogfish",
+      "model": "asset:anchored",
+      "motion": "still",
+      "coverage": 0.159,
+      "clipped": false,
+      "moving": 0.078
+    },
+    {
+      "id": "species:moray-eel",
+      "name": "Moray eel",
+      "model": "asset:anchored",
+      "motion": "swim",
+      "coverage": 0.056,
+      "clipped": false,
+      "moving": 0.116
+    },
+    {
+      "id": "species:opalescent-nudibranch",
+      "name": "Opalescent nudibranch",
+      "model": "asset:nudibranchs",
+      "motion": "still",
+      "coverage": 0.094,
+      "clipped": false,
+      "moving": 0
+    },
+    {
+      "id": "species:purple-edged-chromodorid",
+      "name": "Purple-edged chromodorid",
+      "model": "asset:nudibranchs",
+      "motion": "still",
+      "coverage": 0.083,
+      "clipped": false,
+      "moving": 0
+    },
+    {
+      "id": "species:blue-dotted-dorid",
+      "name": "Blue-dotted dorid",
+      "model": "asset:nudibranchs",
+      "motion": "still",
+      "coverage": 0.08,
+      "clipped": false,
+      "moving": 0
+    },
+    {
+      "id": "species:orange-aeolid",
+      "name": "Orange aeolid",
+      "model": "asset:nudibranchs",
+      "motion": "still",
+      "coverage": 0.101,
+      "clipped": false,
+      "moving": 0
+    },
+    {
+      "id": "species:violet-dorid",
+      "name": "Violet dorid",
+      "model": "asset:nudibranchs",
+      "motion": "still",
+      "coverage": 0.084,
+      "clipped": false,
+      "moving": 0
+    },
+    {
+      "id": "species:pikachu-nudibranch",
+      "name": "Pikachu nudibranch",
+      "model": "asset:rareMinis",
+      "motion": "crawl",
+      "coverage": 0.063,
+      "clipped": false,
+      "moving": 0.125
+    },
+    {
+      "id": "species:leaf-sheep",
+      "name": "Leaf sheep",
+      "model": "asset:rareMinis",
+      "motion": "crawl",
+      "coverage": 0.076,
+      "clipped": false,
+      "moving": 0.301
+    },
+    {
+      "id": "species:candy-crab",
+      "name": "Candy crab",
+      "model": "asset:rareMinis",
+      "motion": "crawl",
+      "coverage": 0.079,
+      "clipped": false,
+      "moving": 0.312
+    },
+    {
+      "id": "coral:branching",
+      "name": "Branching coral",
+      "model": "reef:",
+      "motion": "still",
+      "coverage": 0.105,
+      "clipped": false,
+      "moving": 0
+    },
+    {
+      "id": "coral:boulder",
+      "name": "Boulder coral",
+      "model": "reef:",
+      "motion": "still",
+      "coverage": 0.215,
+      "clipped": false,
+      "moving": 0
+    },
+    {
+      "id": "coral:plate",
+      "name": "Plate coral",
+      "model": "reef:",
+      "motion": "still",
+      "coverage": 0.054,
+      "clipped": false,
+      "moving": 0
+    },
+    {
+      "id": "coral:soft",
+      "name": "Soft coral",
+      "model": "reef:",
+      "motion": "still",
+      "coverage": 0.132,
+      "clipped": false,
+      "moving": 0.249
+    },
+    {
+      "id": "coral:sea-fan",
+      "name": "Sea fan",
+      "model": "reef:",
+      "motion": "still",
+      "coverage": 0.09,
+      "clipped": false,
+      "moving": 0.881
+    },
+    {
+      "id": "species:christmas-tree-worm",
+      "name": "Christmas tree worms",
+      "model": "procedural:",
+      "motion": "still",
+      "coverage": 0.15,
+      "clipped": false,
+      "moving": 0.416
+    },
+    {
+      "id": "species:blue-tang",
+      "name": "Blue tang",
+      "model": "fish:blueTang",
+      "motion": "school",
+      "coverage": 0.147,
+      "clipped": false,
+      "moving": 0.119
+    },
+    {
+      "id": "species:threadfin-butterflyfish",
+      "name": "Threadfin butterflyfish",
+      "model": "fish:butterflyfish",
+      "motion": "swim",
+      "coverage": 0.182,
+      "clipped": false,
+      "moving": 0.203
+    },
+    {
+      "id": "species:moorish-idol",
+      "name": "Moorish idol",
+      "model": "fish:moorishIdol",
+      "motion": "swim",
+      "coverage": 0.171,
+      "clipped": false,
+      "moving": 0.273
+    },
+    {
+      "id": "species:longfin-bannerfish",
+      "name": "Longfin bannerfish",
+      "model": "fish:bannerfish",
+      "motion": "school",
+      "coverage": 0.183,
+      "clipped": false,
+      "moving": 0.216
+    },
+    {
+      "id": "species:cleaner-wrasse",
+      "name": "Cleaner wrasse",
+      "model": "fish:cleanerWrasse",
+      "motion": "swim",
+      "coverage": 0.037,
+      "clipped": false,
+      "moving": 0.436
+    },
+    {
+      "id": "species:pufferfish",
+      "name": "Guineafowl pufferfish",
+      "model": "asset:pufferfish",
+      "motion": "swim",
+      "coverage": 0.062,
+      "clipped": false,
+      "moving": 0.141
+    },
+    {
+      "id": "species:parrotfish",
+      "name": "Bumphead parrotfish",
+      "model": "fish:parrotfish",
+      "motion": "swim",
+      "coverage": 0.113,
+      "clipped": false,
+      "moving": 0.253
+    },
+    {
+      "id": "species:humphead-wrasse",
+      "name": "Humphead wrasse",
+      "model": "fish:humpheadWrasse",
+      "motion": "swim",
+      "coverage": 0.132,
+      "clipped": false,
+      "moving": 0.124
+    },
+    {
+      "id": "species:bigeye-trevally",
+      "name": "Bigeye trevally",
+      "model": "fish:trevally",
+      "motion": "school",
+      "coverage": 0.107,
+      "clipped": false,
+      "moving": 0.247
+    },
+    {
+      "id": "species:great-barracuda",
+      "name": "Great barracuda",
+      "model": "fish:barracuda",
+      "motion": "swim",
+      "coverage": 0.041,
+      "clipped": false,
+      "moving": 0.567
+    },
+    {
+      "id": "species:octopus",
+      "name": "Day octopus",
+      "model": "procedural:",
+      "motion": "crawl",
+      "coverage": 0.133,
+      "clipped": false,
+      "moving": 0.622
+    },
+    {
+      "id": "species:green-sea-turtle",
+      "name": "Green sea turtle",
+      "model": "asset:seaTurtle",
+      "motion": "swim",
+      "coverage": 0.112,
+      "clipped": false,
+      "moving": 0.109
+    },
+    {
+      "id": "species:blacktip-reef-shark",
+      "name": "Blacktip reef shark",
+      "model": "asset:reefShark",
+      "motion": "swim",
+      "coverage": 0.048,
+      "clipped": false,
+      "moving": 0.344
+    },
+    {
+      "id": "species:spotted-eagle-ray",
+      "name": "Spotted eagle ray",
+      "model": "asset:eagleRay",
+      "motion": "swim",
+      "coverage": 0.059,
+      "clipped": false,
+      "moving": 0.446
+    },
+    {
+      "id": "species:manta-ray",
+      "name": "Reef manta ray",
+      "model": "asset:mantaRay",
+      "motion": "swim",
+      "coverage": 0.08,
+      "clipped": false,
+      "moving": 0.289
+    },
+    {
+      "id": "species:great-hammerhead",
+      "name": "Great hammerhead",
+      "model": "asset:hammerhead",
+      "motion": "swim",
+      "coverage": 0.06,
+      "clipped": false,
+      "moving": 0.271
+    },
+    {
+      "id": "species:scalloped-hammerhead",
+      "name": "Scalloped hammerhead",
+      "model": "asset:scallopedHammerhead",
+      "motion": "swim",
+      "coverage": 0.054,
+      "clipped": false,
+      "moving": 0.32
+    },
+    {
+      "id": "species:whale-shark",
+      "name": "Whale shark",
+      "model": "asset:whaleShark",
+      "motion": "swim",
+      "coverage": 0.058,
+      "clipped": false,
+      "moving": 0.255
+    },
+    {
+      "id": "species:humpback-whale",
+      "name": "Humpback whale",
+      "model": "asset:humpbackWhale",
+      "motion": "swim",
+      "coverage": 0.058,
+      "clipped": false,
+      "moving": 0.217
+    },
+    {
+      "id": "species:ocean-sunfish",
+      "name": "Ocean sunfish",
+      "model": "asset:sunfish",
+      "motion": "swim",
+      "coverage": 0.087,
+      "clipped": false,
+      "moving": 0.426
+    },
+    {
+      "id": "species:great-white-shark",
+      "name": "Great white shark",
+      "model": "asset:greatWhite",
+      "motion": "swim",
+      "coverage": 0.067,
+      "clipped": false,
+      "moving": 0.126
+    },
+    {
+      "id": "species:harlequin-shrimp",
+      "name": "Harlequin shrimp",
+      "model": "asset:reefMinis",
+      "motion": "crawl",
+      "coverage": 0.046,
+      "clipped": false,
+      "moving": 0.221
+    },
+    {
+      "id": "species:ornate-ghost-pipefish",
+      "name": "Ornate ghost pipefish",
+      "model": "asset:reefMinis",
+      "motion": "swim",
+      "coverage": 0.06,
+      "clipped": false,
+      "moving": 0.357
+    },
+    {
+      "id": "species:hairy-frogfish",
+      "name": "Hairy frogfish",
+      "model": "asset:reefMinis",
+      "motion": "crawl",
+      "coverage": 0.104,
+      "clipped": false,
+      "moving": 0.212
+    },
+    {
+      "id": "species:mimic-octopus",
+      "name": "Mimic octopus",
+      "model": "asset:reefMinis",
+      "motion": "crawl",
+      "coverage": 0.008,
+      "clipped": false,
+      "moving": 1.711
+    },
+    {
+      "id": "species:garibaldi",
+      "name": "Garibaldi",
+      "model": "fish:garibaldi",
+      "motion": "swim",
+      "coverage": 0.142,
+      "clipped": false,
+      "moving": 0.166
+    },
+    {
+      "id": "species:blacksmith",
+      "name": "Blacksmith",
+      "model": "fish:blacksmith",
+      "motion": "school",
+      "coverage": 0.114,
+      "clipped": false,
+      "moving": 0.248
+    },
+    {
+      "id": "species:senorita",
+      "name": "Señorita",
+      "model": "fish:senorita",
+      "motion": "school",
+      "coverage": 0.049,
+      "clipped": false,
+      "moving": 0.475
+    },
+    {
+      "id": "species:kelp-bass",
+      "name": "Kelp bass",
+      "model": "fish:kelpBass",
+      "motion": "swim",
+      "coverage": 0.096,
+      "clipped": false,
+      "moving": 0.157
+    },
+    {
+      "id": "species:california-sheephead",
+      "name": "California sheephead",
+      "model": "fish:sheephead",
+      "motion": "school",
+      "coverage": 0.115,
+      "clipped": false,
+      "moving": 0.233
+    },
+    {
+      "id": "species:giant-sea-bass",
+      "name": "Giant sea bass",
+      "model": "fish:giantSeaBass",
+      "motion": "school",
+      "coverage": 0.124,
+      "clipped": false,
+      "moving": 0.265
+    },
+    {
+      "id": "species:spanish-shawl",
+      "name": "Spanish shawl nudibranch",
+      "model": "asset:kelpMinis",
+      "motion": "crawl",
+      "coverage": 0.071,
+      "clipped": false,
+      "moving": 0.131
+    },
+    {
+      "id": "species:kelp-crab",
+      "name": "Kelp crab",
+      "model": "procedural:",
+      "motion": "crawl",
+      "coverage": 0.075,
+      "clipped": false,
+      "moving": 0.661
+    },
+    {
+      "id": "species:leopard-shark",
+      "name": "Leopard shark",
+      "model": "asset:leopardShark",
+      "motion": "swim",
+      "coverage": 0.044,
+      "clipped": false,
+      "moving": 0.396
+    },
+    {
+      "id": "species:bat-ray",
+      "name": "Bat ray",
+      "model": "asset:batRay",
+      "motion": "swim",
+      "coverage": 0.081,
+      "clipped": false,
+      "moving": 0.358
+    },
+    {
+      "id": "species:sea-otter",
+      "name": "Sea otter",
+      "model": "asset:seaOtter",
+      "motion": "swim",
+      "coverage": 0.041,
+      "clipped": false,
+      "moving": 0.204
+    },
+    {
+      "id": "species:harbour-seal",
+      "name": "Harbour seal",
+      "model": "asset:harbourSeal",
+      "motion": "swim",
+      "coverage": 0.059,
+      "clipped": false,
+      "moving": 0.203
+    },
+    {
+      "id": "species:california-sea-lion",
+      "name": "California sea lion",
+      "model": "asset:seaLion",
+      "motion": "swim",
+      "coverage": 0.047,
+      "clipped": false,
+      "moving": 0.27
+    },
+    {
+      "id": "species:western-gull",
+      "name": "Western gull",
+      "model": "asset:westernGull",
+      "motion": "swim",
+      "coverage": 0.033,
+      "clipped": false,
+      "moving": 0.838
+    },
+    {
+      "id": "species:weedy-seadragon",
+      "name": "Weedy seadragon",
+      "model": "asset:kelpMinis",
+      "motion": "swim",
+      "coverage": 0.035,
+      "clipped": false,
+      "moving": 1.785
+    },
+    {
+      "id": "species:sarcastic-fringehead",
+      "name": "Sarcastic fringehead",
+      "model": "asset:kelpMinis",
+      "motion": "still",
+      "coverage": 0.125,
+      "clipped": false,
+      "moving": 0.04
+    },
+    {
+      "id": "species:east-pacific-red-octopus",
+      "name": "East Pacific red octopus",
+      "model": "asset:kelpMinis",
+      "motion": "crawl",
+      "coverage": 0.06,
+      "clipped": false,
+      "moving": 0.173
+    },
+    {
+      "id": "species:queensland-grouper",
+      "name": "Queensland grouper",
+      "model": "fish:grouper",
+      "motion": "school",
+      "coverage": 0.143,
+      "clipped": false,
+      "moving": 0.202
+    },
+    {
+      "id": "species:skeleton-shrimp",
+      "name": "Skeleton shrimp",
+      "model": "asset:wreckMinis",
+      "motion": "crawl",
+      "coverage": 0.031,
+      "clipped": false,
+      "moving": 0.609
+    },
+    {
+      "id": "species:juvenile-wolf-eel",
+      "name": "Juvenile wolf eel",
+      "model": "asset:wreckMinis",
+      "motion": "still",
+      "coverage": 0.052,
+      "clipped": false,
+      "moving": 0.214
+    },
+    {
+      "id": "species:decorator-crab",
+      "name": "Decorator crab",
+      "model": "asset:wreckMinis",
+      "motion": "crawl",
+      "coverage": 0.065,
+      "clipped": false,
+      "moving": 0.235
+    },
+    {
+      "id": "species:painted-greenling",
+      "name": "Painted greenling",
+      "model": "asset:wreckMinis",
+      "motion": "still",
+      "coverage": 0.075,
+      "clipped": false,
+      "moving": 0.135
+    },
+    {
+      "id": "species:plumose-anemone",
+      "name": "Plumose anemone",
+      "model": "asset:wreckExtras",
+      "motion": "still",
+      "coverage": 0.076,
+      "clipped": false,
+      "moving": 0.371
+    },
+    {
+      "id": "species:sunflower-sea-star",
+      "name": "Sunflower sea star",
+      "model": "asset:wreckExtras",
+      "motion": "crawl",
+      "coverage": 0.153,
+      "clipped": false,
+      "moving": 0.372
+    },
+    {
+      "id": "species:scorpionfish",
+      "name": "Scorpionfish",
+      "model": "asset:wreckExtras",
+      "motion": "still",
+      "coverage": 0.144,
+      "clipped": false,
+      "moving": 0.081
+    },
+    {
+      "id": "species:tiger-shark",
+      "name": "Tiger shark",
+      "model": "asset:wreckExtras",
+      "motion": "swim",
+      "coverage": 0.057,
+      "clipped": false,
+      "moving": 0.298
+    },
+    {
+      "id": "species:batfish",
+      "name": "Batfish",
+      "model": "asset:wreckExtras",
+      "motion": "swim",
+      "coverage": 0.1,
+      "clipped": false,
+      "moving": 0.14
+    },
+    {
+      "id": "species:broadclub-cuttlefish",
+      "name": "Broadclub cuttlefish",
+      "model": "asset:wreckExtras",
+      "motion": "swim",
+      "coverage": 0.097,
+      "clipped": false,
+      "moving": 0.091
+    },
+    {
+      "id": "species:conger-eel",
+      "name": "Conger eel",
+      "model": "asset:wreckExtras",
+      "motion": "still",
+      "coverage": 0.039,
+      "clipped": false,
+      "moving": 0.582
+    },
+    {
+      "id": "species:peacock-mantis-shrimp",
+      "name": "Peacock mantis shrimp",
+      "model": "asset:wreckExtras",
+      "motion": "crawl",
+      "coverage": 0.046,
+      "clipped": false,
+      "moving": 0.331
+    },
+    {
+      "id": "species:bluespotted-ribbontail-ray",
+      "name": "Bluespotted ribbontail ray",
+      "model": "asset:wreckExtras",
+      "motion": "crawl",
+      "coverage": 0.069,
+      "clipped": false,
+      "moving": 0.268
+    },
+    {
+      "id": "species:remora",
+      "name": "Remora",
+      "model": "asset:wreckExtras",
+      "motion": "swim",
+      "coverage": 0.08,
+      "clipped": false,
+      "moving": 0.331
+    },
+    {
+      "id": "species:encrusting-sponge",
+      "name": "Encrusting sponges",
+      "model": "procedural:",
+      "motion": "still",
+      "coverage": 0.154,
+      "clipped": false,
+      "moving": 0.209
+    },
+    {
+      "id": "species:tube-sponge",
+      "name": "Tube sponges",
+      "model": "procedural:",
+      "motion": "still",
+      "coverage": 0.203,
+      "clipped": false,
+      "moving": 0.339
+    },
+    {
+      "id": "species:sea-squirt",
+      "name": "Sea squirts",
+      "model": "procedural:",
+      "motion": "still",
+      "coverage": 0.27,
+      "clipped": false,
+      "moving": 0.294
+    },
+    {
+      "id": "species:mysid",
+      "name": "Mysids",
+      "model": "procedural:",
+      "motion": "drift",
+      "coverage": 0.062,
+      "clipped": false,
+      "moving": 1.13
+    },
+    {
+      "id": "species:cleaner-shrimp",
+      "name": "Cleaner shrimp",
+      "model": "procedural:",
+      "motion": "crawl",
+      "coverage": 0.039,
+      "clipped": false,
+      "moving": 0.845
+    },
+    {
+      "id": "species:spiny-lobster",
+      "name": "Spiny lobster",
+      "model": "procedural:",
+      "motion": "crawl",
+      "coverage": 0.033,
+      "clipped": false,
+      "moving": 1
+    },
+    {
+      "id": "species:rock-crab",
+      "name": "Rock crab",
+      "model": "procedural:",
+      "motion": "crawl",
+      "coverage": 0.075,
+      "clipped": false,
+      "moving": 0.686
+    },
+    {
+      "id": "species:glassy-sweeper",
+      "name": "Glassy sweeper",
+      "model": "fish:sweeper",
+      "motion": "school",
+      "coverage": 0.127,
+      "clipped": false,
+      "moving": 0.2
+    },
+    {
+      "id": "species:soldierfish",
+      "name": "Soldierfish",
+      "model": "fish:soldierfish",
+      "motion": "school",
+      "coverage": 0.129,
+      "clipped": false,
+      "moving": 0.285
+    },
+    {
+      "id": "species:flashlight-fish",
+      "name": "Flashlight fish",
+      "model": "fish:flashlightFish",
+      "motion": "school",
+      "coverage": 0.095,
+      "clipped": false,
+      "moving": 0.195
+    },
+    {
+      "id": "species:lionfish",
+      "name": "Lionfish",
+      "model": "procedural:",
+      "motion": "swim",
+      "coverage": 0.137,
+      "clipped": false,
+      "moving": 0.922
+    },
+    {
+      "id": "species:whitetip-reef-shark",
+      "name": "Whitetip reef shark",
+      "model": "asset:whitetipShark",
+      "motion": "swim",
+      "coverage": 0.047,
+      "clipped": false,
+      "moving": 0.355
+    },
+    {
+      "id": "species:swell-shark",
+      "name": "Swell shark",
+      "model": "asset:nurseShark",
+      "motion": "swim",
+      "coverage": 0.053,
+      "clipped": false,
+      "moving": 0.265
+    },
+    {
+      "id": "species:nurse-shark",
+      "name": "Nurse shark",
+      "model": "asset:nurseShark",
+      "motion": "swim",
+      "coverage": 0.054,
+      "clipped": false,
+      "moving": 0.173
+    },
+    {
+      "id": "species:stargazer",
+      "name": "Stargazer fish",
+      "model": "asset:caveMinis",
+      "motion": "still",
+      "coverage": 0.077,
+      "clipped": false,
+      "moving": 0.067
+    },
+    {
+      "id": "species:psychedelic-frogfish",
+      "name": "Psychedelic frogfish",
+      "model": "asset:caveMinis",
+      "motion": "still",
+      "coverage": 0.103,
+      "clipped": false,
+      "moving": 0.102
+    },
+    {
+      "id": "species:banded-coral-shrimp",
+      "name": "Banded coral shrimp",
+      "model": "asset:caveMinis",
+      "motion": "still",
+      "coverage": 0.03,
+      "clipped": false,
+      "moving": 0.319
+    },
+    {
+      "id": "species:wonderpus",
+      "name": "Wonderpus octopus",
+      "model": "asset:caveMinis",
+      "motion": "crawl",
+      "coverage": 0.026,
+      "clipped": false,
+      "moving": 0.607
+    },
+    {
+      "id": "species:sea-angel",
+      "name": "Sea angels",
+      "model": "asset:iceMinis",
+      "motion": "drift",
+      "coverage": 0.076,
+      "clipped": false,
+      "moving": 0.214
+    },
+    {
+      "id": "species:sea-butterfly",
+      "name": "Sea butterfly",
+      "model": "procedural:",
+      "motion": "drift",
+      "coverage": 0.071,
+      "clipped": false,
+      "moving": 0.446
+    },
+    {
+      "id": "species:comb-jelly",
+      "name": "Comb jelly",
+      "model": "procedural:",
+      "motion": "drift",
+      "coverage": 0.111,
+      "clipped": false,
+      "moving": 0.383
+    },
+    {
+      "id": "species:antarctic-jellyfish",
+      "name": "Antarctic jellyfish",
+      "model": "procedural:",
+      "motion": "drift",
+      "coverage": 0.057,
+      "clipped": false,
+      "moving": 1.13
+    },
+    {
+      "id": "species:salp",
+      "name": "Salp chain",
+      "model": "procedural:",
+      "motion": "drift",
+      "coverage": 0.153,
+      "clipped": false,
+      "moving": 0.224
+    },
+    {
+      "id": "species:antarctic-krill",
+      "name": "Antarctic krill",
+      "model": "procedural:",
+      "motion": "swim",
+      "coverage": 0.04,
+      "clipped": false,
+      "moving": 1.027
+    },
+    {
+      "id": "species:glass-sponge",
+      "name": "Glass sponge",
+      "model": "procedural:",
+      "motion": "still",
+      "coverage": 0.254,
+      "clipped": false,
+      "moving": 0.2
+    },
+    {
+      "id": "species:antarctic-soft-coral",
+      "name": "Antarctic soft coral",
+      "model": "procedural:",
+      "motion": "still",
+      "coverage": 0.095,
+      "clipped": false,
+      "moving": 0.633
+    },
+    {
+      "id": "species:antarctic-anemone",
+      "name": "Antarctic anemone",
+      "model": "procedural:",
+      "motion": "still",
+      "coverage": 0.222,
+      "clipped": false,
+      "moving": 0.542
+    },
+    {
+      "id": "species:sea-pen",
+      "name": "Sea pen",
+      "model": "procedural:",
+      "motion": "still",
+      "coverage": 0.029,
+      "clipped": false,
+      "moving": 1.058
+    },
+    {
+      "id": "species:feather-star",
+      "name": "Feather star",
+      "model": "procedural:",
+      "motion": "still",
+      "coverage": 0.076,
+      "clipped": false,
+      "moving": 1.121
+    },
+    {
+      "id": "species:antarctic-sea-star",
+      "name": "Antarctic sea star",
+      "model": "procedural:",
+      "motion": "crawl",
+      "coverage": 0.106,
+      "clipped": false,
+      "moving": 0.557
+    },
+    {
+      "id": "species:brittle-star",
+      "name": "Brittle star",
+      "model": "procedural:",
+      "motion": "crawl",
+      "coverage": 0.049,
+      "clipped": false,
+      "moving": 0.99
+    },
+    {
+      "id": "species:antarctic-sea-urchin",
+      "name": "Antarctic sea urchin",
+      "model": "procedural:",
+      "motion": "crawl",
+      "coverage": 0.119,
+      "clipped": false,
+      "moving": 0.738
+    },
+    {
+      "id": "species:sea-cucumber",
+      "name": "Sea cucumber",
+      "model": "procedural:",
+      "motion": "crawl",
+      "coverage": 0.09,
+      "clipped": false,
+      "moving": 0.539
+    },
+    {
+      "id": "species:antarctic-scallop",
+      "name": "Antarctic scallop",
+      "model": "procedural:",
+      "motion": "still",
+      "coverage": 0.116,
+      "clipped": false,
+      "moving": 0.431
+    },
+    {
+      "id": "species:giant-isopod",
+      "name": "Giant isopod",
+      "model": "asset:iceMinis",
+      "motion": "crawl",
+      "coverage": 0.079,
+      "clipped": false,
+      "moving": 0.094
+    },
+    {
+      "id": "species:giant-sea-spider",
+      "name": "Giant sea spider",
+      "model": "procedural:",
+      "motion": "crawl",
+      "coverage": 0.062,
+      "clipped": false,
+      "moving": 1.229
+    },
+    {
+      "id": "species:ribbon-worm",
+      "name": "Ribbon worm",
+      "model": "procedural:",
+      "motion": "crawl",
+      "coverage": 0.023,
+      "clipped": false,
+      "moving": 1.622
+    },
+    {
+      "id": "species:antarctic-silverfish",
+      "name": "Antarctic silverfish",
+      "model": "fish:silverfish",
+      "motion": "school",
+      "coverage": 0.043,
+      "clipped": false,
+      "moving": 0.545
+    },
+    {
+      "id": "species:blackfin-icefish",
+      "name": "Icefish",
+      "model": "fish:icefish",
+      "motion": "school",
+      "coverage": 0.068,
+      "clipped": false,
+      "moving": 0.184
+    },
+    {
+      "id": "species:bald-notothen",
+      "name": "Bald notothen",
+      "model": "fish:notothen",
+      "motion": "school",
+      "coverage": 0.099,
+      "clipped": false,
+      "moving": 0.235
+    },
+    {
+      "id": "species:antarctic-toothfish",
+      "name": "Antarctic toothfish",
+      "model": "fish:toothfish",
+      "motion": "school",
+      "coverage": 0.087,
+      "clipped": false,
+      "moving": 0.301
+    },
+    {
+      "id": "species:colossal-squid",
+      "name": "Colossal squid",
+      "model": "procedural:",
+      "motion": "swim",
+      "coverage": 0.047,
+      "clipped": false,
+      "moving": 0.326
+    },
+    {
+      "id": "species:emperor-penguin",
+      "name": "Emperor penguin",
+      "model": "asset:emperorPenguin",
+      "motion": "swim",
+      "coverage": 0.044,
+      "clipped": false,
+      "moving": 0.211
+    },
+    {
+      "id": "species:adelie-penguin",
+      "name": "Adélie penguin",
+      "model": "asset:adeliePenguin",
+      "motion": "swim",
+      "coverage": 0.056,
+      "clipped": false,
+      "moving": 0.235
+    },
+    {
+      "id": "species:weddell-seal",
+      "name": "Weddell seal",
+      "model": "asset:weddellSeal",
+      "motion": "swim",
+      "coverage": 0.065,
+      "clipped": false,
+      "moving": 0.189
+    },
+    {
+      "id": "species:weddell-seal-pup",
+      "name": "Weddell seal pup",
+      "model": "asset:weddellSealPup",
+      "motion": "swim",
+      "coverage": 0.062,
+      "clipped": false,
+      "moving": 0.066
+    },
+    {
+      "id": "species:leopard-seal",
+      "name": "Leopard seal",
+      "model": "asset:leopardSeal",
+      "motion": "swim",
+      "coverage": 0.054,
+      "clipped": false,
+      "moving": 0.202
+    },
+    {
+      "id": "species:killer-whale",
+      "name": "Killer whale",
+      "model": "asset:killerWhale",
+      "motion": "swim",
+      "coverage": 0.065,
+      "clipped": false,
+      "moving": 0.278
+    },
+    {
+      "id": "species:minke-whale",
+      "name": "Minke whale",
+      "model": "asset:minkeWhale",
+      "motion": "swim",
+      "coverage": 0.113,
+      "clipped": false,
+      "moving": 0.091
+    },
+    {
+      "id": "species:tritoniella-belli",
+      "name": "Antarctic nudibranch",
+      "model": "asset:iceMinis",
+      "motion": "crawl",
+      "coverage": 0.075,
+      "clipped": false,
+      "moving": 0.133
+    }
+  ],
+  "errors": []
+}

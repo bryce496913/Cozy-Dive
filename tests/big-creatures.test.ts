@@ -160,6 +160,31 @@ describe('Pass 025 cruisers', () => {
     new CruiseRoute(liftRoute(sampleLoop(square(15, 4)), flat, 1, 1));
   const place = { start: 0, side: 0, up: 0, phase: 0 };
 
+  it('snaps a hidden lane without a first-frame surge', () => {
+    const c = new Cruiser(shark, route(), place);
+    const z = c.position.z;
+    c.setLane(-8, true);
+    expect(c.position.z).toBeCloseTo(z - 8);
+    c.update(1 / 30);
+    expect(Math.abs(c.position.z - z + 8)).toBeLessThan(0.1);
+    expect(c.pace).toBeCloseTo(1, 1);
+  });
+
+  it('anticipates an approaching diver before a departing one', () => {
+    const r = route(),
+      a = new Cruiser(shark, r, place),
+      b = new Cruiser(shark, r, place);
+    const p = still(
+      a.position.x,
+      a.position.y - shark.comfort - 0.1,
+      a.position.z,
+    );
+    a.update(1 / 30, { ...p, velocity: { x: 0, y: 3, z: 0 } });
+    b.update(1 / 30, { ...p, velocity: { x: 0, y: -3, z: 0 } });
+    expect(a.aside).toBeGreaterThan(b.aside);
+    expect(b.aside).toBe(0);
+  });
+
   it('cruise the same path at any frame rate, facing where they go', () => {
     const r = route(),
       slow = new Cruiser(shark, r, place),

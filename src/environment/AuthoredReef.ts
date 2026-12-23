@@ -295,6 +295,8 @@ export class AuthoredReef {
   private readonly debris: Partial<
     Record<'shell' | 'rubble', THREE.MeshStandardMaterial>
   > = {};
+  /** Near soft fields use tank coordinates and an identity instance. */
+  readonly softFields: THREE.BufferGeometry[] = [];
   private softCoral?: THREE.MeshStandardMaterial;
   /**
    * Pass 022: a composed section's coral field as library colonies, near and far tiers (the far
@@ -1278,6 +1280,7 @@ export class AuthoredReef {
     const rock = this.composedMaterials().rock;
     for (const { levels, material } of meshes) {
       const near = levels[0];
+      if (material === this.softCoral) this.softFields.push(near.geometry);
       near.geometry.computeBoundingSphere();
       const centre = near.geometry.boundingSphere!.center.clone();
       const lod = new THREE.LOD();

@@ -656,12 +656,31 @@ export function* gardenSteps(
               placed.record.quaternion,
               new THREE.Vector3(1, 1, 1).multiplyScalar(unit * kv),
             );
+          // Local colour patches cross family boundaries. Match both tiers
+          // and vary individual colonies without consuming placement RNG.
+          const root = placed.record.position;
+          const warmth =
+            0.09 * Math.sin(root.x * 0.74 + root.z * 0.58) +
+            0.045 * Math.cos(root.y * 2 + root.z);
+          const tint = new THREE.Color(
+            1 + warmth,
+            1 + warmth * 0.18,
+            1 - warmth * 0.72,
+          );
           for (const [list, detail] of [
             [near, 1],
             [far, 0],
           ] as const) {
             const g = templates.get(family, seed, variant, detail).clone();
             g.applyMatrix4(m);
+            const colors = g.getAttribute('color');
+            for (let i = 0; i < colors.count; i++)
+              colors.setXYZ(
+                i,
+                colors.getX(i) * tint.r,
+                colors.getY(i) * tint.g,
+                colors.getZ(i) * tint.b,
+              );
             list.push(g);
             // Playtest: every hard colony is solid to the swimmer (a box round the drawn colony,
             // trimmed a little so its tips can still be brushed past); small ones were not.
