@@ -28,6 +28,23 @@ import {
   tileTexture,
   woodTexture,
 } from './OfficeTextures';
+import {
+  aquariumHardware,
+  bookStack,
+  boxDetail,
+  ceilingFittings,
+  clockCase,
+  deskLamp,
+  doorHardware,
+  keyboard,
+  monitorLeads,
+  mouse,
+  mug,
+  notebook,
+  penCup,
+  secondHand,
+  wallFittings,
+} from './OfficeCraft';
 
 /**
  * v0.3 Pass 020 / v0.4 Pass 027: the office, generated in code (Pass 027 remodelled it as a glass
@@ -551,19 +568,7 @@ export class OfficeEnvironment {
         [(d.from + d.to) / 2, y, inner],
         black,
       );
-    const handleX = d.from + 0.13;
-    b.add(
-      'trim',
-      rounded(0.045, 0.24, 0.035, 0.006),
-      [handleX, 1.02, inner - 0.04],
-      black,
-    );
-    b.add(
-      'trim',
-      rounded(0.14, 0.022, 0.022, 0.006),
-      [handleX + 0.06, 0.98, inner - 0.07],
-      black,
-    );
+    doorHardware(b, inner);
     // Glass in every opening of the front (one transparent draw).
     const glassPane = (
       x0: number,
@@ -633,18 +638,7 @@ export class OfficeEnvironment {
         [p.x, H - 0.006, p.z],
         [1, 1, 1],
       );
-    b.add(
-      'paint',
-      new THREE.BoxGeometry(0.62, 0.035, 0.62),
-      [0.75, H - 0.017, -0.75],
-      white,
-    );
-    b.add(
-      'trim',
-      new THREE.BoxGeometry(0.42, 0.004, 0.42),
-      [0.75, H - 0.036, -0.75],
-      hex(0x9a9d9f),
-    );
+    ceilingFittings(b, [this.lampBulb, this.panel], { x: 0.75, z: -0.75 });
     b.add(
       'paint',
       new THREE.SphereGeometry(0.05, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -658,19 +652,8 @@ export class OfficeEnvironment {
       [1.55, H - 0.03, -1.95],
       black,
     );
-    // Light switch by the door and a thermostat on the left wall.
-    b.add(
-      'paint',
-      rounded(0.012, 0.12, 0.08, 0.003),
-      [r.max.x - 0.006, 1.15, 1.75],
-      white,
-    );
-    b.add(
-      'paint',
-      rounded(0.012, 0.1, 0.07, 0.003),
-      [r.min.x + 0.006, 1.4, 0.95],
-      white,
-    );
+    // Light switches by the door, a thermostat on the left wall, sockets low on both.
+    wallFittings(b);
 
     // --- The L-desk. V0.7 Pass 079: walnut tops with eased edges over a slim apron, tapered
     // legs under the return, and a three-drawer pedestal carrying the main top's right end (was
@@ -810,26 +793,14 @@ export class OfficeEnvironment {
       screens.push(s);
     }
     // Keyboard, mouse on a plain mat, papers, an open notebook, sticky notes and a succulent.
-    b.add(
-      'trim',
-      rounded(0.44, 0.018, 0.13, 0.005),
-      [dk.center.x, top + 0.009, dk.center.z - 0.12],
-      hex(0x232427),
-    );
+    keyboard(b, dk.center.x, top, dk.center.z - 0.12);
     b.add(
       'fabric',
       rounded(0.26, 0.004, 0.22, 0.004),
       [dk.center.x + 0.36, top + 0.002, dk.center.z - 0.13],
       hex(0x34465e),
     );
-    b.add(
-      'trim',
-      new THREE.SphereGeometry(0.03, 14, 10),
-      [dk.center.x + 0.36, top + 0.012, dk.center.z - 0.13],
-      black,
-      [0, 0, 0],
-      [1, 0.5, 1.4],
-    );
+    mouse(b, dk.center.x + 0.36, top + 0.004, dk.center.z - 0.13);
     const paper = hex(0xf3f1ea);
     for (const [px, pz, ry] of [
       [dk.center.x - 0.6, dk.center.z - 0.05, 0.12],
@@ -842,13 +813,7 @@ export class OfficeEnvironment {
         paper,
         [0, ry, 0],
       );
-    b.add(
-      'paper',
-      new THREE.BoxGeometry(0.3, 0.012, 0.21),
-      [dk.center.x - 0.22, top + 0.006, dk.center.z + 0.02],
-      hex(0xebe3cf),
-      [0, -0.2, 0],
-    );
+    notebook(b, dk.center.x - 0.22, top, dk.center.z + 0.02, -0.2);
     for (const [nx, nz, c] of [
       [dk.center.x - 0.64, dk.center.z + 0.06, 0xf6c84c],
       [dk.center.x + 0.62, dk.center.z + 0.2, 0xf7a3b5],
@@ -872,11 +837,12 @@ export class OfficeEnvironment {
       31,
       'succulent',
     );
-    b.add(
-      'ceramic',
-      cylinder(0.025, 0.025, 0.08, 14),
-      [dk.center.x + 0.14, top + 0.04, dk.center.z + 0.27],
-      hex(0xd8e2e0),
+    mug(b, dk.center.x + 0.14, top, dk.center.z + 0.27, 0.7);
+    penCup(b, dk.center.x + 0.72, top, dk.center.z + 0.28);
+    monitorLeads(
+      b,
+      [dk.center.x - 0.33, dk.center.x + 0.3],
+      dk.center.z + 0.18,
     );
 
     // --- The desk chair, facing the desk (+z).
@@ -982,54 +948,14 @@ export class OfficeEnvironment {
         top = dk.size.y,
         lx = dk.center.x - 0.62,
         lz = dk.center.z - 0.2;
-      b.add(
-        'metal',
-        cylinder(0.075, 0.085, 0.022, 24),
-        [lx, top + 0.011, lz],
-        hex(0x3a3330),
-      );
-      b.add(
-        'metal',
-        cylinder(0.009, 0.009, 0.36, 10),
-        [lx, top + 0.2, lz],
-        hex(0x3a3330),
-        [0, 0, 0.18],
-      );
-      b.add(
-        'metal',
-        cylinder(0.008, 0.008, 0.26, 10),
-        [lx + 0.07, top + 0.42, lz],
-        hex(0x3a3330),
-        [0, 0, -0.95],
-      );
-      b.add(
-        'paint',
-        cylinder(0.05, 0.095, 0.11, 24),
-        [lx + 0.18, top + 0.43, lz],
-        hex(0xc9b48a),
-        [0, 0, -0.35],
-      );
-      b.add(
-        'glow',
-        cylinder(0.045, 0.045, 0.004, 20),
-        [lx + 0.2, top + 0.375, lz],
-        hex(0xffd59a),
-        [0, 0, -0.35],
-      );
+      deskLamp(b, lx, top, lz);
       this.deskLamp.set(lx + 0.2, top + 0.33, lz);
       // A short stack of books by the lamp.
-      for (const [i, c] of [
-        hex(0x5b6b4a),
-        hex(0x8a4b32),
-        hex(0xd8c9a4),
-      ].entries())
-        b.add(
-          'paper',
-          rounded(0.24, 0.035, 0.17, 0.006),
-          [lx + 0.02, top + 0.0175 + i * 0.036, lz + 0.22],
-          c,
-          [0, 0.12 * i - 0.1, 0],
-        );
+      bookStack(b, lx + 0.02, top + 0.003, lz + 0.22, [
+        { cover: 0x5b6b4a, w: 0.24, d: 0.17, h: 0.036, yaw: -0.1 },
+        { cover: 0x8a4b32, w: 0.23, d: 0.16, h: 0.03, yaw: 0.03 },
+        { cover: 0xd8c9a4, w: 0.21, d: 0.15, h: 0.038, yaw: 0.18 },
+      ]);
     }
     for (const p of OFFICE.plants)
       this.potPlant(
@@ -1088,6 +1014,8 @@ export class OfficeEnvironment {
       hex(0xb8986c),
       [0, 0.12, 0],
     );
+
+    boxDetail(b);
 
     // --- Aquarium cabinet (V0.7 Pass 073: dark walnut, so it sits in the warm room) and the tank.
     // V0.7 Pass 079: a proper cabinet (was a box with a line and two handles): a walnut carcass
@@ -1243,7 +1171,7 @@ export class OfficeEnvironment {
     const clock = new THREE.Group();
     clock.position.set(-0.7, 2.05, r.min.z + 0.03);
     clock.name = 'Wall clock';
-    const rim = new THREE.TorusGeometry(0.15, 0.014, 10, 40);
+    const rim = clockCase(0.15);
     this.geometries.push(rim);
     const rimMaterial = new THREE.MeshStandardMaterial({
       color: 0x1c1d1f,
@@ -1265,8 +1193,14 @@ export class OfficeEnvironment {
     });
     this.materials.push(handMaterial);
     const hand = (length: number, width: number, z: number, color?: number) => {
-      const g = new THREE.BoxGeometry(width, length, 0.004);
-      g.translate(0, length / 2 - 0.02, 0);
+      const g =
+        color === undefined
+          ? new THREE.BoxGeometry(width, length, 0.004).translate(
+              0,
+              length / 2 - 0.02,
+              0,
+            )
+          : secondHand(length);
       this.geometries.push(g);
       let m: THREE.Material = handMaterial;
       if (color !== undefined) {
@@ -1689,35 +1623,13 @@ export class OfficeEnvironment {
           .multiply(new THREE.Matrix4().makeTranslation(x, y, z)),
         color,
       );
-    const trim = hex(0x1d2221),
-      e = 0.012;
-    // Vertical corner posts and top/bottom rails.
-    for (const x of [-sx / 2, sx / 2])
-      for (const z of [-sz / 2, sz / 2])
-        local(new THREE.BoxGeometry(e, sy, e), x, sy / 2, z, 'trim', trim);
-    for (const y of [e / 2, sy - e / 2]) {
-      for (const z of [-sz / 2, sz / 2])
-        local(new THREE.BoxGeometry(sx, e, e), 0, y, z, 'trim', trim);
-      for (const x of [-sx / 2, sx / 2])
-        local(new THREE.BoxGeometry(e, e, sz), x, y, 0, 'trim', trim);
-    }
-    // Hood with a slim light bar.
-    local(
-      rounded(sx + 0.02, 0.05, sz + 0.02, 0.008),
-      0,
-      sy + 0.025,
-      0,
-      'trim',
-      hex(0x2a302f),
-    );
-    local(
-      new THREE.BoxGeometry(sx * 0.9, 0.004, 0.04),
-      0,
-      sy + 0.052,
-      sz * 0.15,
-      'glow',
-      [0.9, 0.95, 0.92],
-    );
+    aquariumHardware((key, g, at, color, rotation = [0, 0, 0]) => {
+      // Shaped and turned in the tank's frame, so its boxes keep their chamfers.
+      const shaped = chamferIfBox(g);
+      if (shaped !== g) g.dispose();
+      shaped.rotateX(rotation[0]).rotateY(rotation[1]).rotateZ(rotation[2]);
+      local(shaped, at[0], at[1], at[2], key, color);
+    });
     // Glass panels (outward facing), filled by the renderer with the live miniature aquarium.
     const glass = new THREE.MeshBasicMaterial({
       color: 0x2c6a72,

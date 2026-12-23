@@ -10,6 +10,7 @@ import { PlantSystem } from './PlantSystem';
 import type { HabitatInterest } from '../fish/FishHabitat';
 import type { PlayerPresence } from '../fish/FishDiverReaction';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AQUARIUM, type Vec3 } from '../config/world';
 import { WATER_PROFILES } from '../config/waterProfiles';
 import { beamGeometry, beamMaterial } from './shared/LightBeam';
@@ -28,6 +29,66 @@ export interface RockPlacement {
   readonly collider?: ConvexCollider;
 }
 
+/**
+ * Astra A11: how the tank is put together, seen from inside: a bead of black silicone down each
+ * corner, and the frame's lip at the waterline. All of it lies
+ * within the swimmer's clearance from the glass. One opaque mesh; `Aquarium.dispose` releases it.
+ */
+export function tankJoints(): THREE.Mesh {
+  const W = 18,
+    D = 14,
+    H = 14,
+    bead = 0.2,
+    parts: THREE.BufferGeometry[] = [];
+  for (const x of [-1, 1])
+    for (const z of [-1, 1]) {
+      // Three faces across the corner, hollow toward the water as a drawn bead is.
+      const g = new THREE.CylinderGeometry(
+        bead,
+        bead,
+        H,
+        3,
+        1,
+        true,
+        0,
+        Math.PI / 2,
+      );
+      g.scale(-1, 1, -1);
+      g.translate(bead, 0, bead);
+      g.scale(-x, 1, -z);
+      g.translate(x * W, H / 2, z * D);
+      parts.push(g);
+    }
+  for (const s of [-1, 1]) {
+    // The frame's lip round the top.
+    parts.push(
+      new THREE.BoxGeometry(W * 2, 0.5, 0.24).translate(
+        0,
+        H - 0.1,
+        s * (D - 0.12),
+      ),
+      new THREE.BoxGeometry(0.24, 0.5, D * 2).translate(
+        s * (W - 0.12),
+        H - 0.1,
+        0,
+      ),
+    );
+  }
+  const merged = mergeGeometries(parts, false);
+  parts.forEach((g) => g.dispose());
+  if (!merged) throw Error('The tank joints could not be built');
+  const mesh = new THREE.Mesh(
+    merged,
+    new THREE.MeshStandardMaterial({
+      color: 0x1a201f,
+      roughness: 0.5,
+      flatShading: true,
+      side: THREE.DoubleSide,
+    }),
+  );
+  mesh.name = 'Tank glass joints';
+  return mesh;
+}
 // Seeded scenery stays reproducible; no asset downloads or runtime randomness.
 function randomSource(seed: number): () => number {
   return () => {
@@ -209,6 +270,7 @@ export class Aquarium {
     box.dispose();
     edges.position.y = 7;
     this.root.add(edges);
+    this.root.add(tankJoints());
     const surface = new THREE.Mesh(
       new THREE.PlaneGeometry(36, 28, 1, 1),
       new THREE.MeshBasicMaterial({
