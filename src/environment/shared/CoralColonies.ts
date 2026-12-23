@@ -294,7 +294,6 @@ export function planCoralSection(
           item.family,
           item.seed,
           1,
-          item.variant,
         ),
         request = (k: number): AttachmentRequest => ({
           id: `${item.field.name}#${item.index}`,

@@ -1768,7 +1768,14 @@ export class ShipwreckModel {
   prepareGrowthDetail(): void {
     for (const { mesh } of this.growthMeshes) {
       const kind = WRECK_GROWTH.find((k) => k.name === mesh.name);
-      if (!kind?.draw || this.distantGrowth.has(mesh)) continue;
+      if (!kind || this.distantGrowth.has(mesh)) continue;
+      if (kind.distant) {
+        const far = kind.distant();
+        this.geometries.push(far);
+        this.distantGrowth.set(mesh, far);
+        continue;
+      }
+      if (!kind.draw) continue;
       const proxy = mesh.geometry;
       proxy.computeBoundingBox();
       const near = growthTier(kind, proxy.boundingBox!, 1);

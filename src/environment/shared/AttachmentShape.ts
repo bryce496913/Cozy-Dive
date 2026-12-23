@@ -57,6 +57,23 @@ export function shapeOf(
   return shape;
 }
 
+/**
+ * Astra A08: give a geometry its shape for placement instead of measuring it (the coral library's
+ * frozen seats). Holds for the default options and the geometry as it is now: a caller that
+ * reshapes it afterwards must measure a copy.
+ */
+export function seatShape(
+  geometry: THREE.BufferGeometry,
+  shape: AttachmentShape,
+): void {
+  cache.set(geometry, new Map([['0.12/6/12/0', shape]]));
+}
+
+/** Forget what was measured or given for a geometry that is being reshaped. */
+export function forgetShape(geometry: THREE.BufferGeometry): void {
+  cache.delete(geometry);
+}
+
 function measure(
   geometry: THREE.BufferGeometry,
   options: ShapeOptions,

@@ -1,0 +1,116 @@
+{
+  "Underwater": {
+    "west": {
+      "triangles": 961078,
+      "calls": 95,
+      "coralTriangles": 570526,
+      "samples": [
+        [787, 768, 782, 861],
+        [610, 612, 638, 772]
+      ]
+    },
+    "east": {
+      "triangles": 969435,
+      "calls": 97,
+      "coralTriangles": 579363,
+      "samples": [
+        [704, 853, 682, 890],
+        [734, 703, 765, 848]
+      ]
+    },
+    "near": {
+      "triangles": 884951,
+      "calls": 75,
+      "coralTriangles": 560630,
+      "samples": [
+        [690, 564, 543, 601],
+        [664, 534, 757, 485]
+      ]
+    },
+    "colonies": 368
+  },
+  "OuterWaters": {
+    "wide": {
+      "triangles": 736427,
+      "calls": 120,
+      "coralTriangles": 350524,
+      "samples": [
+        [522, 349, 454, 319],
+        [296, 378, 322, 290]
+      ]
+    },
+    "east": {
+      "triangles": 587309,
+      "calls": 101,
+      "coralTriangles": 350524,
+      "samples": [
+        [312, 281, 326, 320],
+        [262, 265, 279, 251]
+      ]
+    },
+    "west": {
+      "triangles": 568780,
+      "calls": 93,
+      "coralTriangles": 350524,
+      "samples": [
+        [177, 262, 224, 201],
+        [225, 170, 247, 246]
+      ]
+    },
+    "colonies": 677
+  },
+  "Shipwreck": {
+    "deck": {
+      "triangles": 1057511,
+      "calls": 115,
+      "coralTriangles": 675405,
+      "samples": [
+        [302, 393, 262, 376],
+        [432, 305, 426, 438]
+      ]
+    },
+    "bow": {
+      "triangles": 1842395,
+      "calls": 165,
+      "coralTriangles": 1195655,
+      "samples": [
+        [554, 493, 555, 520],
+        [549, 648, 454, 462]
+      ]
+    },
+    "colonies": 56
+  },
+  "SeaCave": {
+    "ledge": {
+      "triangles": 808113,
+      "calls": 42,
+      "coralTriangles": 534000,
+      "samples": [
+        [249, 273, 271, 294],
+        [246, 237, 289, 289]
+      ]
+    },
+    "corner": {
+      "triangles": 750143,
+      "calls": 39,
+      "coralTriangles": 534000,
+      "samples": [
+        [231, 189, 247, 213],
+        [172, 189, 233, 184]
+      ]
+    },
+    "colonies": 855
+  },
+  "UnderIce": {
+    "stones": {
+      "triangles": 1213928,
+      "calls": 52,
+      "coralTriangles": 214239,
+      "samples": [
+        [560, 556, 576, 586],
+        [562, 867, 672, 640]
+      ]
+    },
+    "colonies": 279
+  }
+}
