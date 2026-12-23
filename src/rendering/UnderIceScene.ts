@@ -88,7 +88,7 @@ export class UnderIceScene implements WaterWorld {
   private readonly lights: THREE.Light[] = [];
   /** Playtest: the secret tunnel's mouth, the way round to the outer reef. */
   // Playtest: the same crevice formation as every other world tunnel, solid.
-  private readonly secret = creviceMouth(SECRET_ICE_FRAME, 1);
+  private readonly secret = creviceMouth(SECRET_ICE_FRAME, 1, 'polar');
   private readonly size = new THREE.Vector2();
   private readonly visibility: GrowthVisibility;
   private ready = false;

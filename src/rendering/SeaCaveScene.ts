@@ -115,7 +115,7 @@ export class SeaCaveScene implements WaterWorld {
   private readonly lights: THREE.Light[] = [];
   /** Playtest: the mouth of the tunnel between the shipwreck and the sea cave. */
   // Playtest: the same crevice formation as every other world tunnel, solid.
-  private readonly link = creviceMouth(CAVE_LINK_FRAME, -1);
+  private readonly link = creviceMouth(CAVE_LINK_FRAME, -1, 'cave');
   private readonly size = new THREE.Vector2();
   private ready = false;
   private disposed = false;

@@ -28,7 +28,8 @@ export function turnedCollider(
  * crevice it builds.
  */
 export class TurnedCrevice {
-  readonly crevice = new Crevice();
+  /** Astra A10: it opens from the kelp coast's rock. */
+  readonly crevice = new Crevice('coast');
   readonly colliders: readonly ConvexCollider[];
   constructor(offset: Readonly<Vec3>, name: string) {
     const root = this.crevice.root;

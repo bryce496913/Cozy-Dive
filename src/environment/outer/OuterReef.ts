@@ -1,3 +1,4 @@
+import { addStrata } from '../shared/Strata';
 import { debrisMaterial, naturalMaterial } from '../shared/NaturalMaterials';
 import type { SightCandidate } from '../../discovery/journal';
 import {
@@ -456,12 +457,14 @@ export class OuterReef {
     const D = OUTER_DETAIL;
     // Rocks: three detail levels, the reef's tinted limestone.
     // Pass 024: the faceted rock surface (tinted a little, as the reef's limestone was).
-    this.rock = this.own(naturalMaterial('greyStone'));
+    this.rock = this.own(addStrata(naturalMaterial('greyStone'), 'reef'));
     const v = this.variants?.model;
     const composed = v
       ? {
-          rock: this.own(naturalMaterial('sandstone')),
-          backdrop: this.own(naturalMaterial('reefFoundation')),
+          rock: this.own(addStrata(naturalMaterial('sandstone'), 'reef')),
+          backdrop: this.own(
+            addStrata(naturalMaterial('reefFoundation'), 'reef'),
+          ),
         }
       : undefined;
     // Pass 027C.2: the visible rock each colony may grow on (one support per rock).

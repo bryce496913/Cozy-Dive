@@ -1,3 +1,4 @@
+import type { StrataName } from '../shared/Strata';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CREVICE, type PassageFrame } from '../../config/passage';
@@ -48,8 +49,12 @@ function movedCollider(c: ConvexCollider, m: THREE.Matrix4): ConvexCollider {
  * ice shortcut reaches the outer reef so that every onward tunnel there has the same grounded
  * boulder outcrop, lined channel and soft darkness as the aquarium entrance.
  */
-export function creviceMouth(frame: PassageFrame, inward: 1 | -1): SecretMouth {
-  const crevice = new Crevice(),
+export function creviceMouth(
+  frame: PassageFrame,
+  inward: 1 | -1,
+  strata: StrataName = 'reef',
+): SecretMouth {
+  const crevice = new Crevice(strata),
     root = crevice.root,
     f = new THREE.Vector3(frame.forward.x, 0, frame.forward.z)
       .normalize()

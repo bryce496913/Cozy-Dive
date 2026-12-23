@@ -109,7 +109,7 @@ export class ShipwreckScene implements WaterWorld {
   private readonly interior = new WreckInteriorLife();
   /** Playtest: the mouth of the tunnel between the shipwreck and the sea cave. */
   // Playtest: the same crevice formation as every other world tunnel, solid.
-  private readonly link = creviceMouth(WRECK_LINK_FRAME, 1);
+  private readonly link = creviceMouth(WRECK_LINK_FRAME, 1, 'cave');
   private readonly base: number[] = [];
   private readonly water = new THREE.Color(WATER_PROFILES.wreck.water);
   private readonly black = new THREE.Color(0x020405);

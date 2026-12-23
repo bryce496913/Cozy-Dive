@@ -1,3 +1,4 @@
+import { addStrata } from '../shared/Strata';
 import { GROUND_PROFILES } from '../ground/GroundProfile';
 import { GroundSurface } from '../ground/GroundSurface';
 import {
@@ -107,6 +108,8 @@ export class WreckEnvironment {
         vertexColors: true,
         roughness: 1,
       });
+    // Astra A10: the wreck lies in the sea cave's own limestone.
+    for (const stone of [rock, inside]) addStrata(stone, 'cave');
     this.materials.push(rock, inside, sand);
     const add = (g: THREE.BufferGeometry, m: THREE.Material, name: string) => {
       // Pass 027B: soft low-poly natural surfaces (ice keeps its facets).

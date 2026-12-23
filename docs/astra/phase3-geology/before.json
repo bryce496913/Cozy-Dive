@@ -1,0 +1,644 @@
+{
+  "Underwater": {
+    "views": {
+      "ridge": {
+        "samples": [
+          756, 1001, 775, 725, 740, 723, 911, 738, 1009, 933, 823, 898, 772,
+          870, 936, 721
+        ],
+        "triangles": 876142,
+        "calls": 111,
+        "median": 799.0
+      },
+      "terraces": {
+        "samples": [
+          624, 595, 705, 997, 648, 795, 589, 632, 823, 774, 755, 690, 754, 671,
+          680, 554
+        ],
+        "triangles": 934551,
+        "calls": 89,
+        "median": 685.0
+      }
+    },
+    "solids": {
+      "Underwater.aquarium.collision.colliders": {
+        "count": 971,
+        "hash": "5853c619"
+      },
+      "Underwater.aquarium.rockColliders": { "count": 34, "hash": "2feca193" },
+      "Underwater.aquarium.hardscape.formations[0].colliders": {
+        "count": 5,
+        "hash": "458e1723"
+      },
+      "Underwater.aquarium.hardscape.formations[1].colliders": {
+        "count": 5,
+        "hash": "37b4c8fb"
+      },
+      "Underwater.aquarium.hardscape.formations[2].colliders": {
+        "count": 5,
+        "hash": "58cd86af"
+      },
+      "Underwater.aquarium.hardscape.formations[3].colliders": {
+        "count": 4,
+        "hash": "637e90d5"
+      },
+      "Underwater.aquarium.hardscape.formations[4].colliders": {
+        "count": 4,
+        "hash": "17b26642"
+      },
+      "Underwater.aquarium.hardscape.formations[5].colliders": {
+        "count": 4,
+        "hash": "c096b9b6"
+      },
+      "Underwater.aquarium.hardscape.formations[6].colliders": {
+        "count": 4,
+        "hash": "27f6461f"
+      },
+      "Underwater.aquarium.hardscape.formations[7].colliders": {
+        "count": 4,
+        "hash": "52d776db"
+      },
+      "Underwater.aquarium.hardscape.formations[8].colliders": {
+        "count": 4,
+        "hash": "138a787f"
+      },
+      "Underwater.aquarium.hardscape.colliders": {
+        "count": 39,
+        "hash": "53f5c249"
+      },
+      "Underwater.aquarium.ornaments.colliders": {
+        "count": 66,
+        "hash": "915d5be2"
+      },
+      "Underwater.aquarium.ornaments.surfaceGroups[0].colliders": {
+        "count": 8,
+        "hash": "7f264aa"
+      },
+      "Underwater.aquarium.ornaments.surfaceGroups[1].colliders": {
+        "count": 11,
+        "hash": "856f3794"
+      },
+      "Underwater.aquarium.ornaments.surfaceGroups[2].colliders": {
+        "count": 22,
+        "hash": "1065973b"
+      },
+      "Underwater.aquarium.ornaments.surfaceGroups[3].colliders": {
+        "count": 13,
+        "hash": "efac6e19"
+      },
+      "Underwater.aquarium.ornaments.surfaceGroups[4].colliders": {
+        "count": 6,
+        "hash": "68922cde"
+      },
+      "Underwater.aquarium.ornaments.surfaceGroups[5].colliders": {
+        "count": 5,
+        "hash": "3c9e1329"
+      },
+      "Underwater.aquarium.ornaments.vegetationColliders": {
+        "count": 66,
+        "hash": "54346096"
+      },
+      "Underwater.aquarium.crevice.colliders": {
+        "count": 18,
+        "hash": "55daaf39"
+      },
+      "Underwater.authored.hulls[0].authored": {
+        "count": 5,
+        "hash": "54be8a16"
+      },
+      "Underwater.authored.hulls[1].authored": {
+        "count": 11,
+        "hash": "3d17e224"
+      },
+      "Underwater.authored.hulls[2].authored": {
+        "count": 124,
+        "hash": "7d3a06eb"
+      },
+      "Underwater.authored.hulls[3].authored": {
+        "count": 51,
+        "hash": "f9d60e7"
+      },
+      "Underwater.authored.hulls[4].authored": {
+        "count": 4,
+        "hash": "4a5e111d"
+      },
+      "Underwater.authored.hulls[5].authored": {
+        "count": 15,
+        "hash": "be53a0f7"
+      },
+      "Underwater.reef.gardens.colliders": { "count": 396, "hash": "d747277c" },
+      "Underwater.reef.hulls[0].authored": { "count": 5, "hash": "c8545c86" },
+      "Underwater.reef.hulls[1].authored": { "count": 1, "hash": "443d1b41" },
+      "Underwater.reef.hulls[2].authored": { "count": 4, "hash": "f203524b" },
+      "Underwater.reef.hulls[3].authored": { "count": 1, "hash": "67d4b571" },
+      "Underwater.reef.hulls[4].authored": { "count": 4, "hash": "a4b88bc3" },
+      "Underwater.reef.hulls[5].authored": { "count": 1, "hash": "ac2af4d" },
+      "Underwater.reef.hulls[6].original": { "count": 60, "hash": "153cec18" },
+      "Underwater.reef.hulls[6].authored": { "count": 726, "hash": "fbcbe406" },
+      "Underwater.reef.sectionOriginals": { "count": 60, "hash": "153cec18" },
+      "Underwater.reef.sectionSolids": { "count": 726, "hash": "fbcbe406" }
+    },
+    "clearance": {
+      "school 0": {
+        "samples": 410,
+        "nearest": 0.6734,
+        "radius": 0.25782253461461513,
+        "inside": 0
+      }
+    },
+    "stoneTriangles": 151576,
+    "memory": { "geometries": 377, "textures": 43 }
+  },
+  "OuterWaters": {
+    "views": {
+      "cliff": {
+        "samples": [
+          100, 84, 84, 98, 96, 96, 111, 168, 135, 100, 96, 131, 134, 139, 133,
+          136
+        ],
+        "triangles": 529287,
+        "calls": 93,
+        "median": 105.5
+      },
+      "reef": {
+        "samples": [
+          306, 244, 245, 231, 235, 239, 238, 232, 342, 298, 316, 331, 301, 285,
+          262, 245
+        ],
+        "triangles": 641930,
+        "calls": 106,
+        "median": 253.5
+      },
+      "mouth": {
+        "samples": [
+          141, 96, 103, 197, 104, 101, 141, 103, 106, 106, 111, 102, 106, 103,
+          146, 90
+        ],
+        "triangles": 533018,
+        "calls": 91,
+        "median": 105.0
+      },
+      "shelf": {
+        "samples": [
+          239, 220, 232, 223, 219, 219, 217, 224, 273, 225, 226, 248, 227, 303,
+          293, 273
+        ],
+        "triangles": 701371,
+        "calls": 101,
+        "median": 226.5
+      }
+    },
+    "solids": {
+      "OuterWaters.environment.colliders": { "count": 225, "hash": "29116b4e" },
+      "OuterWaters.reef.colliders": { "count": 1022, "hash": "cfab1c19" },
+      "OuterWaters.reef.fishObstacles": { "count": 152, "hash": "aae0c8ad" },
+      "OuterWaters.reef.gardens.colliders": {
+        "count": 709,
+        "hash": "475be16c"
+      },
+      "OuterWaters.cleft.crevice.colliders": {
+        "count": 18,
+        "hash": "55daaf39"
+      },
+      "OuterWaters.cleft.colliders": { "count": 18, "hash": "7385bda2" },
+      "OuterWaters.world.grid.colliders": { "count": 1257, "hash": "f03bda19" },
+      "OuterWaters.secret.colliders": { "count": 18, "hash": "c739da8f" }
+    },
+    "clearance": {
+      "blacktip-reef-shark 0": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.6500000000000001,
+        "inside": 0
+      },
+      "blacktip-reef-shark 1": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.7249999999999999,
+        "inside": 0
+      },
+      "blacktip-reef-shark 2": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.7999999999999998,
+        "inside": 0
+      },
+      "spotted-eagle-ray 3": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.7249999999999999,
+        "inside": 0
+      },
+      "spotted-eagle-ray 4": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.7249999999999999,
+        "inside": 0
+      },
+      "spotted-eagle-ray 5": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.7249999999999999,
+        "inside": 0
+      },
+      "spotted-eagle-ray 6": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.7249999999999999,
+        "inside": 0
+      },
+      "green-sea-turtle 7": {
+        "samples": 400,
+        "nearest": 3.7369,
+        "radius": 0.84,
+        "inside": 0
+      },
+      "green-sea-turtle 8": {
+        "samples": 400,
+        "nearest": 3.445,
+        "radius": 0.735,
+        "inside": 0
+      },
+      "manta-ray 9": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 2.2,
+        "inside": 0
+      },
+      "whale-shark 10": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 3.4,
+        "inside": 0
+      },
+      "scalloped-hammerhead 11": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.3,
+        "inside": 0
+      },
+      "scalloped-hammerhead 12": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.3,
+        "inside": 0
+      },
+      "scalloped-hammerhead 13": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.3,
+        "inside": 0
+      },
+      "scalloped-hammerhead 14": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.3,
+        "inside": 0
+      },
+      "scalloped-hammerhead 15": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.3,
+        "inside": 0
+      },
+      "scalloped-hammerhead 16": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.3,
+        "inside": 0
+      },
+      "scalloped-hammerhead 17": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.3,
+        "inside": 0
+      },
+      "scalloped-hammerhead 18": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.3,
+        "inside": 0
+      },
+      "scalloped-hammerhead 19": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.3,
+        "inside": 0
+      },
+      "scalloped-hammerhead 20": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.3,
+        "inside": 0
+      },
+      "scalloped-hammerhead 21": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.3,
+        "inside": 0
+      },
+      "scalloped-hammerhead 22": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.3,
+        "inside": 0
+      },
+      "great-hammerhead 23": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 2.2,
+        "inside": 0
+      },
+      "humpback-whale 24": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 5,
+        "inside": 0
+      },
+      "manta-ray 25": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 2.2,
+        "inside": 0
+      },
+      "great-hammerhead 26": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 2.2,
+        "inside": 0
+      },
+      "whale-shark 27": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 3.4,
+        "inside": 0
+      },
+      "scalloped-hammerhead 28": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.3,
+        "inside": 0
+      },
+      "scalloped-hammerhead 29": {
+        "samples": 400,
+        "nearest": 2.8915,
+        "radius": 1.3,
+        "inside": 0
+      },
+      "scalloped-hammerhead 30": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.3,
+        "inside": 0
+      },
+      "scalloped-hammerhead 31": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.3,
+        "inside": 0
+      },
+      "school 0": {
+        "samples": 3050,
+        "nearest": 1.5696,
+        "radius": 0.28785963158277794,
+        "inside": 0
+      }
+    },
+    "stoneTriangles": 137190,
+    "memory": { "geometries": 519, "textures": 113 }
+  },
+  "KelpForest": {
+    "views": {
+      "wall": {
+        "samples": [
+          259, 257, 245, 310, 302, 347, 242, 381, 250, 351, 248, 242, 256, 300,
+          269, 307
+        ],
+        "triangles": 874059,
+        "calls": 49,
+        "median": 264.0
+      },
+      "mouth": {
+        "samples": [
+          259, 180, 155, 181, 180, 320, 171, 186, 186, 209, 182, 224, 244, 246,
+          261, 198
+        ],
+        "triangles": 899229,
+        "calls": 35,
+        "median": 192.0
+      },
+      "side": {
+        "samples": [
+          264, 233, 227, 223, 227, 323, 230, 243, 313, 283, 273, 303, 286, 319,
+          319, 246
+        ],
+        "triangles": 882567,
+        "calls": 38,
+        "median": 268.5
+      }
+    },
+    "solids": {
+      "KelpForest.environment.colliders": { "count": 252, "hash": "fdbcd3c3" },
+      "KelpForest.grotto.crevice.colliders": {
+        "count": 18,
+        "hash": "55daaf39"
+      },
+      "KelpForest.grotto.colliders": { "count": 18, "hash": "931d280e" },
+      "KelpForest.world.grid.colliders": { "count": 270, "hash": "754298ac" }
+    },
+    "clearance": {
+      "leopard-shark 0": {
+        "samples": 400,
+        "nearest": 2.9482,
+        "radius": 0.81,
+        "inside": 0
+      },
+      "leopard-shark 1": {
+        "samples": 400,
+        "nearest": 3.5463,
+        "radius": 0.81,
+        "inside": 0
+      },
+      "leopard-shark 2": {
+        "samples": 400,
+        "nearest": 2.3195,
+        "radius": 0.8999999999999999,
+        "inside": 0
+      },
+      "bat-ray 3": {
+        "samples": 400,
+        "nearest": 3.8367,
+        "radius": 1.35,
+        "inside": 0
+      },
+      "bat-ray 4": {
+        "samples": 400,
+        "nearest": 3.4737,
+        "radius": 1.35,
+        "inside": 0
+      },
+      "bat-ray 5": {
+        "samples": 400,
+        "nearest": 4,
+        "radius": 1.35,
+        "inside": 0
+      },
+      "bat-ray 6": {
+        "samples": 400,
+        "nearest": 3.844,
+        "radius": 1.6500000000000004,
+        "inside": 0
+      },
+      "school 0": {
+        "samples": 1450,
+        "nearest": 0.4456,
+        "radius": 0.6045052263238336,
+        "inside": 0
+      }
+    },
+    "stoneTriangles": 138223,
+    "memory": { "geometries": 474, "textures": 100 }
+  },
+  "Shipwreck": {
+    "views": {
+      "wall": {
+        "samples": [
+          263, 279, 214, 232, 242, 237, 298, 256, 276, 255, 259, 241, 267, 244,
+          261, 237
+        ],
+        "triangles": 192598,
+        "calls": 23,
+        "median": 255.5
+      }
+    },
+    "solids": {
+      "Shipwreck.environment.colliders": { "count": 1166, "hash": "b851a711" },
+      "Shipwreck.environment.maze.colliders": {
+        "count": 15,
+        "hash": "ee39a34"
+      },
+      "Shipwreck.environment.attachment.gardens.colliders": {
+        "count": 1000,
+        "hash": "cb4dba35"
+      },
+      "Shipwreck.world.grid.colliders": { "count": 1184, "hash": "543613db" },
+      "Shipwreck.link.colliders": { "count": 18, "hash": "5b516c77" }
+    },
+    "clearance": {
+      "school 0": {
+        "samples": 2400,
+        "nearest": 1.5542,
+        "radius": 0.28785963158277794,
+        "inside": 0
+      }
+    },
+    "stoneTriangles": 27331,
+    "memory": { "geometries": 568, "textures": 89 }
+  },
+  "SeaCave": {
+    "views": {
+      "wall": {
+        "samples": [
+          203, 226, 268, 357, 234, 400, 435, 219, 225, 282, 283, 274, 214, 274,
+          211, 245
+        ],
+        "triangles": 820917,
+        "calls": 41,
+        "median": 256.5
+      },
+      "pillar": {
+        "samples": [
+          252, 206, 211, 215, 275, 225, 212, 211, 228, 264, 217, 302, 230, 203,
+          198, 268
+        ],
+        "triangles": 832895,
+        "calls": 55,
+        "median": 221.0
+      },
+      "entrance": {
+        "samples": [
+          191, 188, 222, 200, 245, 178, 197, 195, 203, 183, 203, 208, 218, 183,
+          207, 214
+        ],
+        "triangles": 708508,
+        "calls": 44,
+        "median": 201.5
+      },
+      "boulders": {
+        "samples": [
+          385, 330, 302, 371, 408, 342, 289, 334, 314, 310, 322, 329, 277, 410,
+          290, 537
+        ],
+        "triangles": 876757,
+        "calls": 45,
+        "median": 329.5
+      }
+    },
+    "solids": {
+      "SeaCave.environment.colliders": { "count": 996, "hash": "a6e4c41b" },
+      "SeaCave.attachment.gardens.colliders": {
+        "count": 920,
+        "hash": "dac14fd"
+      },
+      "SeaCave.world.grid.colliders": { "count": 1013, "hash": "fc2e652f" },
+      "SeaCave.link.colliders": { "count": 18, "hash": "74c22c5d" }
+    },
+    "clearance": {
+      "whitetip-reef-shark 0": {
+        "samples": 400,
+        "nearest": 0.7768,
+        "radius": 0.9,
+        "inside": 0
+      },
+      "school 0": {
+        "samples": 1220,
+        "nearest": 0.5029,
+        "radius": 0.21589472368708346,
+        "inside": 0
+      }
+    },
+    "stoneTriangles": 460822,
+    "memory": { "geometries": 532, "textures": 69 }
+  },
+  "UnderIce": {
+    "views": {
+      "outcrop": {
+        "samples": [
+          438, 570, 453, 443, 432, 433, 429, 437, 413, 608, 546, 468, 556, 469,
+          426, 352
+        ],
+        "triangles": 1122341,
+        "calls": 51,
+        "median": 440.5
+      },
+      "stones": {
+        "samples": [
+          554, 612, 544, 576, 535, 680, 561, 635, 586, 864, 707, 689, 732, 1005,
+          750, 591
+        ],
+        "triangles": 1237180,
+        "calls": 50,
+        "median": 623.5
+      }
+    },
+    "solids": {
+      "UnderIce.environment.colliders": { "count": 807, "hash": "7766314" },
+      "UnderIce.attachment.gardens.colliders": {
+        "count": 271,
+        "hash": "a331efc6"
+      },
+      "UnderIce.world.grid.colliders": { "count": 824, "hash": "bffde71f" },
+      "UnderIce.secret.colliders": { "count": 18, "hash": "ab88c8da" }
+    },
+    "clearance": {
+      "school 0": {
+        "samples": 1550,
+        "nearest": 3.3672,
+        "radius": 0.3310385763201946,
+        "inside": 0
+      }
+    },
+    "stoneTriangles": 65085,
+    "memory": { "geometries": 539, "textures": 80 }
+  }
+}

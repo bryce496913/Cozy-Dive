@@ -1,3 +1,4 @@
+import { addStrata } from './shared/Strata';
 import { instanceSolids } from './shared/InstanceSolids';
 import { debrisMaterial, naturalMaterial } from './shared/NaturalMaterials';
 import { facetMaterial } from './shared/TerrainFacets';
@@ -434,7 +435,9 @@ export class AuthoredReef {
   }
   private buildRocks(): void {
     // Pass 024: faceted rock in clean colour blocks, each formation with its gentle tint.
-    const materials = ROCK_TINTS.map((tint) => this.own(rockMaterial(tint)));
+    const materials = ROCK_TINTS.map((tint) =>
+      this.own(addStrata(rockMaterial(tint), 'reef')),
+    );
     const majors = this.q.rocks.filter((r) => r.solid),
       den = this.q.anchoredLife.moray.den;
     this.rockSurfaces.length = 0;
@@ -784,7 +787,9 @@ export class AuthoredReef {
       : [];
     const rocks = backdropRocks(keep);
     // Slightly cooler and darker: distant reef reads behind the hero formations.
-    const material = this.own(naturalMaterial('reefFoundation'));
+    const material = this.own(
+      addStrata(naturalMaterial('reefFoundation'), 'reef'),
+    );
     for (let template = 0; template < 6; template++) {
       const items = rocks.filter((r) => r.template === template);
       if (!items.length) continue;
@@ -997,7 +1002,7 @@ export class AuthoredReef {
       return m;
     };
     // Pass 024: the sections' rock is the shared faceted rock surface.
-    const rock = this.own(naturalMaterial('sandstone')),
+    const rock = this.own(addStrata(naturalMaterial('sandstone'), 'reef')),
       branching = family(
         this.relief('Coral_Branching_0'),
         'Reef benchmark branching coral',

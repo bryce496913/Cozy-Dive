@@ -1,3 +1,4 @@
+import { addStrata, PALETTE_STRATA } from './Strata';
 import * as THREE from 'three';
 import type { ConvexCollider } from '../../player/collision';
 import { rockCollider } from '../rockCollider';
@@ -410,7 +411,7 @@ export function* gardenSteps(
     root = new THREE.Group(),
     templates = new Templates(),
     coral = coralMaterial(),
-    stone = rockMaterial(),
+    stone = addStrata(rockMaterial(), PALETTE_STRATA[world.palette]),
     owned: THREE.BufferGeometry[] = [],
     results: GardenResult[] = [],
     keepOut = world.keepOut ?? [],
