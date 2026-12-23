@@ -1,8 +1,25 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { ConvexCollider } from '../../player/collision';
 import { boxCollider } from '../passage/Crevice';
+import {
+  cargoDetail,
+  crewCabin,
+  engineRoomFittings,
+  generatorSet,
+  holdPlating,
+  mainEngine,
+  tankBank,
+} from './WreckInterior';
+import {
+  bridgeFittings,
+  deckFittings,
+  gearFittings,
+  houseFittings,
+  hullFittings,
+  sternFittings,
+} from './WreckExterior';
 import { placed, SHIP, SHIP_POSE } from './WreckLayout';
+import { Fittings } from './WreckParts';
 
 type Box = readonly [
   readonly [number, number, number],
@@ -86,53 +103,6 @@ export function wreckMazeBoxes(): Box[] {
   ];
 }
 
-/** Recognizable machinery and cabin fittings, authored in the same frame as their collision. */
-function fixtureGeometry(): THREE.BufferGeometry[] {
-  const parts: THREE.BufferGeometry[] = [],
-    addBox = (
-      x: number,
-      y: number,
-      z: number,
-      sx: number,
-      sy: number,
-      sz: number,
-    ) => {
-      const g = new THREE.BoxGeometry(sx, sy, sz);
-      g.translate(x, y, z);
-      parts.push(g);
-    },
-    addCylinder = (
-      x: number,
-      y: number,
-      z: number,
-      r: number,
-      length: number,
-      horizontal = false,
-    ) => {
-      const g = new THREE.CylinderGeometry(r, r, length, 8, 1);
-      if (horizontal) g.rotateZ(Math.PI / 2);
-      g.translate(x, y, z);
-      parts.push(g);
-    };
-  // Engine block, paired cylinder heads, generator and tank bank.
-  addBox(0.78, 2.05, -25.75, 3.15, 2.1, 5.1);
-  for (const z of [-27.35, -25.75, -24.15])
-    addCylinder(0.8, 3.25, z, 0.42, 2.5, true);
-  addBox(-3.25, 1.9, -25.6, 1.2, 1.8, 4);
-  for (const z of [-22.35, -21.15]) addCylinder(0, 2.05, z, 0.55, 2.1);
-  // Pumps, valve wheels and a control console.
-  for (const x of [-1.8, 2.55]) addCylinder(x, 1.65, -28.55, 0.38, 0.9);
-  addBox(-2.35, 2.0, -21.4, 1.4, 1.4, 0.55);
-  // Crew cabin bunk frames, lockers and a compact mess table on the upper level.
-  for (const y of [4.9, 5.8]) {
-    addBox(-3.5, y, -26.0, 1.6, 0.09, 0.72);
-    addBox(3.5, y, -26.0, 1.6, 0.09, 0.72);
-  }
-  addBox(-3.75, 5.45, -22.0, 0.65, 1.7, 0.7);
-  addBox(0, 4.95, -21.6, 1.5, 0.12, 0.9);
-  return parts;
-}
-
 /**
  * Pass 029 cleanup: the maze's colliders in the cavern. The boxes are in the ship's frame; like the
  * hull's own colliders they are placed with `SHIP_POSE` (its list, trim and burial). Shared by the
@@ -144,39 +114,80 @@ export function wreckMazeColliders(): ConvexCollider[] {
   );
 }
 
+/** Which of `wreckMazeBoxes` are machines, drawn as machinery filling their collider. */
+const ENGINE = 9,
+  GENERATOR = 10,
+  TANKS = 11;
+
 export interface WreckMaze {
+  /** The hold's decks, bulkheads, machinery and quarters. */
   readonly mesh: THREE.Mesh;
+  /**
+   * Astra A11: the fittings on the ship's outside and in her bridge. Both meshes join the cavern
+   * only once the growth is settled, so no colony ever takes them for hull.
+   */
+  readonly fittings: THREE.Mesh;
   readonly colliders: ConvexCollider[];
   dispose(): void;
 }
 
-export function wreckMaze(): WreckMaze {
+/** What fills the hold, in the ship's frame. */
+export function wreckInterior(): THREE.BufferGeometry {
   const boxes = wreckMazeBoxes(),
-    structural: THREE.BufferGeometry[] = boxes.map(([a, b]) => {
-      const g = new THREE.BoxGeometry(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-      g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
-      return g;
+    f = new Fittings();
+  holdPlating(
+    f,
+    boxes.filter((_, i) => i < ENGINE || i > TANKS),
+  );
+  mainEngine(f, boxes[ENGINE]);
+  generatorSet(f, boxes[GENERATOR]);
+  tankBank(f, boxes[TANKS]);
+  engineRoomFittings(f);
+  crewCabin(f);
+  cargoDetail(f);
+  return f.build();
+}
+/** The ship's exterior and bridge fittings, in her frame. */
+export function wreckFittings(): THREE.BufferGeometry {
+  const f = new Fittings();
+  hullFittings(f);
+  deckFittings(f);
+  gearFittings(f);
+  houseFittings(f);
+  sternFittings(f);
+  bridgeFittings(f);
+  return f.build();
+}
+
+export function wreckMaze(): WreckMaze {
+  // The wreck's own painted, corroded steel (as `ShipwreckModel`), one-sided: in the
+  // hold every hidden back would be lit by the torch as well.
+  const material = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.86,
+      metalness: 0.06,
+      flatShading: true,
     }),
-    parts = [...structural, ...fixtureGeometry()],
-    geometry = mergeGeometries(parts)!,
-    material = new THREE.MeshStandardMaterial({
-      color: 0x4a3a2e,
-      roughness: 0.95,
-      metalness: 0.2,
-    }),
-    mesh = new THREE.Mesh(geometry, material);
-  parts.forEach((g) => g.dispose());
-  mesh.name = 'Wreck hold maze';
-  // In the ship's frame (the geometry), placed in the cavern by the same pose as the ship.
-  mesh.matrixAutoUpdate = false;
-  mesh.matrix.copy(SHIP_POSE);
+    placedMesh = (geometry: THREE.BufferGeometry, name: string) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = name;
+      // In the ship's frame (the geometry), placed in the cavern by the same pose as the ship.
+      mesh.matrixAutoUpdate = false;
+      mesh.matrix.copy(SHIP_POSE);
+      return mesh;
+    },
+    mesh = placedMesh(wreckInterior(), 'Wreck hold maze'),
+    fittings = placedMesh(wreckFittings(), 'Wreck made fittings');
   return {
     mesh,
+    fittings,
     colliders: wreckMazeColliders(),
     dispose: () => {
-      geometry.dispose();
+      for (const m of [mesh, fittings]) {
+        m.geometry.dispose();
+        m.removeFromParent();
+      }
       material.dispose();
-      mesh.removeFromParent();
     },
   };
 }

@@ -1,5 +1,7 @@
 # Astra phase 1
 
+[Phase 3 office, aquarium and shipwreck craftsmanship](phase3-craft/README.md)
+
 [Phase 3 geological formations](phase3-geology/README.md)
 
 [Phase 3 coral and sponge review](phase3/README.md) · [Illustrated PDF](phase3/reef-review.pdf)

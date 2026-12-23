@@ -20,6 +20,13 @@ Rocks, stone formations and natural terrain follow their own rule, which superse
 - **Structure** (Astra A10). Detail on stone comes from geology: beds, partings, joints, silt and stains, from the one description in `src/environment/shared/Strata.ts`. Give new stone materials `addStrata` with their world's geology rather than adding noise. Stone may be worn back from its built shape (`carveStrata`), never built out, and colliders are made first, so animals keep their room.
 - **Budgets** (provisional): pebbles 24–100 triangles, small stones 50–200, standard rocks 120–400, large boulders 250–800, clusters 400–1,500, large reef foundations 800–3,000. Near and far tiers are decimated from one source and keep the silhouette, proportions and attachment surfaces.
 
+## Man-made things
+
+- **Built, not decorated** (Astra A11). Draw a made thing from the parts it is made of: a keyboard has keys, a tank has a hood with lids, an engine has cylinders, a chest has staves and nailed iron. Do not suggest them with a plain block or a texture.
+- Keep facets flat, edges cut with one plane, and colours in clear blocks. Wear, rust and silt vary by area, never per triangle.
+- Draw machinery inside the solid that stops the swimmer, and leave open any gap a swimmer fits through (0.56 m).
+- On the wreck, new parts go in `WreckInterior.ts` or `WreckExterior.ts`. They join the scene after growth is placed, so coral keeps its homes and stays outside.
+
 ## Color
 
 Use clear base, secondary and restrained accent regions following anatomical or structural boundaries. Markings must wrap the body volume and remain stable through movement; add geometry stations at hard marking boundaries when needed. Preserve species coloration through material groups, vertex colors or simple palette textures. Avoid random triangle colors. Each habitat may retain its atmosphere and palette while using the same modeling language. Materials should be matte or lightly satin with visible facet lighting, never wireframe outlines or noisy photographic texture.

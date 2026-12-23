@@ -32,13 +32,13 @@ import { currentReach, swayInCurrent } from '../shared/LargeLife';
  * winches, ventilator cowls and bollards; rudder and propeller under the counter; and sponges,
  * soft corals and sea fans grown over it all. Owns its GPU objects.
  */
-type RGB = readonly [number, number, number];
-const RUST: RGB = [0.4, 0.22, 0.14];
-const STEEL: RGB = [0.37, 0.34, 0.3];
-const PAINT: RGB = [0.5, 0.48, 0.43];
+export type RGB = readonly [number, number, number];
+export const RUST: RGB = [0.4, 0.22, 0.14];
+export const STEEL: RGB = [0.37, 0.34, 0.3];
+export const PAINT: RGB = [0.5, 0.48, 0.43];
 const DECK: RGB = [0.37, 0.32, 0.25];
 const BOTTOM: RGB = [0.42, 0.16, 0.12];
-const DARK: RGB = [0.08, 0.07, 0.06];
+export const DARK: RGB = [0.08, 0.07, 0.06];
 const GROWTH_FILM: RGB = [0.3, 0.34, 0.23];
 const frac = (v: number) => v - Math.floor(v);
 
@@ -54,7 +54,7 @@ function random(seed: number): () => number {
  * the surface normal's vertical component. V0.8 Pass 086: normals come first so the colour can
  * follow the surface's facing: silt settles on what faces up, grime gathers under overhangs.
  */
-function painted(
+export function painted(
   g: THREE.BufferGeometry,
   colour: (x: number, y: number, z: number, up: number) => RGB,
   smoothNormals = false,
@@ -78,7 +78,7 @@ function painted(
  * whatever faces up (patchy, thickest on level surfaces), dark grime under whatever faces down.
  */
 const SILT: RGB = [0.5, 0.46, 0.36];
-function settled(c: RGB, x: number, z: number, up: number): RGB {
+export function settled(c: RGB, x: number, z: number, up: number): RGB {
   const patchy =
       0.65 + 0.35 * Math.sin(x * 1.7 + z * 0.9) * Math.sin(z * 2.3 - x * 1.3),
     silt = Math.max(0, Math.min(1, (up - 0.55) / 0.4)) * 0.5 * patchy,
@@ -181,8 +181,8 @@ function crustColour(c: RGB, k: number, x: number, y: number, z: number): RGB {
     tint = mix(mix(CORALLINE, OCHRE, b * 0.6), TURF, a * a * 0.7);
   return mix(c, tint, Math.min(0.85, k));
 }
-const scale = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
-const mix = (a: RGB, b: RGB, t: number): RGB => [
+export const scale = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
+export const mix = (a: RGB, b: RGB, t: number): RGB => [
   a[0] + (b[0] - a[0]) * t,
   a[1] + (b[1] - a[1]) * t,
   a[2] + (b[2] - a[2]) * t,
@@ -192,7 +192,7 @@ const mix = (a: RGB, b: RGB, t: number): RGB => [
  * world-space grid (dark lines, rust bleeding below them) and a patchy growth film, so decks,
  * the hold and the superstructure read as the same plated steel as the hull.
  */
-function weathered(base: RGB, box?: THREE.Box3) {
+export function weathered(base: RGB, box?: THREE.Box3) {
   return (x: number, y: number, z: number, up = 0): RGB => {
     const mottle =
         0.8 +
