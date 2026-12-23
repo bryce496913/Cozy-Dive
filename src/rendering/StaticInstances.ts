@@ -15,6 +15,11 @@ export class StaticInstances {
     localMargin: THREE.Vector3,
     push: number,
     distantGeometry?: THREE.BufferGeometry,
+    /**
+     * A09: switch by distance (m) instead of by size on screen: `[back to near, out to distant]`.
+     * For plants taller than the view, whose parts are small long before the whole plant is.
+     */
+    private readonly range?: readonly [number, number],
   ) {
     if (
       distantGeometry &&
@@ -84,10 +89,14 @@ export class StaticInstances {
           // tier in the transition band, even during a brief offscreen turn.
           const distance = box.distanceToPoint(eye);
           const threshold = this.distant[i] ? 0.12 : 0.09;
-          this.distant[i] =
-            distance > 3 && this.diameter[i] * projection < distance * threshold
-              ? 1
-              : 0;
+          this.distant[i] = (
+            this.range
+              ? distance > this.range[this.distant[i] ? 0 : 1]
+              : distance > 3 &&
+                this.diameter[i] * projection < distance * threshold
+          )
+            ? 1
+            : 0;
           tier += this.distant[i];
         }
       }
@@ -109,6 +118,12 @@ export class StaticInstances {
     if (!changed) return;
     this.publish(this.mesh, nearCount);
     if (this.far) this.publish(this.far, farCount);
+  }
+  /** A09: show one distant copy for the warm-up, so its first real draw uploads nothing. */
+  prime(): void {
+    if (this.far) this.publish(this.far, 1);
+    // No such tier: the next update packs every copy again.
+    this.included.fill(255);
   }
   private publish(mesh: THREE.InstancedMesh, count: number) {
     mesh.count = count;
@@ -140,9 +155,13 @@ export class GrowthVisibility {
     meshes: readonly THREE.InstancedMesh[],
     tiers?: ReadonlyMap<THREE.InstancedMesh, THREE.BufferGeometry>,
   ) {
-    const margin = new THREE.Vector3(0.01, 0.01, 0.01);
     for (const mesh of meshes) {
       if (!mesh.visible || mesh.morphTexture) continue;
+      // A09: growth that moves in the current declares how far its tips can go.
+      const reach: unknown = mesh.userData.currentReach,
+        margin = new THREE.Vector3().setScalar(
+          0.01 + (typeof reach === 'number' ? reach : 0),
+        );
       this.groups.push({
         mesh,
         batch: new StaticInstances(mesh, margin, 0, tiers?.get(mesh)),

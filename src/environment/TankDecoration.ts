@@ -169,7 +169,7 @@ export class TankDecoration {
                 m.normalMap = material.normalMap;
               }
               m.onBeforeCompile = this.plants.onBeforeCompile;
-              m.customProgramCacheKey = () => 'cozy-plants-authored-v2';
+              m.customProgramCacheKey = () => 'cozy-plants-authored-v3';
               this.ownedMaterials.add(m);
               material = m;
             }

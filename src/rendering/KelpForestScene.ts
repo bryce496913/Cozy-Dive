@@ -380,6 +380,7 @@ export class KelpForestScene implements WaterWorld {
     // Beta playtest (iPhone memory): 8-bit normals and colours for the large terrain meshes,
     // before anything is uploaded.
     packLargeGeometry(this.scene);
+    this.stalks.prime();
     await warmUpScene(
       this.renderer,
       this.scene,
@@ -434,6 +435,7 @@ export class KelpForestScene implements WaterWorld {
     }
     if (this.ready) this.stalks.cull(this.camera);
     this.stalks.update(dt, active, reducedMotion, this.camera.position);
+    this.environment.update(dt, active, reducedMotion);
     this.dressing.update(dt, active, reducedMotion);
     this.light.update(dt, active, reducedMotion, this.camera.position);
     this.snow.update(dt, active, reducedMotion, this.camera.position);

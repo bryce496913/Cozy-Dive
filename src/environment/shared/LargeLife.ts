@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { organicTube, smoothed } from './organicGeometry';
+import { CURRENT_GLSL, CURRENT_PEAK } from './UnderwaterCurrent';
 import { fittedPlant, type PlantKind } from './VegetationLibrary';
 
 /**
@@ -249,18 +250,78 @@ export interface AlgaPlacement {
   readonly yaw: number;
 }
 
-/** The vertex bend: tips lag in the current, each plant on its own phase (from its position). */
+/** A09: how one form of alga answers the shared current. */
+export interface CurrentResponse {
+  /** How far its tips are carried (m, before the instance's scale). */
+  readonly amount: number;
+  /** How long its tips lag its base (s): long straps trail, small bushes follow at once. */
+  readonly lag: number;
+  /** Its own ripple: a share of `amount`, and its rate (rad/s). Eased away with distance. */
+  readonly ripple: number;
+  readonly rate: number;
+}
+export const ALGA_RESPONSE = {
+  strap: { lag: 2.4, ripple: 0.12, rate: 0.55 },
+  bush: { lag: 0.7, ripple: 0.3, rate: 1.05 },
+} as const;
+/** The ripple eases away over these distances from the eye (m). */
+const RIPPLE_FADE = [12, 18] as const;
+
+/** The furthest a tip can move, in the plant's own units (for culling bounds). */
+export function currentReach(r: CurrentResponse): number {
+  return r.amount * (CURRENT_PEAK + r.ripple * Math.SQRT2);
+}
+
+/**
+ * The vertex bend: the current where the plant stands, carried into its own frame, growing from
+ * nothing at the holdfast (`sway` 0) to the tip.
+ */
 const SWAY_GLSL = /* glsl */ `
   #ifdef USE_INSTANCING
-    vec3 swayAt = instanceMatrix[3].xyz;
+    mat4 swayFrame = modelMatrix * instanceMatrix;
   #else
-    vec3 swayAt = vec3(0.0);
+    mat4 swayFrame = modelMatrix;
   #endif
-  float swayPhase = swayAt.x * 0.37 + swayAt.z * 0.29;
+  vec3 swayAt = swayFrame[3].xyz;
+  float swayWhen = swayTime - sway * swayLag;
+  vec2 swayFlow = cozyCurrent(swayWhen, swayAt.xz);
+  float swayAway = distance(cameraPosition, swayAt);
+  if (swayAway < ${RIPPLE_FADE[1].toFixed(1)}) {
+    float swayPhase = swayAt.x * 1.7 + swayAt.z * 2.1;
+    swayFlow += swayRipple.x * (1.0 - smoothstep(${RIPPLE_FADE[0].toFixed(1)}, ${RIPPLE_FADE[1].toFixed(1)}, swayAway))
+      * vec2(sin(swayWhen * swayRipple.y + swayPhase), cos(swayWhen * swayRipple.y * 0.83 + swayPhase));
+  }
   float swayK = sway * sway * swayAmount;
-  transformed.x += swayK * sin(swayTime * 0.55 + swayPhase - sway * 1.3);
-  transformed.z += swayK * 0.6 * cos(swayTime * 0.42 + swayPhase * 1.3 - sway * 1.1);
+  transformed.x += swayK * dot(vec3(swayFlow.x, 0.0, swayFlow.y), normalize(swayFrame[0].xyz));
+  transformed.z += swayK * dot(vec3(swayFlow.x, 0.0, swayFlow.y), normalize(swayFrame[2].xyz));
 `;
+
+/** Bend `material`'s meshes (which carry a `sway` attribute) in the shared current. */
+export function swayInCurrent(
+  material: THREE.MeshStandardMaterial,
+  time: { readonly value: number },
+  response: CurrentResponse,
+): void {
+  const uniforms = {
+    swayTime: time,
+    swayAmount: { value: response.amount },
+    swayLag: { value: response.lag },
+    swayRipple: { value: new THREE.Vector2(response.ripple, response.rate) },
+  };
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>\nattribute float sway;\nuniform float swayTime, swayAmount, swayLag;\nuniform vec2 swayRipple;\n${CURRENT_GLSL}`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>\n${SWAY_GLSL}`,
+      );
+  };
+  material.customProgramCacheKey = () => 'cozy-swaying-algae-v2';
+}
 
 /** Instanced, swaying algae of one form: build, animate (`update`) and dispose. */
 export class SwayingAlgae {
@@ -272,7 +333,7 @@ export class SwayingAlgae {
     name: string,
     readonly geometry: THREE.BufferGeometry,
     placements: readonly AlgaPlacement[],
-    amount: number,
+    response: CurrentResponse,
     roughness = 0.7,
   ) {
     this.material = new THREE.MeshStandardMaterial({
@@ -281,21 +342,7 @@ export class SwayingAlgae {
       roughness,
       side: THREE.DoubleSide,
     });
-    const amountUniform = { value: amount };
-    this.material.onBeforeCompile = (shader) => {
-      shader.uniforms.swayTime = this.time;
-      shader.uniforms.swayAmount = amountUniform;
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          '#include <common>',
-          '#include <common>\nattribute float sway;\nuniform float swayTime;\nuniform float swayAmount;',
-        )
-        .replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>\n${SWAY_GLSL}`,
-        );
-    };
-    this.material.customProgramCacheKey = () => 'cozy-swaying-algae-v1';
+    swayInCurrent(this.material, this.time, response);
     this.mesh = new THREE.InstancedMesh(
       geometry,
       this.material,
@@ -315,6 +362,9 @@ export class SwayingAlgae {
       this.mesh.setMatrixAt(i, m);
     });
     this.mesh.computeBoundingSphere();
+    // The tips are carried beyond the still shape: keep the whole bed drawn at the screen's edge.
+    this.mesh.boundingSphere!.radius +=
+      currentReach(response) * Math.max(0, ...placements.map((p) => p.scale));
   }
   /** Simulation time only; frozen with reduced motion. */
   update(dt: number, active: boolean, reducedMotion: boolean): void {

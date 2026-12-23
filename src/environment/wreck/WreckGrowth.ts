@@ -2,7 +2,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { encrustingSponge, vaseSponge } from '../shared/GrowthForms';
 import { coralGeometry, fitToBox } from '../shared/CoralLibrary';
-import { bushyAlgaGeometry } from '../shared/LargeLife';
+import {
+  ALGA_RESPONSE,
+  bushyAlgaGeometry,
+  type CurrentResponse,
+} from '../shared/LargeLife';
 
 type Bounds = readonly [number, number, number, number, number, number];
 /**
@@ -521,6 +525,8 @@ export interface GrowthKind {
   readonly size: readonly [number, number];
   readonly palette: readonly RGB[];
   readonly mode: GrowthMode;
+  /** A09: soft plants that move in the current (their geometry carries `sway`). */
+  readonly current?: CurrentResponse;
 }
 /** Match the contact plane and extent of the attachment template, even for
  * sparsely sampled rims. Preserve the builder's smooth normals. */
@@ -729,5 +735,6 @@ export const WRECK_GROWTH: readonly GrowthKind[] = [
       [0.28, 0.38, 0.24],
     ],
     mode: 'up',
+    current: { amount: 0.1, ...ALGA_RESPONSE.bush },
   },
 ];

@@ -25,6 +25,7 @@ import { rockCollider } from '../rockCollider';
 import {
   bushyAlgaGeometry,
   strapAlgaGeometry,
+  ALGA_RESPONSE,
   SwayingAlgae,
   type AlgaPlacement,
 } from '../shared/LargeLife';
@@ -920,13 +921,13 @@ export class IceEnvironment {
       'Giant strap algae',
       strapAlgaGeometry(3.2, 79510, [0.3, 0.2, 0.09], [0.56, 0.42, 0.17]),
       straps,
-      0.35,
+      { amount: 0.35, ...ALGA_RESPONSE.strap },
     );
     const bush = new SwayingAlgae(
       'Bushy brown algae',
       bushyAlgaGeometry(1.1, 79520, [0.36, 0.17, 0.08], [0.72, 0.38, 0.2]),
       bushes,
-      0.12,
+      { amount: 0.12, ...ALGA_RESPONSE.bush },
     );
     for (const a of [strap, bush]) {
       this.algae.push(a);

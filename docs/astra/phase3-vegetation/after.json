@@ -1,0 +1,200 @@
+{
+  "KelpForest": {
+    "views": {
+      "lane": {
+        "samples": [737, 724, 654, 657],
+        "triangles": 1147675,
+        "calls": 49,
+        "plantTriangles": 350964,
+        "plantVertices": 316456,
+        "batches": {
+          "Kelp wall kelp": 13536,
+          "Kelp stalks 0": 19848,
+          "Kelp stalks 1": 34250,
+          "Kelp stalks 2": 8412,
+          "Kelp stalks 3": 36252,
+          "Kelp stalks 4": 70210,
+          "Kelp stalks 5": 2966,
+          "Kelp stalks 6": 23270,
+          "Kelp stalks 0 distant": 14872,
+          "Kelp stalks 1 distant": 25408,
+          "Kelp stalks 2 distant": 23040,
+          "Kelp stalks 3 distant": 19460,
+          "Kelp stalks 4 distant": 34950,
+          "Kelp stalks 5 distant": 7370,
+          "Kelp stalks 6 distant": 17120
+        }
+      },
+      "grove": {
+        "samples": [673, 521, 510, 514],
+        "triangles": 1209573,
+        "calls": 43,
+        "plantTriangles": 411306,
+        "plantVertices": 333328,
+        "batches": {
+          "Kelp wall kelp": 13536,
+          "Kelp stalks 0": 9924,
+          "Kelp stalks 1": 68500,
+          "Kelp stalks 2": 37854,
+          "Kelp stalks 3": 66462,
+          "Kelp stalks 4": 120360,
+          "Kelp stalks 5": 8898,
+          "Kelp stalks 6": 18616,
+          "Kelp stalks 0 distant": 9152,
+          "Kelp stalks 1 distant": 12704,
+          "Kelp stalks 2 distant": 11520,
+          "Kelp stalks 3 distant": 5560,
+          "Kelp stalks 4 distant": 16310,
+          "Kelp stalks 5 distant": 3350,
+          "Kelp stalks 6 distant": 8560
+        }
+      },
+      "canopy": {
+        "samples": [324, 187, 229, 183],
+        "triangles": 1072147,
+        "calls": 44,
+        "plantTriangles": 278082,
+        "plantVertices": 243759,
+        "batches": {
+          "Kelp wall kelp": 13536,
+          "Kelp stalks 0": 19848,
+          "Kelp stalks 1": 27400,
+          "Kelp stalks 2": 16824,
+          "Kelp stalks 3": 18126,
+          "Kelp stalks 4": 70210,
+          "Kelp stalks 5": 2966,
+          "Kelp stalks 6": 18616,
+          "Kelp stalks 0 distant": 10296,
+          "Kelp stalks 1 distant": 15880,
+          "Kelp stalks 2 distant": 11520,
+          "Kelp stalks 3 distant": 12510,
+          "Kelp stalks 4 distant": 25630,
+          "Kelp stalks 5 distant": 4020,
+          "Kelp stalks 6 distant": 10700
+        }
+      },
+      "floor": {
+        "samples": [714, 627, 678, 1069],
+        "triangles": 1141169,
+        "calls": 45,
+        "plantTriangles": 345374,
+        "plantVertices": 311515,
+        "batches": {
+          "Kelp wall kelp": 13536,
+          "Kelp stalks 0": 14886,
+          "Kelp stalks 1": 34250,
+          "Kelp stalks 2": 16824,
+          "Kelp stalks 3": 24168,
+          "Kelp stalks 4": 80240,
+          "Kelp stalks 5": 2966,
+          "Kelp stalks 6": 18616,
+          "Kelp stalks 0 distant": 14872,
+          "Kelp stalks 1 distant": 26996,
+          "Kelp stalks 2 distant": 19200,
+          "Kelp stalks 3 distant": 20850,
+          "Kelp stalks 4 distant": 34950,
+          "Kelp stalks 5 distant": 8040,
+          "Kelp stalks 6 distant": 14980
+        }
+      },
+      "wall": {
+        "samples": [332, 314, 307, 308],
+        "triangles": 956231,
+        "calls": 37,
+        "plantTriangles": 162292,
+        "plantVertices": 124945,
+        "batches": {
+          "Kelp wall kelp": 13536,
+          "Kelp stalks 0": 14886,
+          "Kelp stalks 1": 20550,
+          "Kelp stalks 2": 8412,
+          "Kelp stalks 3": 30210,
+          "Kelp stalks 4": 50150,
+          "Kelp stalks 5": 5932,
+          "Kelp stalks 6": 18616
+        }
+      }
+    },
+    "placements": {
+      "Kelp wall kelp": "83a547b536222e41",
+      "Kelp stalks 0": "9d6b8e3bab20b81d",
+      "Kelp stalks 1": "a803641b25fbc3c5",
+      "Kelp stalks 2": "d117c108d29013ca",
+      "Kelp stalks 3": "41470e98cc8d733c",
+      "Kelp stalks 4": "2d8daea69c922ee8",
+      "Kelp stalks 5": "5c206475f1cb6c38",
+      "Kelp stalks 6": "5eb7bb7d3f965719"
+    },
+    "motion": {
+      "still": 0,
+      "moving": [41.13, 42.03, 39.03]
+    }
+  },
+  "SeaCave": {
+    "views": {
+      "pool": {
+        "samples": [457, 435, 415, 420],
+        "triangles": 1001243,
+        "calls": 76,
+        "plantTriangles": 4160,
+        "plantVertices": 12480,
+        "batches": {
+          "Cave kelp": 4160
+        }
+      }
+    },
+    "placements": {
+      "Cave kelp": "87906e6a200309d4"
+    },
+    "motion": {
+      "still": 0,
+      "moving": [0.07, 0.78, 0.15]
+    }
+  },
+  "UnderIce": {
+    "views": {
+      "garden": {
+        "samples": [780, 770, 769, 795],
+        "triangles": 1518092,
+        "calls": 108,
+        "plantTriangles": 28452,
+        "plantVertices": 77536,
+        "batches": {
+          "Giant strap algae": 4420,
+          "Bushy brown algae": 19952,
+          "Ice algae": 4080
+        }
+      }
+    },
+    "placements": {
+      "Giant strap algae": "d69d7ef08da7714b",
+      "Bushy brown algae": "2ebea690c2719d50",
+      "Ice algae": "8604ef8d47a3c127"
+    },
+    "motion": {
+      "still": 0,
+      "moving": [0.69, 0.75, 0.77]
+    }
+  },
+  "Shipwreck": {
+    "views": {
+      "deck": {
+        "samples": [323, 317, 336, 311],
+        "triangles": 1057943,
+        "calls": 115,
+        "plantTriangles": 20984,
+        "plantVertices": 62952,
+        "batches": {
+          "Wreck attached algae": 20984
+        }
+      }
+    },
+    "placements": {
+      "Wreck attached algae": "aa5faa03732fe175"
+    },
+    "motion": {
+      "still": 0,
+      "moving": [0.39, 0.34, 0.45]
+    }
+  }
+}

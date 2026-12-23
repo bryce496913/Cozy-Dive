@@ -473,6 +473,7 @@ export class ShipwreckScene implements WaterWorld {
     if (player) this.interior.update(dt, active, reducedMotion, player);
     this.snow.update(dt, active, reducedMotion, this.camera.position);
     this.environment.updatePassages(this.camera.position);
+    this.environment.ship.update(dt, active, reducedMotion);
     if (this.ready) this.visibility.update(this.camera);
     this.minis?.detail.update(this.camera);
     this.renderer.render(this.scene, this.camera);

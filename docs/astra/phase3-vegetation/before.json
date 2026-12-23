@@ -1,0 +1,156 @@
+{
+  "KelpForest": {
+    "views": {
+      "lane": {
+        "samples": [1067, 1117, 1050, 986],
+        "triangles": 2305797,
+        "calls": 42,
+        "plantTriangles": 1509086,
+        "plantVertices": 4527258,
+        "batches": {
+          "Kelp wall kelp": 355728,
+          "Kelp stalks 0": 113888,
+          "Kelp stalks 1": 209118,
+          "Kelp stalks 2": 153764,
+          "Kelp stalks 3": 172360,
+          "Kelp stalks 4": 322916,
+          "Kelp stalks 5": 49032,
+          "Kelp stalks 6": 132280
+        }
+      },
+      "grove": {
+        "samples": [698, 722, 1053, 895],
+        "triangles": 2019917,
+        "calls": 36,
+        "plantTriangles": 1221650,
+        "plantVertices": 3664950,
+        "batches": {
+          "Kelp wall kelp": 355728,
+          "Kelp stalks 0": 64062,
+          "Kelp stalks 1": 169286,
+          "Kelp stalks 2": 112366,
+          "Kelp stalks 3": 129270,
+          "Kelp stalks 4": 278882,
+          "Kelp stalks 5": 32688,
+          "Kelp stalks 6": 79368
+        }
+      },
+      "canopy": {
+        "samples": [701, 371, 339, 376],
+        "triangles": 1921969,
+        "calls": 37,
+        "plantTriangles": 1127904,
+        "plantVertices": 3383712,
+        "batches": {
+          "Kelp wall kelp": 355728,
+          "Kelp stalks 0": 92534,
+          "Kelp stalks 1": 119496,
+          "Kelp stalks 2": 94624,
+          "Kelp stalks 3": 94798,
+          "Kelp stalks 4": 249526,
+          "Kelp stalks 5": 28602,
+          "Kelp stalks 6": 92596
+        }
+      },
+      "floor": {
+        "samples": [1169, 1256, 1104, 974],
+        "triangles": 2281311,
+        "calls": 38,
+        "plantTriangles": 1485516,
+        "plantVertices": 4456548,
+        "batches": {
+          "Kelp wall kelp": 355728,
+          "Kelp stalks 0": 113888,
+          "Kelp stalks 1": 219076,
+          "Kelp stalks 2": 136022,
+          "Kelp stalks 3": 155124,
+          "Kelp stalks 4": 337594,
+          "Kelp stalks 5": 49032,
+          "Kelp stalks 6": 119052
+        }
+      },
+      "wall": {
+        "samples": [387, 471, 357, 520],
+        "triangles": 1337949,
+        "calls": 37,
+        "plantTriangles": 544010,
+        "plantVertices": 1632030,
+        "batches": {
+          "Kelp wall kelp": 355728,
+          "Kelp stalks 0": 14236,
+          "Kelp stalks 1": 29874,
+          "Kelp stalks 2": 11828,
+          "Kelp stalks 3": 43090,
+          "Kelp stalks 4": 58712,
+          "Kelp stalks 5": 4086,
+          "Kelp stalks 6": 26456
+        }
+      }
+    },
+    "placements": {
+      "Kelp wall kelp": "11180bfb26d5ef82",
+      "Kelp stalks 0": "9d6b8e3bab20b81d",
+      "Kelp stalks 1": "0fd9c765420cf32d",
+      "Kelp stalks 2": "d2ca901bf9612bf7",
+      "Kelp stalks 3": "a68209c3ec21f2f9",
+      "Kelp stalks 4": "7eee849a3dd92427",
+      "Kelp stalks 5": "e400a33c251a7e57",
+      "Kelp stalks 6": "d58583ce847a2e60"
+    }
+  },
+  "SeaCave": {
+    "views": {
+      "pool": {
+        "samples": [644, 663, 441, 485],
+        "triangles": 1001243,
+        "calls": 76,
+        "plantTriangles": 4160,
+        "plantVertices": 12480,
+        "batches": {
+          "Cave kelp": 4160
+        }
+      }
+    },
+    "placements": {
+      "Cave kelp": "87906e6a200309d4"
+    }
+  },
+  "UnderIce": {
+    "views": {
+      "garden": {
+        "samples": [917, 886, 848, 944],
+        "triangles": 1518092,
+        "calls": 108,
+        "plantTriangles": 28452,
+        "plantVertices": 77536,
+        "batches": {
+          "Giant strap algae": 4420,
+          "Bushy brown algae": 19952,
+          "Ice algae": 4080
+        }
+      }
+    },
+    "placements": {
+      "Giant strap algae": "d69d7ef08da7714b",
+      "Bushy brown algae": "2ebea690c2719d50",
+      "Ice algae": "8604ef8d47a3c127"
+    }
+  },
+  "Shipwreck": {
+    "views": {
+      "deck": {
+        "samples": [387, 310, 360, 336],
+        "triangles": 1057321,
+        "calls": 115,
+        "plantTriangles": 20296,
+        "plantVertices": 60888,
+        "batches": {
+          "Wreck attached algae": 20296
+        }
+      }
+    },
+    "placements": {
+      "Wreck attached algae": "aa5faa03732fe175"
+    }
+  }
+}

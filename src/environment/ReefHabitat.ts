@@ -6,9 +6,9 @@ import { insideAny } from './ReefBenchmark';
 const HABITAT_PLANT_MOTION = {
   Grass: { sway: 0.08, frequency: 0.62 },
   GrassShort: { sway: 0.07, frequency: 0.7 },
-  Caulerpa: { sway: 0.04, frequency: 0.55 },
-  Halimeda: { sway: 0.035, frequency: 0.5 },
-  RedAlga: { sway: 0.06, frequency: 0.8 },
+  Caulerpa: { sway: 0.04, frequency: 0.55, bend: 2.3 },
+  Halimeda: { sway: 0.035, frequency: 0.5, bend: 3.2 },
+  RedAlga: { sway: 0.06, frequency: 0.8, bend: 2.6 },
 } as const;
 export type HabitatPlant = keyof typeof HABITAT_PLANT_MOTION;
 
