@@ -12,6 +12,7 @@ import { SEAHORSE_SCALE } from '../creatures/discoveries/Seahorse';
 import { AssetLoader } from '../assets/AssetLoader';
 import type { PlayerPresence } from '../fish/FishDiverReaction';
 import * as THREE from 'three';
+import { DrawnScenery } from '../discovery/DrawnScenery';
 import { advanceCaustics } from './atmosphere/Caustics';
 import { WATER_PROFILES } from '../config/waterProfiles';
 import { createLightRig } from './atmosphere/lightRig';
@@ -261,6 +262,34 @@ export class UnderwaterScene implements WaterWorld {
       },
       this.reef.softFields,
       this.aquarium.plants.timeUniform,
+    );
+    // Astra A11B: the leaf sheep up on its frond, in plain sight of the tank as drawn.
+    rare.climbLeafSheep(
+      (plant) => {
+        const toWorld = new THREE.Matrix4();
+        if (
+          plant.species.id !== 'caulerpa' ||
+          !this.aquarium.plants.drawnMatrix(plant, toWorld)
+        )
+          return undefined;
+        return {
+          points: this.reef.plantTemplatePositions('caulerpa', plant.template),
+          toWorld,
+        };
+      },
+      (at) =>
+        new DrawnScenery(
+          [
+            this.aquarium.hardscape.root,
+            this.aquarium.ornaments.root,
+            this.aquarium.plants.root,
+            this.aquarium.grass.root,
+            this.reef.root,
+          ],
+          at,
+          2.4,
+          /water|light|mote/i,
+        ),
     );
     const home = rare.homes.pikachu,
       n = home.orientation,

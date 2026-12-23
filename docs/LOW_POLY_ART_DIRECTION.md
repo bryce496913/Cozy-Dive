@@ -27,6 +27,13 @@ Rocks, stone formations and natural terrain follow their own rule, which superse
 - Draw machinery inside the solid that stops the swimmer, and leave open any gap a swimmer fits through (0.56 m).
 - On the wreck, new parts go in `WreckInterior.ts` or `WreckExterior.ts`. They join the scene after growth is placed, so coral keeps its homes and stays outside.
 
+## Composition
+
+- **One subject per place** (Astra A11B). Office: the tank and its prints. Outer reef: the sand channels between coral heads. Kelp: the lit lane between dark stems. Wreck: the hull's outline. Sea cave: the floor under the skylight. Antarctic: the ice ceiling and its bright openings. New work supports that subject or stays out of its way.
+- Frame open water from its edges. Never plant in a lane, a channel or an animal's route.
+- Light and water colour come first: change those before adding geometry.
+- A small animal must be visible from its viewing spot in the scenery _as drawn_ (`src/discovery/DrawnScenery.ts`), not only past the collision hulls. Check all 22 with `validation/astra-composition.py --minis`.
+
 ## Color
 
 Use clear base, secondary and restrained accent regions following anatomical or structural boundaries. Markings must wrap the body volume and remain stable through movement; add geometry stations at hard marking boundaries when needed. Preserve species coloration through material groups, vertex colors or simple palette textures. Avoid random triangle colors. Each habitat may retain its atmosphere and palette while using the same modeling language. Materials should be matte or lightly satin with visible facet lighting, never wireframe outlines or noisy photographic texture.

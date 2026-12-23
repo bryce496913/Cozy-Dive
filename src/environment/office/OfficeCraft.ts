@@ -547,6 +547,155 @@ export function wallFittings(sink: PartSink): void {
   }
 }
 
+/** A flat paper shape: its outline (x across, y up, m) facing +z. */
+function cut(points: readonly (readonly [number, number])[]) {
+  return new THREE.ShapeGeometry(
+    new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))),
+  );
+}
+const PRINT = {
+  width: 0.36,
+  height: 0.46,
+  /** Centre height (m): a clear hand of wall shows between the frames and the tank's lid. */
+  y: 1.78,
+  /** Either side of the tank's own middle. */
+  apart: 0.235,
+} as const;
+/**
+ * Astra A11B: a pair of cut-paper prints over the aquarium, an angelfish and a ray, in the
+ * reef's own colours, so the tank reads as somebody's and the bare wall above it as its place.
+ */
+export function aquariumPrints(sink: PartSink): void {
+  const wall = OFFICE.room.max.x,
+    deep = hex(0x1f5f6b),
+    pale = hex(0xa9d3cc),
+    coral = hex(0xd9704f),
+    sun = hex(0xe9b949),
+    mat = hex(0xf4ecdd),
+    { width: w, height: h } = PRINT;
+  for (const [i, dz] of [-PRINT.apart, PRINT.apart].entries()) {
+    const hung = at(sink, [wall, PRINT.y, TANK.position.z + dz], -Math.PI / 2),
+      sea = i ? pale : deep,
+      layer = (
+        points: readonly (readonly [number, number])[],
+        z: number,
+        color: Color,
+      ) => hung.add('paper', cut(points), [0, 0, z], color);
+    for (const s of [-1, 1]) {
+      hung.add(
+        'darkWood',
+        box(w + 0.03, 0.018, 0.022),
+        [0, (s * (h + 0.012)) / 2, 0.012],
+        hex(0x6b4630),
+      );
+      hung.add(
+        'darkWood',
+        box(0.018, h, 0.022),
+        [(s * (w + 0.012)) / 2, 0, 0.012],
+        hex(0x6b4630),
+      );
+    }
+    hung.add('paper', new THREE.PlaneGeometry(w, h), [0, 0, 0.006], mat);
+    hung.add(
+      'paper',
+      new THREE.PlaneGeometry(w - 0.09, h - 0.11),
+      [0, 0.006, 0.0075],
+      sea,
+    );
+    // The sand, cut in one low sweep.
+    layer(
+      [
+        [-0.135, -0.169],
+        [0.135, -0.169],
+        [0.135, -0.118],
+        [0.05, -0.136],
+        [-0.04, -0.112],
+        [-0.135, -0.13],
+      ],
+      0.009,
+      hex(0xe8d7b4),
+    );
+    if (i === 0) {
+      // An angelfish: tall fins, a deep body, two bars and an eye.
+      layer(
+        [
+          [-0.072, 0.012],
+          [-0.02, 0.062],
+          [0.05, 0.132],
+          [0.034, 0.05],
+          [0.052, 0.022],
+          [0.092, 0.048],
+          [0.084, 0.012],
+          [0.092, -0.026],
+          [0.052, 0.002],
+          [0.034, -0.026],
+          [0.044, -0.096],
+          [-0.018, -0.04],
+        ],
+        0.0105,
+        sun,
+      );
+      for (const x of [-0.028, 0.012])
+        layer(
+          [
+            [x - 0.007, 0.054],
+            [x + 0.007, 0.066],
+            [x + 0.007, -0.043],
+            [x - 0.007, -0.031],
+          ],
+          0.012,
+          deep,
+        );
+      hung.add(
+        'paper',
+        new THREE.CircleGeometry(0.006, 10),
+        [-0.05, 0.019, 0.012],
+        INK,
+      );
+    } else {
+      // A ray gliding up and away, its tail trailing.
+      layer(
+        [
+          [-0.115, 0.03],
+          [-0.03, 0.088],
+          [0, 0.104],
+          [0.03, 0.088],
+          [0.115, 0.03],
+          [0.04, -0.004],
+          [0.008, -0.03],
+          [0.013, -0.105],
+          [-0.004, -0.034],
+          [-0.04, -0.004],
+        ],
+        0.0105,
+        deep,
+      );
+      for (const [x, y, r] of [
+        [-0.05, 0.036, 0.006],
+        [0.046, 0.04, 0.007],
+        [-0.014, 0.058, 0.005],
+        [0.016, 0.022, 0.005],
+      ])
+        hung.add('paper', new THREE.CircleGeometry(r, 9), [x, y, 0.012], pale);
+    }
+    // A little coral on each foreground, the two of them making one reef.
+    const m = i ? 1 : -1;
+    layer(
+      [
+        [m * 0.12, -0.13],
+        [m * 0.115, -0.062],
+        [m * 0.1, -0.1],
+        [m * 0.088, -0.048],
+        [m * 0.078, -0.102],
+        [m * 0.058, -0.074],
+        [m * 0.066, -0.13],
+      ].map(([x, y]) => [x, y] as const),
+      0.0115,
+      coral,
+    );
+  }
+}
+
 /** Frames round the light panels, the air cassette's louvres and grille, and a smoke alarm. */
 export function ceilingFittings(
   sink: PartSink,

@@ -30,6 +30,7 @@ import {
 } from './OfficeTextures';
 import {
   aquariumHardware,
+  aquariumPrints,
   bookStack,
   boxDetail,
   ceilingFittings,
@@ -654,6 +655,7 @@ export class OfficeEnvironment {
     );
     // Light switches by the door, a thermostat on the left wall, sockets low on both.
     wallFittings(b);
+    aquariumPrints(b);
 
     // --- The L-desk. V0.7 Pass 079: walnut tops with eased edges over a slim apron, tapered
     // legs under the return, and a three-drawer pedestal carrying the main top's right end (was

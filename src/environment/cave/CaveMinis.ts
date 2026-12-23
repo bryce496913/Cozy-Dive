@@ -62,6 +62,8 @@ export function caveMiniHomes(
   environment: CaveEnvironment,
   dressing?: THREE.Object3D,
   structures?: THREE.Object3D,
+  /** The lobsters and their dens, which share the shrimp's cracks and stood in front of it. */
+  dens?: THREE.Object3D,
 ): Record<CaveMiniKind, CaveMiniHome> {
   environment.root.updateMatrixWorld(true);
   dressing?.updateMatrixWorld(true);
@@ -99,8 +101,12 @@ export function caveMiniHomes(
     { x: nooks.octopus.x, y: 0, z: nooks.octopus.z },
   ];
   const decoration: THREE.Box3[] = [];
-  dressing?.traverse((o) => {
-    if (!(o instanceof THREE.InstancedMesh) || /motes|polyp/i.test(o.name))
+  dens?.updateMatrixWorld(true);
+  const furnish = (o: THREE.Object3D) => {
+    if (
+      !(o instanceof THREE.InstancedMesh) ||
+      /motes|polyp|antennae|darkness/i.test(o.name)
+    )
       return;
     o.geometry.computeBoundingBox();
     const m = new THREE.Matrix4(),
@@ -110,7 +116,9 @@ export function caveMiniHomes(
       w.multiplyMatrices(o.matrixWorld, m);
       decoration.push(o.geometry.boundingBox!.clone().applyMatrix4(w));
     }
-  });
+  };
+  dressing?.traverse(furnish);
+  dens?.traverse(furnish);
   const anchors = {
     gazer: { x: -3, z: -18 },
     frog: { x: -6, z: -32 },
@@ -333,16 +341,17 @@ export class CaveMinis {
     environment: CaveEnvironment,
     dressing?: THREE.Object3D,
     structures?: THREE.Object3D,
+    dens?: THREE.Object3D,
   ) {
     this.root.name = 'Cave rare miniatures';
-    this.homes = caveMiniHomes(environment, dressing, structures);
+    this.homes = caveMiniHomes(environment, dressing, structures, dens);
     const solids = caveMiniSolids(environment, structures);
     // Nearby static formations/rubble also obstruct sightings, without adding any render mesh.
     dressing?.updateMatrixWorld(true);
-    dressing?.traverse((o) => {
+    const standing = (o: THREE.Object3D) => {
       if (
         !(o instanceof THREE.InstancedMesh) ||
-        !/Cave formations|Cave rubble/.test(o.name)
+        !/Cave formations|Cave rubble|Lobster dens/.test(o.name)
       )
         return;
       o.geometry.computeBoundingBox();
@@ -364,7 +373,9 @@ export class CaveMinis {
         cpu.matrixWorld.copy(world);
         solids.push(cpu);
       }
-    });
+    };
+    dressing?.traverse(standing);
+    dens?.traverse(standing);
     this.occlusion = new WreckMiniOcclusion(
       solids,
       this.homes,

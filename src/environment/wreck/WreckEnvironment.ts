@@ -396,6 +396,7 @@ export class WreckEnvironment {
     // Playtest: the gardens' boulders are solid.
     this.colliders.push(...(attachment.gardens?.colliders ?? []));
     this.root.add(this.maze.mesh, this.maze.fittings);
+    yield* this.ship.reclaim();
     return this;
   }
   /** Fade the shaft's glow with the eye's distance (every frame, any motion setting). */

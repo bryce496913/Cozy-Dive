@@ -1,0 +1,377 @@
+{
+  "Underwater": {
+    "anchors": [
+      {
+        "id": "species:pikachu-nudibranch",
+        "position": [10.626401208090915, 2.605289229851961, -8.074463008402766]
+      },
+      {
+        "id": "species:leaf-sheep",
+        "position": [-12.024863948372312, 0.2218619589591662, 3.590668356703287]
+      },
+      {
+        "id": "species:candy-crab",
+        "position": [-10.211671019733686, 3.8620053768049303, 4.077198361069857]
+      }
+    ],
+    "crab": {
+      "hidden": false,
+      "candidates": 7,
+      "drawn": 0,
+      "source": "soft-field-0-3481",
+      "view": [-9.601005722413122, 5.09048056528953, 4.661474371551238],
+      "visiblePixels": 360,
+      "travel": 0.03437201444952884
+    }
+  },
+  "OuterWaters": {
+    "anchors": [
+      {
+        "id": "species:harlequin-shrimp",
+        "position": [-13.8393588035996, 1.2712622879112325, -48.235249961885025]
+      },
+      {
+        "id": "species:ornate-ghost-pipefish",
+        "position": [
+          7.767263309503336, -0.32855907592012074, -48.220760561301724
+        ]
+      },
+      {
+        "id": "species:hairy-frogfish",
+        "position": [
+          -4.466919578611851, -0.39771299156010576, -40.2420945789665
+        ]
+      },
+      {
+        "id": "species:mimic-octopus",
+        "position": [
+          -1.8824170224159205, -0.6208590676700565, -50.725492701676124
+        ]
+      }
+    ],
+    "reefPlacements": 412,
+    "school": {
+      "size": 305,
+      "obstacles": 189,
+      "checks": 91500,
+      "unsafe": 0
+    },
+    "routes": [
+      {
+        "species": "blacktip-reef-shark",
+        "steps": 3553,
+        "route": 130.25809671828108,
+        "speed": 1.1,
+        "peakBankDeg": 16.640399940671923,
+        "turnStep": 1490,
+        "maxStep": 0.03666666666671018,
+        "peakYawDegPerSec": 40.71603199627315,
+        "startupStep": 0.036666666666652005,
+        "minRadius": 2.181481688332261,
+        "low": -81.87153625488281,
+        "high": -39.51239776611328,
+        "minGap": 41.21644222919433,
+        "required": 2.64,
+        "aside": 4.581913747037347,
+        "recovery": 0.0018871837836826567,
+        "turn": {
+          "position": [
+            -29.800679064791638, 1.3713598761205463, -74.69893653994228
+          ],
+          "floor": -82.22303982333824
+        }
+      },
+      {
+        "species": "blacktip-reef-shark",
+        "steps": 3119,
+        "route": 114.35708619075486,
+        "speed": 1.1,
+        "peakBankDeg": 14.890404655962602,
+        "turnStep": 1208,
+        "maxStep": 0.03666666666667527,
+        "peakYawDegPerSec": 37.18228849271789,
+        "startupStep": 0.036666666666684486,
+        "minRadius": 2.447390337150551,
+        "low": -82.82762908935547,
+        "high": -39.67594528198242,
+        "minGap": 34.622360103792055,
+        "required": 2.76,
+        "aside": 4.844615680008218,
+        "recovery": 0.00202052762878489
+      },
+      {
+        "species": "blacktip-reef-shark",
+        "steps": 2859,
+        "route": 104.79482589385583,
+        "speed": 1.1,
+        "peakBankDeg": 17.142595888702065,
+        "turnStep": 199,
+        "maxStep": 0.03666666666671283,
+        "peakYawDegPerSec": 41.18614608181545,
+        "startupStep": 0.036666666666663406,
+        "minRadius": 2.1481950206991915,
+        "low": -80.8768081665039,
+        "high": -39.46739959716797,
+        "minGap": 46.1657351208888,
+        "required": 2.88,
+        "aside": 5.124534445166349,
+        "recovery": 0.002167059555365792
+      },
+      {
+        "species": "spotted-eagle-ray",
+        "steps": 4514,
+        "route": 120.35179412937018,
+        "speed": 0.8,
+        "peakBankDeg": 16.163595235874524,
+        "turnStep": 1933,
+        "maxStep": 0.026666666666682857,
+        "peakYawDegPerSec": 23.56907285546258,
+        "startupStep": 0.026666666666673784,
+        "minRadius": 2.839672127261651,
+        "low": -82.86399841308594,
+        "high": -39.96147918701172,
+        "minGap": 43.88123567055986,
+        "required": 1.4949999999999999,
+        "aside": 2.8323449289571103,
+        "recovery": 0.0011301282740100928,
+        "turn": {
+          "position": [
+            -29.939478187646117, -1.344222701234356, -77.08599281996045
+          ],
+          "floor": -83.40754118456798
+        }
+      },
+      {
+        "species": "spotted-eagle-ray",
+        "steps": 4514,
+        "route": 120.35179412937018,
+        "speed": 0.8,
+        "peakBankDeg": 15.75017167608245,
+        "turnStep": 2252,
+        "maxStep": 0.03465848809102853,
+        "peakYawDegPerSec": 21.080456095739287,
+        "startupStep": 0.027920515977942026,
+        "minRadius": 3.820381176826493,
+        "low": -83.35960388183594,
+        "high": -39.48552703857422,
+        "minGap": 44.70557464857522,
+        "required": 1.4949999999999999,
+        "aside": 2.948679556754806,
+        "recovery": 0.001144656622929154
+      },
+      {
+        "species": "spotted-eagle-ray",
+        "steps": 4514,
+        "route": 120.35179412937018,
+        "speed": 0.8,
+        "peakBankDeg": 16.404582063311086,
+        "turnStep": 2571,
+        "maxStep": 0.026376860763662576,
+        "peakYawDegPerSec": 30.204135227400727,
+        "startupStep": 0.02605437593924296,
+        "minRadius": 1.7918086381467446,
+        "low": -79.24462890625,
+        "high": -40.43830490112305,
+        "minGap": 44.58661026284761,
+        "required": 1.4949999999999999,
+        "aside": 3.0204598045395348,
+        "recovery": 0.0013199689636402838
+      },
+      {
+        "species": "spotted-eagle-ray",
+        "steps": 4514,
+        "route": 120.35179412937018,
+        "speed": 0.8,
+        "peakBankDeg": 15.92934774926579,
+        "turnStep": 2890,
+        "maxStep": 0.03062066021752504,
+        "peakYawDegPerSec": 22.44815934244549,
+        "startupStep": 0.02684093444839707,
+        "minRadius": 3.285280184456446,
+        "low": -83.35960388183594,
+        "high": -39.96147918701172,
+        "minGap": 45.71272451042144,
+        "required": 1.4949999999999999,
+        "aside": 2.8712346621932037,
+        "recovery": 0.0011536621624684338
+      },
+      {
+        "species": "green-sea-turtle",
+        "steps": 2242,
+        "route": 33.618021743421465,
+        "speed": 0.45,
+        "peakBankDeg": 4.57140452187735,
+        "turnStep": 837,
+        "maxStep": 0.01500000000000628,
+        "peakYawDegPerSec": 20.521035826923956,
+        "startupStep": 0.014999999999998098,
+        "minRadius": 3.0652179705642215,
+        "low": 0.8052139282226562,
+        "high": 7.404520034790039,
+        "minGap": 1.1999999999999957,
+        "required": 1.2,
+        "aside": 2.0985683311567036,
+        "recovery": 0.0009161193970745111
+      },
+      {
+        "species": "green-sea-turtle",
+        "steps": 2005,
+        "route": 30.062231861852894,
+        "speed": 0.45,
+        "peakBankDeg": 5.1562191659738685,
+        "turnStep": 408,
+        "maxStep": 0.01500000000000648,
+        "peakYawDegPerSec": 21.711242158473606,
+        "startupStep": 0.015000000000000648,
+        "minRadius": 2.6796226379879338,
+        "low": 1.231183409690857,
+        "high": 5.931966304779053,
+        "minGap": 1.0500000000000007,
+        "required": 1.05,
+        "aside": 1.5420692790304251,
+        "recovery": 0.000618575505219865
+      },
+      {
+        "species": "humpback-whale",
+        "steps": 4223,
+        "route": 197.03844444212342,
+        "speed": 1.4,
+        "peakBankDeg": 1.695631286761371,
+        "turnStep": 1739,
+        "maxStep": 0.046666666666693765,
+        "peakYawDegPerSec": 11.318498262745086,
+        "startupStep": 0.0466666666666539,
+        "minRadius": 9.378810783591142,
+        "aside": 6.080400425057093,
+        "recovery": 0.0026353204211441972,
+        "turn": {
+          "position": [
+            35.31563403282314, 10.499512614175273, -92.45484481623564
+          ],
+          "floor": -91.26865447580542
+        }
+      }
+    ]
+  },
+  "KelpForest": {
+    "anchors": [
+      {
+        "id": "species:weedy-seadragon",
+        "position": [-8.862562702037394, 1.2641886302048146, -23.86482475174591]
+      },
+      {
+        "id": "species:spanish-shawl",
+        "position": [16.218956271432976, 0.7233286616723189, -26.30958188928364]
+      },
+      {
+        "id": "species:sarcastic-fringehead",
+        "position": [
+          16.86184807480641, -0.04612149144446599, -41.40491163034607
+        ]
+      },
+      {
+        "id": "species:east-pacific-red-octopus",
+        "position": [
+          -14.104188885922387, 0.42212732992663826, -36.087562368284935
+        ]
+      }
+    ]
+  },
+  "Shipwreck": {
+    "anchors": [
+      {
+        "id": "species:skeleton-shrimp",
+        "position": [
+          -3.4931617817646474, 6.213992202871972, -41.015217595165325
+        ]
+      },
+      {
+        "id": "species:juvenile-wolf-eel",
+        "position": [4.484823244751059, 3.9813139039459644, -41.62277993014922]
+      },
+      {
+        "id": "species:decorator-crab",
+        "position": [1.7489822451743586, 6.9737513970589005, -27.56150129769537]
+      },
+      {
+        "id": "species:painted-greenling",
+        "position": [-4.4543961795292795, 6.214544583679308, -35.12232233033653]
+      }
+    ],
+    "terrain": {
+      "low": -0.005399037993467887,
+      "high": 0.9832006476055136,
+      "minGap": 0.010000000000000002
+    },
+    "ray": [
+      {
+        "name": "rest",
+        "step": 0,
+        "position": [14.5, 0.018588758174877727, -35],
+        "aboveFloor": 0.010000000000000002,
+        "swimming": false,
+        "settle": 1
+      },
+      {
+        "name": "swim",
+        "step": 167,
+        "position": [12.989181215973336, 1.887309148668442, -42.0504876587911],
+        "aboveFloor": 0.9099743286467183,
+        "swimming": true,
+        "settle": 0
+      },
+      {
+        "name": "settled",
+        "step": 377,
+        "position": [11.5, 0.4336212576270937, -49],
+        "aboveFloor": 0.01000000000000012,
+        "swimming": false,
+        "settle": 1
+      }
+    ]
+  },
+  "SeaCave": {
+    "anchors": [
+      {
+        "id": "species:stargazer",
+        "position": [
+          -3.000610573103934, -0.5291726023692599, -17.372632190869844
+        ]
+      },
+      {
+        "id": "species:psychedelic-frogfish",
+        "position": [
+          -7.543010297342774, 0.23291234703169356, -32.77039333133778
+        ]
+      },
+      {
+        "id": "species:banded-coral-shrimp",
+        "position": [11.170079887657524, 0.566005962159239, -16.05020572094004]
+      },
+      {
+        "id": "species:wonderpus",
+        "position": [-5.5, 0.5955832650237346, -12.5]
+      }
+    ]
+  },
+  "UnderIce": {
+    "anchors": [
+      {
+        "id": "species:sea-angel",
+        "position": [-9, 9.065, -19]
+      },
+      {
+        "id": "species:tritoniella-belli",
+        "position": [
+          -7.59147041750195, 0.12969229923547762, -22.909930767656018
+        ]
+      },
+      {
+        "id": "species:giant-isopod",
+        "position": [
+          7.611669674607841, -0.0025736206061684336, -30.379724251890558
+        ]
+      }
+    ]
+  }
+}
