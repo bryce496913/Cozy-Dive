@@ -11,6 +11,7 @@ import { CaveMinis } from '../environment/cave/CaveMinis';
 import * as THREE from 'three';
 import { Geology, acquireGeology } from '../environment/shared/Geology';
 import { WATER_PROFILES } from '../config/waterProfiles';
+import { lightAnimals } from './atmosphere/AnimalLight';
 import { createLightRig } from './atmosphere/lightRig';
 import type { AssetLoader } from '../assets/AssetLoader';
 import { CAVE, CAVE_FRAME } from '../config/passage';
@@ -396,6 +397,7 @@ export class SeaCaveScene implements WaterWorld {
   ): void {
     if (this.disposed) return;
     this.renderer.getDrawingBufferSize(this.size);
+    lightAnimals('cave');
     const aspect = this.size.x / Math.max(1, this.size.y);
     if (Math.abs(this.camera.aspect - aspect) > 1e-6) {
       this.camera.aspect = aspect;

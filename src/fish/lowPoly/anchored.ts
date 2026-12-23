@@ -1,3 +1,4 @@
+import { addAnimalLight } from '../../rendering/atmosphere/AnimalLight';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
@@ -364,6 +365,7 @@ export function rebuildAnchoredFish(asset: LoadedAsset): LoadedAsset {
   }
   const material = lowPolyMaterial({ role: 'body', vertexColors: true });
   material.userData.coreFish = true;
+  addAnimalLight(material);
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i],
       name = REPLACED_PARTS[i];

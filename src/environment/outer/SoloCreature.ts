@@ -1,3 +1,4 @@
+import { cloneAnimalMaterial } from '../../rendering/atmosphere/AnimalLight';
 import * as THREE from 'three';
 import { creatureClearance } from './CreatureClearance';
 import type { AssetId } from '../../assets/AssetRegistry';
@@ -61,7 +62,7 @@ export class SoloCreature {
       if (this.tint !== undefined)
         for (const mesh of [near, far])
           if (mesh.material instanceof THREE.MeshStandardMaterial) {
-            const own = mesh.material.clone();
+            const own = cloneAnimalMaterial(mesh.material);
             own.color.multiply(new THREE.Color(this.tint));
             this.tinted.push(own);
             mesh.material = own;

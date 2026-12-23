@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { advanceCaustics } from './atmosphere/Caustics';
 import { Geology, acquireGeology } from '../environment/shared/Geology';
 import { WATER_PROFILES } from '../config/waterProfiles';
+import { lightAnimals } from './atmosphere/AnimalLight';
 import { createLightRig } from './atmosphere/lightRig';
 import type { AssetLoader } from '../assets/AssetLoader';
 import { ICE, ICE_FRAME, SECRET_ICE_FRAME } from '../config/passage';
@@ -343,6 +344,7 @@ export class UnderIceScene implements WaterWorld {
     if (this.disposed) return;
     // Playtest: the seabed's dull caustics follow simulation time (frozen under reduced motion).
     advanceCaustics(time, reducedMotion);
+    lightAnimals('ice');
     this.renderer.getDrawingBufferSize(this.size);
     const aspect = this.size.x / Math.max(1, this.size.y);
     if (Math.abs(this.camera.aspect - aspect) > 1e-6) {

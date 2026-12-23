@@ -1,3 +1,4 @@
+import { lightAnimalModel } from '../rendering/atmosphere/AnimalLight';
 import {
   finishLargeCreature,
   finishMiniatures,
@@ -114,6 +115,7 @@ export class AssetLoader {
         spec.requiredNodes,
       );
       finishLargeCreature(result.scene, creature);
+      lightAnimalModel(result.scene);
       return Promise.resolve(result);
     }
     const manager = new THREE.LoadingManager();
@@ -144,6 +146,14 @@ export class AssetLoader {
           url.endsWith(ASSET_REGISTRY[id].path),
         );
         if (large) finishLargeCreature(asset.scene, large);
+        // Astra A12: every animal under water takes the water's light (the gull flies above it).
+        if (
+          large ||
+          (['pufferfish', 'bottlenoseDolphin'] as const).some((id) =>
+            url.endsWith(ASSET_REGISTRY[id].path),
+          )
+        )
+          lightAnimalModel(asset.scene);
         if (
           (
             [

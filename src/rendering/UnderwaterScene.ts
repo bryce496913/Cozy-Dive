@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { DrawnScenery } from '../discovery/DrawnScenery';
 import { advanceCaustics } from './atmosphere/Caustics';
 import { WATER_PROFILES } from '../config/waterProfiles';
+import { lightAnimals } from './atmosphere/AnimalLight';
 import { createLightRig } from './atmosphere/lightRig';
 import { TANK_LIGHTING } from '../config/tankLighting';
 import { Aquarium } from '../environment/Aquarium';
@@ -400,6 +401,7 @@ export class UnderwaterScene implements WaterWorld {
     camera: THREE.Camera,
     miniature = false,
   ): void {
+    lightAnimals('tank');
     if (this.babies) {
       this.babies.update(dt, active, reducedMotion, player, camera);
       if (this.babies.empty) {

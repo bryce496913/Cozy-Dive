@@ -8,6 +8,7 @@ import {
 import { WRECK_LINK_FRAME } from '../config/passage';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../config/waterProfiles';
+import { lightAnimals } from './atmosphere/AnimalLight';
 import { createLightRig } from './atmosphere/lightRig';
 import type { AssetLoader } from '../assets/AssetLoader';
 import type { PlayerPresence } from '../fish/FishDiverReaction';
@@ -462,6 +463,7 @@ export class ShipwreckScene implements WaterWorld {
       this.camera.updateProjectionMatrix();
     }
     this.light(dt, active);
+    lightAnimals('wreck', 1 - WRECK.animalDarkness * this.shade);
     // Only once warmed up, so everything is drawn (and compiled) in the warm-up first.
     if (this.ready && player)
       this.life?.update(dt, active, reducedMotion, player, this.camera);

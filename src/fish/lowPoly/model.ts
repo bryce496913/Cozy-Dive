@@ -11,6 +11,7 @@ import {
   mirrored,
   profileBody,
 } from '../../geometry/lowPoly/geometry';
+import { addAnimalLight } from '../../rendering/atmosphere/AnimalLight';
 import { lowPolyMaterial } from '../../rendering/lowPoly/resources';
 import { CORE_FISH, type FishDesign } from './designs';
 import type { SpeciesId } from '../FishSpecies';
@@ -655,6 +656,7 @@ export function coreFishAsset(
     material = lowPolyMaterial({ role: 'body', vertexColors: true });
   material.name = 'Crafted_Core_Fish';
   material.userData.coreFish = true;
+  addAnimalLight(material);
   const scene = new THREE.Group(),
     root = new THREE.Group();
   root.name = rootName;

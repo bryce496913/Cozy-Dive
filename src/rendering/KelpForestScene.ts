@@ -11,6 +11,7 @@ import { seaStarShape } from '../environment/kelp/KelpShapes';
 import * as THREE from 'three';
 import { Geology, acquireGeology } from '../environment/shared/Geology';
 import { WATER_PROFILES } from '../config/waterProfiles';
+import { lightAnimals } from './atmosphere/AnimalLight';
 import { createLightRig } from './atmosphere/lightRig';
 import { advanceCaustics } from './atmosphere/Caustics';
 import type { AssetLoader } from '../assets/AssetLoader';
@@ -427,6 +428,7 @@ export class KelpForestScene implements WaterWorld {
     if (this.disposed) return;
     // V0.7 Pass 064: the sand's caustics follow simulation time (frozen under reduced motion).
     advanceCaustics(time, reducedMotion);
+    lightAnimals('kelp');
     this.renderer.getDrawingBufferSize(this.size);
     const aspect = this.size.x / Math.max(1, this.size.y);
     if (Math.abs(this.camera.aspect - aspect) > 1e-6) {
