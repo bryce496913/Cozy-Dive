@@ -20,6 +20,7 @@ import {
   type GrowthMode,
   type GrowthSurface,
 } from './WreckGrowth';
+import { currentReach, swayInCurrent } from '../shared/LargeLife';
 
 /**
  * The shipwreck's meshes, built in code from `WreckLayout` so they match its collision: a riveted
@@ -1573,7 +1574,7 @@ export class ShipwreckModel {
   /** Sponges and soft corals over the decks and the upper hull, sea fans on the sides. */
   private growth(
     rand: () => number,
-    surfaces: Record<GrowthSurface, THREE.Material>,
+    surfaces: Record<GrowthSurface, THREE.MeshStandardMaterial>,
   ): void {
     const m = new THREE.Matrix4(),
       q = new THREE.Quaternion(),
@@ -1744,7 +1745,22 @@ export class ShipwreckModel {
         kind.palette,
         kind.mode,
       );
+      if (kind.current) {
+        // Same surface, moving: seated, coloured and culled exactly as before.
+        const { mesh } = this.growthMeshes[this.growthMeshes.length - 1],
+          material = surfaces[kind.surface].clone();
+        swayInCurrent(material, this.currentTime, kind.current);
+        this.materials.push(material);
+        mesh.material = material;
+        mesh.userData.currentReach = currentReach(kind.current);
+      }
     }
+  }
+  private readonly currentTime = { value: 0 };
+  /** A09: advance the algae's current (simulation seconds; still while paused or with reduced motion). */
+  update(dt: number, active: boolean, reducedMotion: boolean): void {
+    if (this.disposed || !active || reducedMotion || !(dt > 0)) return;
+    this.currentTime.value += Math.min(dt, 0.1);
   }
   readonly distantGrowth = new Map<THREE.InstancedMesh, THREE.BufferGeometry>();
   /** Only after seating. Keep transforms and materials, retire the dense

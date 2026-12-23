@@ -15,7 +15,8 @@ import { rockShape } from '../RockGeometry';
 import { type Geology, placeGeology } from '../shared/Geology';
 import { BoulderSurface } from './BoulderSurface';
 import { rockCollider } from '../rockCollider';
-import { kelpPatchGeometry, STALKS } from './KelpStalks';
+import { SwayingAlgae, type AlgaPlacement } from '../shared/LargeLife';
+import { downstream, stalkTemplate, STALKS } from './KelpStalks';
 import { rockLibraryGeometry } from '../shared/RockLibrary';
 import {
   inGrottoClear,
@@ -177,6 +178,7 @@ const COLLAR = SINKHOLE.radius + SINKHOLE.funnel.width + 0.6;
 
 export class KelpEnvironment {
   readonly root = new THREE.Group();
+  private youngKelp?: SwayingAlgae;
   // Set as the environment is assembled (see `build`); read them once it is built.
   colliders!: readonly ConvexCollider[];
   boulders!: readonly Boulder[];
@@ -289,7 +291,8 @@ export class KelpEnvironment {
       tunnel,
       'Kelp tunnel entrance arch',
     );
-    this.root.add(this.wallKelp());
+    this.youngKelp = this.wallKelp();
+    this.root.add(this.youngKelp.mesh);
     this.add(this.tunnelMesh(), tunnel, 'Kelp tunnel');
     yield;
     // The sinkhole down to the shipwreck: a rock-lined shaft, darkening to black below.
@@ -718,35 +721,44 @@ export class KelpEnvironment {
     parts.forEach((g) => g.dispose());
     return merged;
   }
-  /** Playtest: a band of kelp along the foot of the tunnel's wall (clear of the opening). */
-  private wallKelp(): THREE.InstancedMesh {
-    const g = kelpPatchGeometry(),
-      material = this.own(
-        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }),
-      ),
+  /**
+   * Playtest: a band of kelp along the foot of the tunnel's wall (clear of the opening). A09: young
+   * plants, moving in the current. They were still, and each the tank's whole three-plant stand
+   * (12,000 triangles) shrunk to a sprig.
+   */
+  private wallKelp(): SwayingAlgae {
+    const height = 5,
+      g = stalkTemplate(height, 211, 3, 0),
+      p = g.getAttribute('position'),
+      sway = new Float32Array(p.count),
       t = KELP.tunnel,
-      spots: THREE.Matrix4[] = [];
-    this.geometries.push(g);
+      spots: AlgaPlacement[] = [];
+    for (let i = 0; i < p.count; i++)
+      sway[i] = Math.max(0, Math.min(1, p.getY(i) / height));
+    g.setAttribute('sway', new THREE.BufferAttribute(sway, 1));
+    g.deleteAttribute('kelpFlex');
     for (let x = -KELP.walls.x + 1.5; x <= KELP.walls.x - 1.5; x += 1.7) {
       if (Math.abs(x) < t.radius + 1.2) continue;
-      const z = t.wallZ - 1.4 - (Math.sin(x * 3.1) * 0.5 + 0.5) * 1.6,
-        s = 0.55 + (Math.sin(x * 7.3) * 0.5 + 0.5) * 0.45;
-      spots.push(
-        new THREE.Matrix4().compose(
-          new THREE.Vector3(x, kelpSeabed(x, z) - 0.1, z),
-          new THREE.Quaternion().setFromAxisAngle(
-            new THREE.Vector3(0, 1, 0),
-            x * 1.7,
-          ),
-          new THREE.Vector3(s, s, s),
-        ),
-      );
+      const z = t.wallZ - 1.4 - (Math.sin(x * 3.1) * 0.5 + 0.5) * 1.6;
+      spots.push({
+        x,
+        y: kelpSeabed(x, z) - 0.05,
+        z,
+        yaw: downstream(Math.sin(x * 5.7) * 0.5 + 0.5),
+        scale: 0.28 + (Math.sin(x * 7.3) * 0.5 + 0.5) * 0.2,
+      });
     }
-    const mesh = new THREE.InstancedMesh(g, material, spots.length);
-    spots.forEach((m, i) => mesh.setMatrixAt(i, m));
-    mesh.name = 'Kelp wall kelp';
-    mesh.computeBoundingSphere();
-    return mesh;
+    return new SwayingAlgae(
+      'Kelp wall kelp',
+      g,
+      spots,
+      { amount: 0.6, lag: 1.4, ripple: 0.14, rate: 0.7 },
+      0.8,
+    );
+  }
+  /** A09: advance the young kelp's current (still while paused or with reduced motion). */
+  update(dt: number, active: boolean, reducedMotion: boolean): void {
+    this.youngKelp?.update(dt, active, reducedMotion);
   }
   private wallMesh(): THREE.BufferGeometry {
     const R = KELP.tunnel.radius + 0.12,
@@ -963,6 +975,7 @@ export class KelpEnvironment {
     if (this.disposed) return;
     this.disposed = true;
     this.root.removeFromParent();
+    this.youngKelp?.dispose();
     this.root.clear();
     this.ground.dispose();
     this.geometries.forEach((g) => g.dispose());

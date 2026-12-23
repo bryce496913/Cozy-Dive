@@ -442,7 +442,7 @@ export class OuterReef {
       shader.uniforms.plantTime = time;
     };
     m.customProgramCacheKey = () =>
-      coral ? 'cozy-plants-coral-v1' : 'cozy-plants-authored-v2';
+      coral ? 'cozy-plants-coral-v2' : 'cozy-plants-authored-v3';
     return m;
   }
 

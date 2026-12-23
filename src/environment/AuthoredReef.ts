@@ -108,8 +108,12 @@ const ROCK_TINTS = [0xfae6cf, 0xd2dadf, 0xefe5c8, 0xf6d8d0] as const;
  */
 export function authoredPlantGeometry(
   source: THREE.BufferGeometry,
-  species: Pick<PlantSpecies, 'sway' | 'frequency'>,
+  species: Pick<PlantSpecies, 'sway' | 'frequency'> & {
+    /** A09: how the bend gathers up the plant: 2 limber all the way up, more = stiff but for the tips. */
+    readonly bend?: number;
+  },
 ): THREE.BufferGeometry {
+  const bend = species.bend ?? 2;
   const g = new THREE.BufferGeometry();
   const position = source.getAttribute('position'),
     color = source.getAttribute('color'),
@@ -126,9 +130,9 @@ export function authoredPlantGeometry(
     rgb[i * 3] = color ? color.getX(i) : 1;
     rgb[i * 3 + 1] = color ? color.getY(i) : 1;
     rgb[i * 3 + 2] = color ? color.getZ(i) : 1;
-    motion[i * 4] = t * t * species.sway;
+    motion[i * 4] = Math.pow(t, bend) * species.sway;
     motion[i * 4 + 1] = phase * Math.PI * 2;
-    motion[i * 4 + 2] = 2 * t * species.sway;
+    motion[i * 4 + 2] = bend * Math.pow(t, bend - 1) * species.sway;
     motion[i * 4 + 3] = species.frequency;
   }
   g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
@@ -615,7 +619,7 @@ export class AuthoredReef {
     m.flatShading = true;
     m.roughness = 0.86;
     m.onBeforeCompile = plants.onBeforeCompile;
-    m.customProgramCacheKey = () => 'cozy-plants-coral-v1';
+    m.customProgramCacheKey = () => 'cozy-plants-coral-v2';
     return m;
   }
   private buildVegetation(): void {

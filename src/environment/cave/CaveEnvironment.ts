@@ -30,6 +30,7 @@ import { PassageGlow } from '../shared/PassageGlow';
 import { seaFan } from '../wreck/WreckGrowth';
 import {
   strapAlgaGeometry,
+  ALGA_RESPONSE,
   SwayingAlgae,
   type AlgaPlacement,
 } from '../shared/LargeLife';
@@ -908,7 +909,7 @@ export class CaveEnvironment {
       'Cave kelp',
       strapAlgaGeometry(3.2, 79710, [0.22, 0.2, 0.08], [0.48, 0.44, 0.18]),
       kelp,
-      0.25,
+      { amount: 0.25, ...ALGA_RESPONSE.strap },
     );
     this.algae.push(algae);
     this.root.add(algae.mesh);
