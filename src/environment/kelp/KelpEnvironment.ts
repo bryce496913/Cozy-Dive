@@ -1,3 +1,4 @@
+import { addStrata, carveStrata } from '../shared/Strata';
 import { GROUND_PROFILES } from '../ground/GroundProfile';
 import { GroundSurface } from '../ground/GroundSurface';
 import { naturalMaterial } from '../shared/NaturalMaterials';
@@ -37,6 +38,8 @@ import { mouthArch } from '../shared/MouthArch';
 // V0.8 Pass 087: a coarser grain (was 1.1 repeats per metre) at a stronger relief (was 0.8): at swimming distance under the
 // canopy the fine pores averaged out and the boulders read as smooth blobs.
 const KELP_ROCK_GRAIN = 0.5;
+/** Astra A10: how far the softest beds are worn back into the boulders (m). */
+const LEDGE = 0.16;
 
 /**
  * v0.6 Pass 032: the kelp forest's ground and walls. The tunnel from the cleft runs straight
@@ -231,6 +234,8 @@ export class KelpEnvironment {
     // On dark rock the shared surface's default relief nearly vanishes: the limestone template's
     // full normal strength, so the grain and pores still read under the canopy's dim light.
     this.rock.normalScale.setScalar(1.4);
+    // Astra A10: steeply bedded, jointed coast rock.
+    addStrata(this.rock, 'coast');
     // V0.7 Pass 075: the shared sediment surface (wandering ripples, grain and grit, world-space
     // triplanar), tinted by the seabed's vertex colours; it was a plain colour field.
     // Playtest: the shared ground system's fine golden sand with pebbles.
@@ -261,6 +266,7 @@ export class KelpEnvironment {
           depthWrite: false,
         }),
       );
+    addStrata(tunnel, 'coast');
     // V0.7 Pass 064: dappled surface caustics on the lane's shallow sand.
     const caustics = WATER_PROFILES.kelp.caustics;
     if (caustics) addCaustics(sand, caustics);
@@ -272,7 +278,11 @@ export class KelpEnvironment {
     this.add(this.wallMesh(), this.rock, 'Kelp wall');
     // Playtest: the tunnel's wall dressed like the forest's other walls: boulders and ledges
     // standing out of it at different sizes and heights, fronted by a band of kelp.
-    this.add(this.tunnelWallRocks(), this.rock, 'Kelp wall boulders');
+    this.add(
+      carveStrata(this.tunnelWallRocks(), 'coast', LEDGE),
+      this.rock,
+      'Kelp wall boulders',
+    );
     // Match the other world passages with the shared continuous rock formation. It grows out of
     // the north wall and curls into the tube, leaving a clean, fully dressed swim opening.
     this.add(
@@ -375,7 +385,8 @@ export class KelpEnvironment {
         },
         colliders,
       );
-      rocks.push(g);
+      // Astra A10: its soft beds worn back, once its collider is made and before life settles on it.
+      rocks.push(carveStrata(g, 'coast', LEDGE));
       return g;
     };
     this.boulders = boulderLayout().map((b, i) => {
@@ -472,7 +483,7 @@ export class KelpEnvironment {
         new THREE.Matrix4().makeTranslation(-centre.x, -centre.y, -centre.z),
       );
       colliders.push(rockCollider(g, m));
-      rocks.push(g.applyMatrix4(m));
+      rocks.push(carveStrata(g.applyMatrix4(m), 'coast', LEDGE));
     };
     // Playtest: a stone hut over the sinkhole. A wall of stacked stones rings the hole, open on
     // the side facing away from the boulder (the way in), and a roof of large slabs rests on top
@@ -546,7 +557,11 @@ export class KelpEnvironment {
     rocks.forEach((g) => g.dispose());
     // Pass 024: the boulders are faceted Blender rock in clean colour blocks.
     if (merged)
-      this.add(merged, this.own(naturalMaterial('volcanic')), 'Kelp boulders');
+      this.add(
+        merged,
+        this.own(addStrata(naturalMaterial('volcanic'), 'coast')),
+        'Kelp boulders',
+      );
     yield;
     this.add(this.tankWalls(), this.rock, 'Kelp tank walls');
     colliders.push(...this.tankWallColliders());

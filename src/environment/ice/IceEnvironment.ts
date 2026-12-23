@@ -1,3 +1,4 @@
+import { addStrata } from '../shared/Strata';
 import { GROUND_PROFILES } from '../ground/GroundProfile';
 import { GroundSurface } from '../ground/GroundSurface';
 import { approachBox } from '../passage/SecretTunnel';
@@ -375,6 +376,8 @@ export class IceEnvironment {
         roughness: 0.95,
       }),
     );
+    // Astra A10: folded, banded gneiss.
+    addStrata(rock, 'polar');
     // V0.7 Pass 064: soft layered beams (vertex-coloured, additive, fading with depth) replace
     // the hard-edged uniform cones, whose base read as a disc on the seabed.
     this.shafts = this.own(beamMaterial('Ice light'));
@@ -697,7 +700,11 @@ export class IceEnvironment {
     stones.forEach((g) => g.dispose());
     if (rocks) {
       // Pass 024: faceted Blender rock in clean colour blocks.
-      this.add(rocks, this.own(naturalMaterial('glacialStone')), 'Dropstones');
+      this.add(
+        rocks,
+        this.own(addStrata(naturalMaterial('glacialStone'), 'polar')),
+        'Dropstones',
+      );
     }
     yield;
     this.plantAlgae();

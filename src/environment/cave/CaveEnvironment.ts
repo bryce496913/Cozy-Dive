@@ -1,3 +1,4 @@
+import { addStrata } from '../shared/Strata';
 import { GROUND_PROFILES } from '../ground/GroundProfile';
 import { GroundSurface } from '../ground/GroundSurface';
 import { naturalMaterial } from '../shared/NaturalMaterials';
@@ -225,6 +226,8 @@ export class CaveEnvironment {
       new THREE.MeshBasicMaterial({ name: 'Cave glow', color: 0x3fb8a4 }),
     );
     const mouthZ = tunnelMouthZ();
+    // Astra A10: thick limestone beds with seep stains, running through every piece of the cave.
+    for (const stone of [this.rock, wall, tunnel]) addStrata(stone, 'cave');
     this.add(this.shellMesh(), wall, 'Cave wall');
     yield;
     this.add(this.floorMesh(), sand, 'Cave sand');
@@ -412,7 +415,11 @@ export class CaveEnvironment {
     rocks.forEach((g) => g.dispose());
     // Pass 024: the boulders and pillars are faceted Blender rock in clean colour blocks.
     if (merged)
-      this.add(merged, this.own(naturalMaterial('volcanic')), 'Cave boulders');
+      this.add(
+        merged,
+        this.own(addStrata(naturalMaterial('volcanic'), 'cave')),
+        'Cave boulders',
+      );
     yield;
     // Playtest: the big sea fans are solid to the swimmer.
     colliders.push(...this.largeLife());
