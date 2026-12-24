@@ -220,7 +220,7 @@ export class CleaningVisit {
         f.v.x = f.v.y = f.v.z = 0;
         p.x += (h.x - p.x) * dt;
         p.z += (h.z - p.z) * dt;
-        turnTo(f, Math.atan2(this.out.x, this.out.z) + Math.PI / 2, dt, 1.5);
+        turnTo(f, Math.atan2(this.out.x, this.out.z), dt, 1.5);
         f.pose.pitch += (-0.3 - f.pose.pitch) * dt;
         f.pose.effort = 0.1 * Math.sin(this.time * 2);
         f.pose.fins = Math.sin(this.time * 3);

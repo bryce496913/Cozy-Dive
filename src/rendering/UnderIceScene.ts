@@ -29,6 +29,7 @@ import { IceExtras } from '../environment/ice/IceExtras';
 import { iceHabitat, iceSpecies } from '../environment/ice/IceSchools';
 import { OuterSchools } from '../environment/outer/OuterSchools';
 import { iceLimits } from '../creatures/iceLife';
+import { solidGround } from '../creatures/solidGround';
 import type { PlayerPresence } from '../fish/FishDiverReaction';
 import { easeInIce, iceFloor } from '../environment/ice/IceTerrain';
 import { MarineSnow } from '../environment/shared/MarineSnow';
@@ -282,7 +283,15 @@ export class UnderIceScene implements WaterWorld {
             g = Math.max(g, s.y + s.size * 0.6);
         return g;
       };
-    const life = new IceLife(fish, ground, stones);
+    const life = new IceLife(
+      fish,
+      ground,
+      stones,
+      solidGround(iceFloor, [
+        ...this.environment.colliders,
+        ...this.secret.colliders,
+      ]),
+    );
     this.life = life;
     const rare = new IceRare(fish, iceLimits(ground), this.sightings);
     this.rare = rare;

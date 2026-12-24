@@ -62,6 +62,12 @@ export interface CirclingConfig {
   readonly ball?: boolean;
 }
 
+/**
+ * Astra creature baseline: the fastest a fish goes round (rad/s). Near a ball's top and bottom the
+ * rings are tight, and at the school's speed its fish spun there like tops, bobbing as they went.
+ */
+const MOST_TURN = 0.9;
+
 export type BarracudaState = 'away' | 'arriving' | 'circling' | 'leaving';
 
 /** One fish's pose: where it is, its heading (0 faces +x, positive towards -z) and its stroke. */
@@ -159,13 +165,24 @@ export class CirclingVisit {
       lift = h2 - 0.5,
       shape = b.ball ? Math.sqrt(Math.max(0.05, 1 - 4 * lift * lift)) : 1,
       r = (b.radius[0] + (b.radius[1] - b.radius[0]) * h1) * shape,
-      a = (i / b.count) * Math.PI * 2 * 3.1 + (b.speed / r) * this.time,
+      turn = Math.min(b.speed / r, MOST_TURN),
+      a = (i / b.count) * Math.PI * 2 * 3.1 + turn * this.time,
+      drift =
+        this.state === 'arriving'
+          ? b.drift
+          : this.state === 'leaving'
+            ? -b.drift
+            : 0,
       c = this.centre;
     out.x = c.x + Math.cos(a) * r;
     out.y = c.y + lift * b.height + 0.25 * Math.sin(a * 2 + i);
     out.z = c.z + Math.sin(a) * r;
-    // Swimming round with increasing angle: its velocity is along (-sin a, 0, cos a).
-    out.yaw = Math.atan2(-Math.cos(a), -Math.sin(a));
+    // Swimming round with increasing angle, its velocity is along (-sin a, 0, cos a), and it is
+    // carried by the whole school's drift as that comes and goes: it faces the way it moves.
+    out.yaw = Math.atan2(
+      -Math.cos(a) * r * turn - drift,
+      -Math.sin(a) * r * turn,
+    );
     out.effort = Math.sin(this.time * b.strokeHz * Math.PI * 2 + i * 2.39);
     return out;
   }

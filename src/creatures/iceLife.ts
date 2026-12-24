@@ -1,3 +1,4 @@
+import type { SolidGround } from './solidGround';
 import { ICE } from '../config/passage';
 import type { Vec3 } from '../config/world';
 import type { PlayerPresence } from '../fish/FishDiverReaction';
@@ -33,11 +34,17 @@ export interface IceLimits {
   readonly maxX: number;
   readonly minZ: number;
   readonly maxZ: number;
+  /** Astra creature baseline: the stones, outcrops and grounded ice themselves, where they are known. */
+  readonly solid?: SolidGround;
 }
-export function iceLimits(ground: (x: number, z: number) => number): IceLimits {
+export function iceLimits(
+  ground: (x: number, z: number) => number,
+  solid?: SolidGround,
+): IceLimits {
   const w = ICE.walls;
   return {
     ground,
+    solid,
     ceiling: ICE.ceiling,
     minX: -w.x + 2.5,
     maxX: w.x - 2.5,
@@ -121,6 +128,34 @@ export class EmperorDives {
     p.y = ICE.ceiling + 3;
     p.z = h.z;
   }
+  private readonly under: Vec3 = { x: 0, y: 0, z: 0 };
+  /** Set diver `d`'s low point and the end of its swoop, heading `a` from its hole. */
+  private aim(d: Diver, a: number, reach: number, low: number): void {
+    const h = ICE.holes[d.hole];
+    d.low.x = h.x + Math.cos(a) * 5;
+    d.low.z = h.z + Math.sin(a) * 5;
+    d.low.y = 0;
+    keepInIce(this.limits, d.low, low, 2);
+    d.far.x = d.low.x + Math.cos(a) * reach;
+    d.far.z = d.low.z + Math.sin(a) * reach;
+    d.far.y = d.low.y + 1.5;
+    keepInIce(this.limits, d.far, low, 2);
+  }
+  /** Whether a penguin can swim straight from `a` to `b` without meeting rock or ice. */
+  private clear(a: Readonly<Vec3>, b: Readonly<Vec3>): boolean {
+    const { solid } = this.limits;
+    if (!solid) return true;
+    const n = Math.ceil(dist(a, b) / 0.5);
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      if (
+        solid.top(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, 0.9) + 0.6 >
+        a.y + (b.y - a.y) * t
+      )
+        return false;
+    }
+    return true;
+  }
   /** Begin a dive now (for a harness). */
   dive(i = 0): void {
     const d = this.divers[i];
@@ -128,14 +163,25 @@ export class EmperorDives {
     d.mood = 'down';
     const h = ICE.holes[d.hole],
       a = this.rand.next() * Math.PI * 2;
-    d.low.x = h.x + Math.cos(a) * 5;
-    d.low.z = h.z + Math.sin(a) * 5;
-    d.low.y = 0;
-    keepInIce(this.limits, d.low, EMPEROR.low, 2);
-    d.far.x = d.low.x + Math.cos(a) * EMPEROR.reach;
-    d.far.z = d.low.z + Math.sin(a) * EMPEROR.reach;
-    d.far.y = d.low.y + 1.5;
-    keepInIce(this.limits, d.far, EMPEROR.low, 2);
+    // The first way round (from a random one) whose whole dive is clear of the icebergs, reaching
+    // less far, then staying higher, if none is.
+    search: for (const [reach, low] of [
+      [EMPEROR.reach, EMPEROR.low],
+      [EMPEROR.reach * 0.6, EMPEROR.low],
+      [EMPEROR.reach * 0.6, EMPEROR.low + 2.5],
+    ])
+      for (let i = 0; i < 12; i++) {
+        this.aim(d, a + (i / 12) * Math.PI * 2, reach, low);
+        this.under.x = h.x;
+        this.under.y = this.limits.ceiling - 1.6;
+        this.under.z = h.z;
+        if (
+          this.clear(this.under, d.low) &&
+          this.clear(d.low, d.far) &&
+          this.clear(d.far, this.under)
+        )
+          break search;
+      }
     this.hide(d);
     d.swim.v.x = d.swim.v.z = 0;
     d.swim.v.y = -EMPEROR.down;
@@ -159,7 +205,11 @@ export class EmperorDives {
           }
           return;
         case 'down':
-          if (
+          // Straight down the hole, turning away only once below the ice.
+          if (p.y > ICE.ceiling - 1) {
+            const h = ICE.holes[d.hole];
+            swimTo(d.swim, h.x, d.low.y, h.z, EMPEROR.down, dt, 3, 2.5);
+          } else if (
             swimTo(
               d.swim,
               d.low.x,
@@ -190,7 +240,18 @@ export class EmperorDives {
           break;
         case 'up': {
           const h = ICE.holes[d.hole];
-          swimTo(d.swim, h.x, ICE.ceiling + 3, h.z, EMPEROR.up, dt, 3.4, 2);
+          // To just under its hole, then up through it: never through the ice beside it.
+          const beneath = Math.hypot(h.x - p.x, h.z - p.z) < h.r * 0.45;
+          swimTo(
+            d.swim,
+            h.x,
+            beneath ? ICE.ceiling + 4 : ICE.ceiling - 1.6,
+            h.z,
+            EMPEROR.up,
+            dt,
+            3.4,
+            2,
+          );
           if (p.y > ICE.ceiling + 2) {
             d.mood = 'away';
             d.wait = this.rand.between(EMPEROR.every);
@@ -426,7 +487,12 @@ export class WeddellSeal {
         );
       }
     }
-    if (this.mood !== 'breathe' && this.mood !== 'rise')
+    // Sinking back out of its hole it is still above the ice's underside: it is held below that
+    // only once it is (it used to drop from the hole to there in one frame).
+    if (
+      this.mood === 'hang' ||
+      (this.mood === 'sink' && p.position.y <= top - 1.2)
+    )
       keepInIce(this.limits, p.position, 1, 1.2);
   }
 }
@@ -480,13 +546,14 @@ export class SealPup {
       // Never above her: into the hole only when she is up in it.
       ty = Math.min(
         m.position.y - PUP.below + 0.2 * Math.sin(t * 0.4),
-        m.position.y > top ? top + 0.2 : top - 0.8,
+        m.position.y > top ? top + 0.2 : top - 1,
       );
     swimTo(this.swim, tx, ty, tz, PUP.speed, dt, 1.4, 1.5);
     const p = this.swim.pose;
     // Up in the hole by her, its head up too.
     if (m.pitch > 1) p.pitch += (1.2 - p.pitch) * Math.min(1, dt * 2);
-    if (m.position.y <= top) keepInIce(this.limits, p.position, 0.8, 1);
+    // Following her down out of the hole, it is held under the ice once it is under it.
+    if (p.position.y <= top - 1) keepInIce(this.limits, p.position, 0.8, 1);
   }
 }
 
@@ -522,17 +589,50 @@ export class IcefishRest {
       const h = homes[i % homes.length],
         s = createSwim(makePose()),
         spot = { x: h.x + i * 0.7, y: 0, z: h.z - i * 0.5 };
-      keepInIce(limits, spot, 0.12, 2);
+      this.openSpot(spot);
       Object.assign(s.pose.position, spot);
       s.pose.yaw = this.rand.next() * Math.PI * 2;
       this.fish.push({
         swim: s,
-        home: { ...h },
+        // Its own open sand, where it began: there is always a way back to it.
+        home: limits.solid ? { ...spot } : { ...h },
         spot,
         wait: this.rand.between(ICEFISH.every),
         moving: false,
       });
     }
+  }
+  /** Move `spot` to the nearest open sand to it (left where it is if there is none within 8 m). */
+  private openSpot(spot: Vec3): void {
+    const { x, z } = spot;
+    for (let r = 0; r <= 8; r += 0.5)
+      for (let i = 0; i < (r ? 12 : 1); i++) {
+        const a = (i / 12) * Math.PI * 2;
+        spot.x = x + Math.cos(a) * r;
+        spot.z = z + Math.sin(a) * r;
+        spot.y = 0;
+        keepInIce(this.limits, spot, 0.12, 2);
+        if (this.openWay(spot, spot)) return;
+      }
+    spot.x = x;
+    spot.z = z;
+    keepInIce(this.limits, spot, 0.12, 2);
+  }
+  /** Whether the seabed is open all the way from `a` to `b`, with room for the fish. */
+  private openWay(a: Readonly<Vec3>, b: Readonly<Vec3>): boolean {
+    const { solid } = this.limits;
+    if (!solid) return true;
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.4));
+    for (let i = 1; i <= n; i++)
+      if (
+        !solid.open(
+          a.x + ((b.x - a.x) * i) / n,
+          a.z + ((b.z - a.z) * i) / n,
+          0.4,
+        )
+      )
+        return false;
+    return true;
   }
   update(dt: number, player?: PlayerPresence): void {
     if (!(dt > 0)) return;
@@ -548,11 +648,17 @@ export class IcefishRest {
               ? Math.atan2(p.z - player.position.z, p.x - player.position.x)
               : this.rand.next() * Math.PI * 2,
           r = this.rand.between(ICEFISH.hop);
-        f.spot.x = (near ? p.x : f.home.x) + Math.cos(a) * r;
-        f.spot.z = (near ? p.z : f.home.z) + Math.sin(a) * r;
-        f.spot.y = 0;
-        keepInIce(this.limits, f.spot, 0.12, 2);
-        f.moving = true;
+        // The nearest way to that with open sand all along it (swinging out to either side).
+        for (let i = 0; i < 12 && !f.moving; i++) {
+          const b = a + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.5;
+          f.spot.x = (near ? p.x : f.home.x) + Math.cos(b) * r;
+          f.spot.z = (near ? p.z : f.home.z) + Math.sin(b) * r;
+          f.spot.y = 0;
+          keepInIce(this.limits, f.spot, 0.12, 2);
+          f.moving = this.openWay(p, f.spot);
+        }
+        // Hemmed in: it stays where it is a little longer.
+        if (!f.moving) f.wait = 2;
       }
       if (f.moving) {
         const mid = Math.min(1, dist(p, f.spot) / 2);
@@ -574,7 +680,17 @@ export class IcefishRest {
         }
       } else {
         // Resting: propped still, only the pectorals fanning slowly.
-        f.swim.pose.pitch *= 1 - Math.min(1, dt * 2);
+        // Lying along the seabed's slope, not level through it.
+        const l = this.limits,
+          fx = Math.cos(f.swim.pose.yaw) * 0.3,
+          fz = -Math.sin(f.swim.pose.yaw) * 0.3,
+          k = Math.min(1, dt * 2),
+          rise = l.ground(p.x + fx, p.z + fz) - l.ground(p.x - fx, p.z - fz),
+          bank = l.ground(p.x - fz, p.z + fx) - l.ground(p.x + fz, p.z - fx),
+          lie = (slope: number) =>
+            l.solid ? Math.max(-0.5, Math.min(0.5, Math.atan(slope / 0.6))) : 0;
+        f.swim.pose.pitch += (lie(rise) - f.swim.pose.pitch) * k;
+        f.swim.pose.roll += (lie(-bank) - f.swim.pose.roll) * k;
         f.swim.pose.effort = 0;
         f.swim.pose.fins = 0.3 * Math.sin(p.x * 3 + f.wait);
       }
