@@ -30,7 +30,7 @@ def rayfan(b, part, root, tips, rows, thickness, web=0.8) -> None:
             t = 0 if edge or h >= 1 else thickness * (1 - 0.8 * h) * (1 if ray else 0.35)
             front = b.v(p + normal * t)
             faces[0].append(front)
-            faces[1].append(front if t == 0 else b.v(p - normal * t))
+            faces[1].append(front if t == 0 and h < 1 else b.v(p - normal * t))
         columns.append(faces)
     for k, (q, r) in enumerate(zip(columns, columns[1:])):
         for side, out in ((0, 1), (1, -1)):

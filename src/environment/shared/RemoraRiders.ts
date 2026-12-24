@@ -110,13 +110,19 @@ export class RemoraRiders {
     const size = box.getSize(new THREE.Vector3()),
       centre = box.getCenter(new THREE.Vector3()),
       length = Math.max(size.x, size.z);
-    const x = centre.x + size.x * REMORA_TUNING.side,
-      z = centre.z + size.z * REMORA_TUNING.back;
-    const ray = new THREE.Raycaster(
-      host.localToWorld(new THREE.Vector3(x, box.max.y + 1, z)),
-      new THREE.Vector3(0, -1, 0).transformDirection(host.matrixWorld),
-    );
-    const hit = ray.intersectObjects(bodies, false)[0];
+    const z = centre.z + size.z * REMORA_TUNING.back,
+      ray = new THREE.Raycaster(),
+      down = new THREE.Vector3(0, -1, 0).transformDirection(host.matrixWorld);
+    let x = centre.x,
+      hit: THREE.Intersection | undefined;
+    // A slim host (the tiger shark) is narrower there than its fins suggest: try nearer the midline
+    // until there is a back to sit on.
+    for (const share of [1, 0.5, 0.25, 0]) {
+      x = centre.x + size.x * REMORA_TUNING.side * share;
+      ray.set(host.localToWorld(new THREE.Vector3(x, box.max.y + 1, z)), down);
+      hit = ray.intersectObjects(bodies, false)[0];
+      if (hit) break;
+    }
     const seat = hit
       ? host.worldToLocal(hit.point.clone())
       : new THREE.Vector3(x, centre.y + size.y * 0.3, z);

@@ -8,6 +8,9 @@ import fs from 'node:fs';
 const { chromium } = await import(process.env.COZY_PLAYWRIGHT || 'playwright');
 const output = process.env.COZY_OUTPUT || '/tmp/cozy-minis';
 fs.mkdirSync(output, { recursive: true });
+/** ONLY=Tiger_Shark,Batfish limits it to some models. */
+const only = (process.env.ONLY ?? '').split(',').filter(Boolean),
+  wanted = (name) => !only.length || only.includes(name);
 /** [library, node, poses] */
 const MODELS = [
   ['rareMinis', 'Pikachu_Nudibranch', ['', 'Stroke_Left']],
@@ -17,14 +20,16 @@ const MODELS = [
   ['kelpMinis', 'Red_Octopus', ['', 'Stroke_Left', 'Camouflage']],
   ['kelpMinis', 'Weedy_Seadragon', ['', 'Stroke_Left']],
   ['caveMinis', 'Wonderpus', ['', 'Stroke_Left', 'Burrow', 'Explore']],
-];
+  ['wreckExtras', 'Tiger_Shark', ['', 'Stroke_Left']],
+  ['wreckExtras', 'Batfish', ['', 'Stroke_Left']],
+].filter(([, name]) => wanted(name));
 const SHAPES = [
   'salp',
   'shrimp',
   'combJelly',
   'christmasTreeWorm',
   'seaButterfly',
-];
+].filter(wanted);
 const browser = await chromium.launch({
   executablePath: process.env.COZY_CHROMIUM || undefined,
   args: [
