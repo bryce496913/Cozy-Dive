@@ -13,6 +13,7 @@ import { browserScale, recordBrowserScale } from './browser-scale.mjs';
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { assertRetained } from './retained.mjs';
 import assert from 'node:assert/strict';
 const { chromium } = await import(process.env.COZY_PLAYWRIGHT || 'playwright');
 const output = process.env.COZY_OUTPUT || '/tmp/cozy023-passage';
@@ -193,6 +194,8 @@ try {
     return { x: 6.4 };
   });
   let s = await step(1);
+  // The outer waters' code arrives on demand, so the first approach waits for it.
+  for (let i = 0; i < 120 && !s.outer; i++) s = await step(1);
   report.preloaded = s.outer;
   assert(s.outer, 'the outer waters load near the crevice');
   for (let i = 0; i < 400 && !s.ready; i++) s = await step(1);
@@ -366,8 +369,7 @@ try {
   assert(report.released, 'the outer waters are released far from the crevice');
   await step(3);
   report.after = await snapshot();
-  assert.equal(report.after.geometries, before.geometries);
-  assert.equal(report.after.textures, before.textures);
+  assertRetained(report.after, before);
   assert.deepEqual(report.errors, []);
 } finally {
   fs.writeFileSync(

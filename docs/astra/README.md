@@ -1,5 +1,7 @@
 # Astra phase 1
 
+[Final review, field album and regression](final-review/README.md): the closing pass
+
 [Creatures in the finished environments](creature-baseline/README.md): the pre-Phase 3 pass redone, and the baseline to compare against
 
 [Phase 5 performance, memory and loading](phase5-performance/README.md) · [Device checklist](phase5-performance/DEVICE_CHECKLIST.md)
@@ -19,7 +21,7 @@
 [Phase 2B](phase2b/README.md) records the restored candy crab and revised swimming baseline.
 
 See the [pre-Phase 3 habitat reference](pre-phase3/README.md) or [illustrated PDF](pre-phase3/Habitat-reference.pdf).
-The final presentation pass includes a [field album framing review](phase2/README.md#final-presentation-pass--field-album-framing).
+The final presentation pass included a [field album framing review](final-review/README.md#field-album).
 
 See [Phase 2](phase2/README.md) for creature geometry, comparison sheets and the dense swim.
 

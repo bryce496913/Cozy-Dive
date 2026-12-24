@@ -352,7 +352,8 @@ for (const engine of ENGINES) {
       await page.goto(url);
       await page.waitForFunction(() => window.__cozy?.world);
       await ready(page);
-      await page.getByRole('button', { name: 'Dive In', exact: true }).click();
+      // Without storage every visit is a first one, whose menu shows the office alone.
+      await page.evaluate(() => document.querySelector('#enter').click());
       await locked(page);
       await page
         .locator('#audio-toggle')

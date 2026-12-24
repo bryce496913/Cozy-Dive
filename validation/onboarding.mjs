@@ -82,6 +82,9 @@ const step = (page, seconds, keys = []) =>
     },
     [seconds, keys],
   );
+/** Into the water at once, by the button a first visit keeps hidden (the way in is the office). */
+const enterWater = (page) =>
+  page.evaluate(() => document.querySelector('#enter').click());
 const text = (page, sel) =>
   page.evaluate((s) => document.querySelector(s)?.textContent ?? null, sel);
 const focused = (page) => page.evaluate(() => document.activeElement?.id);
@@ -115,17 +118,17 @@ try {
     r.firstLoad = await load(s.page);
     r.firstEyebrow = await text(s.page, '.eyebrow');
     r.firstButtons = await s.page.evaluate(() =>
-      [...document.querySelectorAll('.entry-actions button:not([hidden])')].map(
-        (b) => b.textContent.trim(),
-      ),
+      [...document.querySelectorAll('.entry-actions button')]
+        .filter((b) => b.offsetWidth > 0)
+        .map((b) => b.textContent.trim()),
     );
     r.firstFocus = await focused(s.page);
     await s.page.screenshot({ path: path.join(output, 'first-visit.png') });
     assert.match(r.firstEyebrow, /FIRST DIVE/);
-    assert.ok(r.firstButtons.some((b) => /Dive In/.test(b)));
+    // The first visit's menu is the office alone; the tank waits inside it.
+    assert.ok(!r.firstButtons.some((b) => /Dive In/.test(b)));
     assert.ok(r.firstButtons.some((b) => /Enter the Office/.test(b)));
-    // Dive straight in.
-    await s.page.getByRole('button', { name: /Dive In/ }).click();
+    await enterWater(s.page);
     await locked(s.page);
     r.modeAfterDive = await s.page.evaluate(() => window.__cozy.mode);
     r.beforeHint = (await step(s.page, 1)).prompt;
@@ -167,7 +170,7 @@ try {
     });
     const r = { load: await load(s.page) };
     r.eyebrow = await text(s.page, '.eyebrow');
-    await s.page.getByRole('button', { name: /Dive In/ }).click();
+    await enterWater(s.page);
     await locked(s.page);
     r.hint = (await step(s.page, 2)).prompt;
     r.saveStatus = await text(s.page, '#save-status');
@@ -184,7 +187,7 @@ try {
       };
     });
     const r = { load: await load(s.page) };
-    await s.page.getByRole('button', { name: /Dive In/ }).click();
+    await enterWater(s.page);
     await s.page.waitForFunction(
       () => document.querySelector('#status').textContent,
     );
@@ -236,7 +239,7 @@ try {
   {
     const s = await open('mute-pause-reload');
     const r = { load: await load(s.page) };
-    await s.page.getByRole('button', { name: /Dive In/ }).click();
+    await enterWater(s.page);
     await locked(s.page);
     await step(s.page, 0.5);
     await s.page.keyboard.press('KeyM');

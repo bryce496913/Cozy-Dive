@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { CRUISE_SPECIES, CRUISING } from '../src/config/creatures';
 import { OUTER } from '../src/config/passage';
+import { SIGHTING } from '../src/discovery/journal';
 import { SIDE_VISITORS } from '../src/environment/outer/SideVisitors';
 import { WALL_VISITORS } from '../src/environment/outer/WallVisitors';
 
@@ -21,5 +23,20 @@ describe('Playtest: big animals loop past both side glasses', () => {
     for (const g of SIDE_VISITORS)
       for (const p of g.waypoints) expect(p.z).toBeGreaterThan(OUTER.glass.z);
     expect(front).toBeLessThan(OUTER.glass.z);
+  });
+  it('passes near enough to the swimmer at the glass to be noted in the album', () => {
+    for (const g of SIDE_VISITORS) {
+      const { radius } = CRUISE_SPECIES[g.species],
+        // Where swimming eases to a hover beside the glass, a metre above the sand.
+        x =
+          Math.sign(g.waypoints[0].x) *
+          (OUTER.reach.halfWidth + OUTER.reach.side),
+        nearest = Math.min(
+          ...g.waypoints.map((p) => Math.hypot(p.x - x, p.y - 1)),
+        );
+      expect(nearest, g.species).toBeLessThan(
+        SIGHTING.distance + radius + CRUISING.sightReach,
+      );
+    }
   });
 });

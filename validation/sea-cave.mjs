@@ -18,6 +18,7 @@ import { browserScale, recordBrowserScale } from './browser-scale.mjs';
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { assertRetained } from './retained.mjs';
 import assert from 'node:assert/strict';
 const { chromium } = await import(process.env.COZY_PLAYWRIGHT || 'playwright');
 const output = process.env.COZY_OUTPUT || '/tmp/cozy040-cave';
@@ -216,6 +217,9 @@ try {
   // 3. The grotto: west of its mouth, the sea cave loads; W through it into the cave.
   await place({ x: 16.5, y: 2.9, z: -10 }, -Math.PI / 2);
   s = await step(2);
+  // Its code arrives on demand, so the first approach waits for it.
+  for (const until = Date.now() + 300000; !s.cave && Date.now() < until;)
+    s = await step(2);
   assert(s.cave, 'the sea cave starts loading near the grotto');
   for (let i = 0; i < 900 && !s.caveReady; i++) s = await step(2);
   assert(s.caveReady, 'the sea cave is ready');
@@ -307,7 +311,7 @@ try {
   assert(report.released, 'the outer reef, kelp forest and cave are released');
   await step(4);
   report.after = await snapshot();
-  assert.deepEqual(report.after, report.before, 'GPU memory returns');
+  assertRetained(report.after, report.before);
   assert.deepEqual(report.errors, []);
 } finally {
   fs.writeFileSync(

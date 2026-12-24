@@ -137,6 +137,9 @@ try {
   await place({ x: -17.6, y: 1.3, z: -32 }, -Math.PI / 2);
   s = await step(2);
   report.kelpPreloaded = s.kelp;
+  // Its code arrives on demand, so the first approach waits for it.
+  for (const until = Date.now() + 300000; !s.kelp && Date.now() < until;)
+    s = await step(2);
   assert(s.kelp, 'the kelp forest starts loading near the cleft');
   await page.screenshot({ path: path.join(output, '1-cleft.png') });
   const loadStart = Date.now();

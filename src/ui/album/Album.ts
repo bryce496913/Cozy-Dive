@@ -85,7 +85,7 @@ const button = (className: string, text: string, label?: string) => {
   return b;
 };
 /** Card canvases (CSS pixels); the detail view is larger. */
-const CARD = { w: 200, h: 140 } as const,
+export const CARD = { w: 200, h: 140 } as const,
   DETAIL = { w: 520, h: 360 } as const;
 
 export class Album {

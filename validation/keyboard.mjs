@@ -107,11 +107,13 @@ try {
     'office',
     'Enter the Office focused on load',
   );
-  for (const id of ['audio-toggle', 'office', 'enter'])
+  // A first visit offers the office alone; the tank waits inside it.
+  for (const id of ['audio-toggle', 'office'])
     assert(
       report.startTabOrder.some((f) => f.label === id),
       `${id} reachable by Tab`,
     );
+  assert(!report.startTabOrder.some((f) => f.label === 'enter'));
   assert(
     report.startTabOrder.every((f) => f.ring),
     'every focused control shows a focus indicator',
@@ -167,7 +169,15 @@ try {
   assert.equal(report.fieldOfViewLabel, '+10°');
   assert.match(report.afterSettingsFocus?.label ?? '', /Settings/);
 
-  // 3. Dive In with the keyboard; comfort settings in effect.
+  // 3. Dive In with the keyboard, as a returning visitor; comfort settings in effect.
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'cozy-diver.onboarding.v1',
+      JSON.stringify({ visited: true, last: 'aquarium', swimHint: true }),
+    ),
+  );
+  await page.reload();
+  await page.waitForSelector('#enter:not([disabled])', { state: 'visible' });
   await page.focus('#enter');
   await page.keyboard.press('Enter');
   await page.waitForFunction(

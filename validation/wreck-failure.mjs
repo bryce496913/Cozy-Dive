@@ -26,16 +26,14 @@ try {
     if (m.type() === 'error') {
       const t = m.text();
       if (
-        t.includes('Barracuda ') ||
-        t.includes("wreck's barracuda") ||
         t.includes('503 (Service Unavailable)') ||
-        t.includes('failed to load barracuda; keeping procedural fallback')
+        t.includes('failed to load wreckExtras')
       )
         expectedErrors.push(t);
       else errors.push(t);
     }
   });
-  await page.route('**/assets/models/creatures/barracuda.glb*', (route) => {
+  await page.route('**/assets/models/creatures/wreck-extras.glb*', (route) => {
     failedRequests++;
     return route.fulfill({
       status: 503,
@@ -53,11 +51,16 @@ try {
     `${process.env.COZY_URL || 'http://127.0.0.1:5174'}/wreck-failure-fixture`,
   );
   const result = await page.evaluate(async () => {
-    const THREE = await import('/node_modules/three/build/three.module.js');
+    // The very copy of Three.js the game's modules use: the shared water is installed into it.
+    const served = await (await fetch('/src/rendering/deepFog.ts')).text(),
+      THREE = await import(/from "([^"]*\/three\.js[^"]*)"/.exec(served)[1]);
     const { AssetLoader } = await import('/src/assets/AssetLoader.ts');
     const { ShipwreckScene } = await import('/src/rendering/ShipwreckScene.ts');
     const { SoloCreature } =
       await import('/src/environment/outer/SoloCreature.ts');
+    // The game installs the shared water before any scene; this fixture builds the wreck alone.
+    const { installDeepFog } = await import('/src/rendering/deepFog.ts');
+    installDeepFog();
     const renderer = new THREE.WebGLRenderer({
       canvas: document.querySelector('canvas'),
     });
@@ -148,10 +151,15 @@ try {
   assert.equal(result.prepared, true);
   assert.equal(result.ready, true);
   assert.equal(result.state, 'partial');
-  assert.equal(result.summary.wildlife, 'failed');
-  assert.equal(result.immediateDisposals, 16);
-  assert.equal(result.solos, 3);
-  assert.equal(result.posed, 3);
+  // The barracuda this used to fail are code-generated now; the wreck's anchored animals still
+  // come from a file, and the wreck opens without them.
+  assert.equal(result.summary['wreck creatures'], 'failed');
+  assert.equal(result.summary.wildlife, 'ready');
+  assert(
+    result.solos >= 27,
+    'the barracuda and their neighbours are all there',
+  );
+  assert(result.posed > 0);
   assert(result.schools >= 200);
   assert(result.draw.calls > 0);
   assert.equal(failedRequests, 1);

@@ -19,6 +19,7 @@ import { browserScale, recordBrowserScale } from './browser-scale.mjs';
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { assertRetained } from './retained.mjs';
 import assert from 'node:assert/strict';
 const { chromium } = await import(process.env.COZY_PLAYWRIGHT || 'playwright');
 const output = process.env.COZY_OUTPUT || '/tmp/cozy033-visitors';
@@ -145,6 +146,8 @@ try {
     assert.equal(s.world, 'outer', 'swimming through the crevice');
     for (let i = 0; i < 900 && !s.reefReady; i++) s = await step(2);
     assert(s.reefReady, 'the outer reef is prepared');
+    // Its animals follow the reef.
+    await page.evaluate(() => window.__cozy.outer.prepared);
     return step(1);
   };
   const visits = () =>
@@ -192,6 +195,8 @@ try {
 
   /** Follow a visitor (by group) until it passes closest, keeping it in view; photograph it. */
   const watch = async (id, n) => {
+    // The reef's back glass (a playtest change) holds the swimmer above the deep school's lane.
+    const sight = id === 'scalloped-hammerhead' ? 19 : 14;
     const reveal = await page.evaluate((id) => {
       const w = window.__cozy.outer.visitors,
         e = window.__cozy.state.position;
@@ -227,7 +232,7 @@ try {
       if (d < nearest) {
         nearest = d;
         when = f;
-      } else if (!shot && nearest < 14) {
+      } else if (!shot && nearest < sight) {
         // Just past its closest: photograph it.
         shot = true;
         await page.screenshot({ path: path.join(output, `${n}-${id}.png`) });
@@ -242,7 +247,10 @@ try {
     };
     for (const d of reveal)
       assert(d > 16, `${id} appears out of sight (${d.toFixed(1)} m)`);
-    assert(nearest < 14, `${id} passes within sight (${nearest.toFixed(1)} m)`);
+    assert(
+      nearest < sight,
+      `${id} passes within sight (${nearest.toFixed(1)} m)`,
+    );
   };
 
   // 5. Each in turn: the first that came, then the rest (skipping most of each wait).
@@ -263,6 +271,44 @@ try {
     s = await step(30);
     assert.equal(s.arrived, k + 1, `${order[k]} comes next`);
     await watch(order[k], k + 2);
+  }
+  // The hammerheads pass too deep to be noted from the edge; their lanes past the side glass are
+  // nearer. Wait at each and look at them as they come by.
+  for (const [id, x] of [
+    ['scalloped-hammerhead', 17.3],
+    ['great-hammerhead', -17.3],
+  ]) {
+    await place({ x, y: 0.8, z: -44 }, x > 0 ? -Math.PI / 2 : Math.PI / 2);
+    let nearest = Infinity;
+    for (let i = 0; i < 600; i++) {
+      const at = await page.evaluate((id) => {
+        const a = window.__cozy,
+          e = a.state.position;
+        let best = Infinity;
+        for (const c of a.outer.sides.creatures.cruisers) {
+          if (c.species.id !== id) continue;
+          const dx = c.position.x - e.x,
+            dy = c.position.y - e.y,
+            dz = c.position.z - e.z,
+            d = Math.hypot(dx, dy, dz);
+          if (d >= best) continue;
+          best = d;
+          a.controls.yaw = Math.atan2(-dx, -dz);
+          a.controls.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+        }
+        a.controls.clear();
+        return {
+          best,
+          seen: (localStorage.getItem('cozy-diver.journal.v1') ?? '').includes(
+            `species:${id}`,
+          ),
+        };
+      }, id);
+      nearest = Math.min(nearest, at.best);
+      if (at.seen) break;
+      await step(3);
+    }
+    report.visitors[id].besideTheGlass = Number(nearest.toFixed(1));
   }
   report.journal = await page.evaluate(() =>
     JSON.parse(
@@ -296,7 +342,7 @@ try {
   assert(!s.outer, 'the outer waters are released');
   await step(4);
   report.after = await snapshot();
-  assert.deepEqual(report.after, report.before, 'GPU memory returns');
+  assertRetained(report.after, report.before);
   assert.deepEqual(report.errors, []);
 } finally {
   fs.writeFileSync(
