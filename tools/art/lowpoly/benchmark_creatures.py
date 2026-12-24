@@ -24,6 +24,7 @@ import lowpoly as lp  # noqa: E402
 from lowpoly import Section as S  # noqa: E402
 from sharks_rays import (  # noqa: E402
     bat_ray, blacktip, eagle_ray, great_hammerhead, great_white, leopard, manta_ray, nurse, scalloped_hammerhead, whale_shark, whitetip)
+from whales import humpback, killer_whale, minke  # noqa: E402
 
 ROOT = HERE.parents[2]
 OUT = ROOT / 'public/assets/models/creatures'
@@ -31,66 +32,6 @@ OUT = ROOT / 'public/assets/models/creatures'
 
 def clamp01(v):
     return np.clip(v, 0.0, 1.0)
-
-
-# ---------------------------------------------------------------- humpback whale
-
-
-def humpback():
-    b = lp.Builder()
-    body = [
-        S(0.46, 0.022, 0.03, 0.045, -0.005, 0.2),
-        S(0.40, 0.045, 0.075, 0.085, -0.01, 0.25),
-        S(0.30, 0.068, 0.105, 0.105, -0.01, 0.2),
-        S(0.16, 0.085, 0.11, 0.11, 0.0, 0.1),
-        S(0.00, 0.085, 0.095, 0.104, 0.0),
-        S(-0.15, 0.072, 0.072, 0.082, 0.0),
-        S(-0.28, 0.05, 0.042, 0.05, 0.0),
-        S(-0.38, 0.038, 0.028, 0.024, 0.0),
-        S(-0.44, 0.022, 0.016, 0.014, 0.0),
-    ]
-    lp.loft(b, body, 10, 'body', nose=(0.5, -0.01), tail=(-0.47, 0.0))
-    # Long, narrow flippers with a scalloped leading edge, angled down and back.
-    for side in (1, -1):
-        pts = [(0.27, -0.055, 0.085), (0.22, -0.09, 0.15), (0.17, -0.11, 0.2), (0.12, -0.14, 0.26),
-               (0.05, -0.17, 0.33), (0.0, -0.18, 0.35), (0.02, -0.16, 0.3), (0.07, -0.13, 0.22),
-               (0.14, -0.09, 0.13), (0.19, -0.06, 0.085)]
-        lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.012, 'flipper', root=1)
-    # Broad flukes with a central notch and serrated trailing edge.
-    for side in (1, -1):
-        pts = [(-0.41, 0.0, 0.0), (-0.45, 0.0, 0.08), (-0.5, 0.0, 0.17), (-0.545, 0.0, 0.21),
-               (-0.54, 0.0, 0.15), (-0.53, 0.0, 0.11), (-0.525, 0.0, 0.06), (-0.5, 0.0, 0.0)]
-        lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.01, 'fluke', root=1)
-    # The small dorsal hump.
-    lp.fin(b, [(-0.14, 0.06, 0.0), (-0.19, 0.105, 0.0), (-0.22, 0.1, 0.0), (-0.24, 0.05, 0.0)],
-           0.016, 'dorsal', root=1)
-    top, belly, dark, pale = '#3b4a7a', '#a9bdcb', '#263259', '#d9e2e6'
-
-    def colour(part, c, n):
-        if part == 'flipper':
-            return pale if n[1] < -0.2 else top
-        if part == 'fluke':
-            return pale if n[1] < 0 else dark
-        if part == 'dorsal':
-            return dark
-        if 0.24 < c[0] < 0.33 and abs(c[2]) > 0.06 and -0.01 < c[1] < 0.03:
-            return '#11152a'  # the eye
-        if c[1] < -0.035 and c[0] > 0.0:
-            # Ventral pleats: pale bands with darker grooves along the throat.
-            return belly if int(abs(c[2]) * 60) % 2 == 0 else '#8ea3b4'
-        if c[1] < -0.025:
-            return belly
-        if c[1] > 0.06 and 0.36 < c[0] < 0.47:
-            return dark  # the knobbly rostrum
-        return top
-
-    def stroke(p, sign):
-        rear = clamp01((-p[:, 0] + 0.08) / 0.62)
-        out = p.copy()
-        out[:, 1] += sign * 0.11 * rear * rear
-        return out
-
-    return b, colour, stroke
 
 
 # ---------------------------------------------------------------- emperor penguin
@@ -574,51 +515,6 @@ def leopard_seal():
     return _pinniped(body, None, '#59616a', '#b7bcbf', '#2d3238', spots=30, seed=7, eye=0.41, nose=0.485, fore=(0.17, -0.06, 0.08))
 
 
-def killer_whale():
-    b = lp.Builder()
-    body = [S(0.47, 0.03, 0.03, 0.035, -0.005, 0.3), S(0.4, 0.06, 0.06, 0.065, 0.0), S(0.28, 0.09, 0.09, 0.095, 0.0),
-            S(0.1, 0.11, 0.105, 0.11, 0.0), S(-0.08, 0.1, 0.095, 0.1, 0.0), S(-0.22, 0.07, 0.065, 0.068, 0.0),
-            S(-0.33, 0.04, 0.035, 0.035, 0.0), S(-0.4, 0.02, 0.018, 0.018, 0.0)]
-    lp.loft(b, body, 10, 'body', nose=(0.5, -0.01), tail=(-0.43, 0.0))
-    # The tall, upright dorsal fin.
-    lp.fin(b, [(0.08, 0.1, 0.0), (0.04, 0.2, 0.0), (0.0, 0.3, 0.0), (-0.02, 0.31, 0.0), (-0.03, 0.2, 0.0), (-0.07, 0.09, 0.0)],
-           0.02, 'dorsal', root=1)
-    for side in (1, -1):
-        pts = [(0.26, -0.07, 0.08), (0.2, -0.12, 0.15), (0.13, -0.15, 0.2), (0.09, -0.14, 0.19), (0.12, -0.1, 0.12),
-               (0.18, -0.07, 0.08)]
-        lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.018, 'flipper', root=1)
-        fluke = [(-0.4, 0.0, 0.01), (-0.46, 0.0, 0.08), (-0.52, 0.0, 0.16), (-0.55, 0.0, 0.15), (-0.52, 0.0, 0.07),
-                 (-0.5, 0.0, 0.005)]
-        lp.fin(b, fluke if side > 0 else lp.mirror_z(fluke), 0.016, 'fluke', root=1)
-    black, white, grey = '#121417', '#f2f1ec', '#a8adb2'
-
-    def colour(part, c, n):
-        if part in ('dorsal', 'flipper'):
-            return black
-        if part == 'fluke':
-            return white if n[1] < -0.3 else black
-        # The white eye patch above and behind the eye.
-        if 0.3 < c[0] < 0.38 and 0.0 < c[1] < 0.05 and abs(c[2]) > 0.05:
-            return white
-        # The grey saddle patch behind the dorsal fin.
-        if -0.14 < c[0] < 0.02 and c[1] > 0.045 and part == 'body':
-            return grey
-        # White chin and belly, and the white flank sweep towards the tail.
-        if c[1] < -0.045 and c[0] > -0.15:
-            return white
-        if -0.3 < c[0] < -0.08 and -0.04 < c[1] < 0.03 and abs(c[2]) > 0.05:
-            return white
-        return black
-
-    def stroke(p, sign):
-        rear = clamp01((-p[:, 0] + 0.08) / 0.62)
-        out = p.copy()
-        out[:, 1] += sign * 0.11 * rear * rear
-        return out
-
-    return b, colour, stroke
-
-
 def pufferfish():
     """A guineafowl-style puffer: round body, beak, big eyes, small fins, spines lying flat. Its
     extra `Puff` morph swells the body round and stands every spine out."""
@@ -763,6 +659,7 @@ SPECIES = [
     ('ocean-sunfish', 'Sunfish_Root', 1.85, ocean_sunfish),
     ('sea-lion', 'SeaLion_Root', 2.25, sea_lion),
     ('leopard-seal', 'LeopardSeal_Root', 3.1, leopard_seal),
+    ('minke-whale', 'Minke_Root', 3.05, minke),
     ('killer-whale', 'Orca_Root', 3.05, killer_whale),
     # The outer reef's pufferfish (its extra Puff morph inflates it)
     ('pufferfish', 'Puffer_Root', 0.45, pufferfish),

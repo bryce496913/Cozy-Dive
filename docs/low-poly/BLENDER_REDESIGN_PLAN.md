@@ -221,4 +221,4 @@ Each pass:
 
 ## Later: large creatures with their own body plans
 
-The sharks and rays from B1, B3 and B4 have been redesigned, and the great white joined them. See [the pass report](../astra/large-creatures/README.md).
+The sharks and rays from B1, B3 and B4 have been redesigned, and the great white joined them. See [the pass report](../astra/large-creatures/README.md). The humpback and killer whale followed, with the minke, in [the whale pass](../astra/large-creatures/whales.md).

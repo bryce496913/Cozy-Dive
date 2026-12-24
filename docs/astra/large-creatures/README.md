@@ -1,6 +1,6 @@
 # Large creatures, pass 1: sharks and rays
 
-The large animals were the least detailed in the game: 138–404 triangles for most sharks and rays, against the art direction's 600–2,500. Seven of the eight sharks were one body stretched and recoloured. This pass gives eight sharks and three rays a body plan each. Whales come next, then the seals, penguins, turtle and the rest.
+The large animals were the least detailed in the game: 138–404 triangles for most sharks and rays, against the art direction's 600–2,500. Seven of the eight sharks were one body stretched and recoloured. This pass gives eight sharks and three rays a body plan each. [The whales](whales.md) followed; the seals, penguins, turtle and the rest are still to come.
 
 ![Sharks before and after](sharks-before-after.jpg)
 ![Nurse shark, whale shark and rays before and after](rays-before-after.jpg)
@@ -24,12 +24,12 @@ The large animals were the least detailed in the game: 138–404 triangles for m
 
 All eight sharks have eyes with a rim, five gill slits a side and an underslung mouth (the whale shark's is at the front). Every fin has a leading edge, a trailing edge and a thickness.
 
-**A fault found on the way.** The great white came from a code builder that hung its dorsal fin and top tail lobe under its belly. It is now a Blender model like the others, with its back fin on its back. The minke whale comes from the same builder and has the same fault; the whale pass replaces it.
+**A fault found on the way.** The great white came from a code builder that hung its dorsal fin and top tail lobe under its belly. It is now a Blender model like the others, with its back fin on its back. The minke whale comes from the same builder and had the same fault, fixed in [the whale pass](whales.md).
 
 ## What stayed the same
 
 - Size, facing, node names, stroke morphs, swimming speeds, routes and album entries.
-- Reach. `tests/sharks-rays.test.ts` holds each animal, strokes included, within 1 cm of the space its earlier model used, so clearances and resting places still apply. The great white is the one exception: with its fin the right way up it reaches 33 cm higher and 17 cm less deep.
+- Reach. `tests/large-creature-plans.test.ts` holds each animal, strokes included, within 1 cm of the space its earlier model used, so clearances and resting places still apply. The great white is the one exception: with its fin the right way up it reaches 33 cm higher and 17 cm less deep.
 
 ## Distance
 
