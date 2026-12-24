@@ -1,3 +1,5 @@
+import { Print } from '../shared/PlacementMemo';
+import { SurfaceQuery } from '../shared/SurfaceAttachment';
 import { SmallCreatureDetail } from '../../rendering/CreatureDetail';
 import * as THREE from 'three';
 import type { AssetLease, AssetLoader } from '../../assets/AssetLoader';
@@ -59,6 +61,28 @@ export function iceMiniSolids(
   }
   return solids;
 }
+let lastHomes:
+  { print: number; homes: Record<IceMiniKind, IceMiniHome> } | undefined;
+/**
+ * Astra A13: the same waters give the same homes, so later visits reuse them (the search was a
+ * freeze of its own on every arrival). Compared by where every solid thing stands.
+ */
+function rememberedHomes(
+  environment: IceEnvironment,
+  solids: THREE.Mesh[],
+): Record<IceMiniKind, IceMiniHome> {
+  const print = new Print().add(solids.length);
+  for (const s of solids) {
+    print.add(s.geometry.getAttribute('position').count);
+    for (const e of s.matrixWorld.elements) print.add(e);
+  }
+  if (lastHomes?.print !== print.value)
+    lastHomes = {
+      print: print.value,
+      homes: iceMiniHomes(environment, solids),
+    };
+  return lastHomes.homes;
+}
 /** Repeatable growth/rock margins, away from the tunnel, breathing holes and large-animal beds. */
 export function iceMiniHomes(
   environment: IceEnvironment,
@@ -68,7 +92,11 @@ export function iceMiniHomes(
     world = new CollisionWorld(environment.colliders, ICE.bounds, 0.3),
     bed = environment.root.getObjectByName('Ice seabed')!,
     ray = new THREE.Raycaster(),
-    hits: THREE.Intersection[] = [];
+    hits: THREE.Intersection[] = [],
+    ground = new SurfaceQuery([
+      { mesh: bed as THREE.Mesh, kind: 'sediment', id: 'bed' },
+    ]),
+    down = new THREE.Vector3(0, -1, 0);
   const cast = (
     a: THREE.Vector3,
     b: THREE.Vector3,
@@ -145,10 +173,10 @@ export function iceMiniHomes(
           y = -Infinity;
           for (const dx of [-0.12, 0, 0.12])
             for (const dz of [-0.18, 0, 0.18]) {
-              const hit = cast(
+              const hit = ground.cast(
                 new THREE.Vector3(x + dx, 2, z + dz),
-                new THREE.Vector3(x + dx, -3, z + dz),
-                [bed],
+                down,
+                5,
               );
               if (hit) y = Math.max(y, hit.point.y + 0.006);
             }
@@ -239,7 +267,7 @@ export class IceMinis {
   ) {
     this.root.name = 'Antarctic rare miniatures';
     const solids = iceMiniSolids(environment, garden.root, extra);
-    this.homes = iceMiniHomes(environment, solids);
+    this.homes = rememberedHomes(environment, solids);
     this.occlusion = new WreckMiniOcclusion(
       solids,
       this.homes,

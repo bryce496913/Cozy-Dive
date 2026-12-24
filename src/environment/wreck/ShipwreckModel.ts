@@ -1,3 +1,6 @@
+import { GARDEN_SLICE_MS } from '../shared/CoralGardens';
+import { placementMemo } from '../shared/PlacementMemo';
+import { SurfaceQuery } from '../shared/SurfaceAttachment';
 import { facetTerrain } from '../shared/TerrainFacets';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -1812,70 +1815,90 @@ export class ShipwreckModel {
         hull.geometry as THREE.BufferGeometry,
         new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
       ),
-      ray = new THREE.Raycaster();
-    const rand = seeded(RECLAIM.seed),
-      m = new THREE.Matrix4(),
-      q = new THREE.Quaternion(),
-      turn = new THREE.Quaternion(),
-      n = new THREE.Vector3(),
-      up = new THREE.Vector3(0, 1, 0),
-      at = new THREE.Vector3(),
-      s = new THREE.Vector3(),
-      colour = new THREE.Color();
-    for (const [name, count] of RECLAIM.kinds) {
-      const kind = WRECK_GROWTH.find((k) => k.name === name)!,
-        geometry = kind.build(),
-        mesh = new THREE.InstancedMesh(geometry, surfaces[kind.surface], count);
-      mesh.name = name;
-      this.geometries.push(geometry);
-      let placed = 0;
-      for (let tries = 0; placed < count && tries < count * 30; tries++) {
-        const clump =
-            RECLAIM.clumps[Math.floor(rand() * RECLAIM.clumps.length)],
-          z = clump.z + (rand() + rand() - 1) * clump.spread,
-          band = clump.band + (rand() + rand() - 1) * 0.2,
-          size = kind.size[0] + (kind.size[1] - kind.size[0]) * rand() * rand();
-        if (z < SHIP.bowZ + 0.6 || z > SHIP.sternZ - 0.4) continue;
-        const y = 1.2 + Math.min(1, Math.max(0, band)) * (railAt(z) - 1.6),
-          x = clump.side * (hullX(z, y) - hullInset(y, z));
-        if (Math.abs(x) < 0.3 || !clear(x, y, z)) continue;
-        yield;
-        ray.set(at.set(x + clump.side, y, z), s.set(-clump.side, 0, 0));
-        const hit = ray.intersectObject(plate, false)[0];
-        // Not through a breach to the far side.
-        if (!hit || Math.abs(hit.point.x - x) > 0.25) continue;
-        at.copy(hit.point);
-        at.x -= clump.side * 0.01;
-        n.set(
-          clump.side,
-          kind.mode === 'fan'
-            ? 1.6
-            : kind.mode === 'shelf'
-              ? 4
-              : kind.mode === 'crust'
-                ? 0.02
-                : 0.15,
-          0,
-        ).normalize();
-        q.setFromUnitVectors(up, n).multiply(
-          turn.setFromAxisAngle(
-            up,
+      query = new SurfaceQuery(
+        [{ mesh: plate, kind: 'wreck', id: 'hull' }],
+        placementMemo('hull'),
+      );
+    let slice = performance.now();
+    try {
+      const rand = seeded(RECLAIM.seed),
+        m = new THREE.Matrix4(),
+        q = new THREE.Quaternion(),
+        turn = new THREE.Quaternion(),
+        n = new THREE.Vector3(),
+        up = new THREE.Vector3(0, 1, 0),
+        at = new THREE.Vector3(),
+        s = new THREE.Vector3(),
+        colour = new THREE.Color();
+      for (const [name, count] of RECLAIM.kinds) {
+        const kind = WRECK_GROWTH.find((k) => k.name === name)!,
+          geometry = kind.build(),
+          mesh = new THREE.InstancedMesh(
+            geometry,
+            surfaces[kind.surface],
+            count,
+          );
+        mesh.name = name;
+        this.geometries.push(geometry);
+        let placed = 0;
+        for (let tries = 0; placed < count && tries < count * 30; tries++) {
+          const clump =
+              RECLAIM.clumps[Math.floor(rand() * RECLAIM.clumps.length)],
+            z = clump.z + (rand() + rand() - 1) * clump.spread,
+            band = clump.band + (rand() + rand() - 1) * 0.2,
+            size =
+              kind.size[0] + (kind.size[1] - kind.size[0]) * rand() * rand();
+          if (z < SHIP.bowZ + 0.6 || z > SHIP.sternZ - 0.4) continue;
+          const y = 1.2 + Math.min(1, Math.max(0, band)) * (railAt(z) - 1.6),
+            x = clump.side * (hullX(z, y) - hullInset(y, z));
+          if (Math.abs(x) < 0.3 || !clear(x, y, z)) continue;
+          // Astra A13: a frame for every few milliseconds of work, not one for every ray.
+          if (performance.now() - slice > GARDEN_SLICE_MS) {
+            yield;
+            slice = performance.now();
+          }
+          const hit = query.castOnce(
+            at.set(x + clump.side, y, z),
+            s.set(-clump.side, 0, 0),
+            2,
+          );
+          // Not through a breach to the far side.
+          if (!hit || Math.abs(hit.point.x - x) > 0.25) continue;
+          at.copy(hit.point);
+          at.x -= clump.side * 0.01;
+          n.set(
+            clump.side,
             kind.mode === 'fan'
-              ? Math.PI / 2 + (rand() - 0.5) * 0.5
-              : rand() * Math.PI * 2,
-          ),
-        );
-        mesh.setMatrixAt(placed, m.compose(at, q, s.setScalar(size)));
-        const [r, g, b] =
-          kind.palette[Math.floor(rand() * kind.palette.length)];
-        mesh.setColorAt(placed++, colour.setRGB(r, g, b));
+              ? 1.6
+              : kind.mode === 'shelf'
+                ? 4
+                : kind.mode === 'crust'
+                  ? 0.02
+                  : 0.15,
+            0,
+          ).normalize();
+          q.setFromUnitVectors(up, n).multiply(
+            turn.setFromAxisAngle(
+              up,
+              kind.mode === 'fan'
+                ? Math.PI / 2 + (rand() - 0.5) * 0.5
+                : rand() * Math.PI * 2,
+            ),
+          );
+          mesh.setMatrixAt(placed, m.compose(at, q, s.setScalar(size)));
+          const [r, g, b] =
+            kind.palette[Math.floor(rand() * kind.palette.length)];
+          mesh.setColorAt(placed++, colour.setRGB(r, g, b));
+        }
+        mesh.count = placed;
+        mesh.computeBoundingSphere();
+        this.root.add(mesh);
+        this.growthMeshes.push({ mesh, mode: kind.mode });
       }
-      mesh.count = placed;
-      mesh.computeBoundingSphere();
-      this.root.add(mesh);
-      this.growthMeshes.push({ mesh, mode: kind.mode });
+    } finally {
+      query.dispose();
+      plate.material.dispose();
     }
-    plate.material.dispose();
   }
   private readonly currentTime = { value: 0 };
   /** A09: advance the algae's current (simulation seconds; still while paused or with reduced motion). */

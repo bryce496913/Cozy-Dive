@@ -131,11 +131,23 @@ describe('gradual warm-up (Pass 059)', () => {
         12,
       );
     mesh.visible = true;
+    for (let i = 0; i < 12; i++)
+      mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(i * 5, 0, 0));
+    const uploads = mesh.instanceMatrix.version;
+    // As three.js does while sorting: bounds on the first draw, from the count of the moment.
+    const render = r.render.bind(r);
+    r.render = (s, c) => {
+      if (!mesh.boundingSphere) mesh.computeBoundingSphere();
+      render(s, c);
+    };
     scene.add(mesh);
     await renderGradually(asRenderer(r), scene, camera, () => true, noWait);
     expect(mesh.count).toBe(12);
     expect(mesh.visible).toBe(true);
-    expect(mesh.instanceMatrix.version).toBeGreaterThan(0);
+    // The bounds hold every instance, not just the one drawn, or the colony would vanish with it.
+    expect(mesh.boundingSphere!.radius).toBeGreaterThan(27);
+    // Uploaded once: nothing is marked to be sent again.
+    expect(mesh.instanceMatrix.version).toBe(uploads);
   });
   it('stops as soon as the world is no longer wanted', async () => {
     const r = new RecordingRenderer(0.2),

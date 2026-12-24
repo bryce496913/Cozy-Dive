@@ -1,5 +1,7 @@
 # Astra phase 1
 
+[Phase 5 performance, memory and loading](phase5-performance/README.md) · [Device checklist](phase5-performance/DEVICE_CHECKLIST.md)
+
 [Phase 4 water, fog and depth](phase4-water/README.md)
 
 [Phase 4 lighting and materials](phase3-lighting/README.md)

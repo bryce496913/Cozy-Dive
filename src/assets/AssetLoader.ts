@@ -167,9 +167,13 @@ export class AssetLoader {
           ).some((id) => url.endsWith(ASSET_REGISTRY[id].path))
         )
           finishMiniatures(asset.scene);
-        return url.endsWith(ASSET_REGISTRY.anchored.path)
+        const model = url.endsWith(ASSET_REGISTRY.anchored.path)
           ? rebuildAnchoredFish(asset)
           : asset;
+        // Astra A13: only what is used. The whole result also holds its parser, and with it the
+        // file as downloaded and every buffer cut from it, for as long as the model is cached.
+        const { scene, scenes, animations } = model;
+        return { scene, scenes, animations };
       } catch (error) {
         disposeAsset(asset);
         throw error;
