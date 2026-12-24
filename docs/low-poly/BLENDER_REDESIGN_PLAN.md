@@ -221,4 +221,4 @@ Each pass:
 
 ## Later: large creatures with their own body plans
 
-The sharks and rays from B1, B3 and B4 have been redesigned, and the great white joined them. See [the pass report](../astra/large-creatures/README.md). The humpback and killer whale followed, with the minke, in [the whale pass](../astra/large-creatures/whales.md), and the four seals and the sea lion in [the seal pass](../astra/large-creatures/seals.md), and the two penguins, the turtle and the sunfish in [the fourth pass](../astra/large-creatures/divers.md).
+The sharks and rays from B1, B3 and B4 have been redesigned, and the great white joined them. See [the pass report](../astra/large-creatures/README.md). The humpback and killer whale followed, with the minke, in [the whale pass](../astra/large-creatures/whales.md), and the four seals and the sea lion in [the seal pass](../astra/large-creatures/seals.md), and the two penguins, the turtle and the sunfish in [the fourth pass](../astra/large-creatures/divers.md), and the sea otter and polar bear in [the last](../astra/large-creatures/otter-bear.md).

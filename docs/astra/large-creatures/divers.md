@@ -1,6 +1,6 @@
 # Large creatures, pass 4: penguins, turtle and sunfish
 
-The two penguins, the green turtle and the ocean sunfish had 222–280 triangles, marked with square blocks of colour. Each now has its own body plan, made the same way as [the sharks and rays](README.md). The sea otter and polar bear are the last two to come.
+The two penguins, the green turtle and the ocean sunfish had 222–280 triangles, marked with square blocks of colour. Each now has its own body plan, made the same way as [the sharks and rays](README.md). [The sea otter and polar bear](otter-bear.md) followed.
 
 ![Penguins, turtle and sunfish before and after](divers-before-after.jpg)
 ![In their own worlds](divers-at-home.jpg)

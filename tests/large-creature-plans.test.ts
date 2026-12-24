@@ -102,6 +102,14 @@ const REACH = {
     [-0.536, -0.925, -0.563],
     [0.611, 0.925, 0.563],
   ],
+  seaOtter: [
+    [-0.673, -0.169, -0.11],
+    [0.627, 0.175, 0.11],
+  ],
+  polarBear: [
+    [-1.258, -0.688, -0.351],
+    [1.392, 0.313, 0.351],
+  ],
 } as const;
 const IDS = Object.keys(REACH) as (keyof typeof REACH)[];
 
@@ -140,7 +148,9 @@ describe('large creatures with their own body plans', () => {
   );
 
   it.each(
-    IDS.filter((id) => !/Ray|[Ss]eal|seaLion|Penguin|Turtle|sunfish/.test(id)),
+    IDS.filter(
+      (id) => !/Ray|[Ss]eal|seaLion|Penguin|Turtle|sunfish|Otter|Bear/.test(id),
+    ),
   )('%s carries its dorsal fin above its back', (id) => {
     const { positions: p } = read(id);
     let top = 0,

@@ -23,6 +23,7 @@ sys.path.insert(0, str(HERE))
 import lowpoly as lp  # noqa: E402
 from lowpoly import Section as S  # noqa: E402
 from divers import adelie, emperor, green_turtle, ocean_sunfish  # noqa: E402
+from otter_bear import polar_bear, sea_otter  # noqa: E402
 from seals import harbour_seal, leopard_seal, sea_lion, weddell, weddell_pup  # noqa: E402
 from sharks_rays import (  # noqa: E402
     bat_ray, blacktip, eagle_ray, great_hammerhead, great_white, leopard, manta_ray, nurse, scalloped_hammerhead, whale_shark, whitetip)
@@ -37,108 +38,6 @@ def clamp01(v):
 
 
 # ====================================================================== pass B3
-
-
-def polar_bear():
-    """Creature remake (after the owner's references): a heavy, faceted bear: a deep chest and a
-    high shoulder hump falling to broad hips, a long neck into a wedge head with a black-tipped
-    muzzle and small rounded ears, and four thick pillar legs with big paws, mid-stride in the
-    water (front pair reaching, hind pair trailing)."""
-    b = lp.Builder()
-    body = [S(0.5, 0.012, 0.012, 0.016, -0.005, 0.1), S(0.47, 0.026, 0.024, 0.026, -0.004, 0.2),
-            S(0.42, 0.042, 0.036, 0.04, 0.0, 0.2), S(0.36, 0.055, 0.045, 0.052, 0.01, 0.2),
-            S(0.3, 0.06, 0.055, 0.058, 0.01), S(0.22, 0.085, 0.08, 0.08, 0.0),
-            S(0.12, 0.115, 0.1, 0.11, 0.0, 0.15), S(0.02, 0.122, 0.105, 0.115, -0.005, 0.15),
-            S(-0.1, 0.112, 0.1, 0.112, -0.008, 0.15), S(-0.22, 0.105, 0.095, 0.11, -0.005, 0.15),
-            S(-0.33, 0.085, 0.08, 0.09, 0.0), S(-0.41, 0.045, 0.045, 0.05, 0.0)]
-    lp.loft(b, body, 10, 'body', nose=(0.52, -0.01), tail=(-0.44, 0.005))
-    for z in (0.038, -0.038):
-        lp.gem(b, (0.345, 0.062, z), (0.014, 0.016, 0.01), 'ear', 5, 2)
-        lp.gem(b, (0.432, 0.03, z * 0.72), (0.007, 0.007, 0.006), 'eye', 4, 2)
-    # Four thick pillar legs, mid-stride, each ending in a big paw.
-    for zs in (1, -1):
-        reach = 0.05 * zs
-        lp.tube(b, [(0.15, -0.04, zs * 0.07), (0.15 + reach, -0.14, zs * 0.082), (0.17 + reach, -0.22, zs * 0.085)],
-                [0.055, 0.045, 0.04], 7, 'leg')
-        lp.gem(b, (0.2 + reach, -0.235, zs * 0.086), (0.06, 0.022, 0.045), 'paw', 6, 2)
-        lp.tube(b, [(-0.27, -0.03, zs * 0.075), (-0.3 - reach, -0.13, zs * 0.085), (-0.33 - reach, -0.21, zs * 0.085)],
-                [0.06, 0.048, 0.042], 7, 'leg')
-        lp.gem(b, (-0.3 - reach, -0.225, zs * 0.086), (0.06, 0.022, 0.045), 'paw', 6, 2)
-    lp.cone(b, (-0.42, 0.02, 0.0), (-0.47, 0.03, 0.0), 0.022, 4, 'body')
-    cream, shade, warm, black = '#efe9d8', '#d6cdb4', '#e3dac2', '#151515'
-
-    def colour(part, c, n):
-        if part == 'eye':
-            return black
-        if c[0] > 0.495:
-            return black  # the nose
-        if part == 'paw':
-            return shade if n[1] < 0.2 else cream
-        if part == 'ear':
-            return shade
-        # Facets: lit planes cream, side planes warm, under planes shaded (the reference's
-        # paper-sculpture look comes from the faces, not from texture).
-        if n[1] < -0.3 or c[1] < -0.1:
-            return shade
-        return cream if n[1] > 0.35 else warm
-
-    def stroke(p, sign):
-        # Paddling: the front legs reach and pull (fore and aft), the hind legs trail a little.
-        out = p.copy()
-        low = np.maximum(0, -0.05 - p[:, 1])
-        front = p[:, 0] > -0.1
-        out[:, 0] += np.where(front, sign * 0.55 * low, -sign * 0.25 * low)
-        return out
-
-    return b, colour, stroke
-
-
-def sea_otter():
-    """Creature remake (after the owner's references): a faceted otter: a long brown body, a round
-    head with a pale cream face, chin and chest, a black nose, small round ears and dark eyes,
-    short legs with broad paws tucked back for swimming, and a thick tail tapering to a point."""
-    b = lp.Builder()
-    body = [S(0.47, 0.018, 0.014, 0.02, -0.004, 0.2), S(0.44, 0.034, 0.03, 0.036, 0.0, 0.2),
-            S(0.39, 0.05, 0.045, 0.052, 0.005, 0.15), S(0.33, 0.055, 0.05, 0.056, 0.004),
-            S(0.27, 0.05, 0.05, 0.052, 0.0), S(0.18, 0.062, 0.066, 0.064, -0.004),
-            S(0.05, 0.07, 0.074, 0.07, -0.004), S(-0.08, 0.068, 0.072, 0.07, -0.002),
-            S(-0.18, 0.055, 0.058, 0.058, 0.0), S(-0.26, 0.032, 0.034, 0.036, 0.004),
-            S(-0.38, 0.018, 0.018, 0.02, 0.006)]
-    lp.loft(b, body, 9, 'body', nose=(0.49, -0.006), tail=(-0.53, 0.008))
-    lp.gem(b, (0.48, 0.0, 0.0), (0.014, 0.012, 0.014), 'nose', 5, 2)
-    for z in (0.034, -0.034):
-        lp.gem(b, (0.37, 0.052, z * 1.35), (0.01, 0.012, 0.008), 'ear', 5, 2)
-        lp.gem(b, (0.43, 0.026, z * 0.95), (0.007, 0.008, 0.006), 'eye', 4, 2)
-    # Short legs with broad paws, swept back while swimming.
-    for zs in (1, -1):
-        lp.tube(b, [(0.2, -0.04, zs * 0.045), (0.16, -0.075, zs * 0.06), (0.12, -0.09, zs * 0.064)], [0.02, 0.017, 0.015], 6, 'leg')
-        lp.gem(b, (0.105, -0.095, zs * 0.066), (0.026, 0.008, 0.02), 'paw', 6, 2)
-        lp.tube(b, [(-0.14, -0.04, zs * 0.045), (-0.2, -0.07, zs * 0.06), (-0.26, -0.078, zs * 0.064)], [0.022, 0.018, 0.016], 6, 'leg')
-        lp.gem(b, (-0.29, -0.08, zs * 0.066), (0.032, 0.008, 0.024), 'paw', 6, 2)
-    brown, dark, cream, black = '#6b5847', '#544537', '#d9cbb3', '#141414'
-
-    def colour(part, c, n):
-        if part in ('nose', 'eye'):
-            return black
-        if part in ('paw', 'leg'):
-            return dark
-        if part == 'ear':
-            return brown
-        # The pale face, chin, throat and chest; brown above and along the body and tail.
-        face = c[0] > 0.3 and (c[1] < 0.02 or (c[0] > 0.42 and c[1] < 0.035))
-        chest = 0.05 < c[0] <= 0.3 and n[1] < -0.2
-        if face or chest:
-            return cream
-        return dark if n[1] < -0.4 else brown
-
-    def stroke(p, sign):
-        # Swimming: the rear body and tail undulate up and down.
-        rear = np.clip((-p[:, 0] + 0.05) / 0.58, 0, 1)
-        out = p.copy()
-        out[:, 1] += sign * 0.13 * rear * rear
-        return out
-
-    return b, colour, stroke
 
 
 def western_gull():
