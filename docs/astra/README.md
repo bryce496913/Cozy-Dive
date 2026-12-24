@@ -1,5 +1,7 @@
 # Astra phase 1
 
+[Miniature creatures touch-up](miniatures/README.md): eight rebuilt, three repaired, four lightened
+
 [Common fish polish](common-fish/README.md): markings redrawn on all 29
 
 [Large creatures, pass 1: sharks and rays](large-creatures/README.md), [pass 2: whales](large-creatures/whales.md), [pass 3: seals and the sea lion](large-creatures/seals.md), [pass 4: penguins, turtle and sunfish](large-creatures/divers.md), [pass 5: sea otter and polar bear](large-creatures/otter-bear.md), [pass 6: dolphin and gull](large-creatures/dolphin-gull.md)
