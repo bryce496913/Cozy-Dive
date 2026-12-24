@@ -299,3 +299,21 @@ def paw(b, part, root, digits, thickness, web=0.9, pair=True):
                     corners = [q[face][i], q[face][i + 1], r[face][i + 1], r[face][i]]
                     _facing(b, tuple(corners[:3]), part, normal * m * out)
                     _facing(b, (corners[0], corners[2], corners[3]), part, normal * m * out)
+
+
+def limb(b, stations, part, sides=9):
+    """A leg along (x, y, z, fore-and-aft radius, sideways radius), root first. Every ring keeps the
+    animal's own sideways axis, so a bent leg never twists."""
+    stations = [np.asarray(s, float) for s in stations]
+    rings = []
+    for i, s in enumerate(stations):
+        along = unit(stations[min(i + 1, len(stations) - 1)][:3] - stations[max(i - 1, 0)][:3])
+        across = unit(np.array([0, 0, 1.0]) - along * along[2])
+        depth = np.cross(across, along)
+        rings.append([b.v(s[:3] + depth * math.cos(t) * s[3] + across * math.sin(t) * s[4]) for t in np.arange(sides) * 2 * math.pi / sides])
+    for r0, r1 in zip(rings, rings[1:]):
+        for j in range(sides):
+            k = (j + 1) % sides
+            b.f((r0[j], r1[j], r1[k], r0[k]), part)
+    b.f(tuple(rings[0]), part)
+    b.f(tuple(reversed(rings[-1])), part)
