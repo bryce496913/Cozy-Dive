@@ -62,7 +62,7 @@ class Hull(Surface):
     `rows` under the belly; a negative row is the animal's right side."""
 
     def __init__(self, b, keys, xs, nose, tail, rows=8, split=5, part='body', shape=None):
-        self.b, self.xs, self.rows = b, list(xs), rows
+        self.b, self.xs, self.rows, self.split = b, list(xs), rows, split
         self.half = []
         for x in self.xs:
             top, bottom, width, cy, line = curve(x, keys)

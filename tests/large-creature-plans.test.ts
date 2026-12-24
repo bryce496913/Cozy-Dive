@@ -54,6 +54,18 @@ const REACH = {
     [-2.016, -0.887, -2.4],
     [1.732, 0.887, 2.4],
   ],
+  humpbackWhale: [
+    [-1.591, -0.535, -1.023],
+    [1.459, 0.367, 1.023],
+  ],
+  minkeWhale: [
+    [-1.525, -0.609, -0.671],
+    [1.525, 0.609, 0.671],
+  ],
+  killerWhale: [
+    [-1.598, -0.441, -0.584],
+    [1.452, 0.909, 0.584],
+  ],
 } as const;
 const IDS = Object.keys(REACH) as (keyof typeof REACH)[];
 
@@ -62,7 +74,7 @@ function read(id: keyof typeof REACH) {
   return { ...a.primitive('Body'), morphs: a.morphPositions('Body') };
 }
 
-describe('sharks and rays', () => {
+describe('sharks, rays and whales', () => {
   it.each(IDS)('%s stays within the reach its routes were made for', (id) => {
     const { positions: p, morphs } = read(id);
     const [low, high] = REACH[id];
@@ -97,13 +109,16 @@ describe('sharks and rays', () => {
       const { positions: p } = read(id);
       let top = 0,
         under = 0;
-      // On the midline ahead of the tail, where only the back, the belly and those fins are.
+      // On the midline ahead of the tail, where only the back, the belly and those fins are. The
+      // humpback's is a low hump behind a deep chest, so it is judged where it stands.
+      const [back, front, rise] =
+        id === 'humpbackWhale' ? [-0.55, -0.3, 1.1] : [-0.55, 0.5, 1.5];
       for (let i = 0; i < p.length; i += 3)
-        if (Math.abs(p[i + 2]) < 0.01 && p[i] > -0.55 && p[i] < 0.5) {
+        if (Math.abs(p[i + 2]) < 0.01 && p[i] > back && p[i] < front) {
           top = Math.max(top, p[i + 1]);
           under = Math.min(under, p[i + 1]);
         }
-      expect(top).toBeGreaterThan(-under * 1.5);
+      expect(top).toBeGreaterThan(-under * rise);
     },
   );
 

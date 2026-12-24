@@ -136,19 +136,8 @@ describe('V0.8 Pass 092 reef growth', () => {
 describe('V0.8 Pass 092 marine animals', () => {
   const asset = (id: string) =>
     new ReefAsset(`public/assets/models/creatures/${id}.glb`);
-  const rootExtras = (a: ReefAsset) =>
-    (a.doc.nodes.find((n) => n.name.endsWith('_Root'))?.extras ?? {}) as {
-      standards_pass?: string;
-    };
 
-  it.each([
-    'minke-whale',
-    // The other large animals are now the Blender faceted low-poly builds (see
-    // tests/lowpoly-benchmark.test.ts).
-  ])('%s is the Pass 092 build', (id) => {
-    expect(rootExtras(asset(id)).standards_pass).toBe('092');
-  });
-
+  // Every large animal is now a Blender faceted low-poly build (tests/lowpoly-benchmark.test.ts).
   it('gives the minke a slender whale body with flukes wider than it is deep', () => {
     const p = asset('minke-whale').primitive('Body').positions;
     let x0 = Infinity,

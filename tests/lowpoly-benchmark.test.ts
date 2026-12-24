@@ -14,6 +14,7 @@ import { ReefAsset } from '../validation/ReefAsset';
  */
 const CASES = [
   ['humpbackWhale', 'Humpback_Root', 'vertical'],
+  ['minkeWhale', 'Minke_Root', 'vertical'],
   ['emperorPenguin', 'EmperorPenguin_Root', 'flippers'],
   ['harbourSeal', 'Seal_Root', 'lateral'],
   ['reefShark', 'Shark_Root', 'lateral'],

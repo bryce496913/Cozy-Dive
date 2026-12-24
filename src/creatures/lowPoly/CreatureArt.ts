@@ -98,9 +98,9 @@ export function finishLargeCreature(
   g.computeVertexNormals();
   g.computeBoundingBox();
   g.computeBoundingSphere();
-  // Sharks and rays are drawn with their designed mesh at every distance: snapping it to a grid
+  // Sharks, rays and whales are drawn with their designed mesh at every distance: snapping it to a grid
   // tears their spots, bars and eyes, and only a few are ever in view.
-  if (family !== 'shark' && family !== 'ray')
+  if (family !== 'shark' && family !== 'ray' && family !== 'whale')
     lod.geometry = distantCreature(g, 40) ?? g;
 }
 
