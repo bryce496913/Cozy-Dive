@@ -26,6 +26,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import lowpoly as lp  # noqa: E402
+from anatomy import _facing  # noqa: E402
 from lowpoly import Section as S  # noqa: E402
 
 ROOT = HERE.parents[2]
@@ -204,18 +205,29 @@ def sea_squirts():
 
 
 def christmas_tree_worm():
+    """A pair of Christmas tree worms' crowns: each a feathered ribbon winding up a stalk, wide at
+    the foot and closing to a point, the two coiling opposite ways."""
     b = lp.Builder()
+    steps, turns = 66, 5.5
     for side in (-1, 1):
-        x = side * 0.011
-        # Three stacked whorls, like a little faceted fir: the spiralling gill crowns.
-        for i, (y0, r, h) in enumerate(((0.008, 0.011, 0.014), (0.017, 0.009, 0.012), (0.025, 0.006, 0.011))):
-            lp.cone(b, (x, y0, 0), (x, y0 + h, 0), r, 7, f'whorl{i}')
-        lp.tube(b, [(x, -0.007, 0), (x, 0.009, 0)], 0.0022, 5, 'stem')
+        x = side * 0.0165
+        ribbon = []
+        for i in range(steps + 1):
+            u = i / steps
+            a, r = side * u * turns * 2 * math.pi, 0.0148 * (1 - u ** 1.3) + 0.0012
+            y = 0.0005 + 0.0405 * u
+            # The plume cups upwards, every other feather a little longer.
+            reach = r * (1.03 if i % 2 else 0.95)
+            d = np.array([math.cos(a), 0, math.sin(a)])
+            ribbon.append((b.v(np.array([x, y + 0.0022, 0]) + d * 0.001), b.v(np.array([x, y + 0.2 * reach, 0]) + d * reach)))
+        for i, (q, r) in enumerate(zip(ribbon, ribbon[1:])):
+            _facing(b, (q[0], q[1], r[1]), f'plume{i % 2}', np.array([0, 1.0, 0]))
+            _facing(b, (q[0], r[1], r[0]), 'root', np.array([0, 1.0, 0]))
+        lp.tube(b, [(x, -0.007, 0), (x, 0.005, 0), (x, 0.0445, 0)], [0.0028, 0.0018, 0.0006], 4, 'stem')
 
     def colour(part, c, n):
-        if part == 'stem':
-            return lin(0.45)
-        return lin(min(1.0, (0.55 + 12 * c[1]) * step(c, n, 0.9, 1.0)))
+        # Grey light multipliers: each pair takes its colour in the world.
+        return lin({'plume0': 1.0, 'plume1': 0.74, 'root': 0.5, 'stem': 0.4}[part])
 
     return b, colour
 
