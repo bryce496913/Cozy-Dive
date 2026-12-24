@@ -24,7 +24,9 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import lowpoly as lp  # noqa: E402
+from anatomy import Hull, ribbon  # noqa: E402
 from lowpoly import Section as S  # noqa: E402
+from mini_parts import barrel, leaf  # noqa: E402
 
 ROOT = HERE.parents[2]
 
@@ -195,15 +197,28 @@ def sea_pen():
 
 
 def salp():
+    """One salp of a chain: a clear barrel with a mouth at one end and a spout at the other, hoops
+    of muscle round it, and its bright gut low at the back."""
     b = lp.Builder()
-    lp.loft(b, [S(0.06, 0.02, 0.02, 0.02), S(0.04, 0.034, 0.034, 0.034), S(-0.02, 0.036, 0.036, 0.036),
-                S(-0.055, 0.025, 0.025, 0.025)], 8, 'body', nose=(0.07, 0.0), tail=(-0.065, 0.0))
-    lp.gem(b, (-0.02, -0.01, 0), (0.012, 0.01, 0.01), 'gut', 6, 2)
+    hoops = (0.034, 0.018, 0.002, -0.014, -0.030)
+
+    def r(x):
+        return 0.0372 * (1 - abs((x - 0.002) / 0.078) ** 2.6)
+
+    profile = [(0.044, 0.0), (0.06, 0.019), (0.063, 0.022), (0.05, r(0.05) + 0.001)]
+    kinds = ['mouth', 'lip', 'body']
+    for x in hoops:
+        profile += [(x + 0.0035, r(x + 0.0035)), (x, r(x) + 0.0016), (x - 0.0035, r(x - 0.0035))]
+        kinds += ['body', 'hoop', 'hoop']
+    profile += [(-0.046, r(-0.046)), (-0.057, 0.014), (-0.06, 0.0125), (-0.046, 0.0)]
+    kinds += ['body', 'body', 'lip', 'mouth']
+    barrel(b, profile, 10, lambda i, j: kinds[i], turn=math.pi / 10)
+    # The gut, tucked under the back of the barrel, and the slanting gill bar.
+    lp.gem(b, (-0.03, -0.0265, 0), (0.0125, 0.0095, 0.0105), 'gut', 7, 3)
+    lp.tube(b, [(0.036, 0.018, 0), (0.0, -0.002, 0), (-0.03, -0.018, 0)], [0.0022, 0.003, 0.0022], 4, 'gill')
 
     def colour(part, c, n):
-        if part == 'gut':
-            return '#c46a3a'  # the bright gut nucleus
-        return '#a9d6dc' if int((c[0] + 0.1) * 60) % 2 else '#d6eef0'  # muscle bands
+        return {'gut': '#8c3a1c', 'mouth': '#8fc3cc', 'lip': '#f2fbfb', 'hoop': '#7fc4d2', 'gill': '#e8c9a0'}.get(part, '#d6eef0')
 
     return b, colour
 
@@ -222,45 +237,77 @@ def sea_star():
 
 
 def shrimp():
+    """The skunk cleaner shrimp: scarlet back with a white stripe down it, pale flanks, white whips,
+    an arched, banded tail with a spotted fan, and fine legs. Authored in decimetres."""
     b = lp.Builder()
-    # Built head towards +X; turned to face +Z below. A banded red-and-white body, long white whips.
-    lp.loft(b, [S(0.12, 0.012, 0.01, 0.012, 0.02), S(0.08, 0.022, 0.018, 0.02, 0.02), S(0.02, 0.022, 0.016, 0.018, 0.022),
-                S(-0.03, 0.016, 0.012, 0.013, 0.024)], 8, 'body', nose=(0.15, 0.022))
-    lp.fin(b, [(-0.03, 0.024, 0.0), (-0.06, 0.035, 0.018), (-0.065, 0.03, 0.0), (-0.06, 0.035, -0.018)], 0.006, 'tail',
-           root=1)
-    for side in (1, -1):
-        lp.tube(b, [(0.13, 0.03, side * 0.006), (0.16, 0.045, side * 0.02), (0.2, 0.05, side * 0.03)], [0.0015, 0.001, 0.0006],
-                3, 'whip')
-        for k in range(3):
-            x = 0.09 - k * 0.04
-            lp.tube(b, [(x, 0.01, side * 0.012), (x + 0.005, -0.005, side * 0.025), (x + 0.01, -0.01, side * 0.03)],
-                    [0.002, 0.0015, 0.001], 3, 'leg')
-        lp.gem(b, (0.115, 0.03, side * 0.009), (0.004, 0.004, 0.004), 'eye', 4, 2)
+    keys = [(1.22, 0.055, 0.05, 0.055, 0.2, 92), (1.02, 0.12, 0.1, 0.105, 0.205, 92), (0.78, 0.17, 0.145, 0.145, 0.21, 92), (0.52, 0.17, 0.14, 0.14, 0.225, 92),
+            (0.28, 0.17, 0.12, 0.125, 0.25, 92), (0.05, 0.15, 0.105, 0.11, 0.26, 92), (-0.16, 0.125, 0.085, 0.09, 0.24, 92), (-0.34, 0.09, 0.065, 0.07, 0.19, 92),
+            (-0.46, 0.06, 0.045, 0.05, 0.14, 92)]
+    h = Hull(b, keys, (1.22, 1.02, 0.78, 0.52, 0.3, 0.1, -0.09, -0.26, -0.46), (1.3, 0.2), (-0.52, 0.115), rows=6, split=3)
+    ribbon(b, h, [(1.2, 0, 0, 0), (1.0, 0, 0, 0.6), (0.6, 0, 0, 0.6), (0.2, 0, 0, 0.6), (-0.15, 0, 0, 0.65), (-0.45, 0, 0, 0)], 'white', lift=0.014, sink=0.006)
+    # The tail's segments overlap: a dark seam behind each.
+    for x in (0.4, 0.2, 0.0, -0.18):
+        for z in (1, -1):
+            ribbon(b, h, [(x, z * 0.6, 0, 0), (x - 0.01, z * 1.8, 0.016, 0), (x, z * 3.0, 0.016, 0), (x + 0.02, z * 4.0, 0, 0)], 'seam', lift=0.01, sink=0.005)
+    lp.cone(b, (1.14, 0.25, 0), (1.44, 0.33, 0), 0.035, 4, 'red')
+    for z in (1, -1):
+        lp.tube(b, [(1.08, 0.26, z * 0.06), (1.17, 0.31, z * 0.115)], [0.028, 0.024], 4, 'red')
+        lp.gem(b, (1.185, 0.32, z * 0.13), (0.04, 0.04, 0.036), 'eye', 6, 3)
+        # Three pairs of white whips: long ones sweeping wide, short ones reaching ahead.
+        for pts, r in (([(1.2, 0.2, z * 0.05), (1.45, 0.34, z * 0.2), (1.78, 0.42, z * 0.36), (2.02, 0.38, z * 0.47)], 0.014),
+                       ([(1.2, 0.23, z * 0.04), (1.42, 0.46, z * 0.1), (1.7, 0.6, z * 0.18), (1.92, 0.62, z * 0.24)], 0.012),
+                       ([(1.18, 0.18, z * 0.07), (1.3, 0.2, z * 0.26), (1.3, 0.23, z * 0.44), (1.2, 0.22, z * 0.58)], 0.012)):
+            lp.tube(b, pts, [r, r * 0.8, r * 0.6, r * 0.3], 3, 'white')
+        # Front legs end in small claws; the walking legs step out behind them.
+        lp.tube(b, [(0.95, 0.1, z * 0.07), (1.12, 0.04, z * 0.2), (1.32, 0.1, z * 0.2)], [0.022, 0.018, 0.02], 4, 'white')
+        lp.cone(b, (1.3, 0.1, z * 0.2), (1.42, 0.13, z * 0.18), 0.026, 4, 'red')
+        for k in range(4):
+            x = 0.86 - k * 0.13
+            lp.tube(b, [(x, 0.09, z * 0.08), (x + 0.06 - 0.05 * k, 0.1, z * 0.25)], [0.02, 0.016], 4, 'red')
+            lp.tube(b, [(x + 0.06 - 0.05 * k, 0.1, z * 0.25), (x + 0.04 - 0.09 * k, -0.1, z * 0.37)], [0.016, 0.007], 4, 'white')
+        for k in range(4):
+            x = 0.28 - k * 0.16
+            lp.cone(b, (x, 0.155 - 0.012 * k * k * 0.6, z * 0.06), (x - 0.06, 0.05 - 0.01 * k, z * 0.09), 0.022, 4, 'pale')
+    for a in (-0.7, -0.35, 0.0, 0.35, 0.7):
+        d = np.array([-math.cos(a), -0.25 * math.cos(a), math.sin(a)])
+        leaf(b, 'red', np.array([-0.46, 0.13, 0]) + d * 0.13, d * 0.14, (math.sin(a) * 0.05, 0, math.cos(a) * 0.05), 0.012, 6, ((0.5, 0, 0.3),), 'white')
     lp.rotate_x_to_z(b)
 
     def colour(part, c, n):
-        if part == 'eye':
-            return '#101010'
-        if part in ('whip', 'leg'):
-            return '#f4efe6'
-        # A white stripe down the back over red flanks.
-        if c[1] > 0.032 and abs(c[0]) < 0.007:
-            return '#f6f1e8'
-        return '#c8322c' if int(c[2] * 70) % 2 else '#d9473a'
+        return {'eye': '#101010', 'white': '#fbf6ec', 'seam': '#8f1f1c', 'body:belly': '#f0c98c', 'pale': '#f0c98c'}.get(part, '#cf3029')
 
     return b, colour
 
 
 def comb_jelly():
+    """A comb jelly: a clear egg with eight shimmering comb rows from crown to mouth, its stomach
+    showing inside, and two fringed tentacles trailing below."""
     b = lp.Builder()
-    lp.loft(b, [S(0.034, 0.004, 0.004, 0.006), S(0.02, 0.022, 0.022, 0.022), S(-0.03, 0.026, 0.026, 0.026),
-                S(-0.07, 0.014, 0.014, 0.014)], 8, 'body', nose=(0.038, 0.0), tail=(-0.08, 0.0))
+    profile = [(0.0338, 0.0), (0.0315, 0.007), (0.025, 0.0165), (0.012, 0.0238), (-0.003, 0.0263), (-0.017, 0.0238), (-0.029, 0.017), (-0.037, 0.009), (-0.031, 0.0)]
+    # Sixteen sides: every other one is a narrow comb row, standing on the body's ribs.
+    turns = [2 * math.pi * (j // 2) / 8 + (0.13 if j % 2 else -0.13) for j in range(16)]
+    rings = []
+    for x, r in profile:
+        rings.append([b.v((x, 0, 0))] * 16 if r == 0 else [b.v((x, math.cos(a) * r, math.sin(a) * r)) for a in turns])
+    for i, (q, r) in enumerate(zip(rings, rings[1:])):
+        for j in range(16):
+            k = (j + 1) % 16
+            corners = []
+            for v in (q[j], r[j], r[k], q[k]):
+                if v not in corners:
+                    corners.append(v)
+            comb = j % 2 == 0 and 0 < i < 7
+            b.f(tuple(corners), f'comb{(i + j // 2) % 4}' if comb else 'mouth' if i == 7 else 'body')
+    lp.tube(b, [(0.022, 0, 0), (0.0, 0, 0), (-0.03, 0, 0)], [0.002, 0.0075, 0.003], 5, 'gut')
+    for z in (1, -1):
+        pts = [(-0.004, 0, z * 0.024), (-0.03, 0.002, z * 0.029), (-0.055, -0.003, z * 0.024), (-0.0801, 0.002, z * 0.027)]
+        lp.tube(b, pts, [0.0016, 0.0013, 0.001, 0.0004], 3, 'line')
+        for x, y, w in ((-0.034, 0.001, 0.0285), (-0.046, -0.001, 0.0262), (-0.058, -0.002, 0.0245), (-0.069, 0.0, 0.0258)):
+            lp.cone(b, (x, y, z * w), (x - 0.007, y, z * (w + 0.0065)), 0.0008, 3, 'line')
     b.verts = [np.array([p[1], p[0], p[2]]) for p in b.verts]  # the long axis upright
 
     def colour(part, c, n):
-        # Eight comb rows of shimmering colour over a clear-looking pale body.
-        row = int((math.atan2(c[2], c[0]) + math.pi) / (2 * math.pi) * 16) % 2
-        return '#8fd8e8' if row else '#e7f5f2'
+        return {'comb0': '#5fd0f0', 'comb1': '#8f8cf2', 'comb2': '#e88fd0', 'comb3': '#7fe6a8', 'gut': '#c0605a', 'mouth': '#a9d8e0', 'line': '#f0b9a0'}.get(part, '#e7f5f2')
 
     return b, colour
 
