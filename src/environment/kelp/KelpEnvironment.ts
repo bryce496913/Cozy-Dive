@@ -71,6 +71,18 @@ export interface Boulder {
   /** V0.8 Pass 091: the authored rock's surface, for seating life on it (absent on code rock). */
   readonly surface?: BoulderSurface;
 }
+/** One box round all of `hulls`. */
+function hullBox(hulls: readonly ConvexCollider[]): ConvexCollider {
+  const box = new THREE.Box3();
+  for (const h of hulls) {
+    box.expandByPoint(new THREE.Vector3(h.min.x, h.min.y, h.min.z));
+    box.expandByPoint(new THREE.Vector3(h.max.x, h.max.y, h.max.z));
+  }
+  return boxCollider(
+    [box.min.x, box.min.y, box.min.z],
+    [box.max.x, box.max.y, box.max.z],
+  );
+}
 function random(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
@@ -251,6 +263,10 @@ export class KelpEnvironment {
   private understory?: SwayingAlgae;
   // Set as the environment is assembled (see `build`); read them once it is built.
   colliders!: readonly ConvexCollider[];
+  /** The hulls of the boulders and the rocks along the walls: what its animals steer round. */
+  rockHulls!: readonly ConvexCollider[];
+  /** A box round the stone hut by the sinkhole. */
+  hut!: ConvexCollider;
   boulders!: readonly Boulder[];
   /** v0.6 Pass 036: the big rocks along the walls' foot (V0.8 Pass 091: exposed for the kelp). */
   wallRocks!: readonly Boulder[];
@@ -439,7 +455,8 @@ export class KelpEnvironment {
         1.4,
       ),
     ];
-    const rocks: THREE.BufferGeometry[] = [],
+    const firstRock = colliders.length,
+      rocks: THREE.BufferGeometry[] = [],
       m = new THREE.Matrix4(),
       q = new THREE.Quaternion(),
       e = new THREE.Euler();
@@ -525,6 +542,7 @@ export class KelpEnvironment {
       rocks.push(g.applyMatrix4(m));
     });
     yield;
+    const firstStone = colliders.length;
     // The sinkhole's hiding place: a stone hut beside the boulder, entered from its open side.
     const beside = this.boulders.reduce((best, b) =>
         Math.hypot(b.x - SINKHOLE.x, b.z - SINKHOLE.z) <
@@ -639,6 +657,8 @@ export class KelpEnvironment {
       );
     yield;
     this.add(this.tankWalls(), this.rock, 'Kelp tank walls');
+    this.rockHulls = colliders.slice(firstRock);
+    this.hut = hullBox(colliders.slice(firstStone));
     colliders.push(...this.tankWallColliders());
     const sky = new THREE.PlaneGeometry(260, 260);
     sky.rotateX(Math.PI / 2);

@@ -298,7 +298,7 @@ export class KelpForestScene implements WaterWorld {
     // v0.6 Pass 046 review: its life is set up a part per frame too (stopping if let go meanwhile).
     if (!(await this.nextPart())) return false;
     this.schools = new OuterSchools(
-      kelpHabitat(boulders),
+      kelpHabitat(boulders, this.environment.hut),
       [...kelpSpecies(boulders), ...kelpBassSpecies(), ...kelpSchoolSpecies()],
       fish,
     );
@@ -320,6 +320,7 @@ export class KelpForestScene implements WaterWorld {
       this.stalks.placements.slice(0, STALKS.count),
       this.dressing.urchinSpots,
       kelpObstacles(boulders),
+      this.environment.rockHulls,
     );
     this.minis = new KelpMinis(
       this.environment,

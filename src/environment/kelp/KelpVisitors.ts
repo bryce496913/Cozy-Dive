@@ -22,7 +22,9 @@ import { createPose, PosedFish } from '../outer/PosedFish';
 import { SandPuffs } from '../outer/SandPuffs';
 import { SoloCreature } from '../outer/SoloCreature';
 import { KelpCritters } from './KelpCritters';
-import { laneCentre } from './KelpTerrain';
+import { kelpFloor, laneCentre } from './KelpTerrain';
+import { solidGround } from '../../creatures/solidGround';
+import type { ConvexCollider } from '../../player/collision';
 import type { Boulder } from './KelpEnvironment';
 
 /** v0.6 Pass 059: assets used only by the kelp forest's visitors (evicted when they go). */
@@ -43,9 +45,12 @@ export const SHEEPHEAD: GrazeConfig = {
   speed: 0.5,
   bites: [3, 7],
   every: 1.6,
-  above: 0.3,
+  // The mouth just meets the urchin as it lunges, rather than the sand under it.
+  above: 0.42,
   range: 12,
   shy: 2,
+  mouth: 0.42,
+  half: 0.48,
 };
 const LENGTH = { sheephead: 0.95, seaBass: 2.2 } as const;
 
@@ -83,6 +88,8 @@ export class KelpVisitors {
     }[],
     urchins: readonly Readonly<Vec3>[],
     ground: Obstacles,
+    /** The forest's rock (its hulls), which the sheephead swim over and graze beside. */
+    rocks: readonly ConvexCollider[] = [],
   ) {
     this.root.name = 'Kelp forest visitors';
     const w = KELP.walls,
@@ -103,7 +110,13 @@ export class KelpVisitors {
     this.seal = new ShySeal(createPose(), limits);
     this.seaBass = new RareCruise(createPose(), limits);
     this.gull = new GullDive(createPose(), limits);
-    this.sheephead = new ParrotGrazers(urchins, createPose, 44061, SHEEPHEAD);
+    this.sheephead = new ParrotGrazers(
+      urchins,
+      createPose,
+      44061,
+      SHEEPHEAD,
+      solidGround(kelpFloor, rocks),
+    );
     this.critters = new KelpCritters(boulders, stalks);
     this.root.add(this.puffs.root, this.critters.root);
     this.sightings.push(...this.critters.sightings);

@@ -357,14 +357,16 @@ export class WreckLife {
       (this.trevally.length + this.barracuda.length) * 3,
     ).map(() => rand());
     this.wrasse = new LoopSwim(around(8.5, 26, 3.6, 14), 0.55, 0.6, 0.3);
-    this.shark = new LoopSwim(around(11, 24.5, 2.2, 14), 0.75, 0.5, 0.7);
+    // Astra creature baseline: over the fallen rocks beside the hull (at 2.2 m it swam through one).
+    this.shark = new LoopSwim(around(11, 24.5, 3.7, 14), 0.75, 0.5, 0.7);
     // A pair of eagle rays gliding low laps, a manta wheeling slowly high over the wreck, and
     // two blacktips circling wide (each loop round the whole ship, clear of it and each other).
     this.rays = [
       new LoopSwim(around(15, 25, 5, 14), 0.8, 0.22, 0.15),
       new LoopSwim(around(15.6, 25.6, 5.6, 14), 0.8, 0.22, 0.19),
     ];
-    this.manta = new LoopSwim(around(10.5, 23, 13.6, 14), 0.6, 0.12, 0.5);
+    // Astra creature baseline: a little longer, so its wing clears the stern's upper works.
+    this.manta = new LoopSwim(around(10.5, 25.5, 13.6, 14), 0.6, 0.12, 0.5);
     this.blacktips = [
       new LoopSwim(around(18, 27, 3.5, 14), 0.9, 0.55, 0.05),
       new LoopSwim(around(17, 26, 9.5, 14), 0.95, 0.55, 0.62),
@@ -374,7 +376,8 @@ export class WreckLife {
     Object.assign(this.hullGroupers[1].position, at(7.0, 3.2, -27));
     this.hullGroupers[1].yaw = -Math.PI / 2 - 0.2;
     {
-      const p = at(-8.5, 0, -40);
+      // Astra creature baseline: on open sand (it had lain inside a fallen rock).
+      const p = at(-10.5, 0, -43.5);
       p.y = wreckFloor(p.x, p.z) + 0.14;
       Object.assign(this.restingShark.position, p);
       this.restingShark.yaw = 1.2;

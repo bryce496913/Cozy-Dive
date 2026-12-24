@@ -286,7 +286,11 @@ export class SeaCaveScene implements WaterWorld {
   private async prepare(fish: AssetLoader): Promise<boolean> {
     // v0.6 Pass 046 review: its life is set up a part per frame too (stopping if let go meanwhile).
     if (!(await this.nextPart())) return false;
-    this.schools = new OuterSchools(caveHabitat(), caveSpecies(), fish);
+    this.schools = new OuterSchools(
+      caveHabitat(this.attachment?.gardens?.colliders),
+      caveSpecies(),
+      fish,
+    );
     this.creatures = new OuterCreatures(
       caveObstacles,
       fish,

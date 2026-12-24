@@ -669,6 +669,12 @@ export class ReefMinis {
       }
       a.pose.position.copy(a.origin).add(this.offset.applyQuaternion(a.tilt));
       a.pose.position.y += lift;
+      // Astra creature baseline: its walk follows the sand's own rise and fall, not a flat slope.
+      if (a.kind === 'frogfish' && this.offset.lengthSq() > 0)
+        a.pose.position.y =
+          a.origin.y +
+          seabedHeight(a.pose.position.x, a.pose.position.z) -
+          seabedHeight(a.origin.x, a.origin.z);
       a.pose.rotation.set(pitch, a.yaw + turn, 0, 'YXZ');
       a.pose.quaternion.premultiply(a.tilt);
       a.pose.scale.set(1, squash, 1);

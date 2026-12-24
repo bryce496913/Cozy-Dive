@@ -179,7 +179,10 @@ export function caveFishRocks(): ConvexCollider[] {
   ];
 }
 /** The sweepers' habitat: inside the cavern, over its sand, around its rocks. */
-export function caveHabitat(): FishHabitat {
+export function caveHabitat(
+  /** Astra creature baseline: the gardens' solid stones and arch, which the schools steer round. */
+  hulls: readonly ConvexCollider[] = [],
+): FishHabitat {
   const up: Vec3 = { x: 0, y: 1, z: 0 },
     c = CAVE.chamber,
     interests: HabitatInterest[] = CAVE_ROCKS.map((r) => ({
@@ -194,7 +197,13 @@ export function caveHabitat(): FishHabitat {
       max: { x: c.x + c.rx * 0.7, y: c.y + c.ry * 0.45, z: c.z + c.rz * 0.85 },
       clearance: 0.3,
     },
-    rocks: caveFishRocks(),
+    // Only those that stand up into the schools' water: the gardens have hundreds of small stones.
+    rocks: [
+      ...caveFishRocks(),
+      ...hulls.filter(({ min, max }) =>
+        [max.x - min.x, max.y - min.y, max.z - min.z].some((s) => s > 1.5),
+      ),
+    ],
     interests,
     substrateHeight: caveFloor,
     floorHeight: caveFloor,
