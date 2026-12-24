@@ -28,6 +28,8 @@ class Builder:
     verts: list[np.ndarray] = field(default_factory=list)
     faces: list[tuple[int, ...]] = field(default_factory=list)
     face_parts: list[str] = field(default_factory=list)
+    # Open surface details (anatomy.py) know which way they face; closed parts are worked out.
+    outward: dict[int, np.ndarray] = field(default_factory=dict)
 
     def v(self, p) -> int:
         self.verts.append(np.asarray(p, float))
@@ -139,7 +141,8 @@ def build_object(name: str, b: Builder, colour_of, scale_to: float, parent, mate
     mesh.update()
     bm = bmesh.new()
     bm.from_mesh(mesh)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.recalc_face_normals(bm, faces=[f for f in bm.faces if f.index not in b.outward])
     bm.to_mesh(mesh)
     bm.free()
     mesh.update()

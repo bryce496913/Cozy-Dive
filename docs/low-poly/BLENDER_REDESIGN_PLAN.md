@@ -218,3 +218,7 @@ Each pass:
   - the animated octopus, sea spider, ribbon worm, colossal squid and jellyfish;
   - the coral-like glass sponge, soft coral and feather star;
   - smaller shapes such as the purple urchin, Christmas tree worms, sea angel, krill swarm instances and encrusting life.
+
+## Later: large creatures with their own body plans
+
+The sharks and rays from B1, B3 and B4 have been redesigned, and the great white joined them. See [the pass report](../astra/large-creatures/README.md).

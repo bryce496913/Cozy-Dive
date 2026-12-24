@@ -1,5 +1,7 @@
 # Astra phase 1
 
+[Large creatures, pass 1: sharks and rays](large-creatures/README.md)
+
 [Final review, field album and regression](final-review/README.md): the closing pass
 
 [Creatures in the finished environments](creature-baseline/README.md): the pre-Phase 3 pass redone, and the baseline to compare against
