@@ -103,6 +103,8 @@ Two faults the checks turned up, both older than Astra:
 - **Neither hammerhead could be entered in the album.** They pass too deep to count from the reef's back edge, and the animals circling outside the side glass, 6–7 m away, were drawn but never counted as sights. Now they are, so both cards can be filled. A test and `wall-visitors` cover it.
 - **Enter did not take a returning visitor back to the water.** "Dive In" is disabled until the water settles, and never took the focus afterwards. It does now, unless you have moved elsewhere. `onboarding` covers it.
 
+The rare animals under the ice were tested for the same fault, by simulating a swimmer going towards each from several places. All five can be entered at the default swimming speed.
+
 ## Known and left alone
 
 - With no audio available, Settings keeps its usual sound status instead of saying "unavailable". `Interface.audioStatus()` has had no caller since area music replaced the office ambience, before Astra.
