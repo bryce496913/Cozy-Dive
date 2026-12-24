@@ -98,7 +98,10 @@ export function finishLargeCreature(
   g.computeVertexNormals();
   g.computeBoundingBox();
   g.computeBoundingSphere();
-  lod.geometry = distantCreature(g, 40) ?? g;
+  // Sharks and rays are drawn with their designed mesh at every distance: snapping it to a grid
+  // tears their spots, bars and eyes, and only a few are ever in view.
+  if (family !== 'shark' && family !== 'ray')
+    lod.geometry = distantCreature(g, 40) ?? g;
 }
 
 // Refine only the upper body. The basal contact strip, feet, tentacle

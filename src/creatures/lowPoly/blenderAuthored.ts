@@ -19,6 +19,7 @@ export const BLENDER_LARGE_CREATURES: ReadonlySet<LargeCreatureId> =
     'emperorPenguin',
     'harbourSeal',
     'reefShark',
+    'greatWhite',
     'weddellSeal',
     'weddellSealPup',
     'adeliePenguin',

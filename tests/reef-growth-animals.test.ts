@@ -143,9 +143,8 @@ describe('V0.8 Pass 092 marine animals', () => {
 
   it.each([
     'minke-whale',
-    'great-white-shark',
-    // The reef shark, humpback, polar bear, both rays, the whale shark and the sea otter are now the Blender faceted low-poly
-    // builds (see tests/lowpoly-benchmark.test.ts).
+    // The other large animals are now the Blender faceted low-poly builds (see
+    // tests/lowpoly-benchmark.test.ts).
   ])('%s is the Pass 092 build', (id) => {
     expect(rootExtras(asset(id)).standards_pass).toBe('092');
   });

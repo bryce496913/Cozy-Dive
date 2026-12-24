@@ -27,6 +27,7 @@ const CASES = [
   ['batRay', 'BatRay_Root', 'wings'],
   // Pass B4
   ['whitetipShark', 'Whitetip_Root', 'lateral'],
+  ['greatWhite', 'GreatWhite_Root', 'lateral'],
   ['leopardShark', 'LeopardShark_Root', 'lateral'],
   ['nurseShark', 'NurseShark_Root', 'lateral'],
   ['hammerhead', 'Hammerhead_Root', 'lateral'],
