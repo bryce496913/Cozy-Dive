@@ -436,7 +436,7 @@ export function* gardenSteps(
     // the gardens grow over them). Seated a third of their height into the floor.
     for (const [k, arch] of (world.arches ?? []).entries()) {
       from.set(arch.x, 60, arch.z);
-      const hit = world.query.cast(from, down, 120);
+      const hit = world.query.castOnce(from, down, 120);
       if (!hit || hit.point.y > maxY) continue;
       const g = rockLibraryGeometry({
         family: 'arch',
@@ -506,7 +506,7 @@ export function* gardenSteps(
         if (laid.some((l) => Math.hypot(l.x - x, l.z - z) < l.r + r + 0.08))
           continue;
         from.set(x, 60, z);
-        const hit = world.query.cast(from, down, 120);
+        const hit = world.query.castOnce(from, down, 120);
         if (!hit || !sediment.includes(hit.kind) || hit.point.y > maxY)
           continue;
         // The whole stone must rest on open sediment: no rock under any of its edge.
@@ -514,7 +514,7 @@ export function* gardenSteps(
         for (let k = 0; k < 6 && open; k++) {
           const a = (k / 6) * Math.PI * 2;
           from.set(x + Math.cos(a) * r, 60, z + Math.sin(a) * r);
-          const h = world.query.cast(from, down, 120);
+          const h = world.query.castOnce(from, down, 120);
           open =
             !!h &&
             sediment.includes(h.kind) &&

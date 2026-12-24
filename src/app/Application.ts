@@ -64,6 +64,7 @@ import {
 import { seenList } from '../discovery/sights';
 import { OFFICE, OFFICE_FOOTPRINTS } from '../config/office';
 import { FrameMeter, formatFrameSummary } from '../ui/frameMeter';
+import { SessionLog, tabStore } from '../ui/sessionLog';
 import {
   FIRST_VISIT,
   createSwimHint,
@@ -169,6 +170,8 @@ export class Application {
   private onboarding!: Onboarding;
   private swimHint!: SwimHint;
   private readonly frameMeter = new FrameMeter();
+  /** Astra A13: how each place ran and loaded, kept while the frame time is shown. */
+  private readonly sessionLog = new SessionLog(tabStore());
   private lastFrameAt = 0;
   /** v0.3 Pass 021: the dive or surfacing in progress, if any. */
   private dive?: { path: DivePath; elapsed: number; splashed: boolean };
@@ -428,6 +431,7 @@ export class Application {
         'pagehide',
         (event) => {
           // Cached pages retain their systems and resume after pageshow.
+          this.sessionLog.left();
           if (!event.persisted) this.dispose();
           else {
             this.music?.setVisible(false);
@@ -439,6 +443,7 @@ export class Application {
         'pageshow',
         () => {
           this.music?.setVisible(!document.hidden);
+          this.sessionLog.resumed();
         },
         { signal: this.abort.signal },
       );
@@ -461,6 +466,7 @@ export class Application {
           frame: this.frameMeter.summary
             ? formatFrameSummary(this.frameMeter.summary)
             : null,
+          session: this.settings.frameTime ? this.sessionLog.text() : null,
         });
       });
       this.ui.setLoading(true);
@@ -856,6 +862,9 @@ export class Application {
         // between deterministic construction batches, and disposing this scene cancels the build
         // if the player turns away long enough for the normal release policy to run.
         this.outer.begin();
+        void this.outer.reefPrepared.then((ok) => {
+          if (ok) this.sessionLog.loaded('outer', performance.now() - begun);
+        });
         const ms = performance.now() - begun;
         this.buildTimes.outer = {
           longest: ms,
@@ -978,7 +987,13 @@ export class Application {
    * when built, unless the application has closed meanwhile (then it is let go). How long it took,
    * piece by piece and in all, is kept in `buildTimes`.
    */
-  private buildWorld<T extends { dispose(): void; buildStats?: BuildStats }>(
+  private buildWorld<
+    T extends {
+      dispose(): void;
+      buildStats?: BuildStats;
+      prepared?: Promise<boolean>;
+    },
+  >(
     id: WaterWorldId,
     build: (wanted: () => boolean) => Promise<T | undefined>,
     take: (scene: T) => void,
@@ -1006,6 +1021,9 @@ export class Application {
           pieces: { ...(scene.buildStats?.pieces ?? {}) },
         };
         take(scene);
+        void scene.prepared?.then((ok) => {
+          if (ok) this.sessionLog.loaded(id, performance.now() - begun);
+        });
       },
       (error: unknown) => {
         if (this.building.get(id) === state) this.building.delete(id);
@@ -1178,14 +1196,24 @@ export class Application {
     }
   }
   /** Pass 022: feed the optional frame-time readout with real frame intervals. */
+  private wasPlaying = false;
   private measureFrame(now: number): void {
     if (!this.settings.frameTime) {
       this.ui.setFrameTime(null);
       this.lastFrameAt = 0;
+      this.wasPlaying = false;
       return;
     }
     const interval = this.lastFrameAt ? now - this.lastFrameAt : 0;
     this.lastFrameAt = now;
+    // Only time in play: paused or hidden, the interval is not a frame.
+    const playing = !!this.controls?.locked && !document.hidden;
+    if (playing && this.wasPlaying)
+      this.sessionLog.frame(
+        this.mode === 'office' ? 'office' : this.waterWorld,
+        interval,
+      );
+    this.wasPlaying = playing;
     const summary = this.frameMeter.record(interval);
     if (summary) this.ui.setFrameTime(formatFrameSummary(summary));
     else if (!this.frameMeter.summary) this.ui.setFrameTime('measuring…');

@@ -60,7 +60,7 @@ export function revealLodLevels(root: THREE.Object3D): () => void {
  * v0.6 Pass 059: how the warm-up is spread over frames. Each frame uploads or draws only as much
  * as fits in `budgetMs`, so preparing a world no longer stalls one frame for half a second.
  */
-export const WARM_UP = { budgetMs: 8, firstChunk: 8, maxChunk: 512 } as const;
+export const WARM_UP = { budgetMs: 8, firstChunk: 2, maxChunk: 512 } as const;
 /** A layer no scene uses, for drawing one chunk of a scene at a time. */
 const WARM_LAYER = 31;
 const corner = new THREE.Vector4(),
@@ -110,7 +110,7 @@ function drawPart(
     // geometry/program. The instance buffer is still uploaded in full; one
     // drawn instance is enough to initialise the GPU state. Restore the
     // authored population before the next visible frame.
-    instanceCounts: [THREE.InstancedMesh, number, boolean][] = [],
+    instanceCounts: [THREE.InstancedMesh, number][] = [],
     lights: [THREE.Light, number][] = [],
     lods: THREE.LOD[] = [],
     cameraMask = camera.layers.mask;
@@ -118,7 +118,10 @@ function drawPart(
     o.layers.enable(WARM_LAYER);
     o.frustumCulled = false;
     if (o instanceof THREE.InstancedMesh && o.count > 1) {
-      instanceCounts.push([o, o.count, o.visible]);
+      // Three.js works an instanced mesh's bounds out on its first draw, from the count it has
+      // then: worked out here instead, for the whole population.
+      if (!o.boundingSphere) o.computeBoundingSphere();
+      instanceCounts.push([o, o.count]);
       o.count = 1;
     }
   }
@@ -159,12 +162,9 @@ function drawPart(
     });
     for (const [light, mask] of lights) light.layers.mask = mask;
     for (const lod of lods) lod.autoUpdate = true;
-    for (const [mesh, count, visible] of instanceCounts) {
-      mesh.count = count;
-      mesh.visible = visible;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (count) mesh.computeBoundingSphere();
-    }
+    // Astra A13: only the count changed. The buffers just uploaded are still right, so they are
+    // not sent again on the next frame.
+    for (const [mesh, count] of instanceCounts) mesh.count = count;
   }
 }
 

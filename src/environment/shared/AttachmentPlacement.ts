@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { PlacementMemo } from './PlacementMemo';
 import { shapeOf, type AttachmentShape } from './AttachmentShape';
 import {
   OccupancyIndex,
@@ -203,8 +204,10 @@ export function environmentQuery(
   roots: readonly THREE.Object3D[],
   classify: (name: string) => SurfaceKind | undefined,
   exclude: ReadonlySet<THREE.Object3D> = new Set(),
+  /** Astra A13: the place's memory, so later visits need not work its growth out again. */
+  memo?: PlacementMemo,
 ): SurfaceQuery {
-  const query = new SurfaceQuery();
+  const query = new SurfaceQuery([], memo);
   for (const root of roots) {
     root.updateMatrixWorld(true);
     root.traverse((o) => {
@@ -277,6 +280,7 @@ export function* attachEnvironmentSteps(
   try {
     // A frame after the query's surfaces are gathered (itself a few hundred ms in a big world).
     yield;
+    yield* query.settle();
     for (const spec of specs) {
       results.push(attachInstances(spec, query, index, report));
       yield;

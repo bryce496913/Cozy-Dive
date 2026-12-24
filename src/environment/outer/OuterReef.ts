@@ -1,3 +1,4 @@
+import { placementMemo } from '../shared/PlacementMemo';
 import { addStrata } from '../shared/Strata';
 import { debrisMaterial, naturalMaterial } from '../shared/NaturalMaterials';
 import type { SightCandidate } from '../../discovery/journal';
@@ -760,7 +761,7 @@ export class OuterReef {
     }[],
     yieldBuild: FrameWait,
   ): Promise<ReefPlacement[]> {
-    const query = new SurfaceQuery(),
+    const query = new SurfaceQuery([], placementMemo('outer')),
       index = new OccupancyIndex(1),
       report = this.placementReport,
       basic = new THREE.MeshBasicMaterial();

@@ -1,5 +1,7 @@
 # Loading performance pass
 
+Later work: [Astra phase 5](astra/phase5-performance/README.md) found and removed most of the cost of repeat visits.
+
 Measured on 2 December 2026 with production scene geometry and the same deterministic seeds.
 CPU constructor timings use `validation/loading-construction.ts`; browser measurements use
 `validation/perf-profile.mjs`. Timings vary with CPU and GPU/driver, so geometry and resource

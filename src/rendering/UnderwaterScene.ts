@@ -105,6 +105,9 @@ export class UnderwaterScene implements WaterWorld {
       antialias: true,
       powerPreference: 'high-performance',
     });
+    // Astra A13: reading back every program's logs makes the driver finish compiling at once, on
+    // the frame. Kept while developing, where a broken shader must say so.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.setPixelRatio(
       pixelRatioFor(window.devicePixelRatio, this.detail),
     );

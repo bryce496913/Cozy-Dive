@@ -42,6 +42,8 @@ export function diagnostics(info: {
   viewport: [number, number];
   pixelRatio: number;
   frame: string | null;
+  /** Astra A13: the session's performance, while "Show frame time" is on. */
+  session?: string | null;
 }): string {
   return [
     `Cozy Diver ${info.version}`,
@@ -49,6 +51,7 @@ export function diagnostics(info: {
     `Graphics: ${info.renderer}`,
     `Window: ${info.viewport[0]}×${info.viewport[1]} at ${info.pixelRatio}×`,
     info.frame ? `Frame time: ${info.frame}` : null,
+    info.session ?? null,
   ]
     .filter((l): l is string => l !== null)
     .join('\n');
