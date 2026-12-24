@@ -2,6 +2,14 @@ import * as THREE from 'three';
 import { LARGE_CREATURES, type LargeCreatureId } from './designs';
 import { distantCreature } from '../../rendering/CreatureDetail';
 
+/** The families redrawn with a body plan of their own (docs/astra/large-creatures). */
+const DESIGNED: ReadonlySet<string> = new Set([
+  'shark',
+  'ray',
+  'whale',
+  'pinniped',
+]);
+
 // Local coordinates use the authored +X head direction. Shape edits taper
 // inward to retain the original clearance and the stroke's joint centres.
 export function finishLargeCreature(
@@ -98,10 +106,9 @@ export function finishLargeCreature(
   g.computeVertexNormals();
   g.computeBoundingBox();
   g.computeBoundingSphere();
-  // Sharks, rays and whales are drawn with their designed mesh at every distance: snapping it to a grid
+  // Animals with a body plan of their own are drawn with it at every distance: snapping it to a grid
   // tears their spots, bars and eyes, and only a few are ever in view.
-  if (family !== 'shark' && family !== 'ray' && family !== 'whale')
-    lod.geometry = distantCreature(g, 40) ?? g;
+  if (!DESIGNED.has(family)) lod.geometry = distantCreature(g, 40) ?? g;
 }
 
 // Refine only the upper body. The basal contact strip, feet, tentacle

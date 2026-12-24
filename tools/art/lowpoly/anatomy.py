@@ -271,3 +271,31 @@ def foil(b, part, base, out, normal, chord, span, outline, thickness, tip=None, 
         m = np.array([1, 1, side])
         blade(b, [tuple((base + back * chord * e + out * span * h + bend * h * h) * m for e in (le, te)) for h, le, te in rows],
               np.asarray(normal, float) * m, thickness, part, first)
+
+
+def paw(b, part, root, digits, thickness, web=0.9, pair=True):
+    """A webbed flipper: `root` is its two root corners, `digits` the tips from one edge to the
+    other. Each digit is a low ridge with the web dipping between, so the end is scalloped."""
+    ends, (r0, r1) = [np.asarray(d, float) for d in digits], [np.asarray(r, float) for r in root]
+    n, columns = len(ends), []
+    normal = unit(np.cross(sum(ends) / n - (r0 + r1) / 2, r1 - r0))
+    for k in range(2 * n - 1):
+        base = r0 + (r1 - r0) * k / (2 * n - 2)
+        on_digit = k % 2 == 0
+        end = ends[k // 2] if on_digit else base + ((ends[k // 2] + ends[k // 2 + 1]) / 2 - base) * web
+        edge = k in (0, 2 * n - 2)
+        columns.append((base, end, thickness * (0.0 if edge else 1.0), thickness * (0.0 if edge else 0.62 if on_digit else 0.3)))
+    for s in (1, -1) if pair else (1,):
+        m = np.array([1, 1, s])
+        rows = []
+        for base, end, t0, t1 in columns:
+            middle = base + (end - base) * 0.55
+            top = [b.v((base + normal * t0) * m), b.v((middle + normal * t1) * m), b.v(end * m)]
+            under = [top[0] if t0 == 0 else b.v((base - normal * t0) * m), top[1] if t1 == 0 else b.v((middle - normal * t1) * m), top[2]]
+            rows.append((top, under))
+        for q, r in zip(rows, rows[1:]):
+            for face, out in ((0, 1), (1, -1)):
+                for i in (0, 1):
+                    corners = [q[face][i], q[face][i + 1], r[face][i + 1], r[face][i]]
+                    _facing(b, tuple(corners[:3]), part, normal * m * out)
+                    _facing(b, (corners[0], corners[2], corners[3]), part, normal * m * out)
