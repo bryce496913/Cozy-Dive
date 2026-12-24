@@ -1,6 +1,6 @@
 # Large creatures, pass 5: sea otter and polar bear
 
-The last two large animals. They had 420 and 482 triangles, with loose stick-like legs and spikes for ears. Each now has its own body plan, made the same way as [the sharks and rays](README.md). This completes the large-creature overhaul.
+The last two on the game's large-creature list. They had 420 and 482 triangles, with loose stick-like legs and spikes for ears. Each now has its own body plan, made the same way as [the sharks and rays](README.md). The bottlenose dolphin and western gull are not on that list; they keep their earlier, simpler models.
 
 ![Sea otter and polar bear before and after](otter-bear-before-after.jpg)
 ![The otter afloat in the kelp forest](otter-at-home.jpg)
@@ -14,7 +14,7 @@ The last two large animals. They had 420 and 482 triangles, with loose stick-lik
 
 The otter is mostly seen floating on its back from below, so its chest, paws and chin were designed for that view.
 
-**The polar bear is not in the game.** It was taken out after a playtest, and nothing loads its model. It was redone so that no large animal is left in the old style, and it costs players no download. Bringing it back would be a separate decision.
+**The polar bear is not in the game.** It was taken out after a playtest, and nothing loads its model. It was redone so that nothing on the list is left in the old style, and it costs players no download. Bringing it back would be a separate decision.
 
 ## What stayed the same
 
