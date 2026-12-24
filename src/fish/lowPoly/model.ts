@@ -14,6 +14,12 @@ import {
 import { addAnimalLight } from '../../rendering/atmosphere/AnimalLight';
 import { lowPolyMaterial } from '../../rendering/lowPoly/resources';
 import { CORE_FISH, type FishDesign } from './designs';
+import {
+  drawMarkings,
+  fishMarkings,
+  type Marking,
+  type Shading,
+} from './markings';
 import type { SpeciesId } from '../FishSpecies';
 
 const STATIONS = [-0.35, -0.24, -0.09, 0.08, 0.25, 0.39, 0.5];
@@ -29,42 +35,6 @@ function sample(values: readonly number[], x: number): number {
         (x - STATIONS[i - 1]) / (STATIONS[i] - STATIONS[i - 1]),
       );
   return values[values.length - 1];
-}
-function markingStations(pattern: string): readonly number[] {
-  switch (pattern) {
-    case 'clown':
-      return [
-        -0.342, -0.33, -0.25, -0.238, -0.062, -0.05, 0.03, 0.042, 0.258, 0.27,
-        0.35, 0.362,
-      ];
-    case 'idol':
-    case 'banner':
-      return [-0.2, -0.07, 0.2, 0.34];
-    case 'cardinal':
-      return [-0.04, 0.09];
-    case 'saddles':
-      return [-0.24, -0.14, -0.01, 0.08, 0.23, 0.3];
-    case 'eye-band':
-      return [-0.14, 0.3, 0.43];
-    case 'gramma':
-      return [-0.02];
-    case 'fire':
-      return [-0.08];
-    case 'tang':
-      return [-0.31, -0.23, 0.28];
-    case 'tailspot':
-      return [-0.2];
-    case 'sheephead':
-      return [-0.24, 0.27];
-    case 'beak':
-      return [0.43];
-    case 'wrasse':
-      return [0.28];
-    case 'light-organ':
-      return [0.27];
-    default:
-      return [];
-  }
 }
 function faceShape(
   id: SpeciesId,
@@ -97,61 +67,27 @@ function faceShape(
     };
   return { width: 1, upper: 1, lower: 1, lift: 0 };
 }
-function color(d: FishDesign, p: THREE.Vector3): number {
-  const x = p.x,
-    y = p.y / d.depth;
-  if (d.pattern === 'clown') {
-    const band = Math.min(...[-0.29, -0.01, 0.31].map((c) => Math.abs(x - c)));
-    if (band < 0.04) return 3;
-    if (band < 0.052) return 2;
-    return y < -0.2 ? 1 : 0;
+/** The palette tones of the back, flank and belly, by pattern. */
+function shading(pattern: string): Shading {
+  switch (pattern) {
+    case 'gramma':
+    case 'idol':
+    case 'banner':
+    case 'eye-band':
+    case 'sheephead':
+      return { back: 0, flank: 0, belly: 0 };
+    case 'cardinal':
+      return { back: 1, flank: 1, belly: 1 };
+    case 'clown':
+    case 'tang':
+      return { back: 0, flank: 0, belly: 1 };
+    case 'horizontal':
+      return { back: 2, flank: 0, belly: 1, line: 3 };
+    case 'cleaner':
+      return { back: 0, flank: 0, belly: 1, line: 2 };
+    default:
+      return { back: 2, flank: 0, belly: 1 };
   }
-  if (d.pattern === 'gramma') return x < -0.02 ? 3 : 0;
-  if (d.pattern === 'fire') return x < -0.08 ? 3 : y < -0.12 ? 1 : 0;
-  if (d.pattern === 'cardinal') {
-    if (x > -0.04 && x < 0.09) return 2;
-
-    return x > 0.09 ? 4 : 1;
-  }
-  if (d.pattern === 'tang') {
-    if (x < -0.31) return 3;
-    // A blue island inside the regal tang's dark palette marking.
-    if (
-      x < 0.28 &&
-      x > -0.31 &&
-      y > 0.02 - 0.42 * x &&
-      ((x - 0.08) / 0.13) ** 2 + ((y - 0.19) / 0.095) ** 2 > 1
-    )
-      return 2;
-  }
-  if (d.pattern === 'idol' || d.pattern === 'banner') {
-    if ((x > -0.2 && x < -0.07) || (x > 0.2 && x < 0.34)) return 2;
-    if (d.pattern === 'idol' && x > -0.07 && x < 0.2 && y > -0.18) return 3;
-    if (x < -0.3) return d.pattern === 'idol' ? 2 : 3;
-    return 0;
-  }
-  if (d.pattern === 'eye-band') {
-    if (x > 0.3 && x < 0.43) return 2;
-    if (x < -0.14) return 3;
-  }
-  if (
-    d.pattern === 'saddles' &&
-    y > -0.18 &&
-    ((x > -0.24 && x < -0.14) ||
-      (x > -0.01 && x < 0.08) ||
-      (x > 0.23 && x < 0.3))
-  )
-    return 2;
-
-  if (d.pattern === 'tailspot' && x < -0.2 && Math.abs(y) < 0.23) return 3;
-  if (d.pattern === 'sheephead') {
-    if (x > 0.27 || x < -0.24) return 2;
-    return y < -0.3 ? 3 : 0;
-  }
-  if (d.pattern === 'beak' && x > 0.43) return 3;
-  if (d.pattern === 'wrasse' && x > 0.28 && y < 0.1) return 3;
-  if (d.pattern === 'light-organ' && x > 0.27 && y < 0 && y > -0.17) return 3;
-  return y > 0.25 ? 2 : y < -0.18 ? 1 : 0;
 }
 function paint(
   raw: THREE.BufferGeometry,
@@ -163,6 +99,22 @@ function paint(
   result.deleteAttribute('uv');
   return result;
 }
+/** An upright rectangle in the side view. */
+const strip = (
+  tone: number,
+  x0: number,
+  x1: number,
+  y0: number,
+  y1: number,
+): Marking => ({
+  tone,
+  outline: [
+    [x0, y0],
+    [x1, y0],
+    [x1, y1],
+    [x0, y1],
+  ],
+});
 function outlined(
   points: readonly (readonly [number, number])[],
   t = 0.006,
@@ -214,33 +166,41 @@ function codedFishBody(
   w: number,
   distant: boolean,
 ): THREE.BufferGeometry {
-  // Put rings at every hard longitudinal color boundary so markings follow the body volume.
-  const marks = markingStations(d.pattern);
   const xs = [
-    ...new Set([...STATIONS, ...(distant ? [] : ANATOMY_STATIONS), ...marks]),
+    ...new Set([...STATIONS, ...(distant ? [] : ANATOMY_STATIONS)]),
   ].sort((a, b) => a - b);
   const striped = d.pattern === 'horizontal' || d.pattern === 'cleaner';
   const sides = distant && !striped ? 8 : 12;
-  const body = profileBody(
-    xs.map((x) => {
-      const face = faceShape(id, d.pattern, x),
-        // Fast cruisers carry their mass forward. Deep reef fish have a
-        // fuller belly behind the gill and a short, narrow peduncle.
-        shoulder = Math.max(0, 1 - Math.abs(x - 0.17) / 0.22),
-        cruiser = d.tail === 'swept' || d.tail === 'fork',
-        height =
-          h * sample(d.heights, x) * (1 + shoulder * (cruiser ? 0.045 : 0.02));
-      return {
-        x,
-        width: w * sample(d.widths, x) * face.width * (1 + shoulder * 0.06),
-        height: height * face.upper,
-        lowerHeight:
-          height * (0.85 + (cruiser ? 0 : shoulder * 0.07)) * face.lower,
-        y: (x > 0.2 ? (d.forehead * (x - 0.2)) / 0.3 : 0) + face.lift,
-      };
-    }),
-    sides,
-  );
+  const sections = xs.map((x) => {
+    const face = faceShape(id, d.pattern, x),
+      // Fast cruisers carry their mass forward. Deep reef fish have a
+      // fuller belly behind the gill and a short, narrow peduncle.
+      shoulder = Math.max(0, 1 - Math.abs(x - 0.17) / 0.22),
+      cruiser = d.tail === 'swept' || d.tail === 'fork',
+      height =
+        h * sample(d.heights, x) * (1 + shoulder * (cruiser ? 0.045 : 0.02));
+    return {
+      x,
+      width: w * sample(d.widths, x) * face.width * (1 + shoulder * 0.06),
+      height: height * face.upper,
+      lowerHeight:
+        height * (0.85 + (cruiser ? 0 : shoulder * 0.07)) * face.lower,
+      y: (x > 0.2 ? (d.forehead * (x - 0.2)) / 0.3 : 0) + face.lift,
+    };
+  });
+  const snout = sections[sections.length - 1];
+  // A broad mouth rounds off into its lips instead of ending in a flat disc.
+  if (!distant && d.heights[6] > 0.25) {
+    xs.push(0.51);
+    sections.push({
+      x: 0.51,
+      width: snout.width * 0.6,
+      height: snout.height * 0.62,
+      lowerHeight: snout.lowerHeight * 0.62,
+      y: snout.y,
+    });
+  }
+  const body = profileBody(sections, sides);
   const positions = body.attributes.position;
   if (striped) {
     // Move the two rings of flank vertices toward the lateral line.
@@ -259,19 +219,26 @@ function codedFishBody(
       }
     body.computeVertexNormals();
   }
-  const middle = new THREE.Vector3(),
-    diagonal = new THREE.Vector3();
-  const torso = paint(body, d.palette, (p, triangle) => {
-    const quad = Math.floor(triangle / 2);
-    if (quad >= (xs.length - 1) * sides) return color(d, p);
-    if (striped && [0, 5, 6, 11].includes(quad % sides))
-      return d.pattern === 'cleaner' ? 2 : 3;
-    // Both triangles use the same diagonal midpoint. Facets cannot split a marking.
-    const corner = quad * 6;
-    middle.fromBufferAttribute(positions, body.index!.getX(corner + 1));
-    diagonal.fromBufferAttribute(positions, body.index!.getX(corner + 2));
-    return color(d, middle.lerp(diagonal, 0.5));
-  });
+  // Whole rows of facets carry the shading, so it runs cleanly from nose to tail; the species'
+  // markings are then cut along their own outlines.
+  const tones = shading(d.pattern);
+  const torso = drawMarkings(
+    body,
+    d.palette,
+    d.depth,
+    (triangle) => {
+      const quad = Math.floor(triangle / 2);
+      if (quad >= (xs.length - 1) * sides) return tones.flank;
+      const row = quad % sides,
+        upper = row < sides / 2,
+        // Rows above (or below) the lateral line, counted from it on either flank.
+        step = Math.min(row % (sides / 2), sides / 2 - 1 - (row % (sides / 2)));
+      if (step === 0) return tones.line ?? tones.flank;
+      return upper ? tones.back : tones.belly;
+    },
+    fishMarkings(id).filter((m) => !distant || !m.near),
+    true,
+  );
   const parts = [torso];
   const fork =
     d.tail === 'swept'
@@ -315,17 +282,20 @@ function codedFishBody(
     ],
     Math.max(0.004, w * 0.11),
   );
-  parts.push(
-    paint(tail, d.palette, (p) =>
-      d.pattern === 'tang' || d.pattern === 'gramma' || d.pattern === 'banner'
-        ? 3
-        : d.pattern === 'idol' || (d.pattern === 'clown' && p.x < -0.475)
-          ? 2
-          : Math.abs(p.y) > fork * 0.7
-            ? 2
-            : 0,
-    ),
-  );
+  const tailTone = ['tang', 'gramma', 'banner', 'eye-band'].includes(d.pattern)
+      ? 3
+      : ['idol', 'sheephead'].includes(d.pattern)
+        ? 2
+        : 0,
+    // Forked tails darken towards their tips, by the same line on both lobes.
+    tipLine = (0.62 * fork) / 0.4,
+    tailMarks: Marking[] =
+      d.pattern === 'clown'
+        ? [strip(2, -0.6, -0.475, -1, 1)]
+        : tailTone === 0 && ['swept', 'fork', 'notched'].includes(d.tail)
+          ? [strip(2, -0.6, 0, tipLine, 1), strip(2, -0.6, 0, -1, -tipLine)]
+          : [];
+  parts.push(drawMarkings(tail, d.palette, d.depth, () => tailTone, tailMarks));
   let dorsal: [number, number][];
   if (d.dorsal === 'pennant')
     dorsal = [
@@ -410,14 +380,41 @@ function codedFishBody(
     [-0.08, -h * 1.05],
     [0.16, -h * 0.6],
   ];
+  const finMarks: Marking[] =
+    d.pattern === 'clown'
+      ? [strip(2, -0.6, 0.6, 0.525, 1), strip(2, -0.6, 0.6, -1, -0.525)]
+      : d.pattern === 'gramma'
+        ? [strip(3, -0.6, -0.05, -1, 1)]
+        : d.pattern === 'banner' || d.pattern === 'eye-band'
+          ? // The yellow follows the body's own slanting line on to the fins; the banner stays white.
+            [
+              {
+                tone: 3,
+                outline:
+                  d.pattern === 'banner'
+                    ? [
+                        [-0.6, 0.56],
+                        [-0.135, 0.56],
+                        [-0.277, -0.5],
+                        [-0.6, -0.5],
+                      ]
+                    : [
+                        [-0.6, 1],
+                        [0.03, 1],
+                        [-0.22, -1],
+                        [-0.6, -1],
+                      ],
+              },
+            ]
+          : [];
   for (const points of [dorsal, anal])
     parts.push(
-      paint(outlined(points, Math.max(0.004, w * 0.12)), d.palette, (p) =>
-        d.pattern === 'clown' && Math.abs(p.y) > h * 1.05
-          ? 2
-          : d.pattern === 'gramma' && p.x < -0.02
-            ? 3
-            : 0,
+      drawMarkings(
+        outlined(points, Math.max(0.004, w * 0.12)),
+        d.palette,
+        d.depth,
+        () => 0,
+        finMarks,
       ),
     );
   const pectoralRoot = Math.max(0.004, w * 0.11),
@@ -465,35 +462,6 @@ function codedFishBody(
     pelvic.translate(0, 0, side * w * 0.45);
     parts.push(paint(pelvic, d.palette, () => 1));
   }
-  if (!distant && d.pattern === 'cardinal')
-    for (const x of [-0.26, -0.15])
-      for (const row of [-1, 0, 1])
-        for (const side of [-1, 1]) {
-          const y = row * h * 0.34;
-          const spot = outlined(
-            Array.from({ length: 6 }, (_, i): [number, number] => [
-              x + Math.cos((i * Math.PI) / 3) * 0.018,
-              y + Math.sin((i * Math.PI) / 3) * 0.022,
-            ]),
-            0.001,
-          );
-          const positions = spot.attributes.position;
-          for (let i = 0; i < positions.count; i++) {
-            const px = positions.getX(i),
-              py = positions.getY(i),
-              height = h * sample(d.heights, px) * (py < 0 ? 0.85 : 1),
-              width = w * sample(d.widths, px),
-              r = Math.abs(py) / height;
-            const z =
-              width *
-              (r <= Math.SQRT1_2
-                ? 1 - ((1 - Math.SQRT1_2) * r) / Math.SQRT1_2
-                : (1 - r) * 2.4142);
-            positions.setZ(i, side * (z + 0.0008) + positions.getZ(i));
-          }
-          spot.computeVertexNormals();
-          parts.push(paint(spot, d.palette, () => 3));
-        }
   // Small polygonal eyes seated on the actual eight-sided head surface, not sphere clusters.
   const ex = 0.39,
     ey = h * 0.2 + (d.forehead * 0.19) / 0.3,
