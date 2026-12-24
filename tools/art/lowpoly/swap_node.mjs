@@ -26,6 +26,7 @@ const copy = (accessor) =>
     .setArray(accessor.getArray().slice())
     .setType(accessor.getType())
     .setNormalized(accessor.getNormalized())
+    .setSparse(accessor.getSparse())
     .setBuffer(buffer);
 const draco_ = doc
   .getRoot()
@@ -75,7 +76,13 @@ for (const name of names) {
 }
 await doc.transform(
   prune({
-    propertyTypes: ['Accessor', 'Mesh', 'Material', 'Texture'],
+    propertyTypes: ['Mesh', 'Material', 'Texture'],
+    keepAttributes: true,
+    keepLeaves: true,
+  }),
+  // Only now are the replaced meshes' own arrays unused; pruned together, they stayed in the file.
+  prune({
+    propertyTypes: ['Accessor'],
     keepAttributes: true,
     keepLeaves: true,
   }),

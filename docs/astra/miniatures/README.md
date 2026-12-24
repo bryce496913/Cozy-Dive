@@ -74,6 +74,6 @@ The reef's and wreck's rise is mostly the worms, which are drawn by the hundred;
 
 Browser checks used Chromium with software rendering, not Safari or a real device.
 
-## Not in this pass
+## Not in this pass (done since)
 
-The shipwreck's **tiger shark** (266 triangles) is a large animal that the large-creature passes missed, because it lives in the wreck's own library. The batfish beside it (268) is as simple.
+The shipwreck's **tiger shark** (266 triangles) is a large animal that the large-creature passes missed, because it lives in the wreck's own library. The batfish beside it (268) is as simple. Both were rebuilt in [large creatures, pass 7](../large-creatures/tiger-shark.md).
