@@ -66,6 +66,26 @@ const REACH = {
     [-1.598, -0.441, -0.584],
     [1.452, 0.909, 0.584],
   ],
+  harbourSeal: [
+    [-0.893, -0.217, -0.368],
+    [0.827, 0.165, 0.368],
+  ],
+  weddellSeal: [
+    [-1.454, -0.355, -0.6],
+    [1.346, 0.31, 0.6],
+  ],
+  weddellSealPup: [
+    [-0.753, -0.198, -0.311],
+    [0.697, 0.167, 0.311],
+  ],
+  leopardSeal: [
+    [-1.61, -0.393, -0.664],
+    [1.49, 0.268, 0.664],
+  ],
+  seaLion: [
+    [-1.058, -0.604, -0.654],
+    [1.192, 0.225, 0.654],
+  ],
 } as const;
 const IDS = Object.keys(REACH) as (keyof typeof REACH)[];
 
@@ -74,7 +94,7 @@ function read(id: keyof typeof REACH) {
   return { ...a.primitive('Body'), morphs: a.morphPositions('Body') };
 }
 
-describe('sharks, rays and whales', () => {
+describe('sharks, rays, whales, seals and the sea lion', () => {
   it.each(IDS)('%s stays within the reach its routes were made for', (id) => {
     const { positions: p, morphs } = read(id);
     const [low, high] = REACH[id];
@@ -103,7 +123,7 @@ describe('sharks, rays and whales', () => {
     },
   );
 
-  it.each(IDS.filter((id) => !id.endsWith('Ray')))(
+  it.each(IDS.filter((id) => !/Ray|[Ss]eal|seaLion/.test(id)))(
     '%s carries its dorsal fin above its back',
     (id) => {
       const { positions: p } = read(id);

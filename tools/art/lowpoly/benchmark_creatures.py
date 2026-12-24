@@ -22,6 +22,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import lowpoly as lp  # noqa: E402
 from lowpoly import Section as S  # noqa: E402
+from seals import harbour_seal, leopard_seal, sea_lion, weddell, weddell_pup  # noqa: E402
 from sharks_rays import (  # noqa: E402
     bat_ray, blacktip, eagle_ray, great_hammerhead, great_white, leopard, manta_ray, nurse, scalloped_hammerhead, whale_shark, whitetip)
 from whales import humpback, killer_whale, minke  # noqa: E402
@@ -91,114 +92,7 @@ def emperor():
     return b, colour, stroke
 
 
-# ---------------------------------------------------------------- harbour seal
-
-
-def harbour_seal():
-    b = lp.Builder()
-    body = [
-        S(0.47, 0.028, 0.025, 0.03, -0.01, 0.2),
-        S(0.42, 0.058, 0.045, 0.058, 0.005, 0.1),
-        S(0.37, 0.06, 0.05, 0.062, 0.005),
-        S(0.32, 0.055, 0.06, 0.062, -0.005),
-        S(0.22, 0.09, 0.1, 0.11, 0.0),
-        S(0.05, 0.1, 0.105, 0.12, 0.0),
-        S(-0.12, 0.085, 0.085, 0.1, 0.0),
-        S(-0.26, 0.055, 0.05, 0.065, 0.0),
-        S(-0.36, 0.032, 0.028, 0.038, 0.0),
-    ]
-    lp.loft(b, body, 10, 'body', nose=(0.5, -0.012), tail=(-0.4, 0.0))
-    # Short foreflippers tucked below the chest.
-    for side in (1, -1):
-        pts = [(0.25, -0.06, 0.09), (0.18, -0.11, 0.16), (0.12, -0.13, 0.2), (0.09, -0.12, 0.17),
-               (0.14, -0.08, 0.1)]
-        lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.014, 'flipper', root=1)
-    # Paired hind flippers: two fans spread behind, sole to sole.
-    for side in (1, -1):
-        pts = [(-0.34, 0.0, 0.012), (-0.44, 0.0, 0.05), (-0.52, 0.0, 0.1), (-0.54, 0.0, 0.06),
-               (-0.53, 0.0, 0.02), (-0.4, 0.0, 0.004)]
-        # Tilted a little (soles apart), so they read as two flippers from the side too.
-        pts = [(x, 0.06 * (z - 0.004) * side * 0 + (0.35 * (z - 0.004)), z) for x, _, z in pts]
-        lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.02, 'hind', root=1)
-    top, belly, spot, dark = '#7a7063', '#c4b9a6', '#4f473f', '#2b2622'
-    spots = np.random.default_rng(5).uniform([-0.25, 0.3, -1], [0.3, 1, 1], (14, 3))
-
-    def colour(part, c, n):
-        if part in ('flipper', 'hind'):
-            return spot
-        if 0.4 < c[0] < 0.45 and abs(c[2]) > 0.035 and c[1] > 0.0:
-            return dark  # the large dark eye
-        if c[0] > 0.47:
-            return dark  # the nose
-        if c[1] < -0.04:
-            return belly
-        # A few dark spots over the back and flanks.
-        for s in spots:
-            if abs(c[0] - s[0]) < 0.018 and np.sign(c[2]) == np.sign(s[2]) and abs(c[1] - 0.08 * s[1]) < 0.02:
-                return spot
-        return top
-
-    def stroke(p, sign):
-        # Sculling: the hind flippers and the rear body sweep side to side.
-        rear = clamp01((-p[:, 0] - 0.1) / 0.45)
-        out = p.copy()
-        out[:, 2] += sign * 0.14 * rear * rear
-        return out
-
-    return b, colour, stroke
-
-
 # ====================================================================== pass B3
-
-
-def _pinniped(body, head_c, top, belly, spot, *, spots=0, seed=1, eye=0.42, nose=0.49, fore=(0.25, -0.06, 0.09)):
-    """A true seal: one heavy spindle body, small foreflippers, paired hind flippers sculling."""
-    b = lp.Builder()
-    lp.loft(b, body, 10, 'body', nose=(0.5, -0.012), tail=(-0.4, 0.0))
-    fx, fy, fz = fore
-    for side in (1, -1):
-        pts = [(fx, fy, fz), (fx - 0.07, fy - 0.05, fz + 0.07), (fx - 0.13, fy - 0.07, fz + 0.11), (fx - 0.16, fy - 0.06, fz + 0.08),
-               (fx - 0.11, fy - 0.02, fz + 0.01)]
-        lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.016, 'flipper', root=1)
-        hind = [(-0.34, 0.0, 0.012), (-0.44, 0.0, 0.05), (-0.52, 0.0, 0.1), (-0.54, 0.0, 0.06), (-0.53, 0.0, 0.02), (-0.4, 0.0, 0.004)]
-        hind = [(x, 0.35 * (z - 0.004), z) for x, _, z in hind]
-        lp.fin(b, hind if side > 0 else lp.mirror_z(hind), 0.02, 'hind', root=1)
-    marks = np.random.default_rng(seed).uniform([-0.3, -0.6, -1], [0.3, 0.6, 1], (spots, 3))
-
-    def colour(part, c, n):
-        if part in ('flipper', 'hind'):
-            return top
-        if eye - 0.03 < c[0] < eye + 0.03 and abs(c[2]) > 0.03 and c[1] > -0.01:
-            return '#101215'
-        if c[0] > nose:
-            return '#1d2024'
-        if spots and c[1] > -0.06 and (c[0] * 61.0 + abs(c[2]) * 113.0 + c[1] * 37.0) % 1.0 < 0.28:
-            return spot  # mottled flank blotches
-        return belly if c[1] < -0.04 else top
-
-    def stroke(p, sign):
-        rear = clamp01((-p[:, 0] - 0.1) / 0.45)
-        out = p.copy()
-        out[:, 2] += sign * 0.14 * rear * rear
-        return out
-
-    return b, colour, stroke
-
-
-def weddell():
-    body = [S(0.47, 0.03, 0.026, 0.034, -0.01, 0.2), S(0.43, 0.05, 0.042, 0.05, 0.0, 0.1), S(0.38, 0.054, 0.05, 0.057, 0.0),
-            S(0.32, 0.066, 0.072, 0.076, -0.005), S(0.18, 0.105, 0.11, 0.122, 0.0), S(0.0, 0.115, 0.115, 0.13, 0.0),
-            S(-0.15, 0.1, 0.095, 0.115, 0.0), S(-0.28, 0.064, 0.058, 0.074, 0.0), S(-0.37, 0.034, 0.03, 0.04, 0.0)]
-    # Dark slate above, paler below, silver-grey blotches along the flanks.
-    return _pinniped(body, None, '#3d4753', '#8e98a3', '#c2cad2', spots=26, seed=11, eye=0.41)
-
-
-def weddell_pup():
-    # A pup's own proportions: a big rounded head on a short, plump body, soft grey-brown coat.
-    body = [S(0.46, 0.04, 0.034, 0.045, -0.01, 0.2), S(0.4, 0.075, 0.06, 0.075, 0.0, 0.1), S(0.32, 0.082, 0.07, 0.085, 0.0),
-            S(0.25, 0.08, 0.085, 0.09, -0.005), S(0.12, 0.115, 0.12, 0.13, 0.0), S(-0.02, 0.12, 0.12, 0.135, 0.0),
-            S(-0.17, 0.1, 0.095, 0.11, 0.0), S(-0.3, 0.058, 0.052, 0.064, 0.0), S(-0.37, 0.032, 0.028, 0.036, 0.0)]
-    return _pinniped(body, None, '#8f8478', '#b8afa3', '#a1978a', spots=0, eye=0.38, nose=0.455, fore=(0.2, -0.07, 0.1))
 
 
 def adelie():
@@ -468,51 +362,6 @@ def ocean_sunfish():
         return out
 
     return b, colour, stroke
-
-
-def sea_lion():
-    b = lp.Builder()
-    # A sleek body with a distinct neck and pointed muzzle, external ears and big foreflippers.
-    body = [S(0.5, 0.015, 0.012, 0.016, -0.005, 0.2), S(0.45, 0.032, 0.026, 0.035, 0.0), S(0.39, 0.048, 0.04, 0.05, 0.01),
-            S(0.32, 0.045, 0.04, 0.045, 0.0), S(0.22, 0.075, 0.07, 0.075, -0.01), S(0.06, 0.1, 0.095, 0.1, 0.0),
-            S(-0.1, 0.085, 0.08, 0.085, 0.0), S(-0.24, 0.055, 0.05, 0.055, 0.0), S(-0.33, 0.03, 0.025, 0.03, 0.0)]
-    lp.loft(b, body, 10, 'body', nose=(0.53, -0.006), tail=(-0.37, 0.0))
-    for z in (0.035, -0.035):
-        lp.cone(b, (0.37, 0.035, z), (0.35, 0.05, z * 1.2), 0.008, 4, 'ear')
-    for side in (1, -1):
-        fore = [(0.2, -0.06, 0.06), (0.13, -0.09, 0.16), (0.04, -0.12, 0.27), (0.0, -0.12, 0.29), (0.04, -0.1, 0.2),
-                (0.1, -0.07, 0.1), (0.12, -0.06, 0.06)]
-        lp.fin(b, fore if side > 0 else lp.mirror_z(fore), 0.018, 'flipper', root=1)
-        hind = [(-0.3, -0.01, 0.02), (-0.4, -0.02, 0.06), (-0.46, -0.025, 0.1), (-0.47, -0.02, 0.06), (-0.4, -0.01, 0.015)]
-        lp.fin(b, hind if side > 0 else lp.mirror_z(hind), 0.016, 'hind', root=1)
-    brown, belly, dark = '#5c4532', '#8b6d4e', '#2f241b'
-
-    def colour(part, c, n):
-        if part in ('flipper', 'hind', 'ear'):
-            return dark
-        if 0.39 < c[0] < 0.43 and abs(c[2]) > 0.03 and c[1] > 0.005:
-            return '#0b0b0b'
-        if c[0] > 0.5:
-            return '#151515'
-        return belly if c[1] < -0.04 else brown
-
-    def stroke(p, sign):
-        # Sea lions fly with their foreflippers: they sweep down and back.
-        out = p.copy()
-        wing = np.maximum(0, np.abs(p[:, 2]) - 0.08) * (p[:, 0] > -0.05)
-        out[:, 1] += sign * 0.7 * wing
-        out[:, 0] -= sign * 0.2 * wing
-        return out
-
-    return b, colour, stroke
-
-
-def leopard_seal():
-    # A long, serpentine body and a huge reptilian head; silver-grey, dark-spotted throat and flanks.
-    body = [S(0.49, 0.022, 0.02, 0.03, -0.01, 0.2), S(0.43, 0.045, 0.04, 0.055, 0.0), S(0.35, 0.055, 0.05, 0.068, 0.0),
-            S(0.27, 0.05, 0.05, 0.058, 0.0), S(0.15, 0.08, 0.082, 0.09, 0.0), S(0.0, 0.09, 0.09, 0.1, 0.0),
-            S(-0.15, 0.078, 0.075, 0.088, 0.0), S(-0.28, 0.05, 0.045, 0.058, 0.0), S(-0.37, 0.028, 0.025, 0.032, 0.0)]
-    return _pinniped(body, None, '#59616a', '#b7bcbf', '#2d3238', spots=30, seed=7, eye=0.41, nose=0.485, fore=(0.17, -0.06, 0.08))
 
 
 def pufferfish():

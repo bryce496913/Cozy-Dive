@@ -1,6 +1,6 @@
 # Large creatures, pass 2: whales
 
-The humpback, minke and killer whale had 244–340 triangles, against the art direction's 600–2,500. Each now has its own body plan, made the same way as [the sharks and rays](README.md). The seals, penguins, turtle and the rest come next.
+The humpback, minke and killer whale had 244–340 triangles, against the art direction's 600–2,500. Each now has its own body plan, made the same way as [the sharks and rays](README.md). [The seals and sea lion](seals.md) followed.
 
 ![Whales before and after](whales-before-after.jpg)
 ![Passing the reef and coming down through the ice](whales-at-home.jpg)
