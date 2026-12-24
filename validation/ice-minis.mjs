@@ -32,7 +32,11 @@ try {
   );
   await page.goto(base);
   const prepared = await page.evaluate(async (galleryOnly) => {
-    const T = await import('/node_modules/three/build/three.module.js');
+    // The very copy of Three.js the game's modules use: the shared water is installed into it.
+    const { installDeepFog } = await import('/src/rendering/deepFog.ts');
+    const served = await (await fetch('/src/rendering/deepFog.ts')).text(),
+      T = await import(/from "([^"]*\/three\.js[^"]*)"/.exec(served)[1]);
+    installDeepFog();
     const { AssetLoader } = await import('/src/assets/AssetLoader.ts');
     const { UnderIceScene } = await import('/src/rendering/UnderIceScene.ts');
     const renderer = new T.WebGLRenderer({

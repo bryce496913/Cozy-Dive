@@ -54,7 +54,7 @@ The inspection harness stages the production models in the player's aquarium vie
 
 ## Final presentation pass · Field album framing
 
-**Scheduled · Minor follow-up.** Review these [portrait cards](album.jpg) at actual display size. Coverage is the share of the 200 × 140 card occupied by the silhouette in the first sampled pose. Use 4% as a review flag. A naturally thin animal can fill the frame well and still fall below it.
+**Done in the [final review](../final-review/README.md#field-album).** The plan as scheduled: review these [portrait cards](album.jpg) at actual display size. Coverage is the share of the 200 × 140 card occupied by the silhouette in the first sampled pose. Use 4% as a review flag. A naturally thin animal can fill the frame well and still fall below it.
 
 | Entry               | Coverage |
 | ------------------- | -------: |

@@ -1,5 +1,6 @@
 import { addStrata } from './shared/Strata';
 import { instanceSolids } from './shared/InstanceSolids';
+import { debrisGeometry } from './shared/Debris';
 import { debrisMaterial, naturalMaterial } from './shared/NaturalMaterials';
 import { facetMaterial } from './shared/TerrainFacets';
 import { rockMaterial } from './shared/RockSurface';
@@ -763,9 +764,10 @@ export class AuthoredReef {
     ] as const;
     sources.forEach((name, template) => {
       const items = debris.filter((d) => d.template === template);
-      const node = this.part(name);
+      const source = this.part(name).geometry,
+        clean = debrisGeometry(name, source);
       const mesh = new THREE.InstancedMesh(
-        node.geometry,
+        clean ? this.own(clean) : source,
         // Pass 028: faceted, flat-toned debris (the photographic coral maps are retired).
         (this.debris[name.startsWith('Shell') ? 'shell' : 'rubble'] ??=
           this.own(

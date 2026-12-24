@@ -127,6 +127,8 @@ try {
     assert.equal(s.world, 'outer', 'swimming through the crevice');
     for (let i = 0; i < 900 && !s.reefReady; i++) s = await step(2);
     assert(s.reefReady, 'the outer reef is prepared');
+    // Its animals follow the reef.
+    await page.evaluate(() => window.__cozy.outer.prepared);
     return step(1);
   };
   await step(2);

@@ -1,5 +1,6 @@
 import { placementMemo } from '../shared/PlacementMemo';
 import { addStrata } from '../shared/Strata';
+import { debrisGeometry } from '../shared/Debris';
 import { debrisMaterial, naturalMaterial } from '../shared/NaturalMaterials';
 import type { SightCandidate } from '../../discovery/journal';
 import {
@@ -619,13 +620,13 @@ export class OuterReef {
     for (const family of ['shell', 'rubble'] as const)
       for (const [t, matrices] of this.groups(family)) {
         await yieldBuild();
-        const node = this.part(
-          `${family === 'shell' ? 'Shell' : 'Rubble'}_${t}`,
-        );
+        const name = `${family === 'shell' ? 'Shell' : 'Rubble'}_${t}`,
+          source = this.part(name).geometry,
+          clean = debrisGeometry(name, source);
         this.add(
           `Outer ${family} ${t}`,
           [
-            { geometry: node.geometry, until: D.drawn },
+            { geometry: clean ? this.own(clean) : source, until: D.drawn },
             { geometry: null, until: Infinity },
           ],
           // Pass 028: faceted, flat-toned debris (the photographic coral maps are retired).

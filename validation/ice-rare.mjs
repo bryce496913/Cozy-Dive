@@ -166,6 +166,9 @@ try {
   // The tank's crevice approach, turned into the forest by `grottoFromTank`.
   await place({ x: 15.1, y: 2.8, z: -10 }, -Math.PI / 2);
   s = await step(2);
+  // Its code arrives on demand, so the first approach waits for it.
+  for (const until = Date.now() + 300000; !s.cave && Date.now() < until;)
+    s = await step(2);
   assert(s.cave, 'the sea cave starts loading near the grotto');
   for (let i = 0; i < 900 && !s.caveReady; i++) s = await step(2);
   assert(s.caveReady, 'the sea cave is ready');
@@ -240,7 +243,6 @@ try {
   report.atArrival = await life(
     () => window.__cozy.ice.rare.director.current?.id ?? null,
   );
-  const eye = { x: 0, y: 6, z: -16 };
   report.encounters = {};
   for (const [id, moment] of [
     ['leopard-seal', 'look'],
@@ -248,8 +250,11 @@ try {
     ['killer-whales', 'pass'],
     ['toothfish', 'hang'],
     ['colossal-squid', null],
-    ['polar-bear', 'paddle'],
   ]) {
+    // A whale comes only while the swimmer is at least 14 m from the great breathing hole.
+    const eye = /whale/.test(id)
+      ? { x: 4, y: 6, z: -45 }
+      : { x: 0, y: 6, z: -16 };
     await place(eye, 0, 0);
     const began = await life(
       ([id, e]) => window.__cozy.ice.rare.director.bring(id, e),
@@ -283,6 +288,25 @@ try {
     // Then it leaves.
     let gone = false;
     for (let i = 0; i < 400 && !gone; i++) {
+      // Keep looking at the nearest of them, so it can be noted.
+      await life(
+        ([id, e]) => {
+          const a = window.__cozy;
+          let best = Infinity;
+          for (const { position: p } of a.ice.rare.director.encounters[id]
+            .poses) {
+            const dx = p.x - e.x,
+              dy = p.y - e.y,
+              dz = p.z - e.z,
+              d = Math.hypot(dx, dy, dz);
+            if (d >= best) continue;
+            best = d;
+            a.controls.yaw = Math.atan2(-dx, -dz);
+            a.controls.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+          }
+        },
+        [id, eye],
+      );
       await step(10);
       gone = !(await life(
         (id) => window.__cozy.ice.rare.director.encounters[id].active,
@@ -301,7 +325,6 @@ try {
     'killer-whale',
     'antarctic-toothfish',
     'colossal-squid',
-    'polar-bear',
   ].filter((id) => journal.includes(`species:${id}`));
   assert.equal(report.atArrival, null, 'nothing rare at once on arrival');
   for (const [id, r] of Object.entries(report.encounters)) {

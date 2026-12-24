@@ -363,26 +363,24 @@ try {
           return {
             schools: l.schools.fish.simulation.fish.length,
             posed: l.posed.length,
-            solos: l.solos.length,
             wrasse: { ...l.wrasse.pose.position },
             turtle: { ...l.turtle.pose.position },
-            stroke: l.solos[0].near.morphTargetInfluences?.slice(),
+            // Strokes are measured, species by species, by `astra-creatures.py`.
+            solos: l.solos.map((s) => ({ ...s.pose.position })),
           };
         });
       const before = await animals();
       await step(20);
       const after = await animals();
       assert(
-        before.schools >= 200 && before.posed === 3 && before.solos === 19,
+        before.schools >= 200 &&
+          before.posed === 3 &&
+          before.solos.length === 30,
         'all wreck populations loaded',
       );
       assert.notDeepEqual(before.wrasse, after.wrasse, 'wrasse swims');
       assert.notDeepEqual(before.turtle, after.turtle, 'turtle swims');
-      assert.notDeepEqual(
-        before.stroke,
-        after.stroke,
-        'authored creature stroke animates',
-      );
+      assert.notDeepEqual(before.solos, after.solos, 'the barracuda swim');
       report.marineLife = { before, after };
     }
     if (cycle === 1) await measure();
@@ -399,8 +397,9 @@ try {
       report.deckCollision = blocked;
       await go(await ship(0, 8.2, -37));
     }
-    await go(await ship(0, 8.2, -31));
-    await go(await ship(0, 3.3, -31));
+    // Through the open hatch (z -37 to -31.8), and out by the same way.
+    await go(await ship(0, 8.2, -34.4));
+    await go(await ship(0, 3.3, -34.4));
     await step(20);
     assert((await read()).torch > 8, 'torch lights the hold');
     await observe('place:shipwreck-hold');
@@ -423,20 +422,27 @@ try {
       'wildlife freezes on pause',
     );
     await page.getByRole('button', { name: /Return to the Water/ }).click();
-    await page.waitForFunction(() => !!document.pointerLockElement);
-    await go(await ship(0, 8.2, -31));
-    await go(await ship(0, 7.7, -24));
-    await go(await ship(0, 7.7, -21.3));
-    await go(await ship(-1.3, 7.7, -21.3));
-    await go(await ship(-1.3, 7.7, -19.5));
+    await page.waitForFunction(
+      () =>
+        !!document.pointerLockElement &&
+        document.querySelector('#overlay').hidden,
+    );
+    await step(2);
+    await go(await ship(0, 8.6, -34.4));
+    await go(await ship(0, 8.6, -30));
+    // The bridge (z -18 to -12.4), in by its open door and past the wheel.
+    await go(await ship(0, 8.4, -24));
+    await go(await ship(0, 8.3, -19.5));
+    await go(await ship(0, 8.3, -17.6), { tolerance: 0.45 });
+    await go(await ship(-1.4, 8.4, -16));
     await step(20);
     assert((await read()).torch > 7, 'torch lights the bridge');
     await observe('place:shipwreck-bridge');
     if (cycle === 1) await measure();
     await checkpoint(`cycle${cycle}-bridge`);
-    await go(await ship(-1.3, 7.7, -21.3));
-    await go(await ship(0, 7.7, -21.3));
-    await go(await ship(0, 7.7, -24));
+    await go(await ship(0, 8.3, -17.5), { tolerance: 0.45 });
+    await go(await ship(0, 8.3, -19.5));
+    await go(await ship(0, 8.6, -24));
     await go({ x: 0, y: 12, z: -26.5 });
     await step(20);
     assert((await read()).torch < 0.1, 'torch fades outside');

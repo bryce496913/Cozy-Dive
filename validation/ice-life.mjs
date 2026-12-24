@@ -158,6 +158,9 @@ try {
   // The tank's crevice approach, turned into the forest by `grottoFromTank`.
   await place({ x: 15.1, y: 2.8, z: -10 }, -Math.PI / 2);
   s = await step(2);
+  // Its code arrives on demand, so the first approach waits for it.
+  for (const until = Date.now() + 300000; !s.cave && Date.now() < until;)
+    s = await step(2);
   assert(s.cave, 'the sea cave starts loading near the grotto');
   for (let i = 0; i < 900 && !s.caveReady; i++) s = await step(2);
   assert(s.caveReady, 'the sea cave is ready');

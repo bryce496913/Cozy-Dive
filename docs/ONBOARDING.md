@@ -33,16 +33,16 @@ Everything is stored locally under `cozy-diver.onboarding.v1`, apart from prefer
 
 `validation/onboarding.mjs` runs each scenario in its own browser context:
 
-| Scenario            | Checked                                                                                                                         |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| First visit         | "Your first dive"; both choices offered; Dive In enters the water; the swim hint appears, then swimming clears it; stored state |
-| Returning visit     | "Welcome back"; the water is focused; Enter goes straight in; no swim hint                                                      |
-| Storage unavailable | Loads and plays as a first visit, no errors                                                                                     |
-| Pointer lock denied | A calm message; the start screen stays; the buttons still work                                                                  |
-| WebGL unavailable   | A clear message; entry disabled                                                                                                 |
-| Mute                | M mutes while swimming, and it is remembered after a reload                                                                     |
-| Pause               | Releasing the mouse pauses, "Stay a little longer", focus on the way back                                                       |
-| Reload              | Reloading mid-swim returns to a "Welcome back" screen without errors                                                            |
+| Scenario            | Checked                                                                                                                                                                 |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| First visit         | "Your first dive"; the office alone is offered (the tank waits inside it); the water can still be entered; the swim hint appears, then swimming clears it; stored state |
+| Returning visit     | "Welcome back"; the water is focused; Enter goes straight in; no swim hint                                                                                              |
+| Storage unavailable | Loads and plays as a first visit, no errors                                                                                                                             |
+| Pointer lock denied | A calm message; the start screen stays; the buttons still work                                                                                                          |
+| WebGL unavailable   | A clear message; entry disabled                                                                                                                                         |
+| Mute                | M mutes while swimming, and it is remembered after a reload                                                                                                             |
+| Pause               | Releasing the mouse pauses, "Stay a little longer", focus on the way back                                                                                               |
+| Reload              | Reloading mid-swim returns to a "Welcome back" screen without errors                                                                                                    |
 
 ## Results
 

@@ -178,7 +178,7 @@ try {
     const a = window.__cozy,
       r = a.world.renderer;
     const before = { ...r.info.memory },
-      context = a.audio.context;
+      context = a.music.context;
     a.dispose();
     return {
       before,

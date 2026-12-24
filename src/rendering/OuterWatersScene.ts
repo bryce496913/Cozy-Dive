@@ -458,6 +458,8 @@ export class OuterWatersScene implements WaterWorld {
     this.sightings.push(
       ...reefSightings(drawn),
       ...creatures.sightings,
+      // The hammerheads pass too deep to be noted from the back edge; beside the glass they are near.
+      ...sides.creatures.sightings,
       ...this.reef.sightings,
     );
     // v0.6 Pass 041: while the swimmer is in the tunnel, upload every coral and rock at every

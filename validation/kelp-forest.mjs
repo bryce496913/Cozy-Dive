@@ -14,6 +14,7 @@ import { browserScale, recordBrowserScale } from './browser-scale.mjs';
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { assertRetained } from './retained.mjs';
 import assert from 'node:assert/strict';
 const { chromium } = await import(process.env.COZY_PLAYWRIGHT || 'playwright');
 const output = process.env.COZY_OUTPUT || '/tmp/cozy032-kelp';
@@ -146,6 +147,9 @@ try {
   await place({ x: -17.6, y: 1.3, z: -32 }, -Math.PI / 2);
   s = await step(2);
   report.kelpPreloaded = s.kelp;
+  // Its code arrives on demand, so the first approach waits for it.
+  for (const until = Date.now() + 300000; !s.kelp && Date.now() < until;)
+    s = await step(2);
   assert(s.kelp, 'the kelp forest starts loading near the cleft');
   await page.screenshot({ path: path.join(output, '1-cleft.png') });
   const loadStart = Date.now();
@@ -292,11 +296,7 @@ try {
   assert(report.released, 'the outer waters and the kelp forest are released');
   await step(4);
   report.after = await snapshot();
-  assert.deepEqual(
-    report.after,
-    report.before,
-    'GPU memory returns to its first counts',
-  );
+  assertRetained(report.after, report.before);
   assert.deepEqual(report.errors, []);
 } finally {
   fs.writeFileSync(

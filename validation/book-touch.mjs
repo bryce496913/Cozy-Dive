@@ -104,7 +104,15 @@ async function pause(page, touch) {
   await page.evaluate(() => document.querySelector('#enter').click());
   await page.waitForTimeout(1500);
   if (touch) await page.tap('.touch-pause');
-  else await page.keyboard.press('Escape');
+  else {
+    // Escape does nothing until the pointer is captured, which a slow machine takes a while over.
+    await page
+      .waitForFunction(() => !!document.pointerLockElement, null, {
+        timeout: 30000,
+      })
+      .catch(() => {});
+    await page.keyboard.press('Escape');
+  }
   await page.waitForTimeout(500);
 }
 
@@ -145,6 +153,10 @@ async function goTo(page, key, touch) {
     if (touch) await b.tap();
     else await b.click();
     await page.waitForTimeout(950);
+    // A slow machine is still turning: pictures of the old page's cards stay until it lands.
+    await page.waitForFunction(
+      () => !document.querySelector('.page-turn-leaf'),
+    );
     return true;
   };
   const here = async () =>

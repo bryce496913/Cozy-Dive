@@ -67,6 +67,10 @@ describe('album pagination', () => {
       const d = DESCRIPTIONS[e.id];
       expect(d, e.id).toBeTruthy();
       expect(d.length, e.id).toBeLessThan(140);
+      // Astra A14: about the animal, never about why it is in the game.
+      expect(d, e.id).not.toMatch(
+        /approved|exception|intentional|geographic|artistic|addition to/i,
+      );
     }
     expect(Object.keys(DESCRIPTIONS).sort()).toEqual(
       COLLECTION.map((e) => e.id).sort(),

@@ -552,6 +552,14 @@ export class Interface {
     this.enter.disabled = loading;
     this.enter.setAttribute('aria-busy', String(loading));
     this.labelEnter();
+    // A returning visitor's first choice could not take the focus while it was settling.
+    if (
+      !loading &&
+      !this.entered &&
+      !this.enter.classList.contains('secondary') &&
+      document.activeElement === document.body
+    )
+      this.enter.focus();
   }
   /** The water button's words: where it goes, or that the water is still settling. */
   private labelEnter(): void {
