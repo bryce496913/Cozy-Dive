@@ -59,9 +59,10 @@ class Hull(Surface):
     """One continuous body. `keys` are stations (x, top, bottom, width, centre y, line), where
     `line` is the angle in degrees from the back (0) to the belly (180) at which the back's colour
     ends. The first `split` rows of facets lie above it, the rest below. Rows count 0 on the back to
-    `rows` under the belly; a negative row is the animal's right side."""
+    `rows` under the belly; a negative row is the animal's right side. The first `cape` rows are
+    named `<part>:cape`, for a third tone along the spine."""
 
-    def __init__(self, b, keys, xs, nose, tail, rows=8, split=5, part='body', shape=None):
+    def __init__(self, b, keys, xs, nose, tail, rows=8, split=5, part='body', shape=None, cape=0):
         self.b, self.xs, self.rows, self.split = b, list(xs), rows, split
         self.half = []
         for x in self.xs:
@@ -82,13 +83,13 @@ class Hull(Surface):
             rings.append((left, [left[0], *right, left[-1]]))
         for (l0, r0), (l1, r1) in zip(rings, rings[1:]):
             for r in range(rows):
-                name = f'{part}:{"back" if r < split else "belly"}'
+                name = f'{part}:{"cape" if r < cape else "back" if r < split else "belly"}'
                 b.f((l0[r], l1[r], l1[r + 1], l0[r + 1]), name)
                 b.f((r0[r], r0[r + 1], r1[r + 1], r1[r]), name)
         for (left, right), tip in ((rings[0], nose), (rings[-1], tail)):
             t = b.v([tip[0], tip[1], 0.0])
             for r in range(rows):
-                name = f'{part}:{"back" if r < split else "belly"}'
+                name = f'{part}:{"cape" if r < cape else "back" if r < split else "belly"}'
                 b.f((t, left[r], left[r + 1]), name)
                 b.f((t, right[r + 1], right[r]), name)
 

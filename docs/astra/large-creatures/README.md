@@ -1,6 +1,6 @@
 # Large creatures, pass 1: sharks and rays
 
-The large animals were the least detailed in the game: 138–404 triangles for most sharks and rays, against the art direction's 600–2,500. Seven of the eight sharks were one body stretched and recoloured. This pass gives eight sharks and three rays a body plan each. [The whales](whales.md), [the seals and sea lion](seals.md), [the penguins, turtle and sunfish](divers.md), and [the sea otter and polar bear](otter-bear.md) followed, which completes the game's large-creature list. The bottlenose dolphin and western gull are not on that list and keep their earlier models.
+The large animals were the least detailed in the game: 138–404 triangles for most sharks and rays, against the art direction's 600–2,500. Seven of the eight sharks were one body stretched and recoloured. This pass gives eight sharks and three rays a body plan each. [The whales](whales.md), [the seals and sea lion](seals.md), [the penguins, turtle and sunfish](divers.md), [the sea otter and polar bear](otter-bear.md), and [the bottlenose dolphin and western gull](dolphin-gull.md) followed.
 
 ![Sharks before and after](sharks-before-after.jpg)
 ![Nurse shark, whale shark and rays before and after](rays-before-after.jpg)

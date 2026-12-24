@@ -22,6 +22,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import lowpoly as lp  # noqa: E402
 from lowpoly import Section as S  # noqa: E402
+from dolphin_gull import bottlenose_dolphin, western_gull  # noqa: E402
 from divers import adelie, emperor, green_turtle, ocean_sunfish  # noqa: E402
 from otter_bear import polar_bear, sea_otter  # noqa: E402
 from seals import harbour_seal, leopard_seal, sea_lion, weddell, weddell_pup  # noqa: E402
@@ -35,53 +36,6 @@ OUT = ROOT / 'public/assets/models/creatures'
 
 def clamp01(v):
     return np.clip(v, 0.0, 1.0)
-
-
-# ====================================================================== pass B3
-
-
-def western_gull():
-    """Creature remake (after the owner's reference): a slim white gull with long, straight,
-    tapered wings ending in black primaries, a short fanned tail, a yellow bill and a dark eye.
-    Normalised so the body is a unit length; the wingspan is its largest dimension."""
-    b = lp.Builder()
-    body = [S(0.42, 0.04, 0.035, 0.035, 0.0, 0.1), S(0.34, 0.075, 0.06, 0.07, 0.005), S(0.2, 0.095, 0.085, 0.095, 0.0),
-            S(0.0, 0.1, 0.095, 0.105, 0.0), S(-0.2, 0.075, 0.07, 0.08, 0.005), S(-0.34, 0.035, 0.03, 0.04, 0.01)]
-    lp.loft(b, body, 8, 'body', tail=(-0.38, 0.012))
-    lp.loft(b, [S(0.42, 0.022, 0.016, 0.018, -0.004), S(0.52, 0.012, 0.01, 0.01, -0.012)], 6, 'bill', nose=(0.58, -0.022))
-    for z in (0.034, -0.034):
-        lp.gem(b, (0.37, 0.025, z), (0.012, 0.012, 0.008), 'eye', 4, 2)
-    # A short fanned tail.
-    lp.fin(b, [(-0.3, 0.02, 0.06), (-0.52, 0.02, 0.11), (-0.56, 0.02, 0.0), (-0.52, 0.02, -0.11), (-0.3, 0.02, -0.06)],
-           0.012, 'tail', root=1)
-    # Long straight wings: a broad inner arm, then a long tapered hand ending in black primaries.
-    for zs in (1, -1):
-        lp.fin(b, [(0.12, 0.03, zs * 0.06), (0.1, 0.06, zs * 0.55), (0.05, 0.05, zs * 1.0), (-0.04, 0.03, zs * 1.24),
-                   (-0.12, 0.03, zs * 1.2), (-0.12, 0.05, zs * 0.95), (-0.14, 0.06, zs * 0.55), (-0.12, 0.03, zs * 0.06)],
-               0.03, 'wing', root=1)
-    white, shade, grey, black, yellow = '#f5f4f2', '#dcdbe0', '#c8c8ce', '#1e1e22', '#e9b93c'
-
-    def colour(part, c, n):
-        if part == 'bill':
-            return yellow
-        if part == 'eye':
-            return black
-        if part == 'wing':
-            if abs(c[2]) > 0.98:
-                return black
-            return white if n[1] > 0 else shade
-        if n[1] < -0.3:
-            return shade
-        return white if n[1] > -0.3 else grey
-
-    def stroke(p, sign):
-        # The wingbeat: the wings sweep up (left pose) or down (right pose), most at the tips.
-        out = p.copy()
-        span = np.maximum(0, np.abs(p[:, 2]) - 0.08)
-        out[:, 1] += sign * 0.55 * span
-        return out
-
-    return b, colour, stroke
 
 
 # ====================================================================== pass B5
@@ -156,49 +110,6 @@ def pufferfish():
         return out
 
     return b, colour, stroke, puff
-
-
-def bottlenose_dolphin():
-    b = lp.Builder()
-    # Beak, the rounded melon above it, a deep chest and a long taper to the tail stock.
-    body = [S(0.5, 0.012, 0.012, 0.014, -0.02), S(0.45, 0.02, 0.018, 0.022, -0.02),
-            S(0.41, 0.045, 0.03, 0.04, 0.0), S(0.34, 0.075, 0.06, 0.065, 0.0),
-            S(0.22, 0.095, 0.085, 0.085, 0.0), S(0.06, 0.1, 0.09, 0.085, 0.0),
-            S(-0.1, 0.08, 0.07, 0.065, 0.0), S(-0.24, 0.05, 0.045, 0.038, 0.0),
-            S(-0.35, 0.03, 0.026, 0.02, 0.0), S(-0.41, 0.018, 0.015, 0.012, 0.0)]
-    lp.loft(b, body, 8, 'body', nose=(0.52, -0.02), tail=(-0.44, 0.0))
-    # The swept, falcate dorsal fin.
-    lp.fin(b, [(0.06, 0.09, 0.0), (0.0, 0.15, 0.0), (-0.07, 0.21, 0.0), (-0.1, 0.205, 0.0),
-               (-0.08, 0.14, 0.0), (-0.1, 0.075, 0.0)], 0.016, 'dorsal', root=1)
-    for side in (1, -1):
-        pec = [(0.22, -0.06, 0.07), (0.16, -0.1, 0.13), (0.09, -0.13, 0.17), (0.07, -0.12, 0.15),
-               (0.12, -0.08, 0.1), (0.17, -0.06, 0.07)]
-        lp.fin(b, pec if side > 0 else lp.mirror_z(pec), 0.014, 'flipper', root=1)
-        fluke = [(-0.4, 0.0, 0.01), (-0.45, 0.0, 0.07), (-0.52, 0.0, 0.15), (-0.55, 0.0, 0.14),
-                 (-0.51, 0.0, 0.06), (-0.49, 0.0, 0.005)]
-        lp.fin(b, fluke if side > 0 else lp.mirror_z(fluke), 0.014, 'fluke', root=1)
-    cap, flank, belly, eye = '#b9c3cb', '#dfe4e8', '#f4f3ef', '#1a1d21'
-
-    def colour(part, c, n):
-        if part in ('dorsal', 'fluke'):
-            return cap
-        if part == 'flipper':
-            return flank
-        if 0.33 < c[0] < 0.37 and -0.01 < c[1] < 0.03 and abs(c[2]) > 0.045:
-            return eye
-        if c[1] < -0.04 or n[1] < -0.55:
-            return belly
-        if c[1] > 0.05 or n[1] > 0.6:
-            return cap
-        return flank
-
-    def stroke(p, sign):
-        rear = clamp01((-p[:, 0] + 0.05) / 0.6)
-        out = p.copy()
-        out[:, 1] += sign * 0.12 * rear * rear
-        return out
-
-    return b, colour, stroke
 
 
 SPECIES = [
