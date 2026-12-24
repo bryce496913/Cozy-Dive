@@ -1,6 +1,6 @@
 # Astra phase 1
 
-[Large creatures, pass 1: sharks and rays](large-creatures/README.md), [pass 2: whales](large-creatures/whales.md), [pass 3: seals and the sea lion](large-creatures/seals.md)
+[Large creatures, pass 1: sharks and rays](large-creatures/README.md), [pass 2: whales](large-creatures/whales.md), [pass 3: seals and the sea lion](large-creatures/seals.md), [pass 4: penguins, turtle and sunfish](large-creatures/divers.md)
 
 [Final review, field album and regression](final-review/README.md): the closing pass
 

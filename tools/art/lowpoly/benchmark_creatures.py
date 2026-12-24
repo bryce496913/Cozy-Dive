@@ -22,6 +22,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import lowpoly as lp  # noqa: E402
 from lowpoly import Section as S  # noqa: E402
+from divers import adelie, emperor, green_turtle, ocean_sunfish  # noqa: E402
 from seals import harbour_seal, leopard_seal, sea_lion, weddell, weddell_pup  # noqa: E402
 from sharks_rays import (  # noqa: E402
     bat_ray, blacktip, eagle_ray, great_hammerhead, great_white, leopard, manta_ray, nurse, scalloped_hammerhead, whale_shark, whitetip)
@@ -35,107 +36,7 @@ def clamp01(v):
     return np.clip(v, 0.0, 1.0)
 
 
-# ---------------------------------------------------------------- emperor penguin
-
-
-def emperor():
-    b = lp.Builder()
-    body = [
-        S(0.40, 0.036, 0.03, 0.034, 0.03),
-        S(0.34, 0.055, 0.05, 0.052, 0.025),
-        S(0.27, 0.058, 0.068, 0.058, 0.015),
-        S(0.15, 0.075, 0.105, 0.095, 0.0),
-        S(0.00, 0.08, 0.112, 0.105, 0.0),
-        S(-0.15, 0.07, 0.095, 0.092, 0.0),
-        S(-0.28, 0.05, 0.065, 0.064, 0.0),
-        S(-0.38, 0.032, 0.035, 0.036, 0.0),
-    ]
-    lp.loft(b, body, 10, 'body', nose=(0.43, 0.03), tail=(-0.47, 0.005))
-    # Long, slightly down-curved beak (black, orange lower mandible).
-    lp.fin(b, [(0.405, 0.045, 0.0), (0.5, 0.035, 0.0), (0.505, 0.03, 0.0), (0.4, 0.018, 0.0)],
-           0.012, 'beak', root=1, tip_thickness=0.4)
-    # Flippers: stiff, narrow, raised and swept back (as in the reference swimmer).
-    for side in (1, -1):
-        pts = [(0.2, 0.02, 0.085), (0.12, 0.08, 0.2), (0.0, 0.14, 0.3), (-0.08, 0.16, 0.33),
-               (-0.05, 0.13, 0.27), (0.05, 0.07, 0.17), (0.12, 0.0, 0.09)]
-        lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.012, 'flipper', root=1)
-    # Feet trailed behind, and the short tail.
-    for side in (1, -1):
-        pts = [(-0.36, -0.04, 0.03), (-0.47, -0.05, 0.05), (-0.5, -0.045, 0.03), (-0.37, -0.025, 0.02)]
-        lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.01, 'foot', root=1, tip_thickness=0.4)
-    lp.fin(b, [(-0.4, 0.01, 0.0), (-0.52, 0.0, 0.02), (-0.52, 0.0, -0.02)], 0.008, 'tail', root=1)
-    black, white, yellow, orange = '#1b2229', '#e8e5dc', '#f0c14b', '#e39a3b'
-
-    def colour(part, c, n):
-        if part == 'beak':
-            return orange if c[1] < 0.028 else black
-        if part == 'flipper':
-            return white if n[1] < -0.3 else black
-        if part in ('foot', 'tail'):
-            return black
-        # The golden ear patch behind the head and the yellow wash on the upper breast.
-        if 0.25 < c[0] < 0.36 and abs(c[2]) > 0.035 and -0.03 < c[1] < 0.04:
-            return yellow
-        if 0.27 < c[0] < 0.38 and abs(c[2]) > 0.03 and 0.03 < c[1] < 0.045:
-            return '#0b0d10'  # the eye
-        if c[1] < -0.02 or (c[0] < 0.27 and abs(c[2]) > 0.08 and c[1] < 0.01):
-            return '#f3e6b8' if 0.12 < c[0] < 0.27 else white
-        return black
-
-    def stroke(p, sign):
-        out = p.copy()
-        wing = np.maximum(0, np.abs(p[:, 2]) - 0.11)
-        out[:, 1] += sign * 0.5 * wing
-        out[:, 0] -= sign * 0.15 * wing
-        return out
-
-    return b, colour, stroke
-
-
 # ====================================================================== pass B3
-
-
-def adelie():
-    b = lp.Builder()
-    body = [S(0.36, 0.042, 0.034, 0.04, 0.03), S(0.3, 0.06, 0.056, 0.06, 0.022), S(0.22, 0.068, 0.08, 0.07, 0.012),
-            S(0.1, 0.09, 0.12, 0.11, 0.0), S(-0.04, 0.095, 0.125, 0.118, 0.0), S(-0.18, 0.08, 0.1, 0.1, 0.0),
-            S(-0.3, 0.05, 0.06, 0.06, 0.0), S(-0.38, 0.028, 0.03, 0.032, 0.0)]
-    lp.loft(b, body, 10, 'body', nose=(0.39, 0.03), tail=(-0.45, 0.005))
-    # A short, stubby beak.
-    lp.fin(b, [(0.37, 0.042, 0.0), (0.45, 0.032, 0.0), (0.45, 0.026, 0.0), (0.37, 0.016, 0.0)], 0.014, 'beak', root=1, tip_thickness=0.5)
-    for side in (1, -1):
-        pts = [(0.16, 0.02, 0.1), (0.08, 0.0, 0.17), (-0.04, -0.03, 0.22), (-0.1, -0.04, 0.23), (-0.08, -0.02, 0.19),
-               (0.02, 0.0, 0.14), (0.08, 0.0, 0.1)]
-        lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.014, 'flipper', root=1)
-        feet = [(-0.36, -0.05, 0.035), (-0.47, -0.06, 0.055), (-0.5, -0.055, 0.035), (-0.37, -0.03, 0.02)]
-        lp.fin(b, feet if side > 0 else lp.mirror_z(feet), 0.012, 'foot', root=1, tip_thickness=0.4)
-    lp.fin(b, [(-0.4, 0.01, 0.0), (-0.53, 0.0, 0.025), (-0.53, 0.0, -0.025)], 0.01, 'tail', root=1)
-    black, white = '#16191d', '#ecebe6'
-
-    def colour(part, c, n):
-        if part == 'beak':
-            return '#7a2a1c' if c[0] < 0.4 else black
-        if part == 'flipper':
-            return white if n[1] < -0.3 else black
-        if part == 'foot':
-            return '#e9a3a0'
-        if part == 'tail':
-            return black
-        # The white eye-ring round a black eye: the Adélie's mark.
-        if 0.27 < c[0] < 0.33 and abs(c[2]) > 0.04 and 0.02 < c[1] < 0.06:
-            return '#0b0d10' if 0.29 < c[0] < 0.31 else white
-        if c[0] < 0.24 and (c[1] < -0.02 or (abs(c[2]) > 0.09 and c[1] < 0.02)):
-            return white
-        return black
-
-    def stroke(p, sign):
-        out = p.copy()
-        wing = np.maximum(0, np.abs(p[:, 2]) - 0.12)
-        out[:, 1] += sign * 1.2 * wing
-        out[:, 0] -= sign * 0.15 * wing
-        return out
-
-    return b, colour, stroke
 
 
 def polar_bear():
@@ -285,83 +186,6 @@ def western_gull():
 
 
 # ====================================================================== pass B5
-
-
-def green_turtle():
-    b = lp.Builder()
-    # A domed, faceted carapace over a flat plastron.
-    shell = [S(0.3, 0.02, 0.012, 0.08, 0.0, 0.3), S(0.22, 0.09, 0.03, 0.2, 0.0, 0.2), S(0.05, 0.13, 0.035, 0.26, 0.0, 0.2),
-             S(-0.12, 0.11, 0.03, 0.23, 0.0, 0.2), S(-0.26, 0.05, 0.02, 0.13, 0.0, 0.3), S(-0.33, 0.012, 0.008, 0.04, 0.0)]
-    lp.loft(b, shell, 10, 'shell', nose=None, tail=None)
-    # A solid, rounded head on a short neck (no gaps or see-through parts).
-    lp.loft(b, [S(0.27, 0.035, 0.03, 0.04, 0.0), S(0.34, 0.045, 0.04, 0.05, 0.0), S(0.42, 0.05, 0.042, 0.055, 0.005),
-                S(0.48, 0.035, 0.03, 0.04, 0.0)], 8, 'head', nose=(0.51, -0.005))
-    for side in (1, -1):
-        fore = [(0.18, -0.01, 0.2), (0.14, -0.01, 0.3), (0.07, -0.015, 0.39), (0.02, -0.02, 0.41), (0.05, -0.015, 0.34),
-                (0.08, -0.01, 0.26), (0.1, -0.01, 0.2)]
-        lp.fin(b, fore if side > 0 else lp.mirror_z(fore), 0.022, 'flipper', root=1)
-        hind = [(-0.22, -0.01, 0.12), (-0.3, -0.012, 0.2), (-0.36, -0.014, 0.22), (-0.34, -0.012, 0.14), (-0.28, -0.01, 0.1)]
-        lp.fin(b, hind if side > 0 else lp.mirror_z(hind), 0.016, 'flipper', root=1)
-    lp.cone(b, (-0.32, 0.0, 0.0), (-0.38, -0.005, 0.0), 0.012, 4, 'head')
-    plate, rim, skin, belly = '#5d4a2c', '#806441', '#6f7a4a', '#d9c996'
-
-    def colour(part, c, n):
-        if part == 'shell':
-            if n[1] < -0.3:
-                return belly
-            # Alternating scute tones across the carapace.
-            return plate if (int((c[0] + 1) * 9) + int((c[2] + 1) * 7)) % 2 == 0 else rim
-        if part == 'head' and 0.42 < c[0] < 0.47 and abs(c[2]) > 0.03 and c[1] > 0.0:
-            return '#111111'
-        if part == 'flipper':
-            return '#e3dab4' if n[1] < -0.3 else skin
-        if part == 'head':
-            return '#c9bd8a' if c[1] < -0.02 else '#5e6a3c'  # pale jaw, olive crown
-        return belly if n[1] < -0.4 else skin
-
-    def stroke(p, sign):
-        out = p.copy()
-        wing = np.maximum(0, np.abs(p[:, 2]) - 0.2)
-        out[:, 1] += sign * 0.5 * wing
-        return out
-
-    return b, colour, stroke
-
-
-def ocean_sunfish():
-    b = lp.Builder()
-    # A tall, flattened disc that ends abruptly in the clavus, with long dorsal and anal fins.
-    body = [S(0.3, 0.06, 0.06, 0.035, 0.0, 0.3), S(0.22, 0.2, 0.2, 0.07, 0.0), S(0.05, 0.27, 0.27, 0.085, 0.0),
-            S(-0.12, 0.24, 0.24, 0.07, 0.0), S(-0.2, 0.18, 0.18, 0.05, 0.0)]
-    lp.loft(b, body, 14, 'body', nose=(0.33, -0.01))
-    lp.fin(b, [(-0.2, -0.17, 0.0), (-0.27, -0.12, 0.0), (-0.29, 0.0, 0.0), (-0.27, 0.12, 0.0), (-0.2, 0.17, 0.0)], 0.03,
-           'clavus', root=1)
-    lp.fin(b, [(-0.03, 0.24, 0.0), (-0.1, 0.48, 0.0), (-0.16, 0.5, 0.0), (-0.17, 0.2, 0.0)], 0.035, 'fin', root=1)
-    lp.fin(b, [(-0.03, -0.24, 0.0), (-0.1, -0.48, 0.0), (-0.16, -0.5, 0.0), (-0.17, -0.2, 0.0)], 0.035, 'fin', root=1)
-    for side in (1, -1):
-        pts = [(0.12, 0.0, 0.07), (0.07, 0.04, 0.1), (0.04, 0.02, 0.1), (0.06, -0.02, 0.07)]
-        lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.01, 'pectoral', root=1)
-    grey, pale, dark = '#8a949a', '#d3d7d3', '#5b6469'
-
-    def colour(part, c, n):
-        if part in ('fin', 'clavus'):
-            return dark
-        if part == 'pectoral':
-            return dark
-        if 0.2 < c[0] < 0.26 and abs(c[2]) > 0.04 and 0.02 < c[1] < 0.07:
-            return '#0c0e10'  # the round eye
-        if c[0] > 0.31:
-            return '#4b5154'  # the small mouth
-        return pale if c[1] < -0.08 else grey
-
-    def stroke(p, sign):
-        # The dorsal and anal fins scull together from side to side.
-        out = p.copy()
-        fin = clamp01((np.abs(p[:, 1]) - 0.22) / 0.26)
-        out[:, 2] += sign * 0.3 * fin
-        return out
-
-    return b, colour, stroke
 
 
 def pufferfish():

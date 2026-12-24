@@ -86,6 +86,22 @@ const REACH = {
     [-1.058, -0.604, -0.654],
     [1.192, 0.225, 0.654],
   ],
+  emperorPenguin: [
+    [-0.65, -0.14, -0.413],
+    [0.63, 0.338, 0.413],
+  ],
+  adeliePenguin: [
+    [-0.422, -0.138, -0.183],
+    [0.358, 0.076, 0.183],
+  ],
+  seaTurtle: [
+    [-0.918, -0.308, -0.991],
+    [1.232, 0.314, 0.991],
+  ],
+  sunfish: [
+    [-0.536, -0.925, -0.563],
+    [0.611, 0.925, 0.563],
+  ],
 } as const;
 const IDS = Object.keys(REACH) as (keyof typeof REACH)[];
 
@@ -94,7 +110,7 @@ function read(id: keyof typeof REACH) {
   return { ...a.primitive('Body'), morphs: a.morphPositions('Body') };
 }
 
-describe('sharks, rays, whales, seals and the sea lion', () => {
+describe('large creatures with their own body plans', () => {
   it.each(IDS)('%s stays within the reach its routes were made for', (id) => {
     const { positions: p, morphs } = read(id);
     const [low, high] = REACH[id];
@@ -123,24 +139,23 @@ describe('sharks, rays, whales, seals and the sea lion', () => {
     },
   );
 
-  it.each(IDS.filter((id) => !/Ray|[Ss]eal|seaLion/.test(id)))(
-    '%s carries its dorsal fin above its back',
-    (id) => {
-      const { positions: p } = read(id);
-      let top = 0,
-        under = 0;
-      // On the midline ahead of the tail, where only the back, the belly and those fins are. The
-      // humpback's is a low hump behind a deep chest, so it is judged where it stands.
-      const [back, front, rise] =
-        id === 'humpbackWhale' ? [-0.55, -0.3, 1.1] : [-0.55, 0.5, 1.5];
-      for (let i = 0; i < p.length; i += 3)
-        if (Math.abs(p[i + 2]) < 0.01 && p[i] > back && p[i] < front) {
-          top = Math.max(top, p[i + 1]);
-          under = Math.min(under, p[i + 1]);
-        }
-      expect(top).toBeGreaterThan(-under * rise);
-    },
-  );
+  it.each(
+    IDS.filter((id) => !/Ray|[Ss]eal|seaLion|Penguin|Turtle|sunfish/.test(id)),
+  )('%s carries its dorsal fin above its back', (id) => {
+    const { positions: p } = read(id);
+    let top = 0,
+      under = 0;
+    // On the midline ahead of the tail, where only the back, the belly and those fins are. The
+    // humpback's is a low hump behind a deep chest, so it is judged where it stands.
+    const [back, front, rise] =
+      id === 'humpbackWhale' ? [-0.55, -0.3, 1.1] : [-0.55, 0.5, 1.5];
+    for (let i = 0; i < p.length; i += 3)
+      if (Math.abs(p[i + 2]) < 0.01 && p[i] > back && p[i] < front) {
+        top = Math.max(top, p[i + 1]);
+        under = Math.min(under, p[i + 1]);
+      }
+    expect(top).toBeGreaterThan(-under * rise);
+  });
 
   it('keeps the designed mesh at a distance, so markings are never torn', () => {
     const geometry = new THREE.BoxGeometry(2, 1, 1, 4, 4, 4);

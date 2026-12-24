@@ -1,6 +1,6 @@
 # Large creatures, pass 3: seals and the sea lion
 
-The four seals were one 268-triangle body in different colours, with a black block for an eye; the sea lion had 288. Each now has its own body plan, made the same way as [the sharks and rays](README.md). The penguins, turtle, sunfish, sea otter and polar bear are still to come.
+The four seals were one 268-triangle body in different colours, with a black block for an eye; the sea lion had 288. Each now has its own body plan, made the same way as [the sharks and rays](README.md). [The penguins, turtle and sunfish](divers.md) followed.
 
 ![Seals and the sea lion before and after](seals-before-after.jpg)
 ![At home in the kelp and under the ice](seals-at-home.jpg)
