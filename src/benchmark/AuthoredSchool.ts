@@ -1,3 +1,4 @@
+import { cloneAnimalMaterial } from '../rendering/atmosphere/AnimalLight';
 import { fishFinStroke } from '../fish/lowPoly/motion';
 import { CORE_FISH } from '../fish/lowPoly/designs';
 import * as THREE from 'three';
@@ -132,7 +133,7 @@ export class AuthoredSchool {
           throw Error('GLTF primitives must resolve single materials');
         let material = materials.get(part.material);
         if (!material) {
-          material = part.material.clone();
+          material = cloneAnimalMaterial(part.material);
           if (material instanceof THREE.MeshStandardMaterial) {
             if (material.name.includes('Fin_')) {
               material.transparent = true;

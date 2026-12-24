@@ -5,6 +5,7 @@ import { DrawnScenery } from '../discovery/DrawnScenery';
 import { inSlices } from '../environment/shared/Slices';
 import { ReefCrests, crestSeats } from '../environment/outer/ReefCrests';
 import { WATER_PROFILES } from '../config/waterProfiles';
+import { lightAnimals } from './atmosphere/AnimalLight';
 import { createLightRig } from './atmosphere/lightRig';
 import { advanceCaustics } from './atmosphere/Caustics';
 import type { AssetLoader } from '../assets/AssetLoader';
@@ -576,6 +577,7 @@ export class OuterWatersScene implements WaterWorld {
       (LOADING.dark + (1 - LOADING.dark) * this.reveal);
     for (let i = 0; i < this.lights.length; i++)
       this.lights[i].intensity = this.brightness[i] * dim;
+    lightAnimals('outer', dim);
     this.background.copy(this.dome.horizon);
     this.glass.update(this.camera.position);
     this.horizon.update(dt, active);

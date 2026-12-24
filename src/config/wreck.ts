@@ -55,6 +55,8 @@ export const WRECK = {
   /** Inside the wreck: how dark it gets (0..1), and how fast it darkens and clears (per s). */
   darkness: 0.9,
   dim: 1.6,
+  /** Astra A12: how far the light on animals alone falls inside, so dark fish keep an outline. */
+  animalDarkness: 0.1,
   /** The swimmer's torch: brightness, reach (m), cone (radians) and its soft edge. */
   // Playtest: the light's circle 10% wider (0.48 → 0.53 rad).
   torch: { intensity: 9, distance: 18, angle: 0.53, penumbra: 0.55 },

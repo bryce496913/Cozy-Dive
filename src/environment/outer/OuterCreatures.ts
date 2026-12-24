@@ -1,3 +1,4 @@
+import { cloneAnimalMaterial } from '../../rendering/atmosphere/AnimalLight';
 import { creatureClearance } from './CreatureClearance';
 import { creatureStroke } from '../creatureStroke';
 import * as THREE from 'three';
@@ -299,7 +300,7 @@ export class OuterCreatures {
           if (tint !== undefined)
             for (const mesh of [near, far]) {
               if (Array.isArray(mesh.material)) continue;
-              const own = mesh.material.clone();
+              const own = cloneAnimalMaterial(mesh.material);
               if ('color' in own && own.color instanceof THREE.Color)
                 own.color.multiply(new THREE.Color(tint));
               this.tinted.push(own);

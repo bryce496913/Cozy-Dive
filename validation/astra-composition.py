@@ -10,8 +10,8 @@ from astra import CAPTURE, instrument, sync_playwright
 
 out = Path(sys.argv[1])
 args = sys.argv[2:]
-# --minis or --wide for half of the work; --quick for single timing samples.
-options = {"poses": json.loads(os.getenv("POSES", "null")), "minis": "--minis" in args, "wide": "--wide" in args, "samples": 1 if "--quick" in args else 5}
+# --minis or --wide for half of the work; --quick for single timing samples. --water (with --wide) for the water itself.
+options = {"poses": json.loads(os.getenv("POSES", "null")), "minis": "--minis" in args, "water": "--water" in args, "wide": "--wide" in args, "samples": 1 if "--quick" in args else 5}
 worlds = [a for a in args if not a.startswith("--")] or [
     "Office", "Underwater", "OuterWaters", "KelpForest", "Shipwreck", "SeaCave", "UnderIce",
 ]

@@ -34,6 +34,31 @@ Rocks, stone formations and natural terrain follow their own rule, which superse
 - Light and water colour come first: change those before adding geometry.
 - A small animal must be visible from its viewing spot in the scenery _as drawn_ (`src/discovery/DrawnScenery.ts`), not only past the collision hulls. Check all 22 with `validation/astra-composition.py --minis`.
 
+## Creature readability
+
+Astra A12 turned the Phase 2 seven-metre comparison into requirements. Each kind of animal is staged seven metres away in its own world, against the backdrop that suits it least, and compared with the same view without it. Differences are in OKLab; 0.035 counts as visible.
+
+| Kind                                                                | Visible outline | Mean difference along the outline |
+| ------------------------------------------------------------------- | --------------: | --------------------------------: |
+| Large animals, and small ones coloured to be seen                   |    at least 45% |                    at least 0.050 |
+| Small animals coloured like their water or their dark (camouflaged) |    at least 33% |                    at least 0.030 |
+| Rare miniatures, from their viewing spots                           |    at least 70% |                    at least 0.070 |
+
+- **Nothing glows.** No staged animal is more than 0.15 lighter than what is around it.
+- **Light tells.** The same animal is measurably lighter inside a shaft of light than beside it, and passes in both.
+- **Camouflage stays.** Never recolour a species, thin the fog or add a lamp to pass. Over pale sand and under bright ice an animal reads by being dark: leave it dark.
+- The six cases to protect: rays on sand, sharks by cave walls, pale animals beneath ice, dark fish in the wreck, miniatures among coral, and fish crossing between shade and light.
+- Animals take the water's light from `src/rendering/atmosphere/AnimalLight.ts`, set per world by `animals` in `src/config/waterProfiles.ts`. Copy an animal's material with `cloneAnimalMaterial`; a plain `clone()` loses it.
+- Shafts are placed in `src/config/lightBeams.ts`, for the drawn beam and the animals crossing it alike.
+
+Check with `python validation/astra-readability.py OUT`, which fails if any case misses. New species join its list with their hardest backdrop.
+
+## Water
+
+- **Water has a direction** (Astra A12B): brighter overhead, darker below. A roofed place darkens both ways.
+- Fog and the open water behind it share one colour, `waterToward` in `src/rendering/deepFog.ts`. Anything meant to fade into the distance must use the scene's fog or take its light from the water behind it. Never paint a fixed blue.
+- Set a place's water with `water`, `open` and `fogDensity` in `src/config/waterProfiles.ts`. Rerun the readability check after any change to them.
+
 ## Color
 
 Use clear base, secondary and restrained accent regions following anatomical or structural boundaries. Markings must wrap the body volume and remain stable through movement; add geometry stations at hard marking boundaries when needed. Preserve species coloration through material groups, vertex colors or simple palette textures. Avoid random triangle colors. Each habitat may retain its atmosphere and palette while using the same modeling language. Materials should be matte or lightly satin with visible facet lighting, never wireframe outlines or noisy photographic texture.

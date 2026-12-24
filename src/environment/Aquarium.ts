@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AQUARIUM, type Vec3 } from '../config/world';
 import { WATER_PROFILES } from '../config/waterProfiles';
+import { LIGHT_BEAMS, TANK_BEAM_TILT } from '../config/lightBeams';
 import { beamGeometry, beamMaterial } from './shared/LightBeam';
 import { CollisionWorld, type ConvexCollider } from '../player/collision';
 import { rockCollider } from './rockCollider';
@@ -318,11 +319,11 @@ export class Aquarium {
         topFade: 0.12,
       });
       const material = beamMaterial('Tank light shaft');
-      for (let i = 0; i < 7; i++) {
+      for (const [i, [x, z]] of LIGHT_BEAMS.tank.beams.entries()) {
         const beam = new THREE.Mesh(geometry, material);
         beam.name = `Tank light shaft ${i}`;
-        beam.position.set(-12 + i * 4, AQUARIUM.max.y - 0.2, -6 + (i % 3) * 3);
-        beam.rotation.z = -0.23;
+        beam.position.set(x, LIGHT_BEAMS.tank.top, z);
+        beam.rotation.z = TANK_BEAM_TILT;
         beam.renderOrder = 2;
         this.beams.add(beam);
       }
