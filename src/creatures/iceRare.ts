@@ -1,7 +1,9 @@
+import { ENCOUNTERS } from '../config/encounters';
 import { ICE } from '../config/passage';
 import type { Vec3 } from '../config/world';
 import type { PlayerPresence } from '../fish/FishDiverReaction';
 import type { FishPose } from '../environment/outer/PosedFish';
+import type { VisitRoll } from './visitRoll';
 import { keepInIce, type IceLimits } from './iceLife';
 import {
   createSwim,
@@ -13,8 +15,8 @@ import {
 
 /**
  * v0.6 Pass 048: rare encounters under the ice. Pure (no rendering), allocation-free per frame,
- * deterministic for a seed. A director brings one at a time, now and then, never in the first
- * minute or so, and never the same one twice running:
+ * deterministic for a seed. Which of them come is drawn as the swimmer arrives (see `VisitRoll`); a
+ * director then brings those one at a time:
  *
  *   - a leopard seal comes in from the far haze to look at the swimmer from a few metres, circling
  *     side-on with its head turned to them, then glides away;
@@ -47,10 +49,10 @@ export const RARE_IDS: readonly RareId[] = [
 ];
 
 export const RARE = {
-  /** Seconds before the first can come, and between one leaving and the next coming. */
-  // v0.6 Pass 052 (playtest: "there are no creatures"): the first comes sooner, and they come more often.
-  first: [25, 55] as const,
-  gap: [45, 90] as const,
+  /** At least this long (s) between one leaving and the next coming. */
+  gap: [15, 45] as const,
+  /** One that is due but cannot come unseen just now tries again after this long (s). */
+  retry: 10,
   /** Nothing appears within this distance of the swimmer (m): out of sight in the far water. */
   hidden: 24,
 } as const;
@@ -550,8 +552,12 @@ class SquidEyes implements Encounter {
 export class RareDirector {
   readonly encounters: Record<RareId, Encounter>;
   current?: Encounter;
-  private wait: number;
-  private readonly recent: RareId[] = [];
+  /** Those still to come this visit, and when (s into it). */
+  private due: { readonly id: RareId; at: number }[] = [];
+  /** Seconds into the visit, and the earliest the next may come. */
+  private clock = 0;
+  private free = 0;
+  private roll?: VisitRoll;
   private readonly rand: Seeded;
   readonly squid: SquidEyes;
   constructor(makePose: () => FishPose, limits: IceLimits, seed = 48011) {
@@ -591,13 +597,22 @@ export class RareDirector {
       toothfish: new Toothfish(makePose(), limits),
       'colossal-squid': this.squid,
     };
-    this.wait = this.rand.between(RARE.first);
   }
-  /** The swimmer has come under the ice: whatever was here leaves; the first wait starts again. */
-  arrive(): void {
+  /** The swimmer has come under the ice: whatever was here leaves; `roll` decides who comes. */
+  arrive(roll: VisitRoll): void {
+    this.leave();
+    this.roll = roll;
+    this.clock = this.free = 0;
+    this.due = RARE_IDS.map((id) => ({
+      id,
+      at: roll.first(ENCOUNTERS.underIce[id]),
+    })).filter((d) => d.at < Infinity);
+  }
+  /** Whatever is here goes, and nobody else comes until the next arrival. */
+  leave(): void {
     this.current?.end();
     this.current = undefined;
-    this.wait = this.rand.between(RARE.first);
+    this.due = [];
   }
   /** Bring one now, if it can come (for a harness); true if it began. */
   bring(id: RareId, player: Readonly<Vec3>): boolean {
@@ -605,32 +620,36 @@ export class RareDirector {
     const e = this.encounters[id];
     if (!e.begin(player)) return false;
     this.current = e;
-    this.remember(id);
     return true;
-  }
-  private remember(id: RareId): void {
-    this.recent.push(id);
-    if (this.recent.length > 2) this.recent.shift();
   }
   update(dt: number, player: PlayerPresence, reducedMotion: boolean): void {
     if (!(dt > 0)) return;
     dt = Math.min(dt, 0.1);
+    this.clock += dt;
     if (this.current) {
+      const { id } = this.current;
       this.current.update(dt, player, reducedMotion);
       if (!this.current.active) {
         this.current = undefined;
-        this.wait = this.rand.between(RARE.gap);
+        this.free = this.clock + this.rand.between(RARE.gap);
+        const back = this.roll?.again(ENCOUNTERS.underIce[id]) ?? Infinity;
+        if (back < Infinity) this.due.push({ id, at: this.clock + back });
       }
       return;
     }
-    this.wait -= dt;
-    if (this.wait > 0 || !player.active) return;
-    // One of those not seen lately, chosen at random; if it cannot come from here, try again soon.
-    const choices = RARE_IDS.filter((id) => !this.recent.includes(id)),
-      id = choices[Math.floor(this.rand.next() * choices.length)];
-    if (this.encounters[id].begin(player.position)) {
-      this.current = this.encounters[id];
-      this.remember(id);
-    } else this.wait = 10;
+    if (this.clock < this.free || !player.active) return;
+    let next = -1;
+    for (let i = 0; i < this.due.length; i++)
+      if (
+        this.due[i].at <= this.clock &&
+        (next < 0 || this.due[i].at < this.due[next].at)
+      )
+        next = i;
+    if (next < 0) return;
+    const encounter = this.encounters[this.due[next].id];
+    if (encounter.begin(player.position)) {
+      this.current = encounter;
+      this.due.splice(next, 1);
+    } else this.due[next].at = this.clock + RARE.retry;
   }
 }

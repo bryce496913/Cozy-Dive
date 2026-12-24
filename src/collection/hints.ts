@@ -1,3 +1,4 @@
+import { ENCOUNTERS } from '../config/encounters';
 import type { AlbumSection, CollectionEntry } from './registry';
 
 /**
@@ -83,7 +84,7 @@ const KINDS: readonly (readonly [RegExp, readonly string[]])[] = [
     /whale|sunfish|manta|whale-shark/,
     [
       'Something enormous passes through now and then. Keep an eye on the far blue.',
-      'The biggest visitors come and go. Linger a while and look out into the distance.',
+      'The biggest visitors come and go. Look out into the distance; if the blue is empty, try another dive.',
     ],
   ],
   [
@@ -146,12 +147,25 @@ const pick = (list: readonly string[], id: string): string => {
   return list[h % list.length];
 };
 
+/** The occasional visitors (see `ENCOUNTERS`): drawn anew each time the swimmer enters their area. */
+const COMES_AND_GOES: ReadonlySet<string> = new Set([
+  'species:antarctic-toothfish',
+  'species:killer-whale',
+  ...Object.values(ENCOUNTERS).flatMap((area) =>
+    Object.keys(area).map((id) => `species:${id}`),
+  ),
+]);
+
 /** The hint for an entry not yet found: what to look for, and where. */
 export function discoveryHint(entry: CollectionEntry): string {
   const kind = KINDS.find(([match]) => match.test(entry.id))?.[1],
     how = pick(kind ?? MOTION[entry.motion], entry.id),
     where = PLACE[entry.section],
-    shy = entry.rarity === 'rare' ? ' It is shy, so be patient.' : '';
+    shy = COMES_AND_GOES.has(entry.id)
+      ? ' It is not there on every dive.'
+      : entry.rarity === 'rare'
+        ? ' It is shy, so be patient.'
+        : '';
   return `${how} Try ${where}.${shy}`;
 }
 

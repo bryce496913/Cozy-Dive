@@ -47,7 +47,10 @@ const CALLS = {
     [4, (w, p) => w.visitors.seaBass.begin(p)],
     [8, (w, p) => w.visitors.gull.begin(p.position)],
   ],
-  Shipwreck: [[4, (w, p) => w.life.dolphins.begin(p.position)]],
+  Shipwreck: [
+    [4, (w, p) => w.life.dolphins.begin(p.position)],
+    [6, (w, p) => w.extras.tiger.begin(p.position)],
+  ],
   // The whales come up through a hole well away from the swimmer, who waits at the far end.
   UnderIce: [
     [2, (w) => bring(w, 'leopard-seal', [0, 6, -16])],
@@ -58,6 +61,17 @@ const CALLS = {
   ],
 };
 
+/**
+ * Who comes is drawn at random on each visit: here everyone along the outer reef's wall does and
+ * nobody else, so a watch is repeatable and the rest come when `CALLS` brings them.
+ */
+function drawVisit(world) {
+  const { roll } = world;
+  if (!roll) return;
+  roll.first = (odds) => (odds.again ? Infinity : 0);
+  roll.again = () => Infinity;
+  world.arrive(roll);
+}
 export async function build(name) {
   const [ok] = await Promise.all([tank.prepared, app.office.prepared]);
   if (!ok) throw Error('Aquarium startup failed');
@@ -82,6 +96,7 @@ export async function build(name) {
     throw Error(name + ' preparation failed');
   if (world.reef?.grown) await world.reef.grown;
   if ('reveal' in world) world.reveal = 1;
+  drawVisit(world);
   return world;
 }
 

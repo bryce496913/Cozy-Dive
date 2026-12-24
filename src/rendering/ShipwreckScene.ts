@@ -1,3 +1,4 @@
+import { VisitRoll } from '../creatures/visitRoll';
 import { GrowthVisibility } from './StaticInstances';
 import { BlockerPool, type Blocker } from '../player/creatureBlock';
 import { WreckInteriorLife } from '../environment/wreck/WreckInteriorLife';
@@ -160,6 +161,8 @@ export class ShipwreckScene implements WaterWorld {
       throw error;
     }
   }
+  /** This visit's luck: who comes, drawn afresh on each entry (see `arrive`). */
+  private roll = new VisitRoll();
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
     libraries: WreckLibraries,
@@ -255,6 +258,8 @@ export class ShipwreckScene implements WaterWorld {
     this.minis = minis;
     const extras = new WreckExtras(this.environment.root);
     this.extras = extras;
+    extras.arrive(this.roll);
+    life.dolphins.arrive(this.roll);
     // Wildlife chooses homes and resting routes against the original
     // attachment envelopes before any draw-only LOD meshes join the scene.
     const { ship } = this.environment;
@@ -296,6 +301,12 @@ export class ShipwreckScene implements WaterWorld {
     this.preparation.settle();
     this.ready = true;
     return true;
+  }
+  /** The swimmer has entered: `roll` decides which of the rare visitors come this time. */
+  arrive(roll = new VisitRoll()): void {
+    this.roll = roll;
+    this.extras?.arrive(roll);
+    this.life?.dolphins.arrive(roll);
   }
   get bounds(): Bounds {
     return WRECK.bounds;

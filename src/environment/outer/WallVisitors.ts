@@ -1,5 +1,6 @@
 import { OUTER } from '../../config/passage';
 import * as THREE from 'three';
+import type { VisitRoll } from '../../creatures/visitRoll';
 import type { AssetLoader } from '../../assets/AssetLoader';
 import {
   VISITING,
@@ -11,8 +12,8 @@ import type { CruiserPlacement, Obstacles } from '../../creatures/cruising';
 import {
   atWallEdge,
   entryDistance,
-  visitorOrder,
-  visitorsDue,
+  planVisitors,
+  type PlannedVisitor,
 } from '../../creatures/wallVisitors';
 import type { SightCandidate } from '../../discovery/journal';
 import type { PlayerPresence } from '../../fish/FishDiverReaction';
@@ -151,8 +152,8 @@ export class WallVisitors {
   readonly ready: Promise<boolean>;
   /** Seconds the swimmer has spent at the edge this visit. */
   edgeTime = 0;
-  /** This visit's order, and how many of them have come so far. */
-  order: readonly WallVisitorId[] = visitorOrder(0);
+  /** Who comes this visit (nobody until `arrive`), and how many of them have come so far. */
+  plan: readonly PlannedVisitor[] = [];
   arrived = 0;
   private readonly eye = new THREE.Vector3();
   private readonly scratch: Vec3 = { x: 0, y: 0, z: 0 };
@@ -204,12 +205,11 @@ export class WallVisitors {
     return this.creatures.root;
   }
   /**
-   * A new visit to the outer reef (visit number `visit`): nobody is here yet, and they will come
-   * in this visit's order. Call while the swimmer is far from the wall (in the tunnel or the
+   * A new visit to the outer reef: nobody is here yet, and `roll` decides who will come. Call while the swimmer is far from the wall (in the tunnel or the
    * cleft), where nothing of them can be seen.
    */
-  arrive(visit: number): void {
-    this.order = visitorOrder(visit);
+  arrive(roll: VisitRoll): void {
+    this.plan = planVisitors(roll);
     this.edgeTime = 0;
     this.arrived = 0;
     for (const list of this.candidates.values())
@@ -233,20 +233,17 @@ export class WallVisitors {
     position: Readonly<Vec3>,
   ): void {
     if (this.disposed || !this.loaded) return;
-    // Those yet to come stay hidden (they are drawn once, while the reef warms up).
+    // Nobody is here yet (they are drawn once, while the reef warms up).
     if (!this.settled) {
       this.settled = true;
-      for (let k = this.arrived; k < this.order.length; k++)
-        this.creatures.showGroup(
-          WALL_VISITOR_IDS.indexOf(this.order[k]),
-          false,
-        );
+      for (let g = 0; g < WALL_VISITOR_IDS.length; g++)
+        this.creatures.showGroup(g, false);
     }
     if (active && dt > 0 && atWallEdge(position)) this.edgeTime += dt;
-    const due = visitorsDue(this.edgeTime, this.order.length);
-    if (this.arrived < due) {
+    const next = this.plan[this.arrived];
+    if (next && this.edgeTime >= next.at) {
       camera.getWorldPosition(this.eye);
-      const id = this.order[this.arrived],
+      const id = next.id,
         g = WALL_VISITOR_IDS.indexOf(id),
         lead = this.creatures.cruisers[this.creatures.groupOf.indexOf(g)];
       // Its first pass is close to the glass, so the swimmer sees it (and it counts as seen).

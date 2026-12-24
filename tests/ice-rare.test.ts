@@ -17,6 +17,8 @@ import { iceFloor } from '../src/environment/ice/IceTerrain';
 import { createPose } from '../src/environment/outer/PosedFish';
 import type { PlayerPresence } from '../src/fish/FishDiverReaction';
 import { AssetLoader } from '../src/assets/AssetLoader';
+import type { VisitRoll } from '../src/creatures/visitRoll';
+import { everyone, nobody } from './fixtures/visitRolls';
 
 const v = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 const presence = (p: Vec3, active = true): PlayerPresence => ({
@@ -43,18 +45,22 @@ const contained = (p: Vec3, id: RareId) => {
 };
 
 describe('v0.6 Pass 048: rare encounters under the ice', () => {
-  it('none comes in the first minute; then one at a time, never the same twice running, and reproducibly', () => {
-    const run = (seed: number) => {
-      const d = new RareDirector(createPose, limits, seed),
+  it('brings those drawn for the visit, one at a time, with a rest between; and nobody else', () => {
+    const run = (roll: VisitRoll) => {
+      const d = new RareDirector(createPose, limits),
         order: RareId[] = [];
+      d.arrive(roll);
       let first = -1,
-        t = 0;
-      for (let i = 0; i < 10 * 3600; i++, t += 0.1) {
-        const was = d.current?.id;
+        left = -Infinity;
+      for (let i = 0; i < 10 * 3600; i++) {
+        const t = i * 0.1,
+          was = d.current?.id;
         d.update(0.1, presence(eye), false);
         const now = d.current?.id;
+        if (was && !now) left = t;
         if (now && now !== was) {
           if (first < 0) first = t;
+          expect(t - left).toBeGreaterThanOrEqual(RARE.gap[0] - 0.2);
           order.push(now);
         }
         // One at a time.
@@ -64,15 +70,12 @@ describe('v0.6 Pass 048: rare encounters under the ice', () => {
       }
       return { first, order };
     };
-    const a = run(48011),
-      b = run(48011);
-    expect(a).toEqual(b);
-    expect(a.first).toBeGreaterThanOrEqual(RARE.first[0]);
-    expect(a.order.length).toBeGreaterThan(5);
-    for (let i = 1; i < a.order.length; i++)
-      expect(a.order[i]).not.toBe(a.order[i - 1]);
-    // Occasional: well under one an hour per kind on average... and at most about one every 3 minutes.
-    expect(a.order.length).toBeLessThan(3600 / RARE.gap[0]);
+    const a = run(everyone(3));
+    expect([...a.order].sort()).toEqual([...RARE_IDS].sort());
+    expect(a.first).toBeGreaterThan(5);
+    expect(run(everyone(3))).toEqual(a);
+    // However long the swimmer waits, nobody comes who was not drawn.
+    expect(run(nobody()).order).toEqual([]);
   });
   for (const id of RARE_IDS)
     it(`${id}: enters out of sight or through a hole, keeps to the water, gives the swimmer room, and leaves`, () => {
@@ -150,7 +153,7 @@ describe('v0.6 Pass 048: rare encounters under the ice', () => {
     // Arriving again clears anything under way.
     rare.director.bring('toothfish', eye);
     rare.update(0.1, true, false, presence(eye), camera);
-    rare.arrive();
+    rare.arrive(nobody());
     expect(list).toHaveLength(0);
     expect(rare.director.current).toBeUndefined();
     rare.dispose();

@@ -59,6 +59,7 @@ v0.6 Expanding Oceans has begun, while the v0.4 and v0.5 candidates await macOS 
 
 ## Current features
 
+- **Rare encounters:** who you meet out in the wild is drawn each time you swim into an area. Some visits are quiet, some are lively, and waiting never forces an animal to appear. See [rare encounters](docs/RARE_ENCOUNTERS.md).
 - Seeded procedural aquarium with rippled sand, embedded rocks, planted banks, visible glass seams, and 41 tropical marine fish across six species with distinct social behavior.
 - Six marine habitat forms (seagrass, macroalgae and soft corals) in seeded habitat patches, with shared-current vertex bending, stable bases and smooth reduced-motion settling. Suspended particles, translucent light shafts, hemisphere and surface lighting, and distance fog.
 - First-person swimming at one steady, calm speed (it eases in within about a second, then holds; strokes show only as a subtle sway and soft sound), weighted direction changes, progressive water drag, and damped breathing buoyancy. Bounded 1/240-second steps sample forces and integrate linear drag analytically; long frame gaps are capped at 100 ms.

@@ -1,3 +1,4 @@
+import { VisitRoll } from '../creatures/visitRoll';
 import { RemoraRiders } from '../environment/shared/RemoraRiders';
 import { BlockerPool, type Blocker } from '../player/creatureBlock';
 import * as THREE from 'three';
@@ -133,8 +134,8 @@ export class OuterWatersScene implements WaterWorld {
   /** V0.8 Pass 101: the reef's four rare miniatures. */
   minis?: ReefMinis;
   riders?: RemoraRiders;
-  /** This visit's number (see `arrive`), kept until the visitors exist. */
-  private visit = 0;
+  /** This visit's luck: who comes, drawn afresh on each entry (see `arrive`). */
+  private roll = new VisitRoll();
   /** What can be seen here: the reef's corals and seagrass, and its big creatures. */
   readonly sightings: SightCandidate[] = [];
   /** v0.6 Pass 046 review: how far it has got, and which parts loaded. */
@@ -378,18 +379,21 @@ export class OuterWatersScene implements WaterWorld {
     if (this.disposed) return false;
     const visitors = new WallVisitors(obstacles, fishLoader, this.sightings);
     this.visitors = visitors;
-    visitors.arrive(this.visit);
+    visitors.arrive(this.roll);
     this.scene.add(visitors.root);
     const sides = new SideVisitors(obstacles, fishLoader);
     this.sides = sides;
+    sides.arrive(visitors.plan.map((p) => p.id));
     this.scene.add(sides.root);
     const barracuda = new BarracudaSchool(fishLoader);
     this.barracuda = barracuda;
+    barracuda.arrive(this.roll);
     this.scene.add(barracuda.root);
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     if (this.disposed) return false;
     const life = new ReefLife(fishLoader, drawn, obstacles);
     this.life = life;
+    life.arrive(this.roll);
     this.scene.add(life.root);
     // Homes with viewing spots in open water (the reef's own solid hulls); initialization only.
     const solid = this.world;
@@ -459,7 +463,7 @@ export class OuterWatersScene implements WaterWorld {
       ...reefSightings(drawn),
       ...creatures.sightings,
       // The hammerheads pass too deep to be noted from the back edge; beside the glass they are near.
-      ...sides.creatures.sightings,
+      ...sides.sightings,
       ...this.reef.sightings,
     );
     // v0.6 Pass 041: while the swimmer is in the tunnel, upload every coral and rock at every
@@ -477,14 +481,17 @@ export class OuterWatersScene implements WaterWorld {
     return true;
   }
   /**
-   * v0.6 Pass 033: the swimmer has entered the outer reef again (visit number `visit`): the wall's
-   * visitors start over, in this visit's order. Call on crossing in, far from the wall.
+   * The swimmer has entered the outer reef: everyone starts over, and `roll` decides which of the
+   * rare visitors come this time. Call on crossing in, far from the wall.
    */
-  arrive(visit: number): void {
-    this.visit = visit;
-    this.visitors?.arrive(visit);
-    this.barracuda?.arrive();
-    this.life?.arrive();
+  arrive(roll = new VisitRoll()): void {
+    this.roll = roll;
+    if (this.visitors) {
+      this.visitors.arrive(roll);
+      this.sides?.arrive(this.visitors.plan.map((p) => p.id));
+    }
+    this.barracuda?.arrive(roll);
+    this.life?.arrive(roll);
   }
   get bounds(): Bounds {
     return OUTER.bounds;
