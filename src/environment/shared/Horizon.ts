@@ -6,19 +6,19 @@ import type { Vec3 } from '../../config/world';
  * v0.6 Pass 053 (open-ocean freedom): faint shapes far out in the water, beyond where the haze
  * would hide everything, so a world reads as part of a bigger ocean rather than a closed arena.
  *
- *  - **Silhouettes**: distant terrain (pinnacles, ridges, more reef, more kelp) as single flat-
- *    coloured, fog-free meshes in a dark tint of the water, drawn faintly behind everything. They
+ *  - **Silhouettes**: distant terrain (pinnacles, ridges, more reef, more kelp) as single flat,
+ *    fog-free meshes, darker than the water, drawn faintly behind everything. They
  *    are low-poly (a few hundred triangles each) and merged into one draw per kind.
  *  - **Passers**: a few far-off animal shapes (a whale, a manta, a school) drifting slowly along
  *    long paths at the edge of sight, never near the swimmer. One draw each; no models loaded.
  *
- * Fog-free, so the haze does not swallow them; their faintness is their opacity, and they fade
- * towards the water colour with height (the `fade` band), so they sit in the blue. Allocation-free
+ * Fog-free, so the haze does not swallow them. Astra A12B: each is a shade of the water behind it
+ * (it takes away a share of that light, and adds no colour of its own), and its foot fades out, so
+ * they sit in the blue and are lost in the dark below the reef's edge. Allocation-free
  * per frame. Owns its GPU resources.
  */
 export interface HorizonOptions {
-  /** The tint they are drawn in (a dark shade of the water), and how faint they are (0..1). */
-  readonly colour: number;
+  /** How much of the water's own light they take away (0..1): lower is fainter. */
   readonly opacity: number;
 }
 export interface PasserPath {
@@ -47,6 +47,17 @@ function bare(g: THREE.BufferGeometry): THREE.BufferGeometry {
   for (const name of Object.keys(out.attributes))
     if (name !== 'position') out.deleteAttribute(name);
   return out;
+}
+/** The share of a silhouette's height, from its foot, over which it fades in. */
+const FOOT = 0.55;
+/** Give a shape its alpha: nothing at the foot (y 0) to full at `fade` of its unit height. */
+function shaded(g: THREE.BufferGeometry, fade: number): THREE.BufferGeometry {
+  const p = g.getAttribute('position'),
+    rgba = new Float32Array(p.count * 4).fill(1);
+  for (let i = 0; i < p.count; i++)
+    if (fade) rgba[i * 4 + 3] = THREE.MathUtils.smoothstep(p.getY(i), 0, fade);
+  g.setAttribute('color', new THREE.BufferAttribute(rgba, 4));
+  return g;
 }
 /** A rough, tapering pinnacle (unit base radius, unit height), its foot at y 0. */
 export function pinnacleGeometry(seed: number): THREE.BufferGeometry {
@@ -203,9 +214,16 @@ export class Horizon {
     this.root.name = name;
     this.material = new THREE.MeshBasicMaterial({
       name: `${name} silhouettes`,
-      color: options.colour,
+      color: 0x000000,
+      vertexColors: true,
       transparent: true,
       opacity: options.opacity,
+      // What is behind, times (1 - alpha); the target's own alpha is left alone.
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.ZeroFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.ZeroFactor,
+      blendDstAlpha: THREE.OneFactor,
       depthWrite: false,
       fog: false,
       side: THREE.DoubleSide,
@@ -217,7 +235,7 @@ export class Horizon {
       scl = new THREE.Vector3();
     silhouettes.forEach((kind, k) => {
       const pieces = kind.at.map((a, i) => {
-        const g = kind.geometry(53000 + k * 97 + i * 13);
+        const g = shaded(kind.geometry(53000 + k * 97 + i * 13), FOOT);
         e.set(0, a.yaw, 0);
         m.compose(
           pos.set(a.x, a.y, a.z),
@@ -239,9 +257,9 @@ export class Horizon {
       this.root.add(mesh);
     });
     const shapes = {
-      whale: whaleShape(),
-      manta: mantaShape(),
-      school: schoolShape(53501),
+      whale: shaded(whaleShape(), 0),
+      manta: shaded(mantaShape(), 0),
+      school: shaded(schoolShape(53501), 0),
     };
     this.geometries.push(shapes.whale, shapes.manta, shapes.school);
     for (const p of passers) {

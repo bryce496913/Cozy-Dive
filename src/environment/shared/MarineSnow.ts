@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../config/world';
+import {
+  BEAM_MAIN,
+  BEAM_PARS,
+  animalLightUniforms,
+} from '../../rendering/atmosphere/AnimalLight';
 
 /**
  * v0.6 Pass 035: drifting particles in the water ("marine snow"): specks of life and sediment that
@@ -21,6 +26,9 @@ export interface SnowOptions {
   readonly wander: number;
   readonly seed?: number;
 }
+
+/** How much brighter a speck is in the heart of a shaft of light (times, over its own). */
+const SHAFT_GLINT = 2.2;
 
 /** A soft round dot, white with alpha falling to the edge (built once per field). */
 export function dotTexture(): THREE.DataTexture {
@@ -76,6 +84,36 @@ export class MarineSnow {
       depthWrite: false,
       sizeAttenuation: true,
     });
+    // Astra A12B: a speck lights up as it drifts through a shaft, and fades in and out at the edge
+    // of the field instead of popping as it wraps round.
+    const { animalBeams, animalBeamShape } = animalLightUniforms,
+      reach = { value: options.reach };
+    this.material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, {
+        animalBeams,
+        animalBeamShape,
+        snowReach: reach,
+      });
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>\n${BEAM_PARS}\nuniform float snowReach;\nvarying float vSnowEdge;`,
+        )
+        .replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>\n${BEAM_MAIN}\nvSnowEdge = 1.0 - smoothstep( 0.75, 1.0, length( mvPosition.xyz ) / snowReach );`,
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nvarying float vAnimalLit;\nvarying float vSnowEdge;',
+        )
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>\ndiffuseColor.a = min( 1.0, diffuseColor.a * ( 1.0 + ${SHAFT_GLINT.toFixed(1)} * vAnimalLit ) ) * vSnowEdge;`,
+        );
+    };
+    this.material.customProgramCacheKey = () => 'marine-snow-v1';
     this.points = new THREE.Points(g, this.material);
     this.points.name = 'Marine snow';
     // The field follows the eye, so it never leaves the view: skip culling.

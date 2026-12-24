@@ -9,6 +9,7 @@ import { WRECK_LINK_FRAME } from '../config/passage';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../config/waterProfiles';
 import { lightAnimals } from './atmosphere/AnimalLight';
+import { WaterBackdrop } from './atmosphere/WaterBackdrop';
 import { createLightRig } from './atmosphere/lightRig';
 import type { AssetLoader } from '../assets/AssetLoader';
 import type { PlayerPresence } from '../fish/FishDiverReaction';
@@ -78,6 +79,8 @@ export class ShipwreckScene implements WaterWorld {
   readonly camera = new THREE.PerspectiveCamera(64, 1, 0.08, 120);
   readonly environment: WreckEnvironment;
   buildStats?: BuildStats;
+  /** Astra A12B: the water behind everything, brighter above and darker below. */
+  private readonly openWater = new WaterBackdrop('wreck');
   readonly snow = new MarineSnow({
     count: 420,
     reach: 10,
@@ -175,6 +178,7 @@ export class ShipwreckScene implements WaterWorld {
       environment.root,
       this.link.root,
       this.snow.points,
+      this.openWater.mesh,
     );
     // Dim light from far above (through the kelp and the shaft), deep blue-green fill.
     const { sky, sun, fill } = createLightRig(WATER_PROFILES.wreck);
@@ -464,6 +468,7 @@ export class ShipwreckScene implements WaterWorld {
     }
     this.light(dt, active);
     lightAnimals('wreck', 1 - WRECK.animalDarkness * this.shade);
+    this.openWater.look();
     // Only once warmed up, so everything is drawn (and compiled) in the warm-up first.
     if (this.ready && player)
       this.life?.update(dt, active, reducedMotion, player, this.camera);
@@ -499,6 +504,7 @@ export class ShipwreckScene implements WaterWorld {
     this.riders?.dispose();
     this.extras?.dispose();
     this.snow.dispose();
+    this.openWater.dispose();
     this.environment.dispose();
     this.lights.forEach((l) => l.dispose());
     this.torch.dispose();

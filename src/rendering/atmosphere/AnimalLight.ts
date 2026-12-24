@@ -64,14 +64,15 @@ export function lightAnimals(world: WaterWorldId, dim = 1): void {
   });
 }
 
-const VERTEX_PARS = /* glsl */ `
+/** Vertex GLSL: sets `vAnimalLit`, how much of a beam's light reaches the vertex. */
+export const BEAM_PARS = /* glsl */ `
 #define ANIMAL_BEAMS ${MAX_BEAMS}
 uniform vec4 animalBeams[ ANIMAL_BEAMS ];
 uniform vec4 animalBeamShape;
 varying float vAnimalLit;
 float animalRamp( float v ) { return smoothstep( 0.0, 1.0, v ); }
 `;
-const VERTEX_MAIN = /* glsl */ `
+export const BEAM_MAIN = /* glsl */ `
 {
 	vec4 animalAt = vec4( transformed, 1.0 );
 	#ifdef USE_INSTANCING
@@ -127,10 +128,10 @@ export function addAnimalLight(material: THREE.Material): void {
     previous(shader, renderer);
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${VERTEX_PARS}`)
+      .replace('#include <common>', `#include <common>\n${BEAM_PARS}`)
       .replace(
         '#include <project_vertex>',
-        `#include <project_vertex>\n${VERTEX_MAIN}`,
+        `#include <project_vertex>\n${BEAM_MAIN}`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAGMENT_PARS}`)

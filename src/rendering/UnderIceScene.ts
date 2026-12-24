@@ -9,6 +9,7 @@ import { advanceCaustics } from './atmosphere/Caustics';
 import { Geology, acquireGeology } from '../environment/shared/Geology';
 import { WATER_PROFILES } from '../config/waterProfiles';
 import { lightAnimals } from './atmosphere/AnimalLight';
+import { WaterBackdrop } from './atmosphere/WaterBackdrop';
 import { createLightRig } from './atmosphere/lightRig';
 import type { AssetLoader } from '../assets/AssetLoader';
 import { ICE, ICE_FRAME, SECRET_ICE_FRAME } from '../config/passage';
@@ -70,6 +71,8 @@ export class UnderIceScene implements WaterWorld {
   buildStats?: BuildStats;
   /** Pass 027C.2: the world's growth placement (diagnostics). */
   attachment?: WorldAttachment;
+  /** Astra A12B: the water behind everything, brighter above and darker below. */
+  private readonly openWater = new WaterBackdrop('ice');
   readonly snow = new MarineSnow({
     count: 380,
     reach: 11,
@@ -198,6 +201,7 @@ export class UnderIceScene implements WaterWorld {
       this.garden.root,
       this.extras.root,
       this.snow.points,
+      this.openWater.mesh,
     );
     this.sightings.push(...this.extras.sightings);
     // The same kinds and number of lights as the tank: a cold sky light (the ice glowing above,
@@ -345,6 +349,7 @@ export class UnderIceScene implements WaterWorld {
     // Playtest: the seabed's dull caustics follow simulation time (frozen under reduced motion).
     advanceCaustics(time, reducedMotion);
     lightAnimals('ice');
+    this.openWater.look();
     this.renderer.getDrawingBufferSize(this.size);
     const aspect = this.size.x / Math.max(1, this.size.y);
     if (Math.abs(this.camera.aspect - aspect) > 1e-6) {
@@ -381,6 +386,7 @@ export class UnderIceScene implements WaterWorld {
     this.schools?.dispose();
     this.extras.dispose();
     this.snow.dispose();
+    this.openWater.dispose();
     // Beta playtest (iPhone reloads): the coral gardens and occupancy went unreleased, so every
     // return to a released world leaked its gardens.
     this.attachment?.dispose();

@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { Geology, acquireGeology } from '../environment/shared/Geology';
 import { WATER_PROFILES } from '../config/waterProfiles';
 import { lightAnimals } from './atmosphere/AnimalLight';
+import { WaterBackdrop } from './atmosphere/WaterBackdrop';
 import { createLightRig } from './atmosphere/lightRig';
 import type { AssetLoader } from '../assets/AssetLoader';
 import { CAVE, CAVE_FRAME } from '../config/passage';
@@ -90,6 +91,8 @@ export class SeaCaveScene implements WaterWorld {
   readonly crabs: CaveCrabs;
   /** v0.6 Pass 035: hanging formations, sun corals, rubble and motes; drifting particles. */
   readonly dressing: CaveDressing;
+  /** Astra A12B: the water behind everything, brighter above and darker below. */
+  private readonly openWater = new WaterBackdrop('cave');
   readonly snow = new MarineSnow({
     count: 260,
     reach: 10,
@@ -215,6 +218,7 @@ export class SeaCaveScene implements WaterWorld {
       this.crabs.root,
       this.dressing.root,
       this.snow.points,
+      this.openWater.mesh,
     );
     // The same kinds and number of lights as the tank, so most programs are shared with it: a
     // sky light (its ground colour lighting the rock roof from below, so the roof reads), the sun from above through the roof, and a cool fill.
@@ -398,6 +402,7 @@ export class SeaCaveScene implements WaterWorld {
     if (this.disposed) return;
     this.renderer.getDrawingBufferSize(this.size);
     lightAnimals('cave');
+    this.openWater.look();
     const aspect = this.size.x / Math.max(1, this.size.y);
     if (Math.abs(this.camera.aspect - aspect) > 1e-6) {
       this.camera.aspect = aspect;
@@ -434,6 +439,7 @@ export class SeaCaveScene implements WaterWorld {
     this.crabs.dispose();
     this.dressing.dispose();
     this.snow.dispose();
+    this.openWater.dispose();
     // Beta playtest (iPhone reloads): the coral gardens and occupancy went unreleased, so every
     // return to a released world leaked its gardens.
     this.attachment?.dispose();

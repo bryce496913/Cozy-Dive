@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { Geology, acquireGeology } from '../environment/shared/Geology';
 import { WATER_PROFILES } from '../config/waterProfiles';
 import { lightAnimals } from './atmosphere/AnimalLight';
+import { WaterBackdrop } from './atmosphere/WaterBackdrop';
 import { createLightRig } from './atmosphere/lightRig';
 import { advanceCaustics } from './atmosphere/Caustics';
 import type { AssetLoader } from '../assets/AssetLoader';
@@ -84,6 +85,8 @@ export class KelpForestScene implements WaterWorld {
   /** v0.6 Pass 035: urchins, sea stars, anemones and cobbles; sunbeams; drifting particles. */
   readonly dressing: KelpDressing;
   readonly light: KelpLight;
+  /** Astra A12B: the water behind everything, brighter above and darker below. */
+  private readonly openWater = new WaterBackdrop('kelp');
   readonly snow = new MarineSnow({
     count: 700,
     reach: 11,
@@ -236,6 +239,7 @@ export class KelpForestScene implements WaterWorld {
       this.dressing.root,
       this.light.root,
       this.snow.points,
+      this.openWater.mesh,
     );
     // The same kinds and number of lights as the tank, so most programs are shared with it.
     const { sky, sun, fill } = createLightRig(profile);
@@ -429,6 +433,7 @@ export class KelpForestScene implements WaterWorld {
     // V0.7 Pass 064: the sand's caustics follow simulation time (frozen under reduced motion).
     advanceCaustics(time, reducedMotion);
     lightAnimals('kelp');
+    this.openWater.look();
     this.renderer.getDrawingBufferSize(this.size);
     const aspect = this.size.x / Math.max(1, this.size.y);
     if (Math.abs(this.camera.aspect - aspect) > 1e-6) {
@@ -467,6 +472,7 @@ export class KelpForestScene implements WaterWorld {
     this.dressing.dispose();
     this.light.dispose();
     this.snow.dispose();
+    this.openWater.dispose();
     this.grotto.dispose();
     // Beta playtest (iPhone reloads): the coral gardens and occupancy went unreleased, so every
     // return to a released world leaked its gardens.

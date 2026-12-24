@@ -1,6 +1,8 @@
 # Astra phase 1
 
-[Phase 3 lighting and materials](phase3-lighting/README.md)
+[Phase 4 water, fog and depth](phase4-water/README.md)
+
+[Phase 4 lighting and materials](phase3-lighting/README.md)
 
 [Phase 3 environmental composition](phase3-composition/README.md)
 

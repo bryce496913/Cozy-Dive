@@ -55,6 +55,40 @@ const VIEWS = {
     east: [-6, 6, -30, 14, 4, -34],
   },
 };
+// A12B (--water): the water itself, looking up, across and down, and out past the reef's edge.
+const WATER = {
+  Underwater: {
+    up: [0, 5, 10, 0, 11, 2],
+    across: [0, 6, 12, 0, 6, -8],
+    down: [0, 9, 8, 0, 0, -2],
+  },
+  OuterWaters: {
+    up: [0, 5, -36, 0, 14, -47],
+    across: [0, 8, -40, 0, 8, -60],
+    down: [0, 12, -36, 0, 0, -46],
+    over: [4, 6, -62, 4, -8, -74],
+  },
+  KelpForest: {
+    up: [0, 6, -22, 0, 16, -33],
+    across: [0, 6, -22, 0, 6, -34],
+    down: [0, 13, -22, 0, 0, -32],
+  },
+  Shipwreck: {
+    up: [-13, 5, -36, 0, 16, -30],
+    across: [-13, 7, -36, 0, 7, -20],
+    down: [-9, 14, -36, 0, 2, -24],
+  },
+  SeaCave: {
+    up: [-6, 4, -16, 3, 12, -27],
+    across: [0, 5, -14, 0, 5, -28],
+    down: [0, 8, -16, 0, 0, -26],
+  },
+  UnderIce: {
+    up: [0, 6, -16, 0, 16, -30],
+    across: [0, 7, -16, 0, 7, -30],
+    down: [0, 11, -16, 0, 0, -28],
+  },
+};
 const IDLE = {
   active: false,
   position: { x: 0, y: -999, z: 0 },
@@ -92,7 +126,7 @@ export default async function composition(world, renderer, name, options) {
   const one = new Uint8Array(4);
   if (!options.minis)
     for (const [view, pose] of Object.entries(
-      options.poses ?? VIEWS[name] ?? {},
+      options.poses ?? (options.water ? WATER : VIEWS)[name] ?? {},
     )) {
       eye.fromArray(pose);
       target.fromArray(pose, 3);

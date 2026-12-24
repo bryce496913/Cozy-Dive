@@ -57,10 +57,17 @@ export interface AnimalLightSpec {
   readonly color: number;
   readonly intensity: number;
 }
+/** Astra A12B: open water straight up and straight down; level with the eye it is `water`. */
+export interface OpenWater {
+  readonly overhead: number;
+  readonly below: number;
+}
 export interface WaterProfile {
   readonly label: string;
   readonly water: number;
   readonly fogDensity: number;
+  /** The water's change of colour up and down (null = the same every way: the lit aquarium). */
+  readonly open: OpenWater | null;
   readonly hemisphere: {
     readonly sky: number;
     readonly ground: number;
@@ -85,6 +92,7 @@ export interface WaterProfile {
 export const WATER_PROFILES: Readonly<Record<WaterWorldId, WaterProfile>> = {
   tank: {
     label: 'Tropical aquarium',
+    open: null,
     animals: {
       graze: { color: 0xe6fff4, intensity: 0.15 },
       bounce: { color: 0xa8dccf, intensity: 0.0 },
@@ -108,6 +116,7 @@ export const WATER_PROFILES: Readonly<Record<WaterWorldId, WaterProfile>> = {
   },
   outer: {
     label: 'Outer reef',
+    open: { overhead: 0x4b92b0, below: 0x10405a },
     animals: {
       graze: { color: 0xbfeef2, intensity: 3.4 },
       bounce: { color: 0x7fc4cc, intensity: 0.0 },
@@ -131,6 +140,7 @@ export const WATER_PROFILES: Readonly<Record<WaterWorldId, WaterProfile>> = {
   },
   kelp: {
     label: 'Kelp forest',
+    open: { overhead: 0x86b98c, below: 0x24503f },
     animals: {
       graze: { color: 0xeaffd0, intensity: 0.2 },
       bounce: { color: 0x9cc79a, intensity: 0.0 },
@@ -154,6 +164,7 @@ export const WATER_PROFILES: Readonly<Record<WaterWorldId, WaterProfile>> = {
   },
   wreck: {
     label: 'Shipwreck',
+    open: { overhead: 0x1f4c54, below: 0x0a2028 },
     animals: {
       graze: { color: 0xb8e4dc, intensity: 4.4 },
       bounce: { color: 0x6fa8a6, intensity: 0.25 },
@@ -174,6 +185,7 @@ export const WATER_PROFILES: Readonly<Record<WaterWorldId, WaterProfile>> = {
   },
   cave: {
     label: 'Sea cave',
+    open: { overhead: 0x0d272e, below: 0x0e2a31 },
     animals: {
       graze: { color: 0xc0ece4, intensity: 2.6 },
       bounce: { color: 0x78a8a4, intensity: 0.1 },
@@ -195,6 +207,7 @@ export const WATER_PROFILES: Readonly<Record<WaterWorldId, WaterProfile>> = {
   },
   ice: {
     label: 'Under the ice',
+    open: { overhead: 0x3f86b4, below: 0x112f52 },
     animals: {
       graze: { color: 0xe4f6ff, intensity: 1.6 },
       bounce: { color: 0xa8d0ee, intensity: 0.55 },

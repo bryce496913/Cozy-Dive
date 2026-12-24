@@ -16,6 +16,7 @@ import { DrawnScenery } from '../discovery/DrawnScenery';
 import { advanceCaustics } from './atmosphere/Caustics';
 import { WATER_PROFILES } from '../config/waterProfiles';
 import { lightAnimals } from './atmosphere/AnimalLight';
+import { stillWater } from './deepFog';
 import { createLightRig } from './atmosphere/lightRig';
 import { TANK_LIGHTING } from '../config/tankLighting';
 import { Aquarium } from '../environment/Aquarium';
@@ -402,6 +403,7 @@ export class UnderwaterScene implements WaterWorld {
     miniature = false,
   ): void {
     lightAnimals('tank');
+    stillWater();
     if (this.babies) {
       this.babies.update(dt, active, reducedMotion, player, camera);
       if (this.babies.empty) {
@@ -434,6 +436,7 @@ export class UnderwaterScene implements WaterWorld {
       clearColor = this.renderer.getClearColor(this.clearColor),
       clearAlpha = this.renderer.getClearAlpha();
     if (fog instanceof THREE.FogExp2) fog.density = fogDensity;
+    stillWater();
     // Seen from the room, the tank shows the room itself, not a capture of it (Pass 027).
     const outlook = this.outlook.mesh.visible;
     this.outlook.mesh.visible = false;

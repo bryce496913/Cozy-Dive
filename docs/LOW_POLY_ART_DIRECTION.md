@@ -53,6 +53,12 @@ Astra A12 turned the Phase 2 seven-metre comparison into requirements. Each kind
 
 Check with `python validation/astra-readability.py OUT`, which fails if any case misses. New species join its list with their hardest backdrop.
 
+## Water
+
+- **Water has a direction** (Astra A12B): brighter overhead, darker below. A roofed place darkens both ways.
+- Fog and the open water behind it share one colour, `waterToward` in `src/rendering/deepFog.ts`. Anything meant to fade into the distance must use the scene's fog or take its light from the water behind it. Never paint a fixed blue.
+- Set a place's water with `water`, `open` and `fogDensity` in `src/config/waterProfiles.ts`. Rerun the readability check after any change to them.
+
 ## Color
 
 Use clear base, secondary and restrained accent regions following anatomical or structural boundaries. Markings must wrap the body volume and remain stable through movement; add geometry stations at hard marking boundaries when needed. Preserve species coloration through material groups, vertex colors or simple palette textures. Avoid random triangle colors. Each habitat may retain its atmosphere and palette while using the same modeling language. Materials should be matte or lightly satin with visible facet lighting, never wireframe outlines or noisy photographic texture.
