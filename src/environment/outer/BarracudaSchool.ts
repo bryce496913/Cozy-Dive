@@ -5,6 +5,7 @@ import {
   BarracudaVisit,
   type BarracudaPose,
 } from '../../creatures/barracuda';
+import type { VisitRoll } from '../../creatures/visitRoll';
 import type { SightCandidate } from '../../discovery/journal';
 import { OUTER_SIGHTS } from '../../discovery/sights';
 
@@ -106,8 +107,8 @@ export class BarracudaSchool {
     if (this.visit.present) this.place(reducedMotion);
   }
   /** The swimmer has entered the outer reef again: the school starts away. */
-  arrive(): void {
-    this.visit.arrive();
+  arrive(roll: VisitRoll): void {
+    this.visit.arrive(roll);
   }
   private release(): void {
     this.mesh?.dispose();

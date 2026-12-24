@@ -4,8 +4,7 @@ import {
   RAY_SPOTS,
   RayRest,
   WRECK_EXTRA_TUNING,
-  tigerPatrol,
-  tigerPresent,
+  TigerPass,
   wreckExtraSeats,
 } from '../src/environment/wreck/WreckExtras';
 import { animateWreckExtra } from '../src/environment/wreck/WreckExtraAnimation';
@@ -27,32 +26,32 @@ describe('wreck extras', () => {
       expect(s.position.z).toBeLessThan(b.max.z);
     }
   });
-  it('the tiger shark laps at a steady pace inside the walls', () => {
-    const a = { x: 0, y: 0, z: 0 },
-      b = { x: 0, y: 0, z: 0 };
-    for (let t = 0; t < 200; t += 0.5) {
-      if (!tigerPresent(t) || !tigerPresent(t + 0.5)) continue;
-      tigerPatrol(t, a);
-      tigerPatrol(t + 0.5, b);
-      const d = Math.hypot(b.x - a.x, b.z - a.z) / 0.5;
-      expect(d).toBeGreaterThan(WRECK_EXTRA_TUNING.patrol.speed * 0.6);
-      expect(d).toBeLessThan(WRECK_EXTRA_TUNING.patrol.speed * 1.6);
-      expect(a.z).toBeGreaterThan(WRECK.bounds.min.z + 2);
-      expect(a.z).toBeLessThan(WRECK.bounds.max.z - 2);
-    }
-  });
-  it('the tiger shark is rare: one short pass every few minutes, well off the wreck', () => {
-    let present = 0;
-    const a = { x: 0, y: 0, z: 0 };
-    for (let t = 0; t < 3600; t += 1) {
-      if (!tigerPresent(t)) continue;
-      present++;
-      tigerPatrol(t, a);
+  it('the tiger shark laps at a steady pace inside the walls, well off the wreck, facing its way', () => {
+    const tiger = new TigerPass(),
+      eye = { x: 0, y: 8, z: -10 },
+      was = { x: 0, z: 0 };
+    tiger.begin(eye);
+    let steps = 0;
+    while (steps++ < 4000) {
+      Object.assign(was, { x: tiger.position.x, z: tiger.position.z });
+      const { yaw } = tiger;
+      tiger.update(0.1, eye);
+      if (!tiger.passing) break;
+      const p = tiger.position,
+        dx = p.x - was.x,
+        dz = p.z - was.z,
+        d = Math.hypot(dx, dz);
+      expect(d / 0.1).toBeCloseTo(WRECK_EXTRA_TUNING.patrol.speed, 1);
+      expect((dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d).toBeGreaterThan(
+        0.99,
+      );
+      expect(p.z).toBeGreaterThan(WRECK.bounds.min.z + 2);
+      expect(p.z).toBeLessThan(WRECK.bounds.max.z - 2);
       // Off the ship's sides (half-beam 4.8 m) by a wide margin whenever it is level with it.
-      if (a.z > -54 && a.z < -11.5) expect(Math.abs(a.x)).toBeGreaterThan(12);
+      if (p.z > -54 && p.z < -11.5) expect(Math.abs(p.x)).toBeGreaterThan(12);
     }
-    expect(present / 3600).toBeLessThan(0.25);
-    expect(present).toBeGreaterThan(0);
+    expect(steps).toBeGreaterThan(300);
+    expect(steps).toBeLessThan(4000);
   });
   it('the ray rests until approached, swims away, then settles again', () => {
     const ray = new RayRest(),

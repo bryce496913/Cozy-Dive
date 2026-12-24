@@ -1,3 +1,5 @@
+import type { WallVisitorId } from '../../config/visitors';
+import type { SightCandidate } from '../../discovery/journal';
 import * as THREE from 'three';
 import type { AssetLoader } from '../../assets/AssetLoader';
 import { OUTER } from '../../config/passage';
@@ -11,7 +13,8 @@ import { alone, school, stadium } from './WallVisitors';
  * Playtest: big animals pass by outside the side glass too, not only out past the wall. Each swims
  * a long loop parallel to its side glass (from near the wall's lip back towards the cliff and
  * round), its near lane a few metres beyond the glass, its far lane fading into the haze. They are
- * always there, unlike the wall's visitors, and leave the wall's loops untouched.
+ * there from the start of a visit, on the visits drawn for them, unlike the wall's visitors (which
+ * arrive during it), and leave the wall's loops untouched.
  */
 
 /** The loops' middle along the reef (z), half their straight length, and their turn radius (m). */
@@ -65,6 +68,10 @@ export const SIDE_VISITORS: readonly CruiseGroup[] = [
 export class SideVisitors {
   readonly creatures: OuterCreatures;
   readonly ready: Promise<boolean>;
+  /** Seen only on the visits they are here. */
+  readonly sightings: SightCandidate[] = [];
+  private here: ReadonlySet<string> = new Set();
+  private settled = false;
 
   constructor(obstacles: Obstacles, loader: AssetLoader) {
     this.creatures = new OuterCreatures(
@@ -74,7 +81,24 @@ export class SideVisitors {
       'Side visitors',
       OUTER.glass.bottom,
     );
-    this.ready = this.creatures.ready;
+    this.ready = this.creatures.ready.then((ok) => {
+      this.creatures.sightings.forEach((c, i) => {
+        const group = this.creatures.sightingGroupOf[i];
+        this.sightings.push({
+          ...c,
+          visibleFrom: () => this.creatures.isGroupShown(group),
+        });
+      });
+      return ok;
+    });
+  }
+  /**
+   * A new visit to the outer reef: only the animals drawn for it are here, circling out at the
+   * sides from the start. Call far from the glass (they come and go at once).
+   */
+  arrive(here: Iterable<WallVisitorId>): void {
+    this.here = new Set(here);
+    this.settled = false;
   }
   get root(): THREE.Group {
     return this.creatures.root;
@@ -86,9 +110,17 @@ export class SideVisitors {
     player: PlayerPresence,
     camera: THREE.Camera,
   ): void {
+    // Once the reef is ready (its warm-up draws every one of them first).
+    if (active && !this.settled) {
+      this.settled = true;
+      SIDE_VISITORS.forEach((g, i) =>
+        this.creatures.showGroup(i, this.here.has(g.species)),
+      );
+    }
     this.creatures.update(dt, active, reducedMotion, player, camera);
   }
   dispose(): void {
+    this.sightings.length = 0;
     this.creatures.dispose();
   }
 }

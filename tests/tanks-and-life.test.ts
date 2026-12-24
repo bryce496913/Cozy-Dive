@@ -1,3 +1,4 @@
+import { everyone, rollOf } from './fixtures/visitRolls';
 import { testGeology } from '../validation/geologyModel';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
@@ -28,6 +29,7 @@ import {
 import { KelpCritters } from '../src/environment/kelp/KelpCritters';
 import { KELP_CRUISERS } from '../src/environment/kelp/KelpLife';
 import {
+  CLEANING,
   CleaningEncounter,
   CuriousWrasse,
   GREAT_WHITE,
@@ -281,10 +283,11 @@ describe('v0.6 Pass 039: the playful sea lion', () => {
 });
 
 describe('v0.6 Pass 042: barracuda circling out in the blue', () => {
-  it('comes now and then from out of sight, circles beyond the glass, then leaves', () => {
+  it('comes from out of sight on a visit it is drawn for, circles beyond the glass, then leaves', () => {
     const visit = new BarracudaVisit(),
       pose = { x: 0, y: 0, z: 0, yaw: 0, effort: 0 },
       states = new Set<string>();
+    visit.arrive(everyone(4));
     let circled = 0;
     // An hour of simulated time in 0.1 s steps.
     for (let t = 0; t < 36000; t++) {
@@ -307,14 +310,12 @@ describe('v0.6 Pass 042: barracuda circling out in the blue', () => {
       'circling',
       'leaving',
     ]);
-    // A small chance: it is not there most of the time.
-    expect(circled / 36000).toBeLessThan(0.5);
     expect(circled).toBeGreaterThan(0);
   });
   it('is away when the swimmer arrives, deep in the haze', () => {
     const visit = new BarracudaVisit(7);
     visit.come();
-    visit.arrive();
+    visit.arrive(everyone(4));
     expect(visit.present).toBe(false);
     expect(OUTER.glass.z - visit.centre.z).toBeGreaterThanOrEqual(30);
   });
@@ -410,14 +411,12 @@ describe('v0.6 Pass 043: the outer reef’s newer life', () => {
       'idle',
     ]);
   });
-  it('is rare: the sunfish comes in well under a fifth of the time', () => {
-    const c = new CleaningEncounter(createPose, 99);
-    let cleaning = 0;
-    for (let i = 0; i < 10 * 3600 * 2; i++) {
-      c.update(0.1);
-      if (c.state === 'cleaning') cleaning++;
-    }
-    expect(cleaning / (10 * 3600 * 2)).toBeLessThan(0.2);
+  it('is rare: the sunfish comes on well under a third of visits', () => {
+    let came = 0;
+    for (let i = 0; i < 1000; i++)
+      if (rollOf(i).first(CLEANING.odds) < Infinity) came++;
+    expect(came).toBeGreaterThan(0);
+    expect(came / 1000).toBeLessThan(0.3);
   });
   it('passes the great white the length of the glass, close by but outside it', () => {
     const pass = new RarePass(createPose());

@@ -1,3 +1,5 @@
+import { ENCOUNTERS } from '../config/encounters';
+import type { VisitRoll } from './visitRoll';
 import type { SolidGround } from './solidGround';
 import { OUTER } from '../config/passage';
 import type { Vec3 } from '../config/world';
@@ -489,10 +491,7 @@ export const CLEANING = {
   /** The sunfish hovers this far beyond the station (m), and rises from (and sinks to) `deep`. */
   sunfishOut: 1.8,
   deep: -42,
-  /** Seconds: the first check, then between checks, and the chance each time (very rare). */
-  first: [120, 240] as const,
-  every: [240, 420] as const,
-  chance: 0.15,
+  odds: ENCOUNTERS.outerReef['ocean-sunfish'],
   /**
    * Seconds: the sunfish starts up from the deep while the bannerfish gather (the sign), then
    * rises the rest of the way, is cleaned, and sinks.
@@ -512,11 +511,13 @@ export class CleaningEncounter {
   readonly bannerfish: Swim[];
   readonly sunfish: Swim;
   readonly station: Vec3;
-  private wait = 0;
+  /** Seconds until it comes (Infinity: not this visit). */
+  private wait = Infinity;
+  private roll?: VisitRoll;
   private clock = 0;
   private time = 0;
   private cleanFor = 0;
-  private readonly rand: Seeded;
+  private rand: Seeded;
 
   constructor(makePose: () => FishPose, seed = 43031) {
     this.rand = new Seeded(seed);
@@ -529,12 +530,13 @@ export class CleaningEncounter {
     });
     this.sunfish = createSwim(makePose());
     Object.assign(this.sunfish.pose.position, this.sunfishAt(CLEANING.deep));
-    this.arrive();
   }
-  /** The swimmer has (re-)entered the outer reef: nothing is happening; its first check waits. */
-  arrive(): void {
+  /** The swimmer has entered the outer reef: nothing is happening; this visit decides if it will. */
+  arrive(roll: VisitRoll): void {
+    this.roll = roll;
+    this.rand = new Seeded(roll.seed());
     this.state = 'idle';
-    this.wait = this.rand.between(CLEANING.first);
+    this.wait = roll.first(CLEANING.odds);
     Object.assign(this.sunfish.pose.position, this.sunfishAt(CLEANING.deep));
   }
   get sunfishPresent(): boolean {
@@ -593,10 +595,7 @@ export class CleaningEncounter {
     switch (this.state) {
       case 'idle':
         this.wait -= dt;
-        if (this.wait <= 0) {
-          if (this.rand.next() < CLEANING.chance) this.begin();
-          else this.wait = this.rand.between(CLEANING.every);
-        }
+        if (this.wait <= 0) this.begin();
         break;
       case 'gathering': {
         // v0.6 Pass 052: the sunfish starts up from the deep (out of sight) as they gather.
@@ -646,7 +645,7 @@ export class CleaningEncounter {
         sp.y = st.y + (CLEANING.deep - st.y) * e;
         if (k >= 1) {
           this.state = 'idle';
-          this.wait = this.rand.between(CLEANING.every);
+          this.wait = this.roll?.again(CLEANING.odds) ?? Infinity;
         }
         break;
       }
@@ -713,23 +712,23 @@ export const GREAT_WHITE = {
   heights: [-3, 3] as const,
   /** Starts and ends this far along the glass beyond its side panes (m): out of sight. */
   beyond: 32,
-  first: [90, 200] as const,
-  every: [180, 320] as const,
-  chance: 0.25,
+  odds: ENCOUNTERS.outerReef['great-white-shark'],
 } as const;
 
 export class RarePass {
   passing = false;
   readonly swim: Swim;
-  private wait = 0;
+  /** Seconds until it comes (Infinity: not this visit). */
+  private wait = Infinity;
+  private roll?: VisitRoll;
   private dir = 1;
   private y = 0;
   private time = 0;
-  private readonly rand: Seeded;
+  private rand: Seeded;
   constructor(pose: FishPose, seed = 43041) {
     this.rand = new Seeded(seed);
     this.swim = createSwim(pose);
-    this.arrive();
+    this.away();
   }
   get end(): number {
     return OUTER.glass.halfWidth + GREAT_WHITE.beyond;
@@ -737,9 +736,15 @@ export class RarePass {
   laneZ(): number {
     return OUTER.glass.z - GREAT_WHITE.gap - GREAT_WHITE.radius;
   }
-  arrive(): void {
+  /** The swimmer has entered the outer reef: it is away; this visit decides if it passes. */
+  arrive(roll: VisitRoll): void {
+    this.roll = roll;
+    this.rand = new Seeded(roll.seed());
+    this.away();
+    this.wait = roll.first(GREAT_WHITE.odds);
+  }
+  private away(): void {
     this.passing = false;
-    this.wait = this.rand.between(GREAT_WHITE.first);
     this.swim.pose.position.x = -this.end;
     this.swim.pose.position.z = this.laneZ() - 20;
   }
@@ -762,10 +767,7 @@ export class RarePass {
     this.time += dt;
     if (!this.passing) {
       this.wait -= dt;
-      if (this.wait <= 0) {
-        if (this.rand.next() < GREAT_WHITE.chance) this.begin();
-        else this.wait = this.rand.between(GREAT_WHITE.every);
-      }
+      if (this.wait <= 0) this.begin();
       return;
     }
     const p = this.swim.pose.position,
@@ -784,7 +786,7 @@ export class RarePass {
     );
     if (Math.abs(p.x) > this.end && Math.sign(p.x) === this.dir) {
       this.passing = false;
-      this.wait = this.rand.between(GREAT_WHITE.every);
+      this.wait = this.roll?.again(GREAT_WHITE.odds) ?? Infinity;
     }
   }
 }

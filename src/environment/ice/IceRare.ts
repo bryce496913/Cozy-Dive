@@ -4,6 +4,7 @@ import type { AssetId } from '../../assets/AssetRegistry';
 import type { AssetLoader } from '../../assets/AssetLoader';
 import type { IceLimits } from '../../creatures/iceLife';
 import { RARE_IDS, RareDirector, type RareId } from '../../creatures/iceRare';
+import type { VisitRoll } from '../../creatures/visitRoll';
 import type { SightCandidate } from '../../discovery/journal';
 import { ICE_SIGHTS } from '../../discovery/sights';
 import type { PlayerPresence } from '../../fish/FishDiverReaction';
@@ -192,8 +193,8 @@ export class IceRare {
     return results.some(Boolean);
   }
   /** The swimmer has come under the ice: the rare ones start over. */
-  arrive(): void {
-    this.director.arrive();
+  arrive(roll: VisitRoll): void {
+    this.director.arrive(roll);
     this.syncSightings(this.sightings);
   }
   update(
@@ -233,7 +234,7 @@ export class IceRare {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.director.arrive();
+    this.director.leave();
     this.syncSightings(this.sightings);
     this.root.removeFromParent();
     this.pending.forEach((b) => b.dispose());

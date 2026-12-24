@@ -93,7 +93,6 @@ import {
   capabilityNotice,
   detectCapabilities,
 } from '../rendering/capabilities';
-import { loadVisits, saveVisits } from '../creatures/wallVisitors';
 import {
   DEFAULT_SETTINGS,
   defaultSettings,
@@ -162,8 +161,6 @@ export class Application {
   private officeTime = 0;
   /** Pass 022: whether the player has ever dived (hides the first-visit hint for good). */
   private dived = false;
-  /** v0.6 Pass 033: the number of the next visit to the outer reef. */
-  private visits = 0;
   /** Seconds walked in the office this visit, before the first-visit hint appears. */
   private officeVisit = 0;
   /** v0.6 Pass 054: earlier visits (greeting, first choice) and the one-time swim hint. */
@@ -294,12 +291,6 @@ export class Application {
       this.onboarding = { ...FIRST_VISIT };
     }
     this.swimHint = createSwimHint(this.onboarding.swimHint);
-    // v0.6 Pass 033: the number of the next visit to the outer reef (0 without storage).
-    try {
-      this.visits = loadVisits(localStorage);
-    } catch {
-      this.visits = 0;
-    }
     try {
       this.sightings = loadJournal(localStorage);
     } catch {
@@ -805,18 +796,13 @@ export class Application {
     // Retained as an idempotent safety net. Normal entry now starts this work at the tank-side
     // preload boundary, before the swimmer reaches the tunnel threshold.
     if (id === 'outer') this.outer?.begin();
-    // v0.6 Pass 033: each entry to the outer reef is a new visit for the wall's visitors.
-    if (id === 'outer' && this.waterWorld !== 'outer' && this.outer) {
-      this.outer.arrive(this.visits);
-      this.visits++;
-      try {
-        saveVisits(localStorage, this.visits);
-      } catch {
-        /* Unavailable storage: visits still change within this session. */
-      }
+    // Each entry to an area is a new visit: its luck, and so which rare visitors come, is drawn now.
+    if (id !== this.waterWorld) {
+      if (id === 'outer') this.outer?.arrive();
+      if (id === 'kelp') this.kelp?.arrive();
+      if (id === 'wreck') this.wreck?.arrive();
+      if (id === 'ice') this.ice?.arrive();
     }
-    // v0.6 Pass 048: each arrival under the ice starts its rare encounters over (none at once).
-    if (id === 'ice' && this.waterWorld !== 'ice') this.ice?.arrive();
     this.waterWorld = id;
     this.syncMusic();
     // Return to the tank is offered from either of the waters beyond it.

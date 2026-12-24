@@ -1,3 +1,4 @@
+import { VisitRoll } from '../creatures/visitRoll';
 import { BlockerPool, type Blocker } from '../player/creatureBlock';
 import {
   attachKelpGrowth,
@@ -188,6 +189,8 @@ export class KelpForestScene implements WaterWorld {
       geology?.release();
     }
   }
+  /** This visit's luck: who comes, drawn afresh on each entry (see `arrive`). */
+  private roll = new VisitRoll();
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
     libraries: KelpLibraries,
@@ -322,6 +325,7 @@ export class KelpForestScene implements WaterWorld {
       kelpObstacles(boulders),
       this.environment.rockHulls,
     );
+    this.visitors.arrive(this.roll);
     this.minis = new KelpMinis(
       this.environment,
       this.stalks.placements,
@@ -402,6 +406,11 @@ export class KelpForestScene implements WaterWorld {
   private async nextPart(): Promise<boolean> {
     await nextFrame();
     return !this.disposed;
+  }
+  /** The swimmer has entered: `roll` decides which of the rare visitors come this time. */
+  arrive(roll = new VisitRoll()): void {
+    this.roll = roll;
+    this.visitors?.arrive(roll);
   }
   get bounds(): Bounds {
     return KELP_SWIM_BOUNDS;

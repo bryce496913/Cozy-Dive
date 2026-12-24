@@ -3,17 +3,17 @@ import { browserScale, recordBrowserScale } from './browser-scale.mjs';
  *
  *   COZY_URL=http://127.0.0.1:5173 COZY_OUTPUT=/tmp/cozy033-visitors node validation/wall-visitors.mjs
  *
- * Starts with an empty journal and no stored visits, enters the water with real pointer lock and
+ * Starts with an empty journal, enters the water with real pointer lock and
  * holds W through the tank's crevice into the outer waters. Then:
- *   - on arrival nobody is passing the wall, and the visit is stored (the next will be visit 1);
- *   - waiting at the edge, the first visitor of this visit's order comes after `VISITING.first`
- *     seconds of real stepping, appearing out of sight in the haze and swimming into view;
+ *   - on arrival nobody is passing the wall; on a visit nobody was drawn for, nobody comes and the
+ *     side glass is empty too;
+ *   - on one everyone was drawn for, the first comes at the moment drawn for it (8 s here), appearing out of sight in the haze and swimming into view;
  *   - time at the edge does not count while paused, nor away from the edge;
  *   - the others follow (the wait between them is skipped by advancing the edge time, so the run
  *     stays short); each is followed until it passes closest and photographed there, and looking
  *     at it counts it as seen;
  *   - "Return to the tank", then swimming back through the crevice, is a new visit: nobody is
- *     passing, and a different animal is due first;
+ *     passing, and who comes is drawn afresh;
  *   - far from the crevice the outer waters are released and GPU memory returns to its first
  *     counts. The loop is stepped by hand (30 Hz), yielding a real frame each step.
  */
@@ -58,7 +58,11 @@ try {
   await recordBrowserScale(page);
   await page.evaluate(() => {
     localStorage.removeItem('cozy-diver.journal.v1');
-    localStorage.removeItem('cozy-diver.visits.v1');
+    // A returning visitor: Dive In is offered straight away.
+    localStorage.setItem(
+      'cozy-diver.onboarding.v1',
+      JSON.stringify({ visited: true, last: 'aquarium' }),
+    );
   });
   await page.reload();
   await page.waitForFunction(() => window.__cozy?.office);
@@ -107,7 +111,12 @@ try {
         reefReady: !!a.outer?.isReefReady,
         edgeTime: w?.edgeTime ?? 0,
         arrived: w?.arrived ?? 0,
-        order: w ? [...w.order] : [],
+        order: w ? w.plan.map((p) => p.id) : [],
+        at: w ? w.plan.map((p) => p.at) : [],
+        sides: a.outer?.sides
+          ? a.outer.sides.creatures.root.children.filter((c) => c.visible)
+              .length
+          : 0,
         shown: w
           ? w.creatures.root.children.filter((c) => c.visible).length
           : 0,
@@ -150,23 +159,36 @@ try {
     await page.evaluate(() => window.__cozy.outer.prepared);
     return step(1);
   };
-  const visits = () =>
-    page.evaluate(() => localStorage.getItem('cozy-diver.visits.v1'));
+  /** A new visit on which everyone comes, or nobody does (the real draw is random). */
+  const draw = (everyone) =>
+    page.evaluate((everyone) => {
+      const { outer } = window.__cozy;
+      outer.arrive();
+      const { roll } = outer;
+      let k = 0;
+      roll.first = () => (everyone ? 8 + 45 * k++ : Infinity);
+      outer.arrive(roll);
+    }, everyone);
   await step(2);
   report.before = await snapshot();
 
-  // 1. The first visit: nobody passing yet, and the visit is stored.
+  // 1. A visit: nobody passing yet, whoever was drawn.
   let s = await enterOuter();
-  report.firstVisit = { order: s.order, stored: await visits() };
+  report.firstVisit = { order: s.order, at: s.at };
   assert.equal(s.arrived, 0, 'nobody is passing on arrival');
   assert.equal(s.shown, 0, 'no visitor is drawn on arrival');
-  assert.equal(report.firstVisit.stored, '1', 'the visit is counted');
-  assert.equal(s.order[0], 'manta-ray', 'visit 0 opens with the manta');
+  // A visit nobody was drawn for: nobody at the wall or the sides, however long the swimmer waits.
+  await draw(false);
+  await place({ x: -4, y: 1.2, z: -59.4 }, 0, -0.08);
+  s = await step(30 * 5);
+  assert.deepEqual([s.arrived, s.shown, s.sides], [0, 0, 0], 'nobody comes');
+  await draw(true);
 
   // 2. Away from the edge, time there does not count.
   await place({ x: 0, y: 3, z: -40 }, 0);
   s = await step(90);
   assert.equal(s.edgeTime, 0, 'away from the edge, nothing counts');
+  assert(s.sides > 0, 'those drawn are out at the sides from the start');
 
   // 3. At the edge, looking out: the first visitor comes after `first` seconds, out of sight.
   const edge = { x: -4, y: 1.2, z: -59.4 };
@@ -318,7 +340,7 @@ try {
   for (const id of order)
     assert(report.journal.includes(`species:${id}`), `${id} is seen`);
 
-  // 6. Back to the tank and in again: a new visit, nobody passing, a different first animal.
+  // 6. Back to the tank and in again: a new visit is drawn, nobody passing yet.
   await page.keyboard.press('Escape');
   await paused();
   await page.getByRole('button', { name: /Return to the tank/ }).click();
@@ -326,11 +348,10 @@ try {
   s = await step(2);
   assert.equal(s.world, 'aquarium');
   s = await enterOuter();
-  report.secondVisit = { order: s.order, stored: await visits() };
-  assert.equal(report.secondVisit.stored, '2');
+  report.secondVisit = { order: s.order, at: s.at };
+  assert.notDeepEqual(s.at, [8, 53, 98, 143, 188], 'a fresh draw');
   assert.equal(s.arrived, 0, 'nobody passing on the next visit');
   assert.equal(s.shown, 0);
-  assert.notEqual(s.order[0], order[0], 'a different animal comes first');
 
   // 7. Away from the crevice the outer waters go, and GPU memory returns to its first counts.
   await page.keyboard.press('Escape');

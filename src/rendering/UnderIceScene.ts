@@ -1,3 +1,4 @@
+import { VisitRoll } from '../creatures/visitRoll';
 import { GrowthVisibility } from './StaticInstances';
 import {
   attachIceGrowthSteps,
@@ -175,6 +176,8 @@ export class UnderIceScene implements WaterWorld {
       geology?.release();
     }
   }
+  /** This visit's luck: who comes, drawn afresh on each entry (see `arrive`). */
+  private roll = new VisitRoll();
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
     libraries: IceLibraries,
@@ -295,6 +298,7 @@ export class UnderIceScene implements WaterWorld {
     this.life = life;
     const rare = new IceRare(fish, iceLimits(ground), this.sightings);
     this.rare = rare;
+    rare.arrive(this.roll);
     const schools = new OuterSchools(iceHabitat(), iceSpecies(), fish);
     this.schools = schools;
     const minis = new IceMinis(this.environment, this.garden, this.extras.root);
@@ -331,9 +335,10 @@ export class UnderIceScene implements WaterWorld {
     this.ready = true;
     return true;
   }
-  /** v0.6 Pass 048: the swimmer has come under the ice: the rare encounters start over. */
-  arrive(): void {
-    this.rare?.arrive();
+  /** The swimmer has entered: `roll` decides which of the rare visitors come this time. */
+  arrive(roll = new VisitRoll()): void {
+    this.roll = roll;
+    this.rare?.arrive(roll);
   }
   get bounds(): Bounds {
     return ICE.bounds;

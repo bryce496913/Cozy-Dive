@@ -15,6 +15,7 @@ import {
   ParrotGrazers,
   type GrazeConfig,
 } from '../../creatures/reefEncounters';
+import type { VisitRoll } from '../../creatures/visitRoll';
 import type { SightCandidate } from '../../discovery/journal';
 import { KELP_SIGHTS } from '../../discovery/sights';
 import type { PlayerPresence } from '../../fish/FishDiverReaction';
@@ -121,6 +122,11 @@ export class KelpVisitors {
     this.root.add(this.puffs.root, this.critters.root);
     this.sightings.push(...this.critters.sightings);
     this.ready = this.load();
+  }
+  /** The swimmer has entered the forest: `roll` decides whether the sea bass and the gull come. */
+  arrive(roll: VisitRoll): void {
+    this.seaBass.arrive(roll);
+    this.gull.arrive(roll);
   }
   private async lease(id: AssetId, n: number): Promise<AssetLease[]> {
     const all = await Promise.allSettled(

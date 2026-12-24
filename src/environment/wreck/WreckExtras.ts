@@ -1,3 +1,5 @@
+import { ENCOUNTERS } from '../../config/encounters';
+import type { VisitRoll } from '../../creatures/visitRoll';
 import * as THREE from 'three';
 import type { AssetLease, AssetLoader } from '../../assets/AssetLoader';
 import type { Vec3 } from '../../config/world';
@@ -36,16 +38,16 @@ export const WRECK_EXTRA_TUNING = {
   reach: 3.5,
   cone: 0.5,
   /** The tiger shark's patrol round the whole ship: half-axes (m), depth, speed (m/s). */
-  // Playtest: rare, and further off the wreck: a wide lap out in the murk near the walls, and
-  // only one pass down one side every `every` s (for `stay` s), alternating sides.
+  // Playtest: rare, and further off the wreck: a wide lap out in the murk near the walls, on the
+  // visits it comes (`odds`), starting and ending at least `hidden` m from the diver.
   patrol: {
     rx: 21,
     rz: 27,
     y: 6.5,
     centreZ: -33,
     speed: 1.1,
-    every: 360,
-    stay: 70,
+    hidden: 20,
+    odds: ENCOUNTERS.shipwreck['tiger-shark'],
   },
   /** The ray: how near the diver may come (m), its swimming speed (m/s), its arc's height. */
   ray: { flee: 2.5, speed: 1.3, arc: 0.9, settle: 1.5 },
@@ -166,30 +168,85 @@ export function wreckExtraSeats(
   ];
 }
 
-/** Whether the tiger shark is passing at time t (s): one pass of `stay` s every `every` s. */
-export function tigerPresent(time: number): boolean {
-  const p = WRECK_EXTRA_TUNING.patrol;
-  return ((time % p.every) + p.every) % p.every < p.stay;
-}
-
-/** The tiger shark's pass at time t (s): position and heading written into `out`. */
-export function tigerPatrol(time: number, out: Vec3): number {
-  const p = WRECK_EXTRA_TUNING.patrol,
-    // An ellipse's perimeter (Ramanujan), so its speed holds steady.
-    around =
-      Math.PI *
-      (3 * (p.rx + p.rz) - Math.sqrt((3 * p.rx + p.rz) * (p.rx + 3 * p.rz))),
-    pass = Math.floor(time / p.every),
-    side = pass % 2 === 0 ? 1 : -1,
-    // Each pass starts at the far end, out in the murk, and runs down one side to the near end.
-    a =
-      -Math.PI / 2 +
-      (((time - pass * p.every) * p.speed) / around) * Math.PI * 2;
-  out.x = side * p.rx * Math.cos(a);
-  out.z = p.centreZ + p.rz * Math.sin(a);
-  out.y = p.y + 0.8 * Math.sin(a * 2);
-  // Heading along the curve (+z is the model's forward).
-  return Math.atan2(-side * p.rx * Math.sin(a), p.rz * Math.cos(a));
+/**
+ * The tiger shark's visits: away and hidden, or on one lap round the ship. A lap starts at the point
+ * of its route farthest from the diver and goes on until it is out of their sight again.
+ */
+export class TigerPass {
+  passing = false;
+  readonly position: Vec3 = { x: 0, y: 0, z: 0 };
+  yaw = 0;
+  /** Where on its route it is (rad), which way round, and how far round it has come. */
+  private angle = -Math.PI / 2;
+  private dir = 1;
+  private turned = 0;
+  private wait = Infinity;
+  private roll?: VisitRoll;
+  constructor() {
+    this.place();
+  }
+  /** The diver has entered the wreck: it is away; this visit decides if it comes. */
+  arrive(roll: VisitRoll): void {
+    this.roll = roll;
+    this.passing = false;
+    this.wait = roll.first(WRECK_EXTRA_TUNING.patrol.odds);
+  }
+  /** Begin a lap now. */
+  begin(eye: Readonly<Vec3>): void {
+    let best = -1,
+      start = 0;
+    for (let i = 0; i < 48; i++) {
+      this.angle = (i / 48) * Math.PI * 2;
+      this.place();
+      const d = this.from(eye);
+      if (d > best) {
+        best = d;
+        start = this.angle;
+      }
+    }
+    this.angle = start;
+    this.turned = 0;
+    this.dir = (this.roll?.between([0, 1]) ?? 0) < 0.5 ? 1 : -1;
+    this.passing = true;
+    this.place();
+  }
+  private from(eye: Readonly<Vec3>): number {
+    const p = this.position;
+    return Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z);
+  }
+  private place(): void {
+    const { rx, rz, y, centreZ } = WRECK_EXTRA_TUNING.patrol,
+      a = this.angle,
+      p = this.position;
+    p.x = rx * Math.cos(a);
+    p.y = y + 0.8 * Math.sin(a * 2);
+    p.z = centreZ + rz * Math.sin(a);
+    // Heading along the curve (+z is the model's forward).
+    this.yaw = Math.atan2(
+      -this.dir * rx * Math.sin(a),
+      this.dir * rz * Math.cos(a),
+    );
+  }
+  update(dt: number, eye: Readonly<Vec3>): void {
+    if (!(dt > 0)) return;
+    const { rx, rz, speed, hidden, odds } = WRECK_EXTRA_TUNING.patrol;
+    if (!this.passing) {
+      this.wait -= dt;
+      if (this.wait <= 0) this.begin(eye);
+      return;
+    }
+    // A steady speed along the ellipse.
+    const step =
+      (speed * dt) /
+      Math.hypot(rx * Math.sin(this.angle), rz * Math.cos(this.angle));
+    this.angle += this.dir * step;
+    this.turned += step;
+    this.place();
+    if (this.turned >= Math.PI && this.from(eye) >= hidden) {
+      this.passing = false;
+      this.wait = this.roll?.again(odds) ?? Infinity;
+    }
+  }
 }
 
 /** The ray: resting until the diver comes close, then a short swim to the next patch of sand. */
@@ -284,6 +341,9 @@ export class WreckExtras {
   readonly root = new THREE.Group();
   readonly sightings: SightCandidate[] = [];
   readonly ray: RayRest;
+  readonly tiger = new TigerPass();
+  /** Until the diver is here, the tiger shark shows, so the wreck's warm-up draws it. */
+  private begun = false;
   private readonly animals: Animal[] = [];
   private readonly shipRotation = new THREE.Quaternion().setFromRotationMatrix(
     SHIP_POSE,
@@ -329,6 +389,10 @@ export class WreckExtras {
       });
     });
     this.pose(0, undefined);
+  }
+  /** The diver has entered the wreck: `roll` decides whether the tiger shark comes. */
+  arrive(roll: VisitRoll): void {
+    this.tiger.arrive(roll);
   }
   load(loader: Pick<AssetLoader, 'acquire' | 'evictUnused'>): Promise<boolean> {
     return (this.pending ??= this.loadModels(loader));
@@ -391,12 +455,17 @@ export class WreckExtras {
       p.z = seat.position.z;
       switch (seat.kind) {
         case 'tiger':
-          yaw = tigerPatrol(this.time, p);
-          root.rotation.set(0, yaw, -0.12 * Math.cos(this.time * 0.2));
+          Object.assign(p, this.tiger.position);
+          root.rotation.set(
+            0,
+            this.tiger.yaw,
+            -0.12 * Math.cos(this.time * 0.2),
+          );
           root.position.set(p.x, p.y, p.z);
           // Between passes it is gone: hidden, and its sighting parked far below the world.
-          root.visible = a.mesh !== undefined && tigerPresent(this.time);
-          if (!root.visible) p.y = -1000;
+          root.visible =
+            a.mesh !== undefined && (this.tiger.passing || !this.begun);
+          if (!this.tiger.passing) p.y = -1000;
           continue;
         case 'ray':
           p.x = this.ray.position.x;
@@ -447,6 +516,10 @@ export class WreckExtras {
     if (this.disposed) return;
     const step = Math.min(0.1, Math.max(0, dt));
     const eye = active ? player?.position : undefined;
+    if (active && player) {
+      this.begun = true;
+      this.tiger.update(step * (reduced ? 0.5 : 1), player.position);
+    }
     if (active && !reduced) {
       this.time += step;
       this.ray.update(step, eye);

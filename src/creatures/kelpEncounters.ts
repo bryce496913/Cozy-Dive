@@ -1,3 +1,5 @@
+import { ENCOUNTERS } from '../config/encounters';
+import type { VisitRoll } from './visitRoll';
 import type { Vec3 } from '../config/world';
 import type { PlayerPresence } from '../fish/FishDiverReaction';
 import type { FishPose } from '../environment/outer/PosedFish';
@@ -264,19 +266,19 @@ export const SEA_BASS = {
   /** Passes about `pass` m from the swimmer, slowly (m/s), at about their height. */
   pass: 5,
   speed: 0.45,
-  first: [60, 150] as const,
-  every: [150, 280] as const,
-  chance: 0.3,
+  odds: ENCOUNTERS.kelpForest['giant-sea-bass'],
 } as const;
 export type CruiseMood = 'away' | 'coming' | 'passing' | 'going';
 
 export class RareCruise {
   readonly swim: Swim;
   mood: CruiseMood = 'away';
-  private wait: number;
+  /** Seconds until it comes (Infinity: not this visit). */
+  private wait = Infinity;
+  private roll?: VisitRoll;
   private readonly aim: Vec3 = { x: 0, y: 0, z: 0 };
   private readonly out: Vec3 = { x: 0, y: 0, z: 0 };
-  private readonly rand: Seeded;
+  private rand: Seeded;
   constructor(
     pose: FishPose,
     private readonly limits: KelpLimits,
@@ -284,7 +286,13 @@ export class RareCruise {
   ) {
     this.rand = new Seeded(seed);
     this.swim = createSwim(pose);
-    this.wait = this.rand.between(SEA_BASS.first);
+  }
+  /** The swimmer has entered the forest: it is away; this visit decides if it comes. */
+  arrive(roll: VisitRoll): void {
+    this.roll = roll;
+    this.rand = new Seeded(roll.seed());
+    this.mood = 'away';
+    this.wait = roll.first(SEA_BASS.odds);
   }
   get present(): boolean {
     return this.mood !== 'away';
@@ -317,12 +325,8 @@ export class RareCruise {
     if (this.mood === 'away') {
       this.wait -= dt;
       if (this.wait <= 0) {
-        if (!(
-          player.active &&
-          this.rand.next() < SEA_BASS.chance &&
-          this.begin(player)
-        ))
-          this.wait = this.rand.between(SEA_BASS.every);
+        // It is coming: if nowhere is out of sight just now, a moment later.
+        if (!(player.active && this.begin(player))) this.wait = 5;
       }
       return;
     }
@@ -349,7 +353,7 @@ export class RareCruise {
       (dist(p, e) > SEA_BASS.hidden || dist(p, a) < 1)
     ) {
       this.mood = 'away';
-      this.wait = this.rand.between(SEA_BASS.every);
+      this.wait = this.roll?.again(SEA_BASS.odds) ?? Infinity;
     }
   }
 }
@@ -366,9 +370,7 @@ export const GULL = {
   near: [5, 8] as const,
   pecks: [3, 5] as const,
   every: 1.1,
-  first: [40, 100] as const,
-  again: [100, 200] as const,
-  chance: 0.35,
+  odds: ENCOUNTERS.kelpForest['western-gull'],
 } as const;
 export type GullMood = 'away' | 'plunge' | 'down' | 'peck' | 'up';
 
@@ -378,11 +380,13 @@ export class GullDive {
   /** This frame's peck (a puff of sand), if any. */
   pecked = false;
   readonly peckAt: Vec3 = { x: 0, y: 0, z: 0 };
-  private wait: number;
+  /** Seconds until it comes (Infinity: not this visit). */
+  private wait = Infinity;
+  private roll?: VisitRoll;
   private pecks = 0;
   private clock = 0;
   private readonly spot: Vec3 = { x: 0, y: 0, z: 0 };
-  private readonly rand: Seeded;
+  private rand: Seeded;
   constructor(
     pose: FishPose,
     private readonly limits: KelpLimits,
@@ -391,7 +395,14 @@ export class GullDive {
     this.rand = new Seeded(seed);
     this.swim = createSwim(pose);
     pose.position.y = limits.surface + 5;
-    this.wait = this.rand.between(GULL.first);
+  }
+  /** The swimmer has entered the forest: it is away; this visit decides if it comes. */
+  arrive(roll: VisitRoll): void {
+    this.roll = roll;
+    this.rand = new Seeded(roll.seed());
+    this.mood = 'away';
+    this.swim.pose.position.y = this.limits.surface + 5;
+    this.wait = roll.first(GULL.odds);
   }
   get present(): boolean {
     return this.mood !== 'away';
@@ -425,11 +436,7 @@ export class GullDive {
     switch (this.mood) {
       case 'away':
         this.wait -= dt;
-        if (this.wait <= 0) {
-          if (player.active && this.rand.next() < GULL.chance)
-            this.begin(player.position);
-          else this.wait = this.rand.between(GULL.again);
-        }
+        if (this.wait <= 0 && player.active) this.begin(player.position);
         return;
       case 'plunge':
         // Wings folded, straight in, slowing in the water.
@@ -476,7 +483,7 @@ export class GullDive {
         face(this.swim, 0, 2.2);
         if (p.position.y > top + 0.5) {
           this.mood = 'away';
-          this.wait = this.rand.between(GULL.again);
+          this.wait = this.roll?.again(GULL.odds) ?? Infinity;
           p.position.y = top + 5;
         }
         return;
