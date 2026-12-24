@@ -8,6 +8,9 @@ const DESIGNED: ReadonlySet<string> = new Set([
   'ray',
   'whale',
   'pinniped',
+  'penguin',
+  'turtle',
+  'sunfish',
 ]);
 
 // Local coordinates use the authored +X head direction. Shape edits taper

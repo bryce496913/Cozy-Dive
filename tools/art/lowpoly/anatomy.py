@@ -238,9 +238,9 @@ BROAD = ((0, 0, 1.0), (0.12, 0.07, 1.14), (0.36, 0.24, 1.06), (0.64, 0.5, 1.04),
 LENS = ((0.0, 0.0), (0.22, 1.0), (0.6, 0.7), (1.0, 0.0))
 
 
-def blade(b, rows, normal, thickness, part, tip_from=None):
+def blade(b, rows, normal, thickness, part, tip_from=None, front=None):
     """A closed fin through `rows` of (leading point, trailing point), root first, lens-shaped in
-    section. Rows from index `tip_from` on are named `<part>:tip`."""
+    section. Rows from index `tip_from` on are named `<part>:tip`; `front` names the leading edge."""
     normal, n, rings = unit(normal), len(rows), []
     for i, (lead, trail) in enumerate(rows):
         lead, trail = np.asarray(lead, float), np.asarray(trail, float)
@@ -252,7 +252,7 @@ def blade(b, rows, normal, thickness, part, tip_from=None):
         name = f'{part}:tip' if tip_from is not None and i >= tip_from else part
         for j in range(m):
             k = (j + 1) % m
-            b.f((r0[j], r1[j], r1[k], r0[k]), name)
+            b.f((r0[j], r1[j], r1[k], r0[k]), f'{part}:{front}' if front and j in (0, m - 1) else name)
     b.f(tuple(rings[0]), part)
     b.f(tuple(reversed(rings[-1])), f'{part}:tip' if tip_from is not None else part)
 
