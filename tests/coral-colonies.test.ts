@@ -10,10 +10,10 @@ import {
 } from '../src/environment/outer/OuterReefLayout';
 import { placementMatrix } from '../src/environment/outer/OuterReef';
 import { OUTER } from '../src/config/passage';
-import { ReefAsset } from '../validation/ReefAsset';
+import { LEGACY_LIBRARIES, ReefAsset } from '../validation/ReefAsset';
 
 /** V0.7 Pass 077: naturally grown branching colonies, with colliders that keep routes clear. */
-const reef = new ReefAsset();
+const reef = new ReefAsset(`${LEGACY_LIBRARIES}/reef-environment.glb`);
 const tris = (name: string) =>
   reef.primitives(name).reduce((s, p) => s + p.indices.length / 3, 0);
 /** A colony's collider point sets (colony space), straight from the library. */

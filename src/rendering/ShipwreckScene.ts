@@ -1,5 +1,5 @@
 import { VisitRoll } from '../creatures/visitRoll';
-import { GrowthVisibility } from './StaticInstances';
+import { Scenery, type SceneryOptions } from './Scenery';
 import { BlockerPool, type Blocker } from '../player/creatureBlock';
 import { WreckInteriorLife } from '../environment/wreck/WreckInteriorLife';
 import {
@@ -74,6 +74,19 @@ const AIM = 5;
  * swimmer's torch comes on by itself, fading out again on the way back out. The torch is always in
  * the scene (dark when not needed), so turning it on never compiles anything.
  */
+/** How the wreck and its cavern are drawn (see `Scenery`; the ship lists its own growth). */
+const WRECK_SCENERY: SceneryOptions = {
+  props: { 'Wreck hold shrimp': { far: 'holdShrimp', moving: true } },
+  tiles: [
+    'Wreck hull',
+    'Wreck sand',
+    'Wreck hold',
+    'Wreck hold maze',
+    'Wreck made fittings',
+  ],
+  cell: 16,
+  swim: WRECK.bounds,
+};
 export class ShipwreckScene implements WaterWorld {
   readonly id = 'wreck' as const;
   readonly scene = new THREE.Scene();
@@ -121,7 +134,8 @@ export class ShipwreckScene implements WaterWorld {
   private readonly fog: THREE.FogExp2;
   private readonly size = new THREE.Vector2();
   private readonly ahead = new THREE.Vector3();
-  private visibility = new GrowthVisibility([]);
+  /** Draws only the props and terrain in view (also read by the validation tools). */
+  visibility?: Scenery;
   private ready = false;
   private disposed = false;
   /** Its fish: the sea bass in the hold, and the schools round the ship. */
@@ -260,14 +274,6 @@ export class ShipwreckScene implements WaterWorld {
     this.extras = extras;
     extras.arrive(this.roll);
     life.dolphins.arrive(this.roll);
-    // Wildlife chooses homes and resting routes against the original
-    // attachment envelopes before any draw-only LOD meshes join the scene.
-    const { ship } = this.environment;
-    ship.prepareGrowthDetail();
-    this.visibility = new GrowthVisibility(
-      ship.growthMeshes.map(({ mesh }) => mesh),
-      ship.distantGrowth,
-    );
     const riders = new RemoraRiders(
       this.scene,
       [TIGER_SHARK_NAME, 'Manta ray'],
@@ -290,6 +296,19 @@ export class ShipwreckScene implements WaterWorld {
     // Beta playtest (iPhone memory): 8-bit normals and colours for the large terrain meshes,
     // before anything is uploaded.
     packLargeGeometry(this.scene);
+    // Wildlife has chosen its homes and resting routes against the full models: from here on,
+    // only what is seen of the ship, its growth and the sand.
+    const { ship } = this.environment;
+    ship.prepareGrowthDetail();
+    this.visibility = new Scenery(
+      [this.scene],
+      WRECK_SCENERY,
+      ship.growthMeshes.map(({ mesh }) => ({
+        mesh,
+        far: ship.distantGrowth.get(mesh),
+      })),
+    );
+    this.visibility.prime();
     await warmUpScene(
       this.renderer,
       this.scene,
@@ -492,14 +511,14 @@ export class ShipwreckScene implements WaterWorld {
     this.snow.update(dt, active, reducedMotion, this.camera.position);
     this.environment.updatePassages(this.camera.position);
     this.environment.ship.update(dt, active, reducedMotion);
-    if (this.ready) this.visibility.update(this.camera);
+    if (this.ready) this.visibility?.update(this.camera);
     this.minis?.detail.update(this.camera);
     this.renderer.render(this.scene, this.camera);
   }
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.visibility.dispose();
+    this.visibility?.dispose();
     this.link.dispose();
     this.hold?.traverse((o) => {
       if (o instanceof THREE.Mesh) {

@@ -85,6 +85,28 @@ export function fieldColonies(
     .map((box) => ({ box }));
 }
 
+/**
+ * The colonies of a composed section's coral field: those stored with its node (six numbers each,
+ * found once by `fieldColonies` in tools/art/lowpoly/trim_libraries.mjs, so the replaced field
+ * itself is never downloaded), or found now in a node that still carries its mesh.
+ */
+export function nodeColonies(node: THREE.Object3D): Colony[] {
+  const stored: unknown = node.userData.colonies;
+  if (Array.isArray(stored)) {
+    const n = stored.map((v) => Math.fround(Number(v)));
+    if (!n.length || n.length % 6 || !n.every(Number.isFinite))
+      throw Error(`${node.name}: invalid stored colonies`);
+    return Array.from({ length: n.length / 6 }, (_, i) => ({
+      box: new THREE.Box3(
+        new THREE.Vector3().fromArray(n, i * 6),
+        new THREE.Vector3().fromArray(n, i * 6 + 3),
+      ),
+    }));
+  }
+  if (node instanceof THREE.Mesh) return fieldColonies(node.geometry);
+  throw Error(`${node.name} has no colonies`);
+}
+
 export type FieldKind = 'Branching' | 'Massive' | 'Soft';
 
 /**

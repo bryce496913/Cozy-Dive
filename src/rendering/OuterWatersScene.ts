@@ -56,6 +56,7 @@ import {
 import type { WaterWorld } from './WaterWorld';
 import { WorldPreparation } from './WorldPreparation';
 import { warmUpScene } from './warmUp';
+import { Scenery, type SceneryOptions } from './Scenery';
 import { packLargeGeometry } from '../environment/shared/packAttributes';
 
 /**
@@ -81,6 +82,13 @@ export interface SharedLibraries {
   readonly soundSpots: number;
 }
 
+/** How the reef's own props and terrain are drawn (see `Scenery`; the reef sorts its corals). */
+const OUTER_SCENERY: SceneryOptions = {
+  props: { 'Christmas tree worms': { far: 'christmasTreeWorm', moving: true } },
+  tiles: ['Outer wall', 'Outer seabed', 'Cliff face'],
+  cell: 26,
+  swim: OUTER.bounds,
+};
 export class OuterWatersScene implements WaterWorld {
   readonly id = 'outer' as const;
   readonly scene = new THREE.Scene();
@@ -142,6 +150,8 @@ export class OuterWatersScene implements WaterWorld {
   readonly preparation = new WorldPreparation();
   /** Where the soundscape's small sounds come from here (at the coral heads). */
   readonly soundSpots: Vec3[] = [];
+  /** Draws only the props and terrain in view (also read by the validation tools). */
+  visibility?: Scenery;
   /**
    * Resolves once it can be entered: the tunnel and cliff built and their shaders compiled
    * (false if disposed first). Pass 026: the reef itself is prepared later, in the tunnel.
@@ -469,6 +479,9 @@ export class OuterWatersScene implements WaterWorld {
     // v0.6 Pass 041: while the swimmer is in the tunnel, upload every coral and rock at every
     // detail level (one copy of each drawn in the warm-up), so none pops in on first sight.
     this.reef.primeAll();
+    // The miniatures have chosen their homes: from here on, only what is seen of the terrain.
+    this.visibility = new Scenery([this.scene], OUTER_SCENERY);
+    this.visibility.prime();
     await warmUpScene(
       this.renderer,
       this.scene,
@@ -617,6 +630,7 @@ export class OuterWatersScene implements WaterWorld {
       player.position,
     );
     this.minis?.detail.update(this.camera);
+    if (this.reefReady) this.visibility?.update(this.camera);
     this.renderer.render(this.scene, this.camera);
   }
   /** Remoras on the whale shark, the manta and the great white, seated once each appears. */
@@ -631,6 +645,7 @@ export class OuterWatersScene implements WaterWorld {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.visibility?.dispose();
     this.secret.dispose();
     this.preparation.dispose();
     this.ready = false;

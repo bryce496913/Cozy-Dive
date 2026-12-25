@@ -22,7 +22,8 @@ import { mergeDocuments, prune, unpartition } from '@gltf-transform/functions';
 const repo = path.resolve(import.meta.dirname, '../../..');
 const shipped = path.join(
   repo,
-  'public/assets/models/creatures/anchored-life.glb',
+  // The original; the game's copy is made from it by tools/art/lowpoly/trim_libraries.mjs.
+  'tools/art/legacy/anchored-life.glb',
 );
 const [raw, rootName, ...only] = process.argv.slice(2);
 if (!raw || !rootName)

@@ -27,7 +27,8 @@ TEX = ROOT / 'tools/art/textures/pass014'
 def tex(name):
     # Sets prefixed with a pass folder resolve beside pass014 (e.g. 'pass015/coral-plate').
     return (TEX.parent / name) if '/' in name else (TEX / name)
-OUT = ROOT / 'public/assets/models/reef/reef-environment.glb'
+# The original; the game's copy is made from it by tools/art/lowpoly/trim_libraries.mjs.
+OUT = ROOT / 'tools/art/legacy/reef-environment.glb'
 
 
 def to_blender(p):

@@ -105,3 +105,15 @@ Every embedded image is now KTX2/Basis (50 ETC1S colour and data maps, 22 UASTC+
 | coral/acropora.glb (benchmark only)                  |         0.82 MB |         0.83 MB |
 
 The local Basis transcoder in `public/assets/basis/` (Apache-2.0, from three r187) is 0.58 MB (wasm and JS wrapper). Hashes are in [manifest.json](../public/assets/manifest.json).
+
+## Trimmed scenery libraries
+
+The five libraries below ship without the shapes the game builds in code (see [the pipeline notes](ASSET_PIPELINE.md#trimmed-scenery-libraries-crafted-props-and-distant-shapes-model-and-performance-pass)). Their originals are kept in `tools/art/legacy/`.
+
+| File                        |  Before | Shipped |
+| --------------------------- | ------: | ------: |
+| reef/reef-environment.glb   | 5.36 MB | 0.30 MB |
+| reef/reef-habitat.glb       | 3.43 MB | 1.14 MB |
+| creatures/anchored-life.glb | 2.38 MB |    1 KB |
+| reef/reef-benchmark.glb     | 1.04 MB | 0.23 MB |
+| reef/reef-outer.glb         | 0.37 MB | 0.09 MB |

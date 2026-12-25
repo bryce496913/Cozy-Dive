@@ -1,6 +1,7 @@
 import '../style.css';
 import { Application } from '../app/Application';
 import { AssetLoader } from '../assets/AssetLoader';
+import { leaseKtx2 } from '../assets/ktx2';
 import { ReefShowcase } from './ReefShowcase';
 import type { UnderwaterScene } from '../rendering/UnderwaterScene';
 
@@ -14,7 +15,7 @@ const status = panel.querySelector<HTMLElement>('#asset-state')!,
   button = panel.querySelector<HTMLButtonElement>('#compare')!;
 button.style.pointerEvents = 'auto';
 panel.querySelector<HTMLAnchorElement>('a')!.style.pointerEvents = 'auto';
-// Created once the world exists: KTX2 textures need the renderer to pick a GPU transcode format.
+// Created once the world exists (see `load`).
 let loader: AssetLoader | undefined;
 let world: UnderwaterScene | undefined;
 // The benchmark stays underwater (the office is the v0.3 default for the normal aquarium).
@@ -39,12 +40,14 @@ let showcase: ReefShowcase | undefined,
   disposed = false;
 async function load(): Promise<void> {
   if (!world) return;
+  const { renderer } = world;
   loader = new AssetLoader(
     undefined,
     (id, state) => {
       status.textContent = `${id}: ${state} · local asset cache`;
     },
-    world.renderer,
+    // The benchmark coral's KTX2 textures need the renderer to pick a GPU transcode format.
+    () => leaseKtx2(renderer),
   );
   try {
     showcase = await ReefShowcase.create(world, loader);

@@ -152,6 +152,7 @@ export class Aquarium {
         roughness: 0.95,
       }),
     );
+    sand.name = 'Tank seabed';
     this.root.add(sand);
     this.sand = sand;
 

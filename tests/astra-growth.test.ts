@@ -39,7 +39,7 @@ it('moves one tinted colony at a time between levels and retains the tier across
   mesh.setMatrixAt(2, new THREE.Matrix4().makeScale(0, 0, 0));
   mesh.setColorAt(0, new THREE.Color(0xff0000));
   mesh.setColorAt(1, new THREE.Color(0x00ff00));
-  const visibility = new GrowthVisibility([mesh], new Map([[mesh, low]]));
+  const visibility = new GrowthVisibility([{ mesh, far: low }]);
   const camera = new THREE.PerspectiveCamera(90, 1, 0.1, 100);
   const far = root.children[1] as THREE.InstancedMesh;
   const check = (z: number, n: number, f: number) => {
@@ -77,7 +77,7 @@ it('never splits or reorders transparent sponge instances', () => {
   root.add(mesh);
   mesh.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, 0, -60));
   mesh.setMatrixAt(1, new THREE.Matrix4().makeTranslation(0, 0, -5));
-  const v = new GrowthVisibility([mesh], new Map([[mesh, g]]));
+  const v = new GrowthVisibility([{ mesh, far: g }]);
   v.update(new THREE.PerspectiveCamera());
   expect(root.children).toEqual([mesh]);
   expect(mesh.count).toBe(2);

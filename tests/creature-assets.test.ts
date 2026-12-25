@@ -7,9 +7,11 @@ import {
   FROGFISH_LURE_BASE,
   FROGFISH_YAWN,
 } from '../src/creatures/discoveries/Frogfish';
-import { ReefAsset } from '../validation/ReefAsset';
+import { LEGACY_LIBRARIES, ReefAsset } from '../validation/ReefAsset';
 
-const anchored = new ReefAsset(
+// The source shapes; the game rebuilds each part in code on its shipped node (last test below).
+const anchored = new ReefAsset(`${LEGACY_LIBRARIES}/anchored-life.glb`);
+const shipped = new ReefAsset(
   'public/assets/models/creatures/anchored-life.glb',
 );
 const accepted = new ReefAsset('tools/art/pass015/anchored-life.pass013.glb');
@@ -39,7 +41,23 @@ describe('Pass 015 re-authored anchored creatures', () => {
       expect(now.scale).toEqual(node.scale);
     }
     for (const name of ASSET_REGISTRY.anchored.requiredNodes)
-      expect(anchored.has(name), name).toBe(true);
+      expect(shipped.has(name), name).toBe(true);
+    // What ships keeps every node of the source, in its frame and under its parent.
+    const parents = (a: ReefAsset) =>
+      new Map(
+        a.doc.nodes.flatMap((n) =>
+          (n.children ?? []).map((c) => [a.doc.nodes[c].name, n.name]),
+        ),
+      );
+    expect(parents(shipped)).toEqual(parents(anchored));
+    for (const node of anchored.doc.nodes) {
+      const { translation, rotation, scale } = shipped.node(node.name);
+      expect({ translation, rotation, scale }, node.name).toEqual({
+        translation: node.translation,
+        rotation: node.rotation,
+        scale: node.scale,
+      });
+    }
   });
   it('adds only millimetre-scale relief and authored colour to the accepted skins', () => {
     for (const name of SKINS) {

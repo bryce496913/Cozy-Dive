@@ -21,13 +21,13 @@ const version =
 // the models that changed (see tools/build/assetVersions.ts and `versioned`).
 const models = assetVersions('public', 'assets/models');
 
-// The style benchmark still compares the legacy textured GLBs. In game
-// builds AssetLoader constructs these species locally, without a request.
-const generatedFish = new Set<string>(
-  Object.values(CORE_FISH)
-    .map((d) => ASSET_REGISTRY[d.asset].path)
-    .filter((path) => path.startsWith('assets/models/fish/')),
-);
+// Files only the benchmark pages read. In game builds AssetLoader constructs the core fish (the
+// barracuda too) locally, without a request; the coral showcase is a benchmark page; and with
+// those gone no model carries an image, so the Basis texture decoder is not needed either.
+const benchmarkOnly = new Set<string>([
+  ...Object.values(CORE_FISH).map((d) => ASSET_REGISTRY[d.asset].path),
+  ASSET_REGISTRY.acropora.path,
+]);
 export default defineConfig(({ mode }) => ({
   plugins:
     mode === 'benchmark'
@@ -42,10 +42,7 @@ export default defineConfig(({ mode }) => ({
                 recursive: true,
                 filter: (path) => {
                   const url = relative('public', path).split(sep).join('/');
-                  return (
-                    !url.startsWith('assets/models/fish/') ||
-                    !generatedFish.has(url)
-                  );
+                  return url !== 'assets/basis' && !benchmarkOnly.has(url);
                 },
               });
               const manifest = join(options.dir, 'assets/manifest.json');
@@ -55,7 +52,7 @@ export default defineConfig(({ mode }) => ({
               writeFileSync(
                 manifest,
                 JSON.stringify(
-                  assets.filter((a) => !generatedFish.has(a.file)),
+                  assets.filter((a) => !benchmarkOnly.has(a.file)),
                   null,
                   2,
                 ) + '\n',

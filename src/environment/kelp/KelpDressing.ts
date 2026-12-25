@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { anemoneGeometry } from '../shared/VegetationLibrary';
+import { craftedAnemoneColumn, craftedCobble } from '../shared/CraftedProps';
 import { seaStarShape, urchinShape } from './KelpShapes';
 import { KELP } from '../../config/passage';
-import { createRockGeometry } from '../RockGeometry';
 import { HabitatSurface } from '../shared/HabitatSurface';
 import type { Boulder } from './KelpEnvironment';
 import type { Seat } from './BoulderSurface';
@@ -39,12 +39,9 @@ function random(seed: number): () => number {
   };
 }
 
-/**
- * Pass 023: an anemone's organic column with its oral disc (Blender, tools/art/lowpoly/
- * vegetation_library.py), in the code-built column's bounds; tentacles are drawn by `anemoneCrown`.
- */
+/** An anemone's column with its oral disc; its tentacles are drawn by `anemoneCrown`. */
 export function anemoneColumn(): THREE.BufferGeometry {
-  return anemoneGeometry('anemoneColumn', [-0.09, 0, -0.09, 0.09, 0.091, 0.09]);
+  return craftedAnemoneColumn([-0.09, 0, -0.09], [0.09, 0.091, 0.09]);
 }
 /** The crown of short, tapered, curving tentacles, pivoting at the column's top (origin). */
 export function anemoneCrown(): THREE.BufferGeometry {
@@ -240,17 +237,8 @@ export class KelpDressing {
       );
     }
     // Cobbles and shell grit over the floor, off the sandy lane's middle.
-    const rock = createRockGeometry(35031, 1, 1);
-    for (const name of Object.keys(rock.attributes))
-      if (name !== 'position' && name !== 'normal' && name !== 'color')
-        rock.deleteAttribute(name);
-    rock.computeBoundingBox();
-    const box = rock.boundingBox!,
-      size = box.getSize(new THREE.Vector3());
-    rock.translate(0, -box.min.y, 0);
-    rock.scale(1 / size.x, 1 / size.y, 1 / size.z);
     const cobbles = this.instanced(
-      rock,
+      craftedCobble(),
       // V0.7 Pass 081: on the shared world-space rock surface like the boulders beside them (the
       // triplanar shader includes the instance matrix); they were the last plain rock (Pass 080).
       this.own(

@@ -112,12 +112,17 @@ describe('Pass 017 fish distance level', () => {
         .copy(fish.getWorldPosition(new THREE.Vector3()))
         .add(new THREE.Vector3(0, 0, 0.5));
       school.update(camera);
-      expect(near.count + far.count).toBe(count);
       expect(near.count).toBeGreaterThanOrEqual(1);
-      camera.position.set(500, 500, 500);
+      expect(near.count + far.count).toBeLessThanOrEqual(count);
+      // From well off, the whole school is in view and distant.
+      camera.position.set(0, 5, 500);
       school.update(camera);
       expect(near.count).toBe(0);
       expect(far.count).toBe(count);
+      // Fish behind the viewer are not drawn, whichever way the camera was last drawn from.
+      camera.rotation.y = Math.PI;
+      school.update(camera);
+      expect([near.count, far.count]).toEqual([0, 0]);
       school.update(); // no camera: every fish at full detail (benchmarks, matched captures)
       expect(near.count).toBe(count);
       school.dispose();
@@ -142,6 +147,9 @@ describe('Pass 017/018 asset compression', () => {
       // V0.8 Pass 083/085: so are the reef habitat and the outer-reef variants; Pass 091: and the
       // kelp and cave geology (tinted by its worlds' mapped rock materials).
       if (
+        // The scenery libraries ship without the maps of the shapes built in code.
+        id !== 'reef' &&
+        id !== 'anchored' &&
         id !== 'reefBenchmark' &&
         id !== 'reefHabitat' &&
         id !== 'reefOuter' &&
@@ -164,7 +172,7 @@ describe('Pass 017/018 asset compression', () => {
       ) {
         expect(json.extensionsUsed, id).toContain('KHR_texture_basisu');
         expect(images.length, id).toBeGreaterThan(0);
-      }
+      } else if (id === 'reef' || id === 'anchored') expect(images).toEqual([]);
       const b = readFileSync(path);
       const bin = 20 + b.readUInt32LE(12) + 8;
       for (const image of images) {

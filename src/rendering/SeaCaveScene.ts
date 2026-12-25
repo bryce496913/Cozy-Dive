@@ -53,6 +53,7 @@ import {
 import type { WaterWorld } from './WaterWorld';
 import { WorldPreparation } from './WorldPreparation';
 import { warmUpScene } from './warmUp';
+import { Scenery, type SceneryOptions } from './Scenery';
 import { packLargeGeometry } from '../environment/shared/packAttributes';
 import {
   nextFrame,
@@ -77,6 +78,26 @@ export interface CaveLibraries {
   readonly geologyWaitMs?: number;
 }
 
+/** How the cave's props and terrain are drawn (see `Scenery`). */
+const CAVE_SCENERY: SceneryOptions = {
+  props: {
+    'Cave hanging formations 0': { far: 'caveHanging0' },
+    'Cave hanging formations 1': { far: 'caveHanging1' },
+    'Cave hanging formations 2': { far: 'caveHanging2' },
+    'Cave stalagmites': { far: 'caveStalagmite' },
+    'Cave rubble': {},
+    'Cave sea fans': {},
+    'Sun coral cups': { far: 'sunCoralCups' },
+    'Sun coral polyps': { far: 'sunCoralPolyps', moving: true },
+    'Encrusting sponges': { far: 'caveCushion' },
+    'Tube sponges': { far: 'caveTubes' },
+    'Sea squirts': { far: 'caveSquirts' },
+    'Mysid swarm': { far: 'krill', moving: true },
+    'Lobster dens': { far: 'lobsterDen' },
+  },
+  tiles: ['Cave wall', 'Cave boulders', 'Cave sand'],
+  swim: CAVE.bounds,
+};
 export class SeaCaveScene implements WaterWorld {
   readonly id = 'cave' as const;
   readonly scene = new THREE.Scene();
@@ -113,6 +134,8 @@ export class SeaCaveScene implements WaterWorld {
   /** v0.6 Pass 046 review: how far it has got, and which parts loaded. */
   readonly preparation = new WorldPreparation();
   readonly soundSpots: Vec3[] = [];
+  /** Draws only the props and terrain in view (also read by the validation tools). */
+  visibility?: Scenery;
   /** Resolves once it can be entered: built, its life loaded, its shaders compiled. */
   readonly prepared: Promise<boolean>;
   private readonly world: TerrainCollisionWorld;
@@ -368,6 +391,9 @@ export class SeaCaveScene implements WaterWorld {
     // Beta playtest (iPhone memory): 8-bit normals and colours for the large terrain meshes,
     // before anything is uploaded.
     packLargeGeometry(this.scene);
+    // The animals have chosen their homes among the full models: from here on, only what is seen.
+    this.visibility = new Scenery([this.scene], CAVE_SCENERY);
+    this.visibility.prime();
     await warmUpScene(
       this.renderer,
       this.scene,
@@ -425,11 +451,13 @@ export class SeaCaveScene implements WaterWorld {
     if (this.ready) this.visitors?.update(dt, active, reducedMotion, player);
     if (this.ready) this.minis?.update(dt, active, reducedMotion);
     this.minis?.detail.update(this.camera);
+    if (this.ready) this.visibility?.update(this.camera);
     this.renderer.render(this.scene, this.camera);
   }
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.visibility?.dispose();
     this.link.dispose();
     this.preparation.dispose();
     this.ready = false;

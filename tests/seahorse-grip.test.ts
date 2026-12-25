@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { findSeahorseGrip } from '../src/creatures/discoveries/SeahorseGrip';
-import { ReefAsset } from '../validation/ReefAsset';
+import { LEGACY_LIBRARIES, ReefAsset } from '../validation/ReefAsset';
 
 describe('Pass 019 seahorse branch grip on the authored sea fans', () => {
-  const reef = new ReefAsset();
+  const reef = new ReefAsset(`${LEGACY_LIBRARIES}/reef-environment.glb`);
   it.each([0, 1, 2])(
     'finds a thin, near-horizontal mid-height branch on Sea_Fan_%i facing the preferred side',
     (template) => {

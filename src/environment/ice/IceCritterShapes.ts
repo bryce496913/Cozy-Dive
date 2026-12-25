@@ -1,6 +1,7 @@
 import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
 import { BLENDER_SMALL_MESHES_B7 } from '../../creatures/lowPoly/blender/smallMeshesB7';
 import * as THREE from 'three';
+import { craftedKrill } from '../shared/CraftedProps';
 import { organicTube, smoothed } from '../shared/organicGeometry';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { blenderSmall } from '../../creatures/lowPoly/blender/blenderGeometry';
@@ -40,7 +41,7 @@ const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
  * size, base and attributes as the code-built shape it replaces (kept below as the reference).
  */
 export function krillShape(): THREE.BufferGeometry {
-  return blenderSmall('krill');
+  return craftedKrill();
 }
 /** A sea butterfly, about 1 cm, wings out to the sides (x). */
 /**

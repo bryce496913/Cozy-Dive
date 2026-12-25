@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ReefAsset } from '../validation/ReefAsset';
 import {
-  fieldColonies,
+  nodeColonies,
   libraryField,
   planCoralSection,
   type CoralFieldInput,
@@ -36,11 +36,16 @@ const SECTIONS = [
   ],
 ] as const;
 
+/** A coral field's node as the loader gives it: its colonies stored in its own data. */
+function field(a: ReefAsset, name: string): THREE.Object3D {
+  const node = new THREE.Object3D();
+  node.name = name;
+  node.userData = { ...a.node(name).extras };
+  return node;
+}
 function section(file: string, rockRe: RegExp, fieldRe: RegExp) {
   const a = new ReefAsset(`public/assets/models/reef/${file}`),
-    doc = (
-      a as unknown as { doc: { nodes: { name: string; mesh?: number }[] } }
-    ).doc,
+    doc = (a as unknown as { doc: { nodes: { name: string }[] } }).doc,
     mesh = (name: string) => {
       const p = a.primitive(name),
         g = new THREE.BufferGeometry();
@@ -52,11 +57,11 @@ function section(file: string, rockRe: RegExp, fieldRe: RegExp) {
     .filter((n) => rockRe.test(n.name))
     .map((n) => ({ mesh: mesh(n.name), kind: 'reef' as const, id: n.name }));
   const fields: CoralFieldInput[] = doc.nodes
-    .filter((n) => fieldRe.test(n.name) && n.mesh !== undefined)
+    .filter((n) => fieldRe.test(n.name))
     .map((n, k) => ({
       name: n.name,
       kind: fieldRe.exec(n.name)![1] as FieldKind,
-      colonies: fieldColonies(mesh(n.name).geometry),
+      colonies: nodeColonies(field(a, n.name)),
       seed: 6100 + k * 131,
     }));
   return { supports, fields };
