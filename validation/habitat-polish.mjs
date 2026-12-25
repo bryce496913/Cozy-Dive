@@ -36,7 +36,10 @@ try {
   );
   await page.goto(base);
   await page.evaluate(async () => {
-    const THREE = await import('/node_modules/three/build/three.module.js');
+    // The game's own copy of three.js, whose fog the game replaces as it starts.
+    const fog = await (await fetch('/src/rendering/deepFog.ts')).text();
+    const THREE = await import(fog.match(/from "([^"]*three[^"]*)"/)[1]);
+    (await import('/src/rendering/deepFog.ts')).installDeepFog();
     const { AssetLoader } = await import('/src/assets/AssetLoader.ts');
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -145,12 +148,13 @@ try {
     if (id === 'ice') {
       report.whales = {};
       for (const species of ['minke-whale', 'killer-whales']) {
-        report.whales[species] = await page.evaluate((species) => {
+        report.whales[species] = await page.evaluate(async (species) => {
+          const { VisitRoll } = await import('/src/creatures/visitRoll.ts');
           const r = window.review,
             w = r.world;
           const eye = { x: 0, y: 6, z: -14 };
           Object.assign(r.player.position, eye);
-          w.rare.director.arrive();
+          w.rare.director.arrive(new VisitRoll());
           const started = w.rare.director.bring(species, eye);
           for (let i = 0; i < 720; i++)
             w.rare.update(1 / 60, true, false, r.player, w.camera);
