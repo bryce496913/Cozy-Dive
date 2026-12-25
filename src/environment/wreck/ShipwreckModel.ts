@@ -1,5 +1,6 @@
 import { GARDEN_SLICE_MS } from '../shared/CoralGardens';
 import { placementMemo } from '../shared/PlacementMemo';
+import { HULL_PLACEMENTS } from '../placements/hull';
 import { SurfaceQuery } from '../shared/SurfaceAttachment';
 import { facetTerrain } from '../shared/TerrainFacets';
 import * as THREE from 'three';
@@ -1817,7 +1818,7 @@ export class ShipwreckModel {
       ),
       query = new SurfaceQuery(
         [{ mesh: plate, kind: 'wreck', id: 'hull' }],
-        placementMemo('hull'),
+        placementMemo('hull', HULL_PLACEMENTS),
       );
     let slice = performance.now();
     try {
@@ -1857,15 +1858,16 @@ export class ShipwreckModel {
             yield;
             slice = performance.now();
           }
-          const hit = query.castOnce(
-            at.set(x + clump.side, y, z),
-            s.set(-clump.side, 0, 0),
-            2,
-          );
+          const from = x + clump.side,
+            side = query.once(
+              [from, y, z],
+              () =>
+                query.cast(at.set(from, y, z), s.set(-clump.side, 0, 0), 2)
+                  ?.point.x,
+            );
           // Not through a breach to the far side.
-          if (!hit || Math.abs(hit.point.x - x) > 0.25) continue;
-          at.copy(hit.point);
-          at.x -= clump.side * 0.01;
+          if (side === undefined || Math.abs(side - x) > 0.25) continue;
+          at.set(side - clump.side * 0.01, y, z);
           n.set(
             clump.side,
             kind.mode === 'fan'

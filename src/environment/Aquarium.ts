@@ -152,6 +152,7 @@ export class Aquarium {
         roughness: 0.95,
       }),
     );
+    sand.name = 'Tank seabed';
     this.root.add(sand);
     this.sand = sand;
 
@@ -403,28 +404,34 @@ export class Aquarium {
     const p = g.attributes.position,
       colors = new Float32Array(p.count * 3),
       color = new THREE.Color(),
-      grain = randomSource(271828);
+      grain = randomSource(271828),
+      // Each structure's upright faces (x, y, z, offset, and how far each leans): a flat list, for
+      // every grain of the bed is measured against every face near it.
+      footprints = solids.map(({ min, max, planes }) => ({
+        x0: min.x - 0.8,
+        x1: max.x + 0.8,
+        z0: min.z - 0.8,
+        z1: max.z + 0.8,
+        faces: Float64Array.from(
+          planes.flatMap((q) => {
+            const h = Math.hypot(q.x, q.z);
+            return h < 0.2 ? [] : [q.x, q.y * 0.05, q.z, q.offset, h];
+          }),
+        ),
+      }));
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i),
         z = p.getZ(i);
       // Signed distance to the nearest structure footprint at sand level (planes are unit length).
       let distance = Infinity;
-      for (const s of solids) {
-        if (
-          x < s.min.x - 0.8 ||
-          x > s.max.x + 0.8 ||
-          z < s.min.z - 0.8 ||
-          z > s.max.z + 0.8
-        )
-          continue;
+      for (const { x0, x1, z0, z1, faces } of footprints) {
+        if (x < x0 || x > x1 || z < z0 || z > z1) continue;
         let d = -Infinity;
-        for (const plane of s.planes) {
-          const h = Math.hypot(plane.x, plane.z);
-          if (h < 0.2) continue;
-          d = Math.max(
-            d,
-            (plane.x * x + plane.y * 0.05 + plane.z * z - plane.offset) / h,
-          );
+        for (let f = 0; f < faces.length; f += 5) {
+          const away =
+            (faces[f] * x + faces[f + 1] + faces[f + 2] * z - faces[f + 3]) /
+            faces[f + 4];
+          if (away > d) d = away;
         }
         distance = Math.min(distance, d);
       }

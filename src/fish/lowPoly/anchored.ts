@@ -12,7 +12,7 @@ import type { LoadedAsset } from '../../assets/AssetValidation';
 import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
 import {
   anemoneGeometry,
-  boundsOf,
+  nodeBounds,
 } from '../../environment/shared/VegetationLibrary';
 import {
   BLENDER_ANCHORED_MESHES,
@@ -293,25 +293,6 @@ function withMorayUv(g: THREE.BufferGeometry, along: boolean) {
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return g;
 }
-/** The node's first mesh geometry (its meshes sit at the node's origin). */
-function nodeGeometry(node: THREE.Object3D): THREE.BufferGeometry {
-  let found: THREE.BufferGeometry | undefined;
-  node.traverse((o) => {
-    if (!found && o instanceof THREE.Mesh) found = o.geometry;
-  });
-  if (!found) throw Error(`${node.name} has no geometry`);
-  return found;
-}
-/** The node's own geometry bounds (its meshes sit at the node's origin). */
-function nodeBounds(node: THREE.Object3D): THREE.Box3 {
-  const box = new THREE.Box3();
-  node.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    o.geometry.computeBoundingBox();
-    box.union(o.geometry.boundingBox!);
-  });
-  return box;
-}
 function morayAssetGeometry(
   name: MorayAssetPart,
   node: THREE.Object3D,
@@ -326,14 +307,13 @@ function morayAssetGeometry(
       ? [BLENDER_MORAY_MESHES.morayHead, BLENDER_MORAY_MESHES.morayHeadDetail]
       : [BLENDER_MORAY_MESHES.morayJaw, BLENDER_MORAY_MESHES.morayJawDetail];
   const g = combine(parts.map((m) => blenderGeometry(m))),
-    target = nodeBounds(node);
+    [x0, y0, z0, x1, y1, z1] = nodeBounds(node);
   g.computeBoundingBox();
   const own = g.boundingBox!,
-    from = own.getSize(new THREE.Vector3()),
-    to = target.getSize(new THREE.Vector3());
+    from = own.getSize(new THREE.Vector3());
   g.translate(-own.min.x, -own.min.y, -own.min.z);
-  g.scale(to.x / from.x, to.y / from.y, to.z / from.z);
-  g.translate(target.min.x, target.min.y, target.min.z);
+  g.scale((x1 - x0) / from.x, (y1 - y0) / from.y, (z1 - z0) / from.z);
+  g.translate(x0, y0, z0);
   g.computeVertexNormals();
   return withMorayUv(g, false);
 }
@@ -353,7 +333,7 @@ export function rebuildAnchoredFish(asset: LoadedAsset): LoadedAsset {
     REPLACED_PARTS.forEach((name, i) =>
       replacements.push(
         name === 'AnemoneTissue'
-          ? anemoneGeometry('hostAnemone', boundsOf(nodeGeometry(nodes[i])))
+          ? anemoneGeometry('hostAnemone', nodeBounds(nodes[i]))
           : isMorayPart(name)
             ? morayAssetGeometry(name, nodes[i])
             : anchoredFishGeometry(name),

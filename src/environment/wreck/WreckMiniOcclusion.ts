@@ -50,7 +50,25 @@ export class WreckMiniOcclusion<K extends string> {
     for (const key of keys) this.meshes.set(key, []);
     const point = new THREE.Vector3(),
       r = this.reach + 0.05;
+    const near = new THREE.Box3(),
+      around = new Map(
+        keys.map((key) => {
+          const { x, y, z } = this.homes[key].target;
+          return [
+            key,
+            new THREE.Box3(
+              new THREE.Vector3(x - r, y - r, z - r),
+              new THREE.Vector3(x + r, y + r, z + r),
+            ),
+          ];
+        }),
+      );
     for (const source of this.source) {
+      // Most of a place is nowhere near these homes: left out by its box.
+      if (!source.geometry.boundingBox) source.geometry.computeBoundingBox();
+      near.copy(source.geometry.boundingBox!).applyMatrix4(source.matrixWorld);
+      const close = keys.filter((key) => around.get(key)!.intersectsBox(near));
+      if (!close.length) continue;
       const p = source.geometry.getAttribute('position'),
         index = source.geometry.index;
       const positions = new Float32Array(p.count * 3);
@@ -60,7 +78,7 @@ export class WreckMiniOcclusion<K extends string> {
         positions[i * 3 + 1] = point.y;
         positions[i * 3 + 2] = point.z;
       }
-      for (const key of keys) {
+      for (const key of close) {
         const at = this.homes[key].target,
           local: number[] = [];
         for (let i = 0; i < (index?.count ?? p.count); i += 3) {

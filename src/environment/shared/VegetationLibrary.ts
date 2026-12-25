@@ -18,7 +18,7 @@ export type PlantKind =
   | 'strapAlga'
   | 'bushyAlga';
 
-type Bounds = readonly [number, number, number, number, number, number];
+export type Bounds = readonly [number, number, number, number, number, number];
 
 function hash(seed: number): number {
   let h = Math.imul((seed | 0) ^ 0x5bd1e995, 0x85ebca6b);
@@ -62,6 +62,28 @@ export function boundsOf(geometry: THREE.BufferGeometry): Bounds {
 }
 
 /**
+ * The bounds of a library node to fit a shape to: those stored with the node, for a template the
+ * game only measures (tools/art/lowpoly/trim_libraries.mjs), or its own meshes' (which sit at the
+ * node's origin).
+ */
+export function nodeBounds(node: THREE.Object3D): Bounds {
+  const stored: unknown = node.userData.bounds;
+  if (Array.isArray(stored) && stored.length === 6) {
+    const [a, b, c, d, e, f] = stored.map((n) => Math.fround(Number(n)));
+    if (d >= a && e >= b && f >= c) return [a, b, c, d, e, f];
+    throw Error(`${node.name}: invalid stored bounds`);
+  }
+  const box = new THREE.Box3();
+  node.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    o.geometry.computeBoundingBox();
+    box.union(o.geometry.boundingBox!);
+  });
+  if (box.isEmpty()) throw Error(`${node.name} has no shape to measure`);
+  return [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z];
+}
+
+/**
  * Largest permitted ratio between a fitted plant's horizontal and vertical scale (Pass 027D).
  * Exact box fitting crushed the meadow blades 20-44x flat and stretched halimeda and caulerpa
  * tufts 2-3x wide; within this ratio a tuft keeps its authored proportions.
@@ -76,10 +98,11 @@ export const PLANT_FIT_MAX_ANISOTROPY = 1.6;
 export function fittedPlant(
   kind: PlantKind,
   seed: number,
-  template: THREE.BufferGeometry,
+  template: THREE.BufferGeometry | Bounds,
 ): THREE.BufferGeometry {
   const g = plantGeometry(kind, seed),
-    [x0, y0, z0, x1, y1, z1] = boundsOf(template),
+    [x0, y0, z0, x1, y1, z1] =
+      template instanceof THREE.BufferGeometry ? boundsOf(template) : template,
     [a0, b0, c0, a1, b1, c1] = boundsOf(g),
     sy = (y1 - y0) / Math.max(1e-6, b1 - b0),
     clamp = (s: number) =>

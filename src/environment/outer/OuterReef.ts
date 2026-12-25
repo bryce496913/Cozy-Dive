@@ -1,4 +1,5 @@
 import { placementMemo } from '../shared/PlacementMemo';
+import { OUTER_PLACEMENTS } from '../placements/outer';
 import { addStrata } from '../shared/Strata';
 import { debrisGeometry } from '../shared/Debris';
 import { debrisMaterial, naturalMaterial } from '../shared/NaturalMaterials';
@@ -13,7 +14,7 @@ import {
 import { GARDEN_BOULDERS, OUTER_GARDENS } from '../shared/GardenConfig';
 import { OUTER } from '../../config/passage';
 import * as THREE from 'three';
-import { nextFrame, type FrameWait } from '../../rendering/StagedBuild';
+import { spareFrame, type FrameWait } from '../../rendering/StagedBuild';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import type { AssetLease, AssetLoader } from '../../assets/AssetLoader';
 import { isCollisionNode } from '../../assets/AssetValidation';
@@ -27,7 +28,7 @@ import {
   coralMaterial,
   coralMotion,
 } from '../shared/CoralLibrary';
-import { fittedPlant } from '../shared/VegetationLibrary';
+import { fittedPlant, nodeBounds } from '../shared/VegetationLibrary';
 import { shapeOf } from '../shared/AttachmentShape';
 import {
   ATTACHMENT_PROFILES,
@@ -216,7 +217,7 @@ export class OuterReef {
   constructor(
     loader: AssetLoader,
     private readonly plantSource: THREE.MeshStandardMaterial,
-    private readonly frame: FrameWait = nextFrame,
+    private readonly frame: FrameWait = spareFrame,
   ) {
     this.root.name = 'Outer reef';
     const layout = outerReefLayout();
@@ -243,22 +244,16 @@ export class OuterReef {
     else this.geometries.add(value);
     return value;
   }
-  private node(name: string): THREE.Mesh | undefined {
+  private object(name: string): THREE.Object3D {
     const n = this.lease?.model.getObjectByName(name);
-    return n instanceof THREE.Mesh ? n : undefined;
-  }
-  private part(name: string): THREE.Mesh {
-    const n = this.node(name);
     if (!n) throw Error(`Missing reef node ${name}`);
     return n;
   }
-  private standard(name: string): THREE.MeshStandardMaterial {
-    const m = this.part(name).material;
-    if (!(m instanceof THREE.MeshStandardMaterial))
-      throw Error(`${name}: reef material is not PBR`);
-    return m;
+  private part(name: string): THREE.Mesh {
+    const n = this.object(name);
+    if (!(n instanceof THREE.Mesh)) throw Error(`${name} is not a mesh`);
+    return n;
   }
-
   /** Only the default seeded layout is used here. Keep its compact priority
    * order across visits, never world objects, surfaces or accepted transforms. */
   private static growthOrder?: Uint32Array;
@@ -417,28 +412,16 @@ export class OuterReef {
       }
     return map;
   }
-  private plantMaterial(
-    source: string,
-    coral = false,
-  ): THREE.MeshStandardMaterial {
-    const base = this.standard(source),
-      m = this.own(this.plantSource.clone());
-    if (coral) {
-      // Pass 022: soft coral and sea fans show the coral library's flat colour blocks.
-      m.map = null;
-      m.normalMap = null;
-      m.roughnessMap = null;
-      m.color.set(0xffffff);
-      m.vertexColors = true;
-      m.flatShading = true;
-      m.roughness = 0.86;
-    } else {
-      m.map = base.map;
-      m.normalMap = base.normalMap;
-      m.normalScale.set(0.6, 0.6);
-      m.roughnessMap = base.roughnessMap;
-      m.roughness = 0.9;
-    }
+  /** Pass 022: soft corals, sea fans and seagrass in the libraries' flat colour blocks. */
+  private plantMaterial(): THREE.MeshStandardMaterial {
+    const m = this.own(this.plantSource.clone());
+    m.map = null;
+    m.normalMap = null;
+    m.roughnessMap = null;
+    m.color.set(0xffffff);
+    m.vertexColors = true;
+    m.flatShading = true;
+    m.roughness = 0.86;
     // The tank's sway shader, driven by this reef's own clock.
     const inject = this.plantSource.onBeforeCompile,
       time = this.plantTime;
@@ -446,8 +429,7 @@ export class OuterReef {
       inject.call(this.plantSource, shader, renderer);
       shader.uniforms.plantTime = time;
     };
-    m.customProgramCacheKey = () =>
-      coral ? 'cozy-plants-coral-v2' : 'cozy-plants-authored-v3';
+    m.customProgramCacheKey = () => 'cozy-plants-coral-v2';
     return m;
   }
 
@@ -598,9 +580,8 @@ export class OuterReef {
     this.root.add(this.worms.root);
     this.sightings.push(...this.worms.sightings);
     // Soft corals, sea fans and seagrass, swaying in the reef's current.
-    const tissue = this.plantMaterial('Sea_Fan_0', true),
-      // Pass 023: seagrass shows the plant library's flat colour blocks too.
-      algae = this.plantMaterial('Caulerpa_0', true);
+    // Pass 023: seagrass shows the plant library's flat colour blocks too.
+    const tissue = this.plantMaterial();
     for (const family of ['soft', 'fan', 'grass', 'blade'] as const)
       for (const [t, matrices] of this.groups(family)) {
         await yieldBuild();
@@ -612,7 +593,7 @@ export class OuterReef {
             { geometry, until: D.drawn },
             { geometry: null, until: Infinity },
           ],
-          family === 'soft' || family === 'fan' ? tissue : algae,
+          tissue,
           matrices,
         );
       }
@@ -720,7 +701,7 @@ export class OuterReef {
       v = this.variants?.model,
       organic =
         v && (family === 'grass' || family === 'blade')
-          ? this.variant(`OuterPlant_${family}`)
+          ? v.getObjectByName(`OuterPlant_${family}`)
           : undefined;
     if (family === 'soft' || family === 'fan') {
       g = this.own(
@@ -735,7 +716,7 @@ export class OuterReef {
       const fitted = fittedPlant(
         family === 'blade' ? 'meadowBlade' : 'seagrass',
         2400 + t * 53,
-        (organic ?? this.part(`${PLANT_NODES[family]}_${t}`)).geometry,
+        nodeBounds(organic ?? this.object(`${PLANT_NODES[family]}_${t}`)),
       );
       try {
         g = this.own(authoredPlantGeometry(fitted, motion));
@@ -762,7 +743,10 @@ export class OuterReef {
     }[],
     yieldBuild: FrameWait,
   ): Promise<ReefPlacement[]> {
-    const query = new SurfaceQuery([], placementMemo('outer')),
+    const query = new SurfaceQuery(
+        [],
+        placementMemo('outer', OUTER_PLACEMENTS),
+      ),
       index = new OccupancyIndex(1),
       report = this.placementReport,
       basic = new THREE.MeshBasicMaterial();

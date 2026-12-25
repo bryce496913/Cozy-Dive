@@ -1,5 +1,6 @@
 import { cloneAnimalMaterial } from '../../rendering/atmosphere/AnimalLight';
 import { fishFinStroke } from '../../fish/lowPoly/motion';
+import { FishView } from '../../fish/FishView';
 import * as THREE from 'three';
 import type { AssetLease } from '../../assets/AssetLoader';
 import { fishLevel, shareTextures } from '../../benchmark/AuthoredSchool';
@@ -53,6 +54,7 @@ export class PosedFish {
   ])[];
   private readonly materials = new Set<THREE.Material>();
   private readonly eye = new THREE.Vector3();
+  private readonly view = new FishView();
   private disposed = false;
 
   constructor(
@@ -142,10 +144,16 @@ export class PosedFish {
     this.far = instanced(this.farParts);
     this.update();
   }
-  /** Draw every fish at its pose (`count` of them, from the first; all by default). */
+  /**
+   * Draw the fish at their poses (`count` of them, from the first; all by default): those `camera`
+   * can see, or every one without a camera.
+   */
   update(camera?: THREE.Camera, count = this.poses.length): void {
     if (this.disposed) return;
-    if (camera) camera.getWorldPosition(this.eye);
+    if (camera) {
+      camera.getWorldPosition(this.eye);
+      this.view.look(camera);
+    }
     let n0 = 0,
       n1 = 0;
     const canSwitch = !!camera && this.far.length > 0;
@@ -153,6 +161,7 @@ export class PosedFish {
       const p = this.poses[i],
         rig = this.rigs[i];
       rig.position.set(p.position.x, p.position.y, p.position.z);
+      if (camera && !this.view.sees(rig.position, this.length)) continue;
       rig.rotation.set(p.roll, p.yaw, p.pitch);
       const distance = canSwitch ? rig.position.distanceTo(this.eye) : 0;
       const finGain =

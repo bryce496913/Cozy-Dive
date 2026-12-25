@@ -349,6 +349,7 @@ export class SwayingAlgae {
       placements.length,
     );
     this.mesh.name = name;
+    this.mesh.userData.currentReach = currentReach(response);
     const m = new THREE.Matrix4(),
       q = new THREE.Quaternion(),
       up = new THREE.Vector3(0, 1, 0);

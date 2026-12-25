@@ -12,6 +12,8 @@ import type { AssetLease, AssetLoader } from '../assets/AssetLoader';
 import { babyDefinition } from '../config/babies';
 import { acquireCollectionArt } from '../environment/TankCollectionArt';
 import { creatureStroke } from '../environment/creatureStroke';
+import { naturalMaterial } from '../environment/shared/NaturalMaterials';
+import { addStrata } from '../environment/shared/Strata';
 import { addShapeMotion, driveShapeMotion } from '../environment/ShapeMotion';
 import type { CollectionEntry } from './registry';
 
@@ -260,17 +262,23 @@ export async function buildPreview(
       throw Error(`Reef library has no ${m.node}`);
     }
     node.updateMatrixWorld(true);
-    const copy = node.clone(true);
+    const copy = node.clone(true),
+      // As the tank draws it: the reef's own rock surface.
+      stone = addStrata(naturalMaterial('sandstone'), 'reef');
     copy.position.set(0, 0, 0);
     copy.rotation.set(0, 0, 0);
     copy.traverse((o) => {
       if (/_LOD\d/.test(o.name)) o.visible = false;
+      if (o instanceof THREE.Mesh) o.material = stone;
     });
     const object = fitted(copy, view);
     return {
       object,
       update: () => undefined,
-      dispose: () => release(lease, loaders.reef, 'reef'),
+      dispose: () => {
+        stone.dispose();
+        release(lease, loaders.reef, 'reef');
+      },
     };
   }
   throw Error(`No preview for ${entry.id}`);

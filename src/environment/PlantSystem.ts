@@ -161,6 +161,8 @@ export class PlantSystem {
           instances.length,
         );
         mesh.name = `${species.name} ${template}`;
+        // As far as its tips are ever carried (for culling), in the plant's own height.
+        mesh.userData.currentReach = species.sway * 1.5;
         instances.forEach((plant, i) => {
           position.set(plant.position.x, plant.position.y, plant.position.z);
           scale.setScalar(plant.height);

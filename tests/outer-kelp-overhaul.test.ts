@@ -25,7 +25,7 @@ import {
   stalkTemplate,
 } from '../src/environment/kelp/KelpStalks';
 import type { ConvexCollider } from '../src/player/collision';
-import { ReefAsset } from '../validation/ReefAsset';
+import { LEGACY_LIBRARIES, ReefAsset } from '../validation/ReefAsset';
 
 /** V0.8 Pass 085: the outer reef's authored variants and the kelp forest's new plants. */
 const variants = new ReefAsset('public/assets/models/reef/reef-outer.glb');
@@ -41,6 +41,8 @@ const hulls = (root: string) =>
       return new ConvexGeometry(pts);
     });
 const positions = (name: string) => variants.primitive(name).positions;
+// The colonies are redrawn from the shared coral library; their source shapes stay with the tools.
+const source = new ReefAsset(`${LEGACY_LIBRARIES}/reef-outer.glb`);
 
 describe('V0.8 Pass 085 outer reef variants', () => {
   it('ships a composed variant for every rock template, inside the library footprint', () => {
@@ -55,7 +57,7 @@ describe('V0.8 Pass 085 outer reef variants', () => {
   it('ships colonies for every coral template, low and spreading rather than pedestals', () => {
     for (const family of ['massive', 'branching', 'plate'] as const)
       for (let t = 0; t < REEF_TEMPLATES[family]; t++) {
-        const p = positions(`OuterCoral_${family}_${t}`);
+        const p = source.primitive(`OuterCoral_${family}_${t}`).positions;
         let top = -Infinity,
           wide = 0;
         for (let i = 0; i < p.length; i += 3) {
@@ -74,15 +76,9 @@ describe('V0.8 Pass 085 outer reef variants', () => {
 
   it('ships unit-height arching seagrass for the grass and blade families', () => {
     for (const kind of ['grass', 'blade']) {
-      const p = positions(`OuterPlant_${kind}`);
-      let lo = Infinity,
-        hi = -Infinity;
-      for (let i = 1; i < p.length; i += 3) {
-        lo = Math.min(lo, p[i]);
-        hi = Math.max(hi, p[i]);
-      }
-      expect(lo).toBeGreaterThanOrEqual(-0.01);
-      expect(hi).toBeCloseTo(1, 2);
+      const { min, max } = variants.bounds(`OuterPlant_${kind}`);
+      expect(min.y).toBeGreaterThanOrEqual(-0.01);
+      expect(max.y).toBeCloseTo(1, 2);
     }
   });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
-import { leaseKtx2, type Ktx2Renderer } from '../src/assets/AssetLoader';
+import { leaseKtx2, type Ktx2Renderer } from '../src/assets/ktx2';
 
 /** Capabilities only: detectSupport reads WebGL extension availability. */
 const renderer = (supported: string[]) =>

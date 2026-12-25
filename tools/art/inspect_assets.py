@@ -1,4 +1,7 @@
-"""Inspect actual GLB containers/accessors and decode embedded PNGs; emit reproducible inventory."""
+"""Inspect actual GLB containers/accessors and decode embedded PNGs; emit reproducible inventory.
+
+Run tools/art/lowpoly/trim_libraries.mjs afterwards: it writes the rows of the five trimmed scenery
+libraries (their originals are in tools/art/legacy)."""
 from pathlib import Path
 import struct,json,hashlib,io
 import numpy as np

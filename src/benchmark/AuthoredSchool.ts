@@ -1,5 +1,6 @@
 import { cloneAnimalMaterial } from '../rendering/atmosphere/AnimalLight';
 import { fishFinStroke } from '../fish/lowPoly/motion';
+import { FishView } from '../fish/FishView';
 import { CORE_FISH } from '../fish/lowPoly/designs';
 import * as THREE from 'three';
 import type { AssetLease } from '../assets/AssetLoader';
@@ -73,6 +74,7 @@ export class AuthoredSchool {
   private readonly level: boolean[];
   private readonly scratch = new THREE.Vector3();
   private readonly eye = new THREE.Vector3();
+  private readonly view = new FishView();
   private disposed = false;
   constructor(
     private readonly fish: FishSystem,
@@ -182,17 +184,27 @@ export class AuthoredSchool {
     this.meshes = [...this.near, ...this.far];
     this.update();
   }
-  /** Fish beyond the distance threshold of `camera` use the distance level when one exists. */
+  /**
+   * Fish beyond the distance threshold of `camera` use the distance level when one exists; those
+   * out of its view are not drawn. Without a camera every fish is drawn, in full.
+   */
   update(camera?: THREE.Camera, miniature = false): void {
     if (this.disposed) return;
     let n0 = 0,
       n1 = 0;
     const canSwitch = !!camera && this.far.length > 0;
+    if (camera) this.view.look(camera);
     if (camera && !miniature) camera.getWorldPosition(this.eye);
     for (let i = 0; i < this.indices.length; i++) {
       const source = this.fish.visuals[this.indices[i]],
         sim = this.fish.simulation.fish[this.indices[i]],
         rig = this.rigs[i];
+      source.root.getWorldPosition(this.scratch);
+      if (
+        camera &&
+        !this.view.sees(this.scratch, sim.species.length * sim.size)
+      )
+        continue;
       rig.position.copy(source.root.position);
       rig.quaternion.copy(source.root.quaternion);
       // Authored rigs are modelled at `authoredLength`; scale them to the species' body length.
@@ -209,9 +221,7 @@ export class AuthoredSchool {
         Math.min(1, source.tail.rotation.y / sim.species.tailAngle),
       );
       const distance =
-        canSwitch && !miniature
-          ? source.root.getWorldPosition(this.scratch).distanceTo(this.eye)
-          : 0;
+        canSwitch && !miniature ? this.scratch.distanceTo(this.eye) : 0;
       const finGain =
         1 -
         THREE.MathUtils.smoothstep(

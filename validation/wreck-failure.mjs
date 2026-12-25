@@ -76,7 +76,7 @@ try {
       }
       return getProperty(o);
     };
-    const loader = new AssetLoader(undefined, undefined, renderer),
+    const loader = new AssetLoader(),
       baseline = { ...renderer.info.memory };
     const dispose = SoloCreature.prototype.dispose;
     let disposals = 0;

@@ -8,24 +8,6 @@ import { browserScale, recordBrowserScale } from './browser-scale.mjs';
  * haze and circles beyond the glass: photographed there from the glass, it counts as seen. Then
  * it leaves and is hidden again. Stepped by hand (30 Hz), yielding a real frame each step.
  */
-/* Setup adapted from validation/wall-visitors.mjs (Pass 033):
- *
- *   COZY_URL=http://127.0.0.1:5173 COZY_OUTPUT=/tmp/cozy042-barracuda node validation/wall-visitors.mjs
- *
- * Starts with an empty journal and no stored visits, enters the water with real pointer lock and
- * holds W through the tank's crevice into the outer waters. Then:
- *   - on arrival nobody is passing the wall, and the visit is stored (the next will be visit 1);
- *   - waiting at the edge, the first visitor of this visit's order comes after `VISITING.first`
- *     seconds of real stepping, appearing out of sight in the haze and swimming into view;
- *   - time at the edge does not count while paused, nor away from the edge;
- *   - the others follow (the wait between them is skipped by advancing the edge time, so the run
- *     stays short); each is followed until it passes closest and photographed there, and looking
- *     at it counts it as seen;
- *   - "Return to the tank", then swimming back through the crevice, is a new visit: nobody is
- *     passing, and a different animal is due first;
- *   - far from the crevice the outer waters are released and GPU memory returns to its first
- *     counts. The loop is stepped by hand (30 Hz), yielding a real frame each step.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -109,7 +91,7 @@ try {
         reefReady: !!a.outer?.isReefReady,
         edgeTime: w?.edgeTime ?? 0,
         arrived: w?.arrived ?? 0,
-        order: w ? [...w.order] : [],
+        order: w ? w.plan.map((p) => p.id) : [],
         shown: w
           ? w.creatures.root.children.filter((c) => c.visible).length
           : 0,
@@ -143,6 +125,15 @@ try {
     assert.equal(s.world, 'outer', 'swimming through the crevice');
     for (let i = 0; i < 900 && !s.reefReady; i++) s = await step(2);
     assert(s.reefReady, 'the outer reef is prepared');
+    // Its animals follow the reef. Nobody is drawn for this visit: only what is called here comes.
+    await page.evaluate(async () => {
+      const { outer } = window.__cozy;
+      await outer.prepared;
+      outer.arrive();
+      const { roll } = outer;
+      roll.first = () => Infinity;
+      outer.arrive(roll);
+    });
     return step(1);
   };
   await step(2);

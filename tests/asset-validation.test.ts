@@ -68,6 +68,14 @@ it.each(
     // Rays are a thin wing and a tail: their designed meshes are the lightest.
     expect(row.visualTriangles).toBeGreaterThan(250);
     expect(row.visualTriangles).toBeLessThan(5000);
+  } else if (id === 'anchored') {
+    // Every part is built in code on its node; no source shape is downloaded.
+    expect(row.visualTriangles).toBe(0);
+    expect(doc.meshes).toEqual([]);
+  } else if (id === 'reefOuter') {
+    // Its six rocks; the colonies and plants are built in code.
+    expect(row.visualTriangles).toBeGreaterThan(4000);
+    expect(row.visualTriangles).toBeLessThan(5000);
   } else expect(row.visualTriangles).toBeGreaterThan(5000);
   if (id === 'chromis') {
     expect(row.animations).toContain('SwimPreview');

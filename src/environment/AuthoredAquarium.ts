@@ -50,11 +50,8 @@ export class AuthoredAquarium {
   }[] = [];
   private disposed = false;
   private enabled = false;
-  constructor(
-    private readonly q: Aquarium,
-    renderer?: THREE.WebGLRenderer,
-  ) {
-    this.loader = new AssetLoader(undefined, undefined, renderer);
+  constructor(private readonly q: Aquarium) {
+    this.loader = new AssetLoader();
     this.ready = this.load();
   }
   /** The authored school for a species, when ready (benchmarks compose their own). */

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { ReefAsset } from '../validation/ReefAsset';
+import { LEGACY_LIBRARIES, ReefAsset } from '../validation/ReefAsset';
 import {
   softCoralGeometry,
   spongeGeometry,
@@ -12,8 +12,8 @@ import {
   tubeClusterGeometry,
 } from '../src/environment/cave/CaveEncrusting';
 
-/** V0.7 Pass 069: grown coral forms, unchanged colliders and budgets, smooth code-built growth. */
-const reef = new ReefAsset('public/assets/models/reef/reef-environment.glb');
+/** V0.7 Pass 069 (the source library; the game draws its coral library): grown coral forms, unchanged colliders and budgets, smooth code-built growth. */
+const reef = new ReefAsset(`${LEGACY_LIBRARIES}/reef-environment.glb`);
 const doc = reef.doc as unknown as {
   nodes: { name: string; mesh?: number }[];
   meshes: { primitives: { indices: number }[] }[];

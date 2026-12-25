@@ -1,4 +1,5 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
+import { numbersOf } from '../shared/rawAttributes';
 
 /** A point on a surface (world space) and its outward unit normal. */
 export interface Seat {
@@ -26,6 +27,62 @@ const AZ = 32,
   EL_MIN = -0.4,
   EL_MAX = Math.PI / 2;
 
+const triangle = new THREE.Triangle(),
+  normal = new THREE.Vector3(),
+  seatNormal = new THREE.Vector3(),
+  point = new THREE.Vector3(),
+  near = new THREE.Vector3(),
+  spot = new THREE.Vector3(),
+  facing = new THREE.Vector3(),
+  lie = new THREE.Vector3();
+/** Read face `t` into `triangle` and `normal`. */
+function face(
+  p: ArrayLike<number>,
+  index: ArrayLike<number> | undefined,
+  t: number,
+): void {
+  const corner = (k: number, out: THREE.Vector3) => {
+    const i = (index ? index[t * 3 + k] : t * 3 + k) * 3;
+    out.set(p[i], p[i + 1], p[i + 2]);
+  };
+  corner(0, triangle.a);
+  corner(1, triangle.b);
+  corner(2, triangle.c);
+  triangle.getNormal(normal);
+}
+/** A ball round every face (x, y, z, radius): most are passed over by it alone. */
+function faceBalls(
+  p: ArrayLike<number>,
+  index: ArrayLike<number> | undefined,
+  count: number,
+): Float32Array {
+  const out = new Float32Array(count * 4);
+  for (let t = 0; t < count; t++) {
+    face(p, index, t);
+    triangle.getMidpoint(near);
+    out[t * 4] = near.x;
+    out[t * 4 + 1] = near.y;
+    out[t * 4 + 2] = near.z;
+    out[t * 4 + 3] = Math.max(
+      near.distanceTo(triangle.a),
+      near.distanceTo(triangle.b),
+      near.distanceTo(triangle.c),
+    );
+  }
+  return out;
+}
+/** The least distance (m) from `at` to anything in face `t`'s ball. */
+function ballDistance(
+  balls: Float32Array,
+  t: number,
+  at: THREE.Vector3,
+): number {
+  const x = balls[t * 4] - at.x,
+    y = balls[t * 4 + 1] - at.y,
+    z = balls[t * 4 + 2] - at.z;
+  return Math.sqrt(x * x + y * y + z * z) - balls[t * 4 + 3];
+}
+
 /**
  * V0.8 Pass 091: an authored rock's outer surface, for seating life on it. The kelp forest's sea
  * stars, anemones and nudibranchs are addressed by (azimuth, elevation) on an ellipsoid round each
@@ -39,11 +96,15 @@ const AZ = 32,
 export class BoulderSurface {
   private readonly radius = new Float32Array(AZ * EL);
   private readonly normal = new Float32Array(AZ * EL * 3);
+  /** The rock itself and a ball round each of its faces, for `settle`, until `release`. */
+  private rock?: THREE.BufferGeometry;
+  private balls?: Float32Array;
 
   constructor(
     geometry: THREE.BufferGeometry,
     private readonly frame: BoulderFrame,
   ) {
+    this.rock = geometry;
     const p = geometry.getAttribute('position'),
       n = geometry.getAttribute('normal'),
       bins = new Int32Array(p.count).fill(-1),
@@ -127,6 +188,68 @@ export class BoulderSurface {
       ny: ny / l,
       nz: nz / l,
     };
+  }
+
+  /**
+   * The spot of the drawn rock nearest to a seat, and how the rock lies there within `reach` m.
+   * Model and performance pass: between two bins the blend can stand well clear of a stepped,
+   * undercut rock, and what was seated there hung in the water beside it. For what never moves:
+   * it looks at every face, so call it while the place is built, then `release`.
+   */
+  settle(seat: Seat, reach: number): Seat {
+    const rock = this.rock;
+    if (!rock) throw Error('The rock has been released');
+    const p = numbersOf(rock.getAttribute('position')),
+      index = rock.index?.array,
+      count = (index ? index.length : p.length / 3) / 3,
+      balls = (this.balls ??= faceBalls(p, index, count));
+    point.set(seat.x, seat.y, seat.z);
+    let best = Infinity,
+      found = false;
+    // Faces that look the seat's way, not the underside of the ledge it lies on.
+    for (let t = 0; t < count; t++) {
+      if (ballDistance(balls, t, point) >= best) continue;
+      face(p, index, t);
+      if (normal.dot(seatNormal.set(seat.nx, seat.ny, seat.nz)) < -0.2)
+        continue;
+      triangle.closestPointToPoint(point, near);
+      const d = near.distanceTo(point);
+      if (d < best) {
+        best = d;
+        found = true;
+        spot.copy(near);
+        facing.copy(normal);
+      }
+    }
+    if (!found) return seat;
+    // Lie on the faces round it, the nearer and larger the more.
+    lie.set(0, 0, 0);
+    for (let t = 0; t < count; t++) {
+      if (ballDistance(balls, t, spot) >= reach) continue;
+      face(p, index, t);
+      if (normal.dot(facing) <= 0) continue;
+      triangle.closestPointToPoint(spot, near);
+      const d = near.distanceTo(spot);
+      if (d < reach)
+        lie.addScaledVector(
+          normal,
+          (1 - d / reach) * Math.min(triangle.getArea(), reach * reach),
+        );
+    }
+    if (lie.lengthSq() < 1e-12) lie.copy(facing);
+    lie.normalize();
+    return {
+      x: spot.x,
+      y: spot.y,
+      z: spot.z,
+      nx: lie.x,
+      ny: lie.y,
+      nz: lie.z,
+    };
+  }
+  /** Forget the rock's faces: nothing more will be settled on it. */
+  release(): void {
+    this.rock = this.balls = undefined;
   }
 
   /** Bins no vertex fell in take their neighbours' average; normals are made unit. */

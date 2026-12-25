@@ -54,7 +54,7 @@ try {
         T = await import(/from "([^"]*\/three\.js[^"]*)"/.exec(served)[1]);
       const { AssetLoader } = await import('/src/assets/AssetLoader.ts');
       const renderer = new T.WebGLRenderer({ antialias: true });
-      const loader = new AssetLoader(undefined, undefined, renderer),
+      const loader = new AssetLoader(),
         rows = [],
         faults = [];
       for (const [library, name, poses] of models) {

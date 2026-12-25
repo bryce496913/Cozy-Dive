@@ -47,7 +47,7 @@ try {
     renderer.setPixelRatio(0.7);
     renderer.toneMapping = T.ACESFilmicToneMapping;
     document.body.append(renderer.domElement);
-    const loader = new AssetLoader(undefined, undefined, renderer);
+    const loader = new AssetLoader();
     const world = galleryOnly
       ? undefined
       : await SeaCaveScene.build(renderer, {

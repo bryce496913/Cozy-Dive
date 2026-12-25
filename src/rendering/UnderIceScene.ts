@@ -1,9 +1,11 @@
 import { VisitRoll } from '../creatures/visitRoll';
-import { GrowthVisibility } from './StaticInstances';
+import { Scenery, type SceneryOptions } from './Scenery';
 import {
   attachIceGrowthSteps,
   type WorldAttachment,
 } from '../environment/EnvironmentGrowth';
+import { placementMemo } from '../environment/shared/PlacementMemo';
+import { ICE_PLACEMENTS } from '../environment/placements/ice';
 import { IceMinis } from '../environment/ice/IceMinis';
 import * as THREE from 'three';
 import { advanceCaustics } from './atmosphere/Caustics';
@@ -45,6 +47,7 @@ import { warmUpScene } from './warmUp';
 import { packLargeGeometry } from '../environment/shared/packAttributes';
 import {
   nextFrame,
+  spareFrame,
   Staging,
   type BuildStats,
   type FrameWait,
@@ -63,6 +66,37 @@ export interface IceLibraries {
  * clear blue water and drifting particles, lit like the other worlds (so programs are shared).
  * Its animals come in Passes 047–048.
  */
+/**
+ * How the props and terrain under the ice are drawn (see `Scenery`). The glass sponges, platelets
+ * and brinicles keep their one draw: they are translucent, and drawing them in another order
+ * changes how they blend.
+ */
+const ICE_SCENERY: SceneryOptions = {
+  props: {
+    'Anemone crowns': { far: 'iceAnemoneCrown' },
+    'Anemone columns': { far: 'iceAnemoneColumn' },
+    'Soft corals': { far: 'iceSoftCoral' },
+    'Feather stars': { far: 'iceFeatherStar', moving: true },
+    'Antarctic sea stars': { far: 'seaStar' },
+    'Antarctic scallops': { far: 'iceScallop', moving: true },
+    'Sea pens': { far: 'iceSeaPen', moving: true },
+    'Sea urchins': { far: 'iceUrchin' },
+    'Brittle stars': { far: 'iceBrittleStar' },
+    'Sea cucumbers': { far: 'iceCucumber' },
+    Dropstones: { far: 'iceDropstone' },
+    'Krill swarm': { far: 'krill', moving: true },
+    'Salp chains': { far: 'iceSalp', moving: true },
+    'Sea butterflies': { far: 'seaButterfly', moving: true },
+    'Bushy brown algae': { far: 'plant' },
+    'Giant strap algae': {},
+    // See-through: culled only, which keeps their order.
+    'Glass sponges': {},
+    'Platelet ice': {},
+    Brinicles: {},
+  },
+  tiles: ['Icebergs and sea ice', 'Ice seabed', 'Dropstones'],
+  swim: ICE.bounds,
+};
 export class UnderIceScene implements WaterWorld {
   readonly id = 'ice' as const;
   readonly scene = new THREE.Scene();
@@ -96,7 +130,7 @@ export class UnderIceScene implements WaterWorld {
   // Playtest: the same crevice formation as every other world tunnel, solid.
   private readonly secret = creviceMouth(SECRET_ICE_FRAME, 1, 'polar');
   private readonly size = new THREE.Vector2();
-  private readonly visibility: GrowthVisibility;
+  visibility?: Scenery;
   private ready = false;
   /** v0.6 Pass 047: its everyday life. */
   life?: IceLife;
@@ -115,7 +149,7 @@ export class UnderIceScene implements WaterWorld {
   static async build(
     renderer: THREE.WebGLRenderer,
     libraries: IceLibraries,
-    frame: FrameWait = nextFrame,
+    frame: FrameWait = spareFrame,
     wanted: () => boolean = () => true,
   ): Promise<UnderIceScene | undefined> {
     const stage = new Staging(frame, wanted);
@@ -146,7 +180,11 @@ export class UnderIceScene implements WaterWorld {
         // Spread over frames: the gardens' placement is the longest part of the build.
         attachment = await stage.run(
           'attachment',
-          attachIceGrowthSteps(environment.root, garden),
+          attachIceGrowthSteps(
+            environment.root,
+            garden,
+            placementMemo('ice', ICE_PLACEMENTS),
+          ),
         ),
         // v0.6 Pass 052: more detail and life (brinicles, seabed life, jellyfish, salps).
         extras = await stage.step('detail', () => {
@@ -194,11 +232,6 @@ export class UnderIceScene implements WaterWorld {
     this.scene.background = new THREE.Color(profile.water);
     this.scene.fog = new THREE.FogExp2(profile.water, profile.fogDensity);
     this.garden = parts.garden;
-    // Feather stars change their matrices each frame and remain fully dynamic.
-    // Keep translucent glass sponges in their original draw. Repacking them
-    // changed the blended colour at the edge of the Antarctic view.
-    const { corals, columns, crowns } = this.garden.attachable;
-    this.visibility = new GrowthVisibility([corals, columns, crowns]);
     this.scene.add(
       this.secret.root,
       this.environment.root,
@@ -278,6 +311,10 @@ export class UnderIceScene implements WaterWorld {
     // v0.6 Pass 047: its life, on the seabed (and its stones), under the ice, inside the walls.
     await nextFrame();
     if (this.disposed) return false;
+    const minis = new IceMinis(this.environment, this.garden, this.extras.root);
+    this.minis = minis;
+    await spareFrame();
+    if (this.disposed) return false;
     const stones = this.environment.stones,
       ground = (x: number, z: number): number => {
         let g = iceFloor(x, z);
@@ -301,8 +338,6 @@ export class UnderIceScene implements WaterWorld {
     rare.arrive(this.roll);
     const schools = new OuterSchools(iceHabitat(), iceSpecies(), fish);
     this.schools = schools;
-    const minis = new IceMinis(this.environment, this.garden, this.extras.root);
-    this.minis = minis;
     await Promise.all([
       this.preparation.track('miniatures', minis.load(fish)),
       this.preparation.track('wildlife', life.ready),
@@ -324,6 +359,14 @@ export class UnderIceScene implements WaterWorld {
     // Beta playtest (iPhone memory): 8-bit normals and colours for the large terrain meshes,
     // before anything is uploaded.
     packLargeGeometry(this.scene);
+    // A frame between the long steps, so a swimmer near the passage feels none of them.
+    await spareFrame();
+    if (this.disposed) return false;
+    // The animals have chosen their homes among the full models: from here on, only what is seen.
+    this.visibility = new Scenery([this.scene], ICE_SCENERY);
+    this.visibility.prime();
+    await spareFrame();
+    if (this.disposed) return false;
     await warmUpScene(
       this.renderer,
       this.scene,
@@ -382,14 +425,14 @@ export class UnderIceScene implements WaterWorld {
       this.schools?.update(dt, active, reducedMotion, player, this.camera);
     }
     this.snow.update(dt, active, reducedMotion, this.camera.position);
-    if (this.ready) this.visibility.update(this.camera);
+    if (this.ready) this.visibility?.update(this.camera);
     this.minis?.detail.update(this.camera);
     this.renderer.render(this.scene, this.camera);
   }
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.visibility.dispose();
+    this.visibility?.dispose();
     this.secret.dispose();
     this.preparation.dispose();
     this.ready = false;

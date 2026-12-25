@@ -207,9 +207,14 @@ export function inSinkhole(p: Vec3): boolean {
     Math.hypot(p.x - SINKHOLE.x, p.z - SINKHOLE.z) < SINKHOLE.radius + 0.4
   );
 }
-/** Distance from the sinkhole's mouth (kelp forest; for loading and releasing the wreck). */
+/**
+ * Distance from the sinkhole (kelp forest; for loading and releasing the wreck): from its mouth, or
+ * from its shaft for a swimmer already down it. Measured from the mouth alone, the last metre above
+ * the threshold was out of reach: whoever swam down before the wreck had loaded had its loading
+ * stopped, and waited in the dark for a ship that never came.
+ */
 export function sinkholeDistance(p: Vec3): number {
-  return Math.hypot(p.x - SINKHOLE.x, p.y, p.z - SINKHOLE.z);
+  return Math.hypot(p.x - SINKHOLE.x, Math.max(p.y, 0), p.z - SINKHOLE.z);
 }
 
 const local: Vec3 = { x: 0, y: 0, z: 0 };

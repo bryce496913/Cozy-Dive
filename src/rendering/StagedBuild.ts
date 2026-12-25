@@ -20,6 +20,19 @@ export const nextFrame: FrameWait = () =>
       requestAnimationFrame(() => resolve());
     else setTimeout(resolve, 0);
   });
+/** How long after a frame begins small pieces of building may still join it (ms). */
+export const SPARE_MS = 5;
+let frameBegan = -Infinity;
+/**
+ * The next frame, or this one while it has hardly been used. Model and performance pass: half of a
+ * place's load was spent waiting, a whole frame after every piece, however small. The long pieces
+ * still get a frame each.
+ */
+export const spareFrame: FrameWait = async () => {
+  if (performance.now() - frameBegan < SPARE_MS) return;
+  await nextFrame();
+  frameBegan = performance.now();
+};
 /** Builds right away, without waiting (the synchronous default). */
 export const noWait: FrameWait = () => Promise.resolve();
 

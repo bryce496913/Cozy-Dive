@@ -47,7 +47,7 @@
       renderer.toneMappingExposure = TANK_LIGHTING.exposure;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.setScissorTest(true);
-      const loader = new AssetLoader(undefined, undefined, renderer);
+      const loader = new AssetLoader();
       const p = WATER_PROFILES.tank;
       const scenes = [0, 1, 2, 3].map(() => {
         const s = new THREE.Scene();

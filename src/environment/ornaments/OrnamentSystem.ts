@@ -49,6 +49,11 @@ export class OrnamentSystem {
     depthWrite: false,
   });
   readonly lidCollider: MutableLid;
+  /** The room the chest's lid takes when shut, however it stands now. */
+  readonly shutLid: {
+    readonly min: Readonly<Vec3>;
+    readonly max: Readonly<Vec3>;
+  };
   private sourcePlanes: readonly {
     x: number;
     y: number;
@@ -98,6 +103,10 @@ export class OrnamentSystem {
     lid.geometry.computeBoundingBox();
     this.lidBox = lid.geometry.boundingBox!.clone();
     this.syncLid();
+    this.shutLid = {
+      min: { ...this.lidCollider.min },
+      max: { ...this.lidCollider.max },
+    };
     solids.push(this.lidCollider);
     this.colliders = solids;
     const clearanceGeometry = new THREE.BoxGeometry(1.95, 2.15, 1.45);

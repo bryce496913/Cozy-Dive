@@ -10,6 +10,26 @@ function hash(x: number, y: number, seed: number): number {
   const v = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453;
   return v - Math.floor(v);
 }
+/**
+ * The last values worked out, by where they fall: neighbouring texels share their corners, and
+ * these textures are a large part of what the office takes to build.
+ */
+const SLOTS = 1 << 13,
+  cornerX = new Int32Array(SLOTS),
+  cornerY = new Int32Array(SLOTS),
+  cornerSeed = new Int32Array(SLOTS).fill(-1),
+  cornerValue = new Float64Array(SLOTS);
+/** `hash` at whole numbers. */
+function corner(x: number, y: number, seed: number): number {
+  const slot = (x + y * 1031 + seed * 5003) & (SLOTS - 1);
+  if (cornerX[slot] !== x || cornerY[slot] !== y || cornerSeed[slot] !== seed) {
+    cornerX[slot] = x;
+    cornerY[slot] = y;
+    cornerSeed[slot] = seed;
+    cornerValue[slot] = hash(x, y, seed);
+  }
+  return cornerValue[slot];
+}
 function noise(x: number, y: number, seed: number): number {
   const ix = Math.floor(x),
     iy = Math.floor(y),
@@ -17,10 +37,10 @@ function noise(x: number, y: number, seed: number): number {
     fy = y - iy,
     sx = fx * fx * (3 - 2 * fx),
     sy = fy * fy * (3 - 2 * fy);
-  const a = hash(ix, iy, seed),
-    b = hash(ix + 1, iy, seed),
-    c = hash(ix, iy + 1, seed),
-    d = hash(ix + 1, iy + 1, seed);
+  const a = corner(ix, iy, seed),
+    b = corner(ix + 1, iy, seed),
+    c = corner(ix, iy + 1, seed),
+    d = corner(ix + 1, iy + 1, seed);
   return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
 }
 /** Fractal noise, periodic over `period` cells so textures tile. */

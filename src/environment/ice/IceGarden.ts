@@ -1,7 +1,7 @@
 import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
 import { BLENDER_SMALL_MESHES_B8 } from '../../creatures/lowPoly/blender/smallMeshesB8';
 import * as THREE from 'three';
-import { vaseSponge } from '../shared/GrowthForms';
+import { craftedGlassSponge, craftedSoftCoral } from '../shared/CraftedProps';
 import { organicTube, smoothed } from '../shared/organicGeometry';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ICE } from '../../config/passage';
@@ -16,7 +16,6 @@ import { instanceSolids } from '../shared/InstanceSolids';
 const SPONGE_SOLID_HEIGHT = 0.6;
 const SPONGE_SOLID_TRIM = 0.15;
 import { ICE_GROWTH_MULTIPLIER } from '../shared/GardenConfig';
-import { coralGeometry } from '../shared/CoralLibrary';
 
 /**
  * v0.6 Pass 046: the pale garden on the seabed under the ice, built in code: vase- and barrel-
@@ -68,119 +67,13 @@ export function antarcticAnemoneCrown(): THREE.BufferGeometry {
   return blenderGeometry(BLENDER_SMALL_MESHES_B8.antarcticAnemoneCrown);
 }
 
-/**
- * A glass sponge (unit height): V0.8 Pass 092, a hexactinellid vase rising from a foot spread over
- * the mud, its wall lumpy and faintly ribbed with growth constrictions, leaning a little, its
- * uneven rim rolled over a thick wall into a dark atrium (was a lathe of one profile).
- */
+/** A glass sponge (unit height): see `craftedGlassSponge`. */
 export function spongeGeometry(): THREE.BufferGeometry {
-  // Pass B8: authored in Blender (tools/art/lowpoly/small_b8.py) in the code shape's bounds;
-  // the code-built shape below is kept as the reference.
-  return blenderGeometry(BLENDER_SMALL_MESHES_B8.glassSponge);
-  return vaseSponge({
-    seed: 9231,
-    height: 1,
-    radius: (u) => 0.15 + 0.17 * Math.sin(u * Math.PI * 0.9) + 0.15 * u * u,
-    wall: 0.06,
-    floor: 0.28,
-    ridges: 9,
-    ridgeDepth: 0.06,
-    ridgeBreak: 0.7,
-    lumps: 0.08,
-    rings: 2,
-    lipWave: 0.08,
-    lean: [0.05, 0.02],
-    flare: 0.35,
-    sides: 40,
-    segments: 18,
-  });
+  return craftedGlassSponge();
 }
-/** A soft coral: a short trunk branching into lobes tipped with polyps (unit height). */
+/** A soft coral (unit height): one connected colony, its heads clustered polyps. */
 export function softCoralGeometry(): THREE.BufferGeometry {
-  // Pass B8: one connected Antarctic colony authored in Blender (the shared library's soft
-  // shapes left lobes floating free of the trunk here).
-  return blenderGeometry(BLENDER_SMALL_MESHES_B8.antarcticSoftCoral);
-  return coralGeometry({ family: 'soft', seed: 46211 });
-  /* Historical implementation retained temporarily for migration comparison. */
-  const rand = random(46211),
-    parts: THREE.BufferGeometry[] = [];
-  // V0.7 Pass 069: a continuous fleshy colony: a flaring trunk dividing into curving branches that
-  // swell into polyp-covered club tips (it was cylinders tipped with loose spheres).
-  const trunkPts = [
-    new THREE.Vector3(0, -0.02, 0),
-    new THREE.Vector3(0.01, 0.15, 0.005),
-    new THREE.Vector3(0, 0.32, 0),
-  ];
-  parts.push(
-    only(
-      organicTube(
-        trunkPts,
-        (u) => 0.13 - 0.07 * u + 0.05 * Math.exp(-u / 0.12),
-        // V0.8 Pass 092: rounder (was 8 by 10).
-        12,
-        16,
-      ),
-    ),
-  );
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2 + rand(),
-      lean = 0.35 + rand() * 0.4,
-      len = 0.35 + rand() * 0.35,
-      dir = new THREE.Vector3(
-        Math.sin(lean) * Math.cos(a),
-        Math.cos(lean),
-        Math.sin(lean) * Math.sin(a),
-      ),
-      start = new THREE.Vector3(0, 0.24 + rand() * 0.06, 0),
-      mid = start
-        .clone()
-        .addScaledVector(dir, len * 0.5)
-        .add(new THREE.Vector3(0, 0.04, 0)),
-      end = start
-        .clone()
-        .addScaledVector(dir, len)
-        .add(new THREE.Vector3(0, 0.08, 0)),
-      club = organicTube(
-        [start, mid, end],
-        // Slim near the trunk, swelling into a rounded club of polyps.
-        // V0.8 Pass 092: the club swells and closes round at its tip (it ended in an open,
-        // flaring trumpet).
-        (u) =>
-          0.04 -
-          0.014 * u +
-          0.05 *
-            Math.sin(Math.PI * Math.min(1, Math.max(0, (u - 0.5) / 0.5))) **
-              0.7,
-        // V0.8 Pass 092: rounder clubs (were 9-sided, reading as cones).
-        16,
-        16,
-      );
-    // Polyp texture: small bumps over the swollen tip.
-    const p = club.getAttribute('position');
-    for (let k = 0; k < p.count; k++) {
-      const x = p.getX(k),
-        y = p.getY(k),
-        z = p.getZ(k),
-        tipness = Math.max(
-          0,
-          1 - Math.hypot(x - end.x, y - end.y, z - end.z) / 0.11,
-        ),
-        bump =
-          // V0.8 Pass 092: polyp nodules at a scale the mesh carries (finer ones aliased into
-          // spikes and facets).
-          1 + 0.1 * tipness * Math.sin(x * 62) * Math.sin(y * 57 + z * 51);
-      p.setXYZ(
-        k,
-        end.x + (x - end.x) * bump,
-        end.y + (y - end.y) * bump,
-        end.z + (z - end.z) * bump,
-      );
-    }
-    parts.push(only(club));
-  }
-  const g = mergeGeometries(parts, false)!;
-  parts.forEach((p) => p.dispose());
-  return g;
+  return craftedSoftCoral();
 }
 /** A feather star: a small cup on short cirri, ten feathery arms held up and out (unit span). */
 export function featherStarGeometry(): THREE.BufferGeometry {

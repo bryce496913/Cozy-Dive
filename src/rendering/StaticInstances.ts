@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MovingInstances } from './MovingInstances';
 
 /** Snapshot after surface attachment. Keep one draw per template and compact in
  * original order only when membership changes. Bounds are in mesh space. */
@@ -33,6 +34,8 @@ export class StaticInstances {
         mesh.count,
       ));
       far.name = mesh.name + ' distant';
+      // Only ever metres away: never what stands between the eye and a small animal.
+      far.raycast = () => {};
       far.matrixAutoUpdate = false;
       if (mesh.matrixAutoUpdate) mesh.updateMatrix();
       far.matrix.copy(mesh.matrix);
@@ -133,30 +136,47 @@ export class StaticInstances {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   }
+  /** Hand the mesh back with every copy in its own place. */
   dispose(): void {
+    this.mesh.instanceMatrix.array.set(this.transforms);
+    if (this.colors) this.mesh.instanceColor?.array.set(this.colors);
+    this.publish(this.mesh, this.boxes.length);
     this.far?.removeFromParent();
     this.far?.dispose();
   }
 }
 
-/** Immutable attached growth only. Use each batch's local frustum so a translated
- * parent or rotated wreck cannot invalidate the precomputed placement bounds. */
+/** A batch of props: the light shape for its small, distant copies, and whether they move. */
+export interface SceneryBatch {
+  readonly mesh: THREE.InstancedMesh;
+  /** In the same frame and with the same attributes as the full shape. Caller-owned. */
+  readonly far?: THREE.BufferGeometry;
+  /** Its copies are posed afresh each frame, by whoever owns it. */
+  readonly moving?: boolean;
+}
+
+/** Attached growth and props, whether placed for good or moving. Use each batch's local frustum
+ * so a translated parent or rotated wreck cannot invalidate the precomputed placement bounds. */
 export class GrowthVisibility {
   private readonly clip = new THREE.Matrix4();
   private readonly local = new THREE.Matrix4();
   private readonly frustum = new THREE.Frustum();
   private readonly groups: {
     mesh: THREE.InstancedMesh;
-    batch: StaticInstances;
+    still?: StaticInstances;
+    moving?: MovingInstances;
   }[] = [];
   private readonly eye = new THREE.Vector3();
   private readonly inverse = new THREE.Matrix4();
-  constructor(
-    meshes: readonly THREE.InstancedMesh[],
-    tiers?: ReadonlyMap<THREE.InstancedMesh, THREE.BufferGeometry>,
-  ) {
-    for (const mesh of meshes) {
-      if (!mesh.visible || mesh.morphTexture) continue;
+  constructor(batches: readonly (THREE.InstancedMesh | SceneryBatch)[]) {
+    for (const batch of batches) {
+      const { mesh, far, moving }: SceneryBatch =
+        batch instanceof THREE.InstancedMesh ? { mesh: batch } : batch;
+      if (!mesh.visible || !mesh.count || mesh.morphTexture) continue;
+      if (moving) {
+        this.groups.push({ mesh, moving: new MovingInstances(mesh, far) });
+        continue;
+      }
       // A09: growth that moves in the current declares how far its tips can go.
       const reach: unknown = mesh.userData.currentReach,
         margin = new THREE.Vector3().setScalar(
@@ -164,9 +184,13 @@ export class GrowthVisibility {
         );
       this.groups.push({
         mesh,
-        batch: new StaticInstances(mesh, margin, 0, tiers?.get(mesh)),
+        still: new StaticInstances(mesh, margin, 0, far),
       });
     }
+  }
+  /** Show one copy of every shape for the loading warm-up; the next `update` packs them again. */
+  prime(): void {
+    for (const { still, moving } of this.groups) (still ?? moving)?.prime();
   }
   update(camera: THREE.Camera, unculled = false): void {
     camera.updateWorldMatrix(true, false);
@@ -174,7 +198,7 @@ export class GrowthVisibility {
       camera.projectionMatrix,
       camera.matrixWorldInverse,
     );
-    for (const { mesh, batch } of this.groups) {
+    for (const { mesh, still, moving } of this.groups) {
       mesh.updateWorldMatrix(true, false);
       this.frustum.setFromProjectionMatrix(
         this.local.multiplyMatrices(this.clip, mesh.matrixWorld),
@@ -182,7 +206,7 @@ export class GrowthVisibility {
       this.eye
         .setFromMatrixPosition(camera.matrixWorld)
         .applyMatrix4(this.inverse.copy(mesh.matrixWorld).invert());
-      batch.update(
+      (still ?? moving)?.update(
         this.frustum,
         this.eye,
         camera.projectionMatrix.elements[5],
@@ -191,7 +215,7 @@ export class GrowthVisibility {
     }
   }
   dispose(): void {
-    for (const { batch } of this.groups) batch.dispose();
+    for (const { still, moving } of this.groups) (still ?? moving)?.dispose();
     this.groups.length = 0;
   }
 }

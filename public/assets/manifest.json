@@ -114,117 +114,21 @@
   {
     "id": "anchored-life",
     "file": "assets/models/creatures/anchored-life.glb",
-    "sha256": "adf310158336c661a4a5afca1ad00df944893c8b9e5aa48e201af81c9383c4d4",
+    "sha256": "6e45ccd43194c6c3b01610bc373ceabff46667e819e1f63e1c9b294786dbff6f",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 2378576,
-    "visualPrimitives": 22,
-    "visualTriangles": 154931,
+    "bytes": 1128,
+    "visualPrimitives": 0,
+    "visualTriangles": 0,
     "collisionTriangles": 0,
-    "materials": 10,
-    "images": [
-      {
-        "name": "bony-plate-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 334473
-      },
-      {
-        "name": "bony-plate-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 74838
-      },
-      {
-        "name": "bony-plate-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 22668
-      },
-      {
-        "name": "frog-skin-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 337762
-      },
-      {
-        "name": "frog-skin-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 64794
-      },
-      {
-        "name": "frog-skin-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 50733
-      },
-      {
-        "name": "eel-skin-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 333100
-      },
-      {
-        "name": "eel-skin-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 78385
-      },
-      {
-        "name": "eel-skin-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 69240
-      },
-      {
-        "name": "tentacle-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 194849
-      },
-      {
-        "name": "tentacle-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 60121
-      },
-      {
-        "name": "tentacle-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 20113
-      }
-    ],
+    "materials": 0,
+    "images": [],
     "geometryAccessorBytes": 0,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
-    "usage": "Default aquarium hero asset"
+    "usage": "Default aquarium hero asset",
+    "source": "tools/art/legacy, by tools/art/lowpoly/trim_libraries.mjs"
   },
   {
     "id": "clownfish",
@@ -278,209 +182,23 @@
     "usage": "Default aquarium hero asset"
   },
   {
-    "pass014": {
-      "trianglesByFamily": {
-        "Rock": 7476,
-        "Pebble": 960,
-        "Coral": 372251,
-        "Soft": 32007,
-        "Sea": 22281,
-        "Turtle": 2064,
-        "Caulerpa": 7942,
-        "Halimeda": 8080,
-        "Red": 12120,
-        "Meadow": 120,
-        "Shell": 882,
-        "Rubble": 150,
-        "Sand": 1
-      },
-      "rockLevels": [700, 350, 196]
-    },
     "id": "reef-environment",
     "file": "assets/models/reef/reef-environment.glb",
-    "sha256": "f8b0d211ff5210826da96d2771d8a1fa14aa472a730bd9717d82149f876d35e5",
+    "sha256": "ff70f830f255f7a30938e70d22a5e1ff0def481a107b18cdc602a9c1fe6ea433",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 5360832,
-    "visualPrimitives": 66,
-    "visualTriangles": 466334,
+    "bytes": 297340,
+    "visualPrimitives": 28,
+    "visualTriangles": 19016,
     "collisionTriangles": 11104,
-    "materials": 8,
-    "images": [
-      {
-        "name": "reef-rock-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 339221
-      },
-      {
-        "name": "reef-rock-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 84918
-      },
-      {
-        "name": "reef-rock-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 73701
-      },
-      {
-        "name": "coral-acropora-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 331472
-      },
-      {
-        "name": "coral-acropora-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 76964
-      },
-      {
-        "name": "coral-acropora-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 68452
-      },
-      {
-        "name": "coral-brain-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 337877
-      },
-      {
-        "name": "coral-brain-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 81820
-      },
-      {
-        "name": "coral-brain-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 77209
-      },
-      {
-        "name": "coral-plate-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 330981
-      },
-      {
-        "name": "coral-plate-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 75010
-      },
-      {
-        "name": "coral-plate-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 29154
-      },
-      {
-        "name": "soft-polyp-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 334263
-      },
-      {
-        "name": "soft-polyp-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 78619
-      },
-      {
-        "name": "soft-polyp-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 53359
-      },
-      {
-        "name": "algae-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 153990
-      },
-      {
-        "name": "algae-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 55722
-      },
-      {
-        "name": "algae-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 32404
-      },
-      {
-        "name": "sand-normal",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-UASTC+zstd",
-        "mipLevels": 10,
-        "encodedBytes": 277890
-      },
-      {
-        "name": "sand-base",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 53940
-      },
-      {
-        "name": "sand-orm",
-        "width": 512,
-        "height": 512,
-        "mode": "KTX2-ETC1S",
-        "mipLevels": 10,
-        "encodedBytes": 30765
-      }
-    ],
+    "materials": 6,
+    "images": [],
     "geometryAccessorBytes": 0,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
-    "usage": "Default aquarium reef environment (Pass 014-015)"
+    "usage": "Default aquarium reef environment (Pass 014-015)",
+    "source": "tools/art/legacy, by tools/art/lowpoly/trim_libraries.mjs"
   },
   {
     "id": "nudibranchs",
@@ -1866,56 +1584,59 @@
   {
     "id": "reef-benchmark",
     "file": "assets/models/reef/reef-benchmark.glb",
-    "sha256": "2add0365aeb6cd60bfdc95a36439aee303dbbeccc666003c3da28dba5a94707f",
+    "sha256": "104755f26fe8e0536b3bd3ca6f3dd5a4a97853834b0605134cd3fbcb330e998c",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 1042388,
-    "visualPrimitives": 15,
-    "visualTriangles": 169190,
+    "bytes": 232584,
+    "visualPrimitives": 6,
+    "visualTriangles": 27030,
     "collisionTriangles": 5290,
-    "materials": 6,
+    "materials": 2,
     "images": [],
     "geometryAccessorBytes": 0,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
-    "usage": "Default aquarium hero asset"
+    "usage": "Default aquarium hero asset",
+    "source": "tools/art/legacy, by tools/art/lowpoly/trim_libraries.mjs"
   },
   {
     "id": "reef-habitat",
     "file": "assets/models/reef/reef-habitat.glb",
-    "sha256": "85c186c7faf280f6a28fbb7ef91991189613b89e4c068f82d2367ed7fb2f79c2",
+    "sha256": "335598230a74d2ec72ecf154656d2f87f4ea940213676816cbf622e08b5a00b9",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 3426676,
-    "visualPrimitives": 107,
-    "visualTriangles": 502408,
+    "bytes": 1135656,
+    "visualPrimitives": 42,
+    "visualTriangles": 109970,
     "collisionTriangles": 19768,
-    "materials": 6,
+    "materials": 2,
     "images": [],
     "geometryAccessorBytes": 0,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
-    "usage": "Default aquarium hero asset"
+    "usage": "Default aquarium hero asset",
+    "source": "tools/art/legacy, by tools/art/lowpoly/trim_libraries.mjs"
   },
   {
     "id": "reef-outer",
     "file": "assets/models/reef/reef-outer.glb",
-    "sha256": "f333316e4177e4613dc5c64436bcc33621d578d34e4547e770553da4286871ad",
+    "sha256": "8108d4257c2783d23c06e0296e5ce373fd4ed63ed8843738359895d99ede6477",
     "creator": "Cozy Diver original Blender authoring; sources under tools/art/",
     "license": "CC0-1.0",
     "attribution": "Not required; authoring source retained",
-    "bytes": 372172,
-    "visualPrimitives": 17,
-    "visualTriangles": 48699,
+    "bytes": 87844,
+    "visualPrimitives": 6,
+    "visualTriangles": 4196,
     "collisionTriangles": 4356,
-    "materials": 5,
+    "materials": 1,
     "images": [],
     "geometryAccessorBytes": 0,
     "animations": [],
     "units": "aquarium world units; library gallery root offsets are normalized at runtime",
-    "usage": "Default aquarium hero asset"
+    "usage": "Default aquarium hero asset",
+    "source": "tools/art/legacy, by tools/art/lowpoly/trim_libraries.mjs"
   },
   {
     "id": "geology",

@@ -94,6 +94,7 @@ export function attachCaveGrowth(
 export function* attachCaveGrowthSteps(
   environment: THREE.Object3D,
   growth: THREE.Object3D,
+  memo = placementMemo('cave'),
 ): Generator<void, WorldAttachment> {
   const query = environmentQuery(
     [environment],
@@ -106,7 +107,7 @@ export function* attachCaveGrowthSteps(
             ? 'rock'
             : undefined,
     undefined,
-    placementMemo('cave'),
+    memo,
   );
   const wall = (name: string): InstancedAttachment => ({
     mesh: instanced(growth, name),
@@ -158,6 +159,7 @@ export function attachWreckGrowth(
 export function* attachWreckGrowthSteps(
   cavern: THREE.Object3D,
   growth: readonly { mesh: THREE.InstancedMesh; mode: GrowthMode }[],
+  memo = placementMemo('wreck'),
 ): Generator<void, WorldAttachment> {
   const own = new Set<THREE.Object3D>(growth.map((g) => g.mesh)),
     query = environmentQuery(
@@ -173,7 +175,7 @@ export function* attachWreckGrowthSteps(
               ? 'rock'
               : 'wreck',
       own,
-      placementMemo('wreck'),
+      memo,
     );
   let gardens: CoralGardens | undefined;
   const result = yield* attachEnvironmentSteps(
@@ -302,6 +304,7 @@ export function* attachIceGrowthSteps(
     >;
     rebase(): void;
   },
+  memo = placementMemo('ice'),
 ): Generator<void, WorldAttachment> {
   const query = environmentQuery(
       [environment],
@@ -314,7 +317,7 @@ export function* attachIceGrowthSteps(
               ? 'ice'
               : undefined,
       undefined,
-      placementMemo('ice'),
+      memo,
     ),
     g = garden.attachable,
     mud: SurfaceKind[] = ['sediment'];
@@ -378,6 +381,7 @@ export function* attachIceGrowthSteps(
 export function attachKelpGrowth(
   environment: THREE.Object3D,
   stalks: THREE.Object3D,
+  memo = placementMemo('kelp'),
 ): WorldAttachment {
   const query = environmentQuery(
       [environment],
@@ -390,7 +394,7 @@ export function attachKelpGrowth(
               ? 'rock'
               : undefined,
       undefined,
-      placementMemo('kelp'),
+      memo,
     ),
     meshes: THREE.InstancedMesh[] = [];
   stalks.traverse((o) => {

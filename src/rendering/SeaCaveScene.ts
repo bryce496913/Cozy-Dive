@@ -7,6 +7,8 @@ import {
   attachCaveGrowthSteps,
   type WorldAttachment,
 } from '../environment/EnvironmentGrowth';
+import { placementMemo } from '../environment/shared/PlacementMemo';
+import { CAVE_PLACEMENTS } from '../environment/placements/cave';
 import { CaveMinis } from '../environment/cave/CaveMinis';
 import * as THREE from 'three';
 import { Geology, acquireGeology } from '../environment/shared/Geology';
@@ -53,9 +55,11 @@ import {
 import type { WaterWorld } from './WaterWorld';
 import { WorldPreparation } from './WorldPreparation';
 import { warmUpScene } from './warmUp';
+import { Scenery, type SceneryOptions } from './Scenery';
 import { packLargeGeometry } from '../environment/shared/packAttributes';
 import {
   nextFrame,
+  spareFrame,
   Staging,
   type BuildStats,
   type FrameWait,
@@ -77,6 +81,26 @@ export interface CaveLibraries {
   readonly geologyWaitMs?: number;
 }
 
+/** How the cave's props and terrain are drawn (see `Scenery`). */
+const CAVE_SCENERY: SceneryOptions = {
+  props: {
+    'Cave hanging formations 0': { far: 'caveHanging0' },
+    'Cave hanging formations 1': { far: 'caveHanging1' },
+    'Cave hanging formations 2': { far: 'caveHanging2' },
+    'Cave stalagmites': { far: 'caveStalagmite' },
+    'Cave rubble': {},
+    'Cave sea fans': {},
+    'Sun coral cups': { far: 'sunCoralCups' },
+    'Sun coral polyps': { far: 'sunCoralPolyps', moving: true },
+    'Encrusting sponges': { far: 'caveCushion' },
+    'Tube sponges': { far: 'caveTubes' },
+    'Sea squirts': { far: 'caveSquirts' },
+    'Mysid swarm': { far: 'krill', moving: true },
+    'Lobster dens': { far: 'lobsterDen' },
+  },
+  tiles: ['Cave wall', 'Cave boulders', 'Cave sand'],
+  swim: CAVE.bounds,
+};
 export class SeaCaveScene implements WaterWorld {
   readonly id = 'cave' as const;
   readonly scene = new THREE.Scene();
@@ -113,6 +137,8 @@ export class SeaCaveScene implements WaterWorld {
   /** v0.6 Pass 046 review: how far it has got, and which parts loaded. */
   readonly preparation = new WorldPreparation();
   readonly soundSpots: Vec3[] = [];
+  /** Draws only the props and terrain in view (also read by the validation tools). */
+  visibility?: Scenery;
   /** Resolves once it can be entered: built, its life loaded, its shaders compiled. */
   readonly prepared: Promise<boolean>;
   private readonly world: TerrainCollisionWorld;
@@ -131,7 +157,7 @@ export class SeaCaveScene implements WaterWorld {
   static async build(
     renderer: THREE.WebGLRenderer,
     libraries: CaveLibraries,
-    frame: FrameWait = nextFrame,
+    frame: FrameWait = spareFrame,
     wanted: () => boolean = () => true,
   ): Promise<SeaCaveScene | undefined> {
     const stage = new Staging(frame, wanted);
@@ -171,7 +197,11 @@ export class SeaCaveScene implements WaterWorld {
         // Spread over frames: the gardens' placement is the longest part of the build.
         attachment = await stage.run(
           'attachment',
-          attachCaveGrowthSteps(environment.root, dressing.root),
+          attachCaveGrowthSteps(
+            environment.root,
+            dressing.root,
+            placementMemo('cave', CAVE_PLACEMENTS),
+          ),
         ),
         scene = await stage.step('scene', () => {
           // Playtest: the gardens' boulders are solid.
@@ -368,6 +398,14 @@ export class SeaCaveScene implements WaterWorld {
     // Beta playtest (iPhone memory): 8-bit normals and colours for the large terrain meshes,
     // before anything is uploaded.
     packLargeGeometry(this.scene);
+    // A frame between the long steps, so a swimmer near the passage feels none of them.
+    await spareFrame();
+    if (this.disposed) return false;
+    // The animals have chosen their homes among the full models: from here on, only what is seen.
+    this.visibility = new Scenery([this.scene], CAVE_SCENERY);
+    this.visibility.prime();
+    await spareFrame();
+    if (this.disposed) return false;
     await warmUpScene(
       this.renderer,
       this.scene,
@@ -425,11 +463,13 @@ export class SeaCaveScene implements WaterWorld {
     if (this.ready) this.visitors?.update(dt, active, reducedMotion, player);
     if (this.ready) this.minis?.update(dt, active, reducedMotion);
     this.minis?.detail.update(this.camera);
+    if (this.ready) this.visibility?.update(this.camera);
     this.renderer.render(this.scene, this.camera);
   }
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.visibility?.dispose();
     this.link.dispose();
     this.preparation.dispose();
     this.ready = false;

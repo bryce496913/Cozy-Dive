@@ -269,7 +269,8 @@ def export():
         ca.mesh_from_arrays(f'OuterPlant_{key}', v, f, v[:, [0, 2]], c, mats['plant'], root, phase=phase)
     ca.save_blend(HERE / 'reef-outer.blend')
     raw = ca.export_glb(HERE / 'out' / 'reef-outer.glb')
-    out = ROOT / 'public/assets/models/reef/reef-outer.glb'
+    # The original; the game's copy is made from it by tools/art/lowpoly/trim_libraries.mjs.
+    out = ROOT / 'tools/art/legacy/reef-outer.glb'
     if os.environ.get('PASS085_PUBLISH', '1') != '0':
         out.write_bytes(raw.read_bytes())
     print('exported', out, out.stat().st_size if out.exists() else 0, stats)

@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { testGeology } from '../validation/geologyModel';
 import { describe, expect, it } from 'vitest';
 import { unlockedItems } from '../src/catalog/catalog';
@@ -13,6 +14,7 @@ import {
 } from '../src/config/passage';
 import type { Vec3 } from '../src/config/world';
 import { sightLabel } from '../src/discovery/sights';
+import { CaveDressing, hangingTop } from '../src/environment/cave/CaveDressing';
 import { CaveEnvironment } from '../src/environment/cave/CaveEnvironment';
 import {
   caveFloor,
@@ -167,5 +169,56 @@ describe('the way home from the sea cave (playtest fix)', () => {
     }
     expect(target).toBe('kelp');
     env.dispose();
+  });
+});
+
+describe('the hanging formations', () => {
+  it('grow out of the roof, wherever they hang: no cut top shows', () => {
+    const env = new CaveEnvironment(testGeology()),
+      dressing = new CaveDressing(
+        env.skylightTop,
+        env.root.getObjectByName('Cave boulders'),
+      );
+    try {
+      env.root.updateMatrixWorld(true);
+      dressing.root.updateMatrixWorld(true);
+      const wall = env.root.getObjectByName('Cave wall')!,
+        ray = new THREE.Raycaster(),
+        up = new THREE.Vector3(0, 1, 0),
+        m = new THREE.Matrix4(),
+        v = new THREE.Vector3(),
+        sky = CAVE.skylight;
+      let hung = 0;
+      dressing.root.traverse((o) => {
+        if (
+          !(o instanceof THREE.InstancedMesh) ||
+          !/^Cave hanging formations \d$/.test(o.name)
+        )
+          return;
+        const top = hangingTop(o.geometry);
+        expect(top.length).toBeGreaterThan(8);
+        for (let i = 0; i < o.count; i++, hung++) {
+          o.getMatrixAt(i, m);
+          v.setFromMatrixPosition(m);
+          expect(Math.hypot(v.x - sky.x, v.z - sky.z)).toBeGreaterThan(
+            sky.radius + 1,
+          );
+          for (const p of top) {
+            v.copy(p).applyMatrix4(m);
+            const height = v.y;
+            // From well inside the cavern, up to the rock that is drawn.
+            v.y = height - 3;
+            ray.set(v, up);
+            const roof = ray.intersectObject(wall, false)[0];
+            // None above: the point is out beyond the wall's own foot, deep in rock.
+            if (roof) expect(roof.point.y).toBeLessThan(height + 0.02);
+          }
+        }
+      });
+      expect(hung).toBe(64);
+    } finally {
+      dressing.dispose();
+      env.dispose();
+    }
   });
 });

@@ -52,15 +52,7 @@ function reefFixture(withCoral = false): {
     }
   }
   for (let i = 0; i < 3; i++)
-    for (const name of [
-      'Pebble',
-      'Coral_Branching',
-      'Coral_Massive',
-      'Coral_Plate',
-      'Meadow_Blade',
-      'Shell',
-    ])
-      add(`${name}_${i}`);
+    for (const name of ['Pebble', 'Meadow_Blade', 'Shell']) add(`${name}_${i}`);
   for (const prefix of Object.values(PLANT_TEMPLATE_NODES))
     for (let i = 0; i < 3; i++) add(`${prefix}_${i}`);
   if (withCoral) {
@@ -69,10 +61,12 @@ function reefFixture(withCoral = false): {
     scene.add(root);
     for (let i = 0; i < 4; i++) add(`COLLIDER_Coral_Plate_0_${i}`, root);
   }
-  add('Coral_Massive_0_LOD1');
+  // The corals are built in code: only their roots (and structural parts) ship.
+  const massive = new THREE.Group();
+  massive.name = 'Coral_Massive_0_Root';
+  scene.add(massive);
   add('Rubble_0');
-  add('Rubble_1');
-  add('Sand_Material').position.x = 40; // library spans a realistic staging extent
+  add('Rubble_1').position.x = 40; // library spans a realistic staging extent
   return { asset: { scene, scenes: [scene], animations: [] }, geometries };
 }
 

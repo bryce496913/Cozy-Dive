@@ -4,6 +4,8 @@ import {
   attachKelpGrowth,
   type WorldAttachment,
 } from '../environment/EnvironmentGrowth';
+import { placementMemo } from '../environment/shared/PlacementMemo';
+import { KELP_PLACEMENTS } from '../environment/placements/kelp';
 import {
   dressRockTops,
   type TopDressing,
@@ -54,9 +56,11 @@ import {
 import type { WaterWorld } from './WaterWorld';
 import { WorldPreparation } from './WorldPreparation';
 import { warmUpScene } from './warmUp';
+import { Scenery, type SceneryOptions } from './Scenery';
 import { packLargeGeometry } from '../environment/shared/packAttributes';
 import {
   nextFrame,
+  spareFrame,
   Staging,
   type BuildStats,
   type FrameWait,
@@ -77,6 +81,25 @@ export interface KelpLibraries {
   readonly geologyWaitMs?: number;
 }
 
+/** How the forest's props and terrain are drawn (see `Scenery`). */
+const KELP_SCENERY: SceneryOptions = {
+  props: {
+    'Sea urchins': { far: 'kelpUrchin' },
+    'Sea stars': { far: 'seaStar' },
+    'Anemone columns': { far: 'kelpAnemoneColumn' },
+    'Anemone tentacles': { far: 'kelpAnemoneCrown', moving: true },
+    Cobbles: { far: 'kelpCobble' },
+    'Kelp understory': { far: 'kelpUnderstory' },
+    'Kelp wall kelp': {},
+  },
+  tiles: [
+    'Kelp seabed',
+    'Kelp boulders',
+    'Kelp wall boulders',
+    'Kelp tank walls',
+  ],
+  swim: KELP_SWIM_BOUNDS,
+};
 export class KelpForestScene implements WaterWorld {
   readonly id = 'kelp' as const;
   readonly scene = new THREE.Scene();
@@ -115,6 +138,8 @@ export class KelpForestScene implements WaterWorld {
   /** v0.6 Pass 046 review: how far it has got, and which parts loaded. */
   readonly preparation = new WorldPreparation();
   readonly soundSpots: Vec3[] = [];
+  /** Draws only the props and terrain in view (also read by the validation tools). */
+  visibility?: Scenery;
   /** Resolves once it can be entered: built, its fish and rays loaded, its shaders compiled. */
   readonly prepared: Promise<boolean>;
   private readonly world: TerrainCollisionWorld;
@@ -130,7 +155,7 @@ export class KelpForestScene implements WaterWorld {
   static async build(
     renderer: THREE.WebGLRenderer,
     libraries: KelpLibraries,
-    frame: FrameWait = nextFrame,
+    frame: FrameWait = spareFrame,
     wanted: () => boolean = () => true,
   ): Promise<KelpForestScene | undefined> {
     const stage = new Staging(frame, wanted);
@@ -157,7 +182,11 @@ export class KelpForestScene implements WaterWorld {
         ),
         // Pass 027C.2: each stalk's holdfast attached to the visible seabed or rock.
         attachment = await stage.step('attachment', () =>
-          attachKelpGrowth(environment.root, stalks.root),
+          attachKelpGrowth(
+            environment.root,
+            stalks.root,
+            placementMemo('kelp', KELP_PLACEMENTS),
+          ),
         ),
         dressing = await stage.step(
           'dressing',
@@ -390,7 +419,15 @@ export class KelpForestScene implements WaterWorld {
     // Beta playtest (iPhone memory): 8-bit normals and colours for the large terrain meshes,
     // before anything is uploaded.
     packLargeGeometry(this.scene);
+    // A frame between the long steps, so a swimmer near the passage feels none of them.
+    await spareFrame();
+    if (this.disposed) return false;
     this.stalks.prime();
+    // The animals have chosen their homes among the full models: from here on, only what is seen.
+    this.visibility = new Scenery([this.scene], KELP_SCENERY);
+    this.visibility.prime();
+    await spareFrame();
+    if (this.disposed) return false;
     await warmUpScene(
       this.renderer,
       this.scene,
@@ -464,10 +501,12 @@ export class KelpForestScene implements WaterWorld {
       this.visitors?.update(dt, active, reducedMotion, player, this.camera);
     if (this.ready) this.minis?.update(dt, active, reducedMotion);
     this.minis?.detail.update(this.camera);
+    if (this.ready) this.visibility?.update(this.camera);
     this.renderer.render(this.scene, this.camera);
   }
   dispose(): void {
     if (this.disposed) return;
+    this.visibility?.dispose();
     this.grottoLife?.dispose();
     this.disposed = true;
     this.preparation.dispose();

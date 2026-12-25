@@ -21,6 +21,11 @@ import {
   worldSpheres,
   type AttachmentShape,
 } from './AttachmentShape';
+import {
+  DISTANCE_STEPS,
+  type Rejection,
+  type Settled,
+} from './PackedPlacements';
 import { Print, surfacePrint, type PlacementMemo } from './PlacementMemo';
 import { PackedCells } from './PackedCells';
 
@@ -261,6 +266,8 @@ export interface SupportSurface {
 /** A hit on a visible supporting surface (world space). */
 export interface SurfaceHit {
   readonly point: THREE.Vector3;
+  /** How far along the ray it was met (m). */
+  readonly distance: number;
   /** Geometric (face) normal, facing the ray's origin. */
   readonly normal: THREE.Vector3;
   /**
@@ -360,6 +367,7 @@ export class SurfaceQuery {
   /** Supports whose triangles are not laid out yet: with a memory, most visits never cast. */
   private pending: SupportSurface[] = [];
   private readonly supportIds: string[] = [];
+  private readonly supportKinds: SurfaceKind[] = [];
   private readonly ordinals = new Map<string, number>();
   readonly memo?: PlacementMemo;
   /** Number of ray queries made (diagnostics and performance reports). */
@@ -374,48 +382,44 @@ export class SurfaceQuery {
     support.mesh.updateWorldMatrix(true, false);
     this.ordinals.set(support.id, this.supportIds.length);
     this.supportIds.push(support.id);
+    this.supportKinds.push(support.kind);
     this.memo.note(surfacePrint(support.mesh, support.kind));
     this.pending.push({ ...support, mesh: standIn(support.mesh) });
   }
   /**
-   * Astra A13: one cast whose answer the place's memory keeps (a plain `cast` without one). For
-   * callers that cast in a fixed order; `placeAsset` keeps its own answers.
+   * Astra A13: one measurement of the surfaces (a height, a distance, or none) whose answer the
+   * place's memory keeps. For callers that measure in a fixed order; `inputs` are the numbers it
+   * depends on. `placeAsset` keeps its own answers.
    */
-  castOnce(
-    origin: THREE.Vector3,
-    direction: THREE.Vector3,
-    far: number,
-  ): SurfaceHit | undefined {
-    const memo = this.memo;
-    if (!memo) return this.cast(origin, direction, far);
-    const key = new Print().add(origin.x).add(origin.y).add(origin.z);
-    key.add(direction.x).add(direction.y).add(direction.z).add(far);
-    const known = memo.recall(key.value);
-    if (known) return this.unpackHit(known.value as PackedHit | undefined);
-    const hit = this.cast(origin, direction, far);
-    memo.record(key.value, hit && this.packHit(hit));
-    return hit;
+  once(
+    inputs: readonly number[],
+    measure: () => number | undefined,
+  ): number | undefined {
+    const memo = this.memo,
+      // To the step it can be shipped with: stones laid on it are supports themselves, so they
+      // must come out the same whether it was measured just now or read back.
+      rounded = () => {
+        const value = measure();
+        return value && Math.round(value * DISTANCE_STEPS) / DISTANCE_STEPS;
+      };
+    if (!memo) return rounded();
+    const print = new Print();
+    for (const n of inputs) print.add(n);
+    const known = memo.recall(print.value);
+    if (known) return known.value as number | undefined;
+    const value = rounded();
+    memo.record(print.value, value);
+    return value;
   }
-  /** A hit as plain numbers, its support by the order it was added (ids change between visits). */
-  packHit(hit: SurfaceHit): PackedHit {
-    const { point: p, normal: n } = hit;
-    return {
-      at: [p.x, p.y, p.z, n.x, n.y, n.z],
-      facing: hit.facing,
-      kind: hit.kind,
-      support: this.ordinals.get(hit.support) ?? -1,
-    };
+  /** A support by the order it was added (ids change between visits), and back. */
+  ordinalOf(id: string): number {
+    return this.ordinals.get(id) ?? -1;
   }
-  unpackHit(hit: PackedHit | undefined): SurfaceHit | undefined {
-    return (
-      hit && {
-        point: new THREE.Vector3().fromArray(hit.at, 0),
-        normal: new THREE.Vector3().fromArray(hit.at, 3),
-        facing: hit.facing,
-        kind: hit.kind,
-        support: this.supportIds[hit.support] ?? '',
-      }
-    );
+  supportAt(ordinal: number): { id: string; kind: SurfaceKind } | undefined {
+    const id = this.supportIds[ordinal];
+    return id === undefined
+      ? undefined
+      : { id, kind: this.supportKinds[ordinal] };
   }
   /** Lay a support's triangles out in its grid. */
   private lay(support: SupportSurface): void {
@@ -498,6 +502,7 @@ export class SurfaceQuery {
     if (this.memo) {
       this.ordinals.set(field.id, this.supportIds.length);
       this.supportIds.push(field.id);
+      this.supportKinds.push(field.kind);
       const print = new Print().text(field.id);
       for (let i = 0; i < 32; i++)
         print.add(field.height((i % 6) * 7 - 17, -i * 3));
@@ -644,6 +649,7 @@ export class SurfaceQuery {
       if (!facing) normal.negate();
       return {
         point,
+        distance: best,
         normal,
         facing,
         kind: bestField.kind,
@@ -662,6 +668,7 @@ export class SurfaceQuery {
     if (normal.dot(d) >= 0) normal.negate();
     return {
       point: origin.clone().addScaledVector(d, best),
+      distance: best,
       normal,
       facing,
       kind: found.support.kind,
@@ -681,14 +688,6 @@ export class SurfaceQuery {
     this.memo?.close();
   }
   private disposed = false;
-}
-/** A remembered hit (see `SurfaceQuery.packHit`). */
-export interface PackedHit {
-  /** Point, then normal (a short plain array: a typed one costs three times as much to keep). */
-  readonly at: readonly number[];
-  readonly facing: boolean;
-  readonly kind: SurfaceKind;
-  readonly support: number;
 }
 /** A mesh as it stands now, for laying out later (its owner may be reused for the next stone). */
 function standIn(mesh: THREE.Mesh): THREE.Mesh {
@@ -1028,15 +1027,7 @@ export class OccupancyIndex {
 }
 
 /** Why a candidate was rejected (diagnostics). */
-export type Rejection =
-  | 'noSurface'
-  | 'substrate'
-  | 'slope'
-  | 'facing'
-  | 'unsupported'
-  | 'penetration'
-  | 'animation'
-  | 'occupied';
+export type { Rejection } from './PackedPlacements';
 
 /** A request to attach one asset near an intended point. */
 export interface AttachmentRequest {
@@ -1112,9 +1103,13 @@ export interface AttachmentRecord {
   readonly surface: SurfaceKind;
   /** The contact point on the visible surface. */
   readonly contact: THREE.Vector3;
+  /** How far along the search it was met (m). */
+  readonly distance: number;
   /** The root position (contact seated by the profile's embed depth along the growth axis). */
   readonly position: THREE.Vector3;
   readonly normal: THREE.Vector3;
+  /** The normal the asset is seated to (the mean under a broad base; see `conformedNormal`). */
+  readonly seatNormal: THREE.Vector3;
   readonly quaternion: THREE.Quaternion;
   /** Share of footprint samples supported, and the largest gap seen under the footprint (m). */
   readonly support01: number;
@@ -1180,10 +1175,11 @@ export class PlacementReport {
   reject(reason: Rejection): void {
     this.reasons[reason] = (this.reasons[reason] ?? 0) + 1;
   }
-  candidate(reason?: Rejection): void {
-    this.candidates++;
+  candidate(reason?: Rejection, count = 1): void {
+    this.candidates += count;
     if (reason)
-      this.candidateReasons[reason] = (this.candidateReasons[reason] ?? 0) + 1;
+      this.candidateReasons[reason] =
+        (this.candidateReasons[reason] ?? 0) + count;
   }
   record(o: PlacementOutcome): void {
     if (this.outcomes.length < PlacementReport.MAX_OUTCOMES)
@@ -1504,16 +1500,6 @@ interface Attempted {
   attempts: number;
   reasons: Record<string, number>;
 }
-/** The same as the place's memory keeps it. */
-interface PackedAttempt {
-  readonly last: Rejection;
-  readonly attempts: number;
-  readonly reasons: Record<string, number>;
-  readonly hit?: PackedHit;
-  /** Position, quaternion, support share, gap, penetration, animation, attempt. */
-  readonly numbers?: readonly number[];
-  readonly footprint?: FootprintResult;
-}
 function requestPrint(r: AttachmentRequest): number {
   const print = new Print()
     .text(r.profile.family)
@@ -1530,6 +1516,55 @@ function requestPrint(r: AttachmentRequest): number {
     if (v) print.add(v.x).add(v.y).add(v.z);
   return print.value;
 }
+/** Where a seat puts its asset: the one sum for a new attachment and a remembered one. */
+function seatedAt(
+  request: AttachmentRequest,
+  contact: THREE.Vector3,
+  normal: THREE.Vector3,
+) {
+  const p = request.profile,
+    // Wall growth grows straight out of its wall; everything else follows its profile's blend.
+    quaternion = growthOrientation(normal, p, request.yaw),
+    axis = UP.clone().applyQuaternion(quaternion),
+    scale = request.scale ?? new THREE.Vector3(1, 1, 1),
+    // The asset's real base (its lowest point, not its model origin) is seated on the surface:
+    // a foot modelled below the origin no longer sinks into the mud by that much.
+    position = contact
+      .clone()
+      .addScaledVector(
+        axis,
+        -p.embed * request.height -
+          (request.shape ? request.shape.min.y * scale.y : 0),
+      ),
+    matrix = new THREE.Matrix4().compose(position, quaternion, scale),
+    occupant = occupantOf(
+      request.id,
+      p,
+      position,
+      axis,
+      request,
+      request.shape,
+      matrix,
+    );
+  return { quaternion, axis, position, matrix, occupant };
+}
+/** Where one candidate's search starts, and which way it looks. */
+function candidateRay(request: AttachmentRequest) {
+  const direction = (request.direction ?? DOWN).clone().normalize(),
+    start =
+      request.origin ?? new THREE.Vector3(request.x, request.top, request.z),
+    [t1, t2] = across(direction);
+  return {
+    direction,
+    from: (attempt: number) => {
+      const [u, v] = CANDIDATES[attempt];
+      return start
+        .clone()
+        .addScaledVector(t1, u * request.reach)
+        .addScaledVector(t2, v * request.reach);
+    },
+  };
+}
 /** `searchAttachment`, or its remembered answer when the place's growth is being put back. */
 function tryAttach(
   request: AttachmentRequest,
@@ -1540,7 +1575,7 @@ function tryAttach(
   const memo = query.memo;
   if (!memo) return searchAttachment(request, query, index, report);
   const key = requestPrint(request),
-    known = memo.recall(key)?.value as PackedAttempt | undefined;
+    known = memo.recall(key)?.value as Settled | undefined;
   if (!known) {
     const found = searchAttachment(request, query, index, report),
       r = found.record;
@@ -1549,77 +1584,78 @@ function tryAttach(
       attempts: found.attempts,
       reasons: found.reasons,
       ...(r && {
-        hit: query.packHit({
-          point: r.contact,
-          normal: r.normal,
-          facing: true,
-          kind: r.surface,
-          support: r.support,
-        }),
-        numbers: [
-          ...r.position.toArray(),
-          ...r.quaternion.toArray(),
-          r.support01,
-          r.gap,
-          r.penetration,
-          r.animation,
-          r.attempt,
-        ],
-        footprint: r.footprint,
+        seat: {
+          attempt: r.attempt,
+          support: query.ordinalOf(r.support),
+          distance: r.distance,
+          normal: r.seatNormal.toArray(),
+        },
+        detail: {
+          normal: r.normal.toArray(),
+          support01: r.support01,
+          gap: r.gap,
+          penetration: r.penetration,
+          animation: r.animation,
+          footprint: r.footprint,
+        },
       }),
-    } satisfies PackedAttempt);
+    } satisfies Settled);
     return found;
   }
+  const { last, attempts, seat, detail } = known,
+    // A packed answer keeps only the one reason that tells the most.
+    reasons = known.reasons ?? { [last]: attempts },
+    support = seat && query.supportAt(seat.support);
   if (report) {
-    report.retries += known.attempts - 1;
-    for (const [reason, n] of Object.entries(known.reasons))
-      for (let i = 0; i < n; i++) report.candidate(reason as Rejection);
+    report.retries += attempts - 1;
+    if (!seat || known.reasons)
+      for (const [reason, n] of Object.entries(reasons))
+        report.candidate(reason as Rejection, n);
   }
-  const { last, attempts, reasons, numbers: n } = known,
-    hit = query.unpackHit(known.hit);
-  if (!n || !hit) return { last, attempts, reasons };
+  if (!seat || !support)
+    return { last, attempts, reasons: seat ? {} : reasons };
   report?.candidate();
-  const p = request.profile,
-    position = new THREE.Vector3().fromArray(n, 0),
-    quaternion = new THREE.Quaternion().fromArray(n, 3),
-    scale = request.scale ?? new THREE.Vector3(1, 1, 1),
-    matrix = new THREE.Matrix4().compose(position, quaternion, scale),
-    [u, v] = CANDIDATES[n[11]];
-  // Later placements and the animals still look for room round it.
-  index.add(
-    occupantOf(
-      request.id,
-      p,
-      position,
-      UP.clone().applyQuaternion(quaternion),
-      request,
-      request.shape,
-      matrix,
+  const { direction, from } = candidateRay(request),
+    contact = from(seat.attempt).addScaledVector(
+      direction.clone().normalize(),
+      seat.distance,
     ),
-  );
+    seatNormal = new THREE.Vector3().fromArray(seat.normal),
+    { quaternion, position, matrix, occupant } = seatedAt(
+      request,
+      contact,
+      seatNormal,
+    ),
+    [u, v] = CANDIDATES[seat.attempt];
+  // Later placements and the animals still look for room round it.
+  index.add(occupant);
   return {
     last,
     attempts,
-    reasons,
+    reasons: known.reasons ?? {},
     record: {
       id: request.id,
-      family: p.family,
-      support: hit.support,
-      surface: hit.kind,
-      contact: hit.point,
+      family: request.profile.family,
+      support: support.id,
+      surface: support.kind,
+      contact,
+      distance: seat.distance,
       position,
-      normal: hit.normal,
+      normal: detail
+        ? new THREE.Vector3().fromArray(detail.normal)
+        : seatNormal,
+      seatNormal,
       quaternion,
-      support01: n[7],
-      gap: n[8],
-      depth: p.embed * request.height,
+      support01: detail?.support01 ?? 1,
+      gap: detail?.gap ?? 0,
+      depth: request.profile.embed * request.height,
       height: request.height,
-      attempt: n[11],
+      attempt: seat.attempt,
       matrix,
-      direction: (request.direction ?? DOWN).clone().normalize(),
-      footprint: known.footprint,
-      penetration: n[9],
-      animation: n[10],
+      direction,
+      footprint: detail?.footprint,
+      penetration: detail?.penetration ?? 0,
+      animation: detail?.animation ?? 0,
       moved: Math.hypot(u * request.reach, v * request.reach),
     },
   };
@@ -1641,15 +1677,12 @@ function searchAttachment(
   const p = request.profile,
     tolerance = Math.max(0.01, p.tolerance * request.span),
     radius = p.footprint * request.span,
-    direction = (request.direction ?? DOWN).clone().normalize(),
+    { direction, from } = candidateRay(request),
     directional = request.direction !== undefined,
     // Playtest: a hit on a face's back (a culled underside seen from above) is never a support,
     // whichever way the cast runs: growth there draws floating over nothing.
     requireFacing = request.requireFacing ?? true,
-    start =
-      request.origin ?? new THREE.Vector3(request.x, request.top, request.z),
     far = request.far ?? (directional ? 4 : 50),
-    [t1, t2] = across(direction),
     reasons: Record<string, number> = {};
   let last: Rejection = 'noSurface',
     attempts = 0;
@@ -1662,11 +1695,7 @@ function searchAttachment(
     attempts++;
     if (attempt && report) report.retries++;
     const [u, v] = CANDIDATES[attempt],
-      origin = start
-        .clone()
-        .addScaledVector(t1, u * request.reach)
-        .addScaledVector(t2, v * request.reach);
-    const hit = query.cast(origin, direction, far);
+      hit = query.cast(from(attempt), direction, far);
     if (
       !hit ||
       (request.minY !== undefined && hit.point.y < request.minY) ||
@@ -1730,30 +1759,12 @@ function searchAttachment(
           p,
         )
       : hit.normal;
-    // Wall growth grows straight out of its wall; everything else follows its profile's blend.
-    const quaternion = growthOrientation(surfaceNormal, p, request.yaw),
-      axis = UP.clone().applyQuaternion(quaternion),
-      scale = request.scale ?? new THREE.Vector3(1, 1, 1),
-      // The asset's real base (its lowest point, not its model origin) is seated on the surface:
-      // a foot modelled below the origin no longer sinks into the mud by that much.
-      position = hit.point
-        .clone()
-        .addScaledVector(
-          axis,
-          -p.embed * request.height -
-            (request.shape ? request.shape.min.y * scale.y : 0),
-        ),
-      matrix = new THREE.Matrix4().compose(position, quaternion, scale);
-    // Shared occupancy first: it is cheap, and a crowded spot needs no ray work.
-    const occupant = occupantOf(
-      request.id,
-      p,
-      position,
-      axis,
+    const { quaternion, axis, position, matrix, occupant } = seatedAt(
       request,
-      request.shape,
-      matrix,
+      hit.point,
+      surfaceNormal,
     );
+    // Shared occupancy first: it is cheap, and a crowded spot needs no ray work.
     if (index.conflict(occupant)) {
       fail('occupied');
       continue;
@@ -1823,8 +1834,10 @@ function searchAttachment(
         support: hit.support,
         surface: hit.kind,
         contact: hit.point,
+        distance: hit.distance,
         position,
         normal: hit.normal,
+        seatNormal: surfaceNormal,
         quaternion,
         support01: supported01,
         gap,
