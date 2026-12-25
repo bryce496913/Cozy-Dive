@@ -10,6 +10,10 @@
 //   levels    both of its detail levels drawn at once, or neither
 import * as THREE from 'three';
 import { environmentQuery } from '../src/environment/shared/AttachmentPlacement.ts';
+import { FishView } from '../src/fish/FishView.ts';
+
+// A school poses only the fish in view. This follows them all, so all of them are posed.
+FishView.prototype.sees = () => true;
 
 const app = window.audit,
   tank = app.world,
