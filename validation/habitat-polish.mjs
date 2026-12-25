@@ -50,7 +50,7 @@ try {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1;
     document.body.append(renderer.domElement);
-    const fish = new AssetLoader(undefined, undefined, renderer);
+    const fish = new AssetLoader();
     window.review = { THREE, renderer, fish };
   });
   for (const id of (process.env.COZY_WORLDS || 'cave,ice,outer').split(',')) {

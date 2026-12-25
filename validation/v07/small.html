@@ -217,7 +217,7 @@
       camera.near = 0.1;
       camera.far = 100;
       camera.updateProjectionMatrix();
-      const loader = new AssetLoader(undefined, undefined, renderer);
+      const loader = new AssetLoader();
       const leases = {};
       const lease = (id) => (leases[id] ??= loader.acquire(id));
       const rigs = [];

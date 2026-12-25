@@ -75,15 +75,17 @@ export function wallPoint(dx: number, dy: number, dz: number, out: Vec3): Vec3 {
 
 /** Height (m) of the roof over (x, z), a place inside the cavern. */
 export function roofAbove(x: number, z: number): number {
-  const p = { x, y: 0, z };
-  let low: number = CAVE.chamber.y,
-    high = CAVE.chamber.y + CAVE.chamber.ry * 1.5;
-  for (let i = 0; i < 24; i++) {
-    p.y = (low + high) / 2;
-    if (chamberDepth(p) < 1) low = p.y;
-    else high = p.y;
+  const c = CAVE.chamber,
+    p: Vec3 = { x, y: c.y, z };
+  // Bisect along the vertical for the wall's height.
+  let lo: number = c.y,
+    hi: number = c.y + c.ry * 1.3;
+  for (let i = 0; i < 30; i++) {
+    p.y = (lo + hi) / 2;
+    if (chamberDepth(p) < 1) lo = p.y;
+    else hi = p.y;
   }
-  return low;
+  return lo;
 }
 
 /** Whether `p` is within the tunnel's cross-section, from its start to just inside the cavern. */

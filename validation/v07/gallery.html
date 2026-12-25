@@ -112,7 +112,7 @@
       camera.left = -camera.top * aspect;
       camera.right = camera.top * aspect;
       camera.updateProjectionMatrix();
-      const loader = new AssetLoader(undefined, undefined, renderer);
+      const loader = new AssetLoader();
       const rigs = [];
       window.ready = Promise.all(
         FISH.map(async (id, i) => {

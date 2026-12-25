@@ -37,7 +37,7 @@
       renderer.setSize(width, height, false);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      const fish = new AssetLoader(undefined, undefined, renderer),
+      const fish = new AssetLoader(),
         player = {
           active: false,
           position: { x: 0, y: 0, z: 0 },
