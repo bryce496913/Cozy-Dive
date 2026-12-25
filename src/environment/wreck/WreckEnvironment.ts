@@ -5,6 +5,8 @@ import {
   attachWreckGrowthSteps,
   type WorldAttachment,
 } from '../EnvironmentGrowth';
+import { placementMemo } from '../shared/PlacementMemo';
+import { WRECK_PLACEMENTS } from '../placements/wreck';
 import { drain } from '../shared/AttachmentPlacement';
 import { terrainSurface } from '../shared/TerrainFacets';
 import * as THREE from 'three';
@@ -391,6 +393,7 @@ export class WreckEnvironment {
     const attachment = yield* attachWreckGrowthSteps(
       this.root,
       this.ship.growthMeshes,
+      placementMemo('wreck', WRECK_PLACEMENTS),
     );
     this.attachment = attachment;
     // Playtest: the gardens' boulders are solid.

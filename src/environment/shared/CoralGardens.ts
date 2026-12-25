@@ -2,7 +2,10 @@ import { addStrata, PALETTE_STRATA } from './Strata';
 import * as THREE from 'three';
 import type { ConvexCollider } from '../../player/collision';
 import { rockCollider } from '../rockCollider';
-import { colonySolid } from './CoralColonies';
+import { colonyBox } from './CoralColonies';
+import { drain } from './AttachmentPlacement';
+import { mergePlaced, type PlacedShape } from './mergePlaced';
+import { numbersOf } from './rawAttributes';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 const IDENTITY = new THREE.Matrix4();
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -197,6 +200,110 @@ export function tonePalettes(family: CoralFamily, tone: GardenTone): number[] {
   return out.length ? out : CORAL_PALETTES[family].map((_, i) => i);
 }
 
+/** Every face growth could be sown on, in world space, and where it is. */
+interface SowingGround {
+  readonly tris: Float32Array;
+  readonly area: Float64Array;
+  /** Each face's centre (x, z). */
+  readonly at: Float64Array;
+}
+/**
+ * The faces of `meshes` that point up (at least `minUp`) and lie below `maxY`. Model and performance
+ * pass: walked once for a place, not once for each of its gardens.
+ */
+function* sowingGround(
+  meshes: readonly THREE.Mesh[],
+  minUp: number,
+  maxY: number,
+): Generator<void, SowingGround> {
+  const tris: number[] = [],
+    areas: number[] = [],
+    at: number[] = [],
+    m = new THREE.Matrix4(),
+    world = new THREE.Matrix4(),
+    // The three corners in turn.
+    v = new Float64Array(9);
+  let slice = performance.now();
+  for (const mesh of meshes) {
+    if (!mesh.visible) continue;
+    mesh.updateWorldMatrix(true, false);
+    const position = mesh.geometry.getAttribute('position'),
+      p = numbersOf(position),
+      idx = mesh.geometry.index?.array,
+      count = idx ? idx.length : position.count,
+      instances = mesh instanceof THREE.InstancedMesh ? mesh.count : 1;
+    for (let k = 0; k < instances; k++) {
+      if (mesh instanceof THREE.InstancedMesh) {
+        mesh.getMatrixAt(k, m);
+        world.multiplyMatrices(mesh.matrixWorld, m);
+      } else world.copy(mesh.matrixWorld);
+      const e = world.elements;
+      for (let t = 0; t < count; t += 3) {
+        if (t % 6144 === 0 && performance.now() - slice > GARDEN_SLICE_MS) {
+          yield;
+          slice = performance.now();
+        }
+        for (let c = 0; c < 3; c++) {
+          const i = (idx ? idx[t + c] : t + c) * 3,
+            x = p[i],
+            y = p[i + 1],
+            z = p[i + 2];
+          v[c * 3] = e[0] * x + e[4] * y + e[8] * z + e[12];
+          v[c * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+          v[c * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+        }
+        if ((v[1] + v[4] + v[7]) / 3 > maxY) continue;
+        const ux = v[3] - v[0],
+          uy = v[4] - v[1],
+          uz = v[5] - v[2],
+          wx = v[6] - v[0],
+          wy = v[7] - v[1],
+          wz = v[8] - v[2],
+          nx = uy * wz - uz * wy,
+          ny = uz * wx - ux * wz,
+          nz = ux * wy - uy * wx,
+          area = Math.sqrt(nx * nx + ny * ny + nz * nz) / 2;
+        // Upward-facing only (by winding): a face drawn one-sided from above, never an underside.
+        if (area < 1e-5 || ny / (2 * area) < minUp) continue;
+        for (let n = 0; n < 9; n++) tris.push(v[n]);
+        areas.push(area);
+        at.push((v[0] + v[3] + v[6]) / 3, (v[2] + v[5] + v[8]) / 3);
+      }
+    }
+  }
+  return {
+    tris: new Float32Array(tris),
+    area: new Float64Array(areas),
+    at: new Float64Array(at),
+  };
+}
+/** The part of `grounds` inside a circle, with cumulative areas. */
+function groundWithin(
+  grounds: readonly SowingGround[],
+  x: number,
+  z: number,
+  r: number,
+): { tris: Float32Array; area: Float64Array } {
+  const inside = grounds.map(({ area, at }) => {
+      const list: number[] = [];
+      for (let i = 0; i < area.length; i++)
+        if (!(Math.hypot(at[2 * i] - x, at[2 * i + 1] - z) > r)) list.push(i);
+      return list;
+    }),
+    n = inside.reduce((sum, list) => sum + list.length, 0),
+    tris = new Float32Array(n * 9),
+    area = new Float64Array(n);
+  let o = 0,
+    total = 0;
+  inside.forEach((list, g) => {
+    const from = grounds[g];
+    for (const i of list) {
+      for (let k = 0; k < 9; k++) tris[o * 9 + k] = from.tris[i * 9 + k];
+      area[o++] = total += from.area[i];
+    }
+  });
+  return { tris, area };
+}
 /** Up-facing visible triangles of `meshes` inside a circle, with cumulative areas. */
 export function surfaceTriangles(
   meshes: readonly THREE.Mesh[],
@@ -206,51 +313,7 @@ export function surfaceTriangles(
   minUp: number,
   maxY: number,
 ): { tris: Float32Array; area: Float64Array } {
-  const tris: number[] = [],
-    areas: number[] = [],
-    a = new THREE.Vector3(),
-    b = new THREE.Vector3(),
-    c = new THREE.Vector3(),
-    n = new THREE.Vector3(),
-    m = new THREE.Matrix4(),
-    world = new THREE.Matrix4();
-  let total = 0;
-  for (const mesh of meshes) {
-    if (!mesh.visible) continue;
-    mesh.updateWorldMatrix(true, false);
-    const p = mesh.geometry.getAttribute('position'),
-      idx = mesh.geometry.index,
-      count = idx ? idx.count : p.count,
-      instances = mesh instanceof THREE.InstancedMesh ? mesh.count : 1;
-    for (let k = 0; k < instances; k++) {
-      if (mesh instanceof THREE.InstancedMesh) {
-        mesh.getMatrixAt(k, m);
-        world.multiplyMatrices(mesh.matrixWorld, m);
-      } else world.copy(mesh.matrixWorld);
-      for (let t = 0; t < count; t += 3) {
-        const i0 = idx ? idx.getX(t) : t,
-          i1 = idx ? idx.getX(t + 1) : t + 1,
-          i2 = idx ? idx.getX(t + 2) : t + 2;
-        a.fromBufferAttribute(p, i0).applyMatrix4(world);
-        b.fromBufferAttribute(p, i1).applyMatrix4(world);
-        c.fromBufferAttribute(p, i2).applyMatrix4(world);
-        const cx = (a.x + b.x + c.x) / 3,
-          cz = (a.z + b.z + c.z) / 3;
-        if (Math.hypot(cx - x, cz - z) > r || (a.y + b.y + c.y) / 3 > maxY)
-          continue;
-        n.subVectors(b, a).cross(c.clone().sub(a));
-        const area = n.length() / 2;
-        if (area < 1e-5) continue;
-        // Either winding: the hit decides the real side later.
-        // Upward-facing only (by winding): a face drawn one-sided from above, never an underside.
-        if (n.y / (2 * area) < minUp) continue;
-        total += area;
-        tris.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
-        areas.push(total);
-      }
-    }
-  }
-  return { tris: new Float32Array(tris), area: new Float64Array(areas) };
+  return groundWithin([drain(sowingGround(meshes, minUp, maxY))], x, z, r);
 }
 
 /** A point on the sampled surface, area-weighted (deterministic for a given `u, v, w`). */
@@ -421,13 +484,15 @@ export function* gardenSteps(
     from = new THREE.Vector3(),
     point = new THREE.Vector3(),
     above = new THREE.Vector3(),
-    stoneMesh = new THREE.Mesh(new THREE.BufferGeometry());
+    stoneMesh = new THREE.Mesh(new THREE.BufferGeometry()),
+    minUp = Math.cos((60 * Math.PI) / 180),
+    ground = yield* sowingGround(world.supports, minUp, maxY);
   root.name = 'Coral gardens';
   stone.name = 'Pass027D2_foundation';
   coral.name = 'Pass027D2_coral_garden';
   // Pass 029B: a build stopped part way (its world released) frees what it made so far.
   let finished = false,
-    current: THREE.BufferGeometry[][] = [];
+    current: THREE.BufferGeometry[] = [];
   try {
     const blocked = (x: number, z: number, r: number) =>
       keepOut.some((k) => Math.hypot(k.x - x, k.z - z) < k.r + r);
@@ -435,9 +500,11 @@ export function* gardenSteps(
     // Playtest: rock arches to swim through, laid first on open sediment (registered supports, so
     // the gardens grow over them). Seated a third of their height into the floor.
     for (const [k, arch] of (world.arches ?? []).entries()) {
-      from.set(arch.x, 60, arch.z);
-      const hit = world.query.castOnce(from, down, 120);
-      if (!hit || hit.point.y > maxY) continue;
+      const ground = world.query.once([arch.x, arch.z], () => {
+        from.set(arch.x, 60, arch.z);
+        return world.query.cast(from, down, 120)?.point.y;
+      });
+      if (ground === undefined || ground > maxY) continue;
       const g = rockLibraryGeometry({
         family: 'arch',
         variant: k,
@@ -449,7 +516,7 @@ export function* gardenSteps(
         matrix = new THREE.Matrix4().compose(
           new THREE.Vector3(
             arch.x,
-            hit.point.y - box.min.y * k0 - 0.12 * (box.max.y - box.min.y) * k0,
+            ground - box.min.y * k0 - 0.12 * (box.max.y - box.min.y) * k0,
             arch.z,
           ),
           new THREE.Quaternion().setFromAxisAngle(
@@ -476,12 +543,12 @@ export function* gardenSteps(
       const random = rand(spec.seed ^ salt(spec.id)),
         byFamily: Record<string, number> = {},
         bySize: Record<string, number> = {},
-        near: THREE.BufferGeometry[] = [],
-        far: THREE.BufferGeometry[] = [],
+        near: PlacedShape[] = [],
+        far: PlacedShape[] = [],
         stones: THREE.BufferGeometry[] = [],
         laid: { x: number; z: number; r: number }[] = [],
         boulderIds = new Set<string>();
-      current = [near, far, stones];
+      current = stones;
       // 1. Foundations: small stones half-buried in the sand, so coral can spread off the rock.
       for (
         let i = 0, tries = 0;
@@ -505,22 +572,27 @@ export function* gardenSteps(
         if (blocked(x, z, r)) continue;
         if (laid.some((l) => Math.hypot(l.x - x, l.z - z) < l.r + r + 0.08))
           continue;
-        from.set(x, 60, z);
-        const hit = world.query.castOnce(from, down, 120);
-        if (!hit || !sediment.includes(hit.kind) || hit.point.y > maxY)
-          continue;
-        // The whole stone must rest on open sediment: no rock under any of its edge.
-        let open = true;
-        for (let k = 0; k < 6 && open; k++) {
-          const a = (k / 6) * Math.PI * 2;
-          from.set(x + Math.cos(a) * r, 60, z + Math.sin(a) * r);
-          const h = world.query.castOnce(from, down, 120);
-          open =
-            !!h &&
-            sediment.includes(h.kind) &&
-            Math.abs(h.point.y - hit.point.y) < 0.25 * width;
-        }
-        if (!open) continue;
+        // The height of open sediment here, if the whole stone can rest on it.
+        const ground = world.query.once([x, z, width], () => {
+          from.set(x, 60, z);
+          const hit = world.query.cast(from, down, 120);
+          if (!hit || !sediment.includes(hit.kind) || hit.point.y > maxY)
+            return undefined;
+          // No rock under any of its edge.
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * Math.PI * 2;
+            from.set(x + Math.cos(a) * r, 60, z + Math.sin(a) * r);
+            const h = world.query.cast(from, down, 120);
+            if (
+              !h ||
+              !sediment.includes(h.kind) ||
+              Math.abs(h.point.y - hit.point.y) >= 0.25 * width
+            )
+              return undefined;
+          }
+          return hit.point.y;
+        });
+        if (ground === undefined) continue;
         // Clear of protected habitats and every placed colony.
         const probe: Occupant = {
           id: `${spec.id}/stone-probe`,
@@ -528,8 +600,8 @@ export function* gardenSteps(
           family: 'massive',
           x,
           z,
-          y0: hit.point.y - 0.2,
-          y1: hit.point.y + width,
+          y0: ground - 0.2,
+          y1: ground + width,
           root: r,
           body: r,
           growth: r,
@@ -554,7 +626,7 @@ export function* gardenSteps(
           sz = sx * (0.8 + random() * 0.35),
           height = (box.max.y - box.min.y) * sy,
           // Low and partly buried: about 55% of the stone below the sand.
-          y = hit.point.y + (big ? 0.65 : 0.45) * height - box.max.y * sy;
+          y = ground + (big ? 0.65 : 0.45) * height - box.max.y * sy;
         const matrix = new THREE.Matrix4().compose(
           new THREE.Vector3(x, y, z),
           new THREE.Quaternion().setFromAxisAngle(
@@ -582,13 +654,11 @@ export function* gardenSteps(
         roots: THREE.Vector3[] = [];
       // 2. Candidate roots on the visible rock (and the new stones), area-weighted.
       const stoneMeshes = stones.map((g) => new THREE.Mesh(g)),
-        surface = surfaceTriangles(
-          [...world.supports, ...stoneMeshes],
+        surface = groundWithin(
+          [ground, yield* sowingGround(stoneMeshes, minUp, maxY)],
           spec.x,
           spec.z,
           spec.radius,
-          Math.cos((60 * Math.PI) / 180),
-          maxY,
         ),
         weights = Object.entries(spec.families) as [GardenFamily, number][],
         total = weights.reduce((s, [, w]) => s + w, 0),
@@ -705,24 +775,18 @@ export function* gardenSteps(
           for (const [list, detail] of [
             [near, 1],
             [far, 0],
-          ] as const) {
-            const g = templates
-              .get(family, seed, variant, accepted % 2, detail)
-              .clone();
-            g.applyMatrix4(m);
-            const colors = g.getAttribute('color');
-            for (let i = 0; i < colors.count; i++)
-              colors.setXYZ(
-                i,
-                colors.getX(i) * tint.r,
-                colors.getY(i) * tint.g,
-                colors.getZ(i) * tint.b,
-              );
-            list.push(g);
-            // Playtest: every hard colony is solid to the swimmer (a box round the drawn colony,
-            // trimmed a little so its tips can still be brushed past); small ones were not.
-            if (detail === 1) colliders.push(colonySolid(g));
-          }
+          ] as const)
+            list.push({
+              geometry: templates.get(
+                family,
+                seed,
+                variant,
+                accepted % 2,
+                detail,
+              ),
+              matrix: m,
+              tint,
+            });
           used.add(placed.record.support);
           roots.push(placed.record.position.clone());
           byFamily[family] = (byFamily[family] ?? 0) + 1;
@@ -732,6 +796,21 @@ export function* gardenSteps(
         }
       }
       stoneMeshes.length = 0;
+      if (performance.now() - slice > GARDEN_SLICE_MS / 2) {
+        yield;
+        slice = performance.now();
+      }
+      // One mesh per tier. 8-bit normals and colours (beta playtest, iPhone memory: the merged
+      // colonies are the largest meshes beyond the tank).
+      const nearG =
+          near.length &&
+          mergePlaced(near, true, (box) =>
+            // Playtest: every hard colony is solid to the swimmer (a box round the drawn colony,
+            // trimmed a little so its tips can still be brushed past); small ones were not.
+            colliders.push(colonyBox(box)),
+          ),
+        farG = near.length && mergePlaced(far, true);
+      if (nearG && farG) owned.push(nearG, farG);
       // Pass 028: a foundation no colony grew on reads as a bare pale stone on the sand (it was laid
       // only to carry coral): it leaves the surfaces and is not drawn.
       const bare = new Set<string>(),
@@ -762,37 +841,26 @@ export function* gardenSteps(
       // 3. One merged mesh per tier (and one for the garden's stones).
       const group = new THREE.Group();
       group.name = `Coral garden ${spec.id}`;
-      if (near.length) {
-        const lod = new THREE.LOD(),
-          nearG = mergeGeometries(near),
-          farG = mergeGeometries(far);
-        near.forEach((g) => g.dispose());
-        far.forEach((g) => g.dispose());
-        if (nearG && farG) {
-          // Beta playtest (iPhone memory): the merged colonies are the largest meshes beyond
-          // the tank; 8-bit normals and colours nearly halve them.
-          packAttributes(nearG);
-          packAttributes(farG);
-          owned.push(nearG, farG);
-          // Astra A08: the level follows the distance to this garden. Its colonies are baked in
-          // world space, so the switch measured from the world's origin instead, and most gardens
-          // showed one level wherever the diver was.
-          nearG.computeBoundingSphere();
-          const { center, radius } = nearG.boundingSphere!;
-          lod.position.copy(center);
-          for (const [g, from] of [
-            [nearG, 0],
-            // From its edge, so no colony changes nearer than the distance asked for (a garden
-            // spilling down a cliff counts as an ordinary one).
-            [farG, world.lodDistance + Math.min(radius, GARDEN_LOD_RADIUS)],
-          ] as const) {
-            const mesh = new THREE.Mesh(g, coral);
-            mesh.position.copy(lod.position).negate();
-            lod.addLevel(mesh, from, GARDEN_LOD_HYSTERESIS);
-          }
-          lod.name = `Coral garden ${spec.id} colonies`;
-          group.add(lod);
+      if (nearG && farG) {
+        const lod = new THREE.LOD();
+        // Astra A08: the level follows the distance to this garden. Its colonies are baked in
+        // world space, so the switch measured from the world's origin instead, and most gardens
+        // showed one level wherever the diver was.
+        nearG.computeBoundingSphere();
+        const { center, radius } = nearG.boundingSphere!;
+        lod.position.copy(center);
+        for (const [g, from] of [
+          [nearG, 0],
+          // From its edge, so no colony changes nearer than the distance asked for (a garden
+          // spilling down a cliff counts as an ordinary one).
+          [farG, world.lodDistance + Math.min(radius, GARDEN_LOD_RADIUS)],
+        ] as const) {
+          const mesh = new THREE.Mesh(g, coral);
+          mesh.position.copy(lod.position).negate();
+          lod.addLevel(mesh, from, GARDEN_LOD_HYSTERESIS);
         }
+        lod.name = `Coral garden ${spec.id} colonies`;
+        group.add(lod);
       }
       if (stones.length) {
         const merged = mergeGeometries(stones);
@@ -827,7 +895,7 @@ export function* gardenSteps(
     };
   } finally {
     if (!finished) {
-      for (const list of current) list.forEach((g) => g.dispose());
+      current.forEach((g) => g.dispose());
       owned.forEach((g) => g.dispose());
       templates.dispose();
       coral.dispose();

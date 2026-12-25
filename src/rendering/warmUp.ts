@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { nextFrame, type FrameWait } from './StagedBuild';
+import { spareFrame, type FrameWait } from './StagedBuild';
 
 /**
  * Pass 019: three.js uploads a texture the first time something using it is drawn, and
@@ -187,7 +187,7 @@ export async function renderGradually(
   scene: THREE.Object3D,
   camera: THREE.Camera,
   alive: () => boolean = () => true,
-  frame: FrameWait = nextFrame,
+  frame: FrameWait = spareFrame,
 ): Promise<void> {
   if (!alive()) return;
   const all = drawables(scene);
@@ -235,7 +235,7 @@ export async function warmUpScene(
   scene: THREE.Object3D,
   camera: THREE.Camera,
   alive: () => boolean = () => true,
-  frame: FrameWait = nextFrame,
+  frame: FrameWait = spareFrame,
 ): Promise<void> {
   if (!alive()) return;
   const restore = revealLodLevels(scene);

@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { ConvexCollider } from '../../player/collision';
 import { boxCollider } from '../passage/Crevice';
 import {
   coralGeometry,
   coralMotion,
   coralPlacementShape,
-  scaleLibraryGeometry,
+  coralSize,
   type CoralFamily,
 } from './CoralLibrary';
+import { mergePlaced, type PlacedShape } from './mergePlaced';
 import {
   ATTACHMENT_PROFILES,
   placeAsset,
@@ -203,25 +203,6 @@ export const COLONY_RETRY_SCALES = [COLONY_RETRY_SCALE, 0.66] as const;
 /** The aquarium's composed soft-coral colonies' current-driven sway (the shared plant contract). */
 export const COLONY_SOFT_MOTION = { sway: 0.05, frequency: 0.7 } as const;
 
-const ownSizes = new Map<string, THREE.Vector3>();
-/** A library colony's own (unscaled) size, cached. */
-function ownSize(
-  family: CoralFamily,
-  seed: number,
-  variant: number,
-): THREE.Vector3 {
-  const key = `${family}/${seed}/${variant}`;
-  let size = ownSizes.get(key);
-  if (!size) {
-    const g = coralGeometry({ family, seed, variant });
-    g.computeBoundingBox();
-    size = g.boundingBox!.getSize(new THREE.Vector3());
-    g.dispose();
-    ownSizes.set(key, size);
-  }
-  return size;
-}
-
 /**
  * Plan every colony of a section's coral fields. Without an attachment context, each colony sits
  * where Pass 026b put it (its old footprint's centre, base 6% into the rock). With one (Pass 027C),
@@ -253,7 +234,7 @@ export function planCoralSection(
       const seed = field.seed + index * 37,
         family = colonyFamily(field.kind, box, seed),
         variant = patch(box, field.seed, 7) % 4,
-        own = ownSize(family, seed, variant);
+        own = coralSize({ family, seed, variant });
       box.getSize(size);
       // Pass 026b: keep the colony's own proportions and cap its span in real metres.
       const span = Math.min(
@@ -367,6 +348,12 @@ export function planCoralSection(
   return plans;
 }
 
+/** The same for one colony's own mesh, where it stands. */
+export function colonySolid(g: THREE.BufferGeometry): ConvexCollider {
+  g.computeBoundingBox();
+  return colonyBox(g.boundingBox!);
+}
+
 /**
  * One merged geometry redrawing a field's colonies with the library (`detail` 1 near, 0 far), from
  * its plans (Pass 027C: the same plans for every detail level, so no tier moves, tilts or
@@ -379,10 +366,8 @@ export const CORAL_SOLID_TRIM = 0.15;
  * Playtest: a drawn colony solid to the swimmer: a box round it, trimmed a little at the sides
  * and top so its tips can still be brushed past.
  */
-export function colonySolid(g: THREE.BufferGeometry): ConvexCollider {
-  g.computeBoundingBox();
-  const b = g.boundingBox!,
-    tx = (b.max.x - b.min.x) * CORAL_SOLID_TRIM,
+export function colonyBox(b: THREE.Box3): ConvexCollider {
+  const tx = (b.max.x - b.min.x) * CORAL_SOLID_TRIM,
     tz = (b.max.z - b.min.z) * CORAL_SOLID_TRIM;
   return boxCollider(
     [b.min.x + tx, b.min.y, b.min.z + tz],
@@ -406,7 +391,7 @@ export function libraryField(
     planCoralSection([
       { name: 'field', kind, colonies, seed: seedBase, worldScale },
     ]).get('field')!;
-  const parts: THREE.BufferGeometry[] = [];
+  const parts: PlacedShape[] = [];
   for (const plan of planned) {
     if (plan.skipped) continue;
     let g = coralGeometry({
@@ -422,11 +407,14 @@ export function libraryField(
         COLONY_SOFT_MOTION.frequency,
         plan.index * 1.3,
       );
-    scaleLibraryGeometry(g, plan.sxz, plan.sy, plan.sxz);
-    g.applyQuaternion(plan.quaternion);
-    g.translate(plan.position.x, plan.position.y, plan.position.z);
-    solids?.push(colonySolid(g));
-    parts.push(g);
+    parts.push({
+      geometry: g,
+      matrix: new THREE.Matrix4().compose(
+        plan.position,
+        plan.quaternion,
+        new THREE.Vector3(plan.sxz, plan.sy, plan.sxz),
+      ),
+    });
   }
   if (!planned.length) throw Error(`Empty ${kind} coral field`);
   if (!parts.length) {
@@ -442,9 +430,10 @@ export function libraryField(
     empty.computeBoundingSphere();
     return empty;
   }
-  const merged = mergeGeometries(parts, false);
-  parts.forEach((g) => g.dispose());
-  if (!merged) throw Error(`Coral field ${kind} attributes differ`);
+  const merged = mergePlaced(parts, false, (box) =>
+    solids?.push(colonyBox(box)),
+  );
+  parts.forEach((p) => p.geometry.dispose());
   merged.computeBoundingBox();
   merged.computeBoundingSphere();
   return merged;

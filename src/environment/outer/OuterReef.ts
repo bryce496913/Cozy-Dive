@@ -1,4 +1,5 @@
 import { placementMemo } from '../shared/PlacementMemo';
+import { OUTER_PLACEMENTS } from '../placements/outer';
 import { addStrata } from '../shared/Strata';
 import { debrisGeometry } from '../shared/Debris';
 import { debrisMaterial, naturalMaterial } from '../shared/NaturalMaterials';
@@ -13,7 +14,7 @@ import {
 import { GARDEN_BOULDERS, OUTER_GARDENS } from '../shared/GardenConfig';
 import { OUTER } from '../../config/passage';
 import * as THREE from 'three';
-import { nextFrame, type FrameWait } from '../../rendering/StagedBuild';
+import { spareFrame, type FrameWait } from '../../rendering/StagedBuild';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import type { AssetLease, AssetLoader } from '../../assets/AssetLoader';
 import { isCollisionNode } from '../../assets/AssetValidation';
@@ -216,7 +217,7 @@ export class OuterReef {
   constructor(
     loader: AssetLoader,
     private readonly plantSource: THREE.MeshStandardMaterial,
-    private readonly frame: FrameWait = nextFrame,
+    private readonly frame: FrameWait = spareFrame,
   ) {
     this.root.name = 'Outer reef';
     const layout = outerReefLayout();
@@ -742,7 +743,10 @@ export class OuterReef {
     }[],
     yieldBuild: FrameWait,
   ): Promise<ReefPlacement[]> {
-    const query = new SurfaceQuery([], placementMemo('outer')),
+    const query = new SurfaceQuery(
+        [],
+        placementMemo('outer', OUTER_PLACEMENTS),
+      ),
       index = new OccupancyIndex(1),
       report = this.placementReport,
       basic = new THREE.MeshBasicMaterial();

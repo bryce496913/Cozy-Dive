@@ -13,6 +13,11 @@ import {
   surfacePrint,
 } from '../src/environment/shared/PlacementMemo';
 import { drain } from '../src/environment/shared/AttachmentPlacement';
+import { packPlacements } from '../tools/build/packPlacements';
+import {
+  unpackPlacements,
+  type Settled,
+} from '../src/environment/shared/PackedPlacements';
 
 /** Astra A13: growth put back from memory is the growth that was worked out. */
 // Both sides, as the surface query itself sees them.
@@ -58,11 +63,7 @@ function visit(
         placeAsset([r, { ...r, span: r.span * 0.8 }], query, index, report)
           ?.record,
     ),
-    ray = query.castOnce(
-      new THREE.Vector3(0.3, 5, 0.2),
-      new THREE.Vector3(0, -1, 0),
-      9,
-    ),
+    ray = query.once([0.3, 5, 0.2], () => query.below(0.3, 0.2, 5, 9)?.point.y),
     // What a later animal or colony would find in the way.
     room = requests(60).map((r) =>
       placeAsset(
@@ -85,7 +86,7 @@ function visit(
           direction: r.direction.toArray(),
         },
     ),
-    ray: ray && [...ray.point.toArray(), ...ray.normal.toArray(), ray.kind],
+    ray,
     room,
     report: JSON.stringify(report),
     // The support named is this visit's mesh, not the last one's.
@@ -150,6 +151,110 @@ describe('Astra A13 placement memory', () => {
     floor.position.x = 1e-4;
     floor.updateMatrixWorld(true);
     expect(surfacePrint(floor, 'sand')).not.toBe(print);
+  });
+});
+
+describe('growth shipped with its place', () => {
+  const solve = () => {
+    const memo = new PlacementMemo(),
+      result = visit(memo);
+    return { memo, result, packed: packPlacements(memo.contents()) };
+  };
+  /** Largest distance between where two visits put things. */
+  const apart = (
+    a: ReturnType<typeof visit>['placed'],
+    b: ReturnType<typeof visit>['placed'],
+  ) =>
+    Math.max(
+      ...a.map((r, i) =>
+        r
+          ? Math.max(
+              ...r.matrix.map((v, k) =>
+                Math.abs(v - (b[i]?.matrix[k] ?? Infinity)),
+              ),
+            )
+          : b[i]
+            ? Infinity
+            : 0,
+      ),
+    );
+
+  it('is read back whole on a first visit, where it was worked out', () => {
+    const { memo, result, packed } = solve(),
+      shipped = new PlacementMemo(packed),
+      first = visit(shipped);
+    expect(shipped.recorded).toBe(0);
+    expect(shipped.replayed).toBe(memo.size);
+    expect(first.current).toBe(true);
+    expect(first.placed.map((r) => r?.support)).toEqual(
+      result.placed.map((r) => r?.support),
+    );
+    expect(apart(result.placed, first.placed)).toBeLessThan(1e-3);
+    expect(first.ray).toBeCloseTo(result.ray!, 6);
+    // Smaller than the numbers it stands for.
+    expect(packed.length).toBeLessThan(memo.size * 12);
+  });
+  it('is given up for the real answer when the place has changed since', () => {
+    const { packed } = solve(),
+      stale = new PlacementMemo(packed);
+    expect(visit(stale, { bump: 0.4 })).toEqual(
+      visit(undefined, { bump: 0.4 }),
+    );
+    expect(stale.replayed).toBe(0);
+    // A part that still fits is kept, and the rest worked out.
+    const cut = new PlacementMemo();
+    visit(cut, { stopAfter: 25 });
+    const partly = new PlacementMemo(packPlacements(cut.contents())),
+      whole = visit(partly);
+    expect(partly.replayed).toBeGreaterThan(20);
+    expect(partly.recorded).toBeGreaterThan(20);
+    expect(apart(solve().result.placed, whole.placed)).toBeLessThan(1e-3);
+  });
+  it('keeps every measurement and slope through packing', () => {
+    const seat = (i: number): Settled => {
+        const n = new THREE.Vector3(
+          Math.sin(i * 1.3),
+          Math.cos(i * 0.7),
+          Math.sin(i * 2.9),
+        ).normalize();
+        return {
+          last: 'noSurface',
+          attempts: (i % 7) + 1,
+          seat: {
+            attempt: i % 7,
+            support: i * 11,
+            distance: i / 13,
+            normal: n.toArray(),
+          },
+        };
+      },
+      values = [
+        undefined,
+        0,
+        -3.25,
+        41.5,
+        { last: 'slope', attempts: 9, reasons: { noSurface: 8, slope: 1 } },
+        ...Array.from({ length: 300 }, (_, i) => seat(i)),
+      ],
+      { values: back, keys } = unpackPlacements(
+        packPlacements({
+          surfaces: [5],
+          keys: values.map((_, i) => i),
+          values,
+        }),
+      );
+    expect(keys).toHaveLength(values.length);
+    expect(back.slice(0, 4)).toEqual([undefined, 0, -3.25, 41.5]);
+    expect(back[4]).toEqual({ last: 'slope', attempts: 9 });
+    for (let i = 0; i < 300; i++) {
+      const want = seat(i).seat!,
+        got = (back[i + 5] as Settled).seat!;
+      expect(got.attempt).toBe(want.attempt);
+      expect(got.support).toBe(want.support);
+      expect(Math.abs(got.distance - want.distance)).toBeLessThan(1 / 16000);
+      const dot = got.normal.reduce((s, v, k) => s + v * want.normal[k], 0);
+      expect(Math.acos(Math.min(1, dot))).toBeLessThan(1.2e-3);
+    }
   });
 });
 

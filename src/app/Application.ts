@@ -39,7 +39,7 @@ import type { SeaCaveScene } from '../rendering/SeaCaveScene';
 import type { UnderIceScene } from '../rendering/UnderIceScene';
 import type { ShipwreckScene } from '../rendering/ShipwreckScene';
 import { SINKHOLE } from '../config/wreck';
-import { nextFrame, type BuildStats } from '../rendering/StagedBuild';
+import { spareFrame, type BuildStats } from '../rendering/StagedBuild';
 import type { OuterWatersScene } from '../rendering/OuterWatersScene';
 import type { WaterWorld } from '../rendering/WaterWorld';
 import { CLEFT, GROTTO, PASSAGE } from '../config/passage';
@@ -895,7 +895,7 @@ export class Application {
                 fish: this.world!.authored.loader,
                 soundSpots: this.tankSoundSpots.length,
               },
-              nextFrame,
+              spareFrame,
               wanted,
             ),
           (scene) => {
@@ -942,7 +942,7 @@ export class Application {
                 fish: this.world!.authored.loader,
                 soundSpots: this.tankSoundSpots.length,
               },
-              nextFrame,
+              spareFrame,
               wanted,
             ),
           (scene) => {
@@ -1040,7 +1040,7 @@ export class Application {
                 fish: this.world!.authored.loader,
                 soundSpots: this.tankSoundSpots.length,
               },
-              nextFrame,
+              spareFrame,
               wanted,
             ),
           (scene) => {
@@ -1085,7 +1085,7 @@ export class Application {
                 fish: this.world!.authored.loader,
                 soundSpots: this.tankSoundSpots.length,
               },
-              nextFrame,
+              spareFrame,
               wanted,
             ),
           (scene) => {

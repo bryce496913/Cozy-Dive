@@ -6,6 +6,7 @@ import {
   CORAL_SHAPES,
   type CompactMesh,
 } from './coralMeshes';
+import { numbersOf } from './rawAttributes';
 import { CORAL_SEATS } from './coralSeats';
 import {
   forgetShape,
@@ -142,7 +143,6 @@ export function seedHash(seed: number, salt: number): number {
  */
 export function compactGeometry(mesh: CompactMesh): THREE.BufferGeometry {
   if (mesh.vc) return smoothCompactGeometry(mesh, mesh.vc);
-  if (mesh.t) return toneGeometry(mesh, CORAL_PALETTES.massive[0], 0);
   const faceColours = mesh.c ?? [],
     pal = mesh.p ?? [];
   const position: number[] = [],
@@ -229,8 +229,8 @@ function smoothCompactGeometry(
 }
 
 /**
- * Scale a library geometry, keeping smooth authored normals smooth (correctly transformed for a
- * non-uniform scale) and recomputing flat ones.
+ * Scale a library geometry. Three.js turns its normals for an uneven scale itself, so smooth
+ * authored ones stay smooth; flat ones are worked out again.
  */
 export function scaleLibraryGeometry(
   geometry: THREE.BufferGeometry,
@@ -240,17 +240,8 @@ export function scaleLibraryGeometry(
 ): THREE.BufferGeometry {
   geometry.scale(sx, sy, sz);
   forgetShape(geometry);
-  const normal = geometry.getAttribute('normal');
-  if (geometry.userData.smoothNormals && normal) {
-    for (let i = 0; i < normal.count; i++) {
-      const x = normal.getX(i) / sx,
-        y = normal.getY(i) / sy,
-        z = normal.getZ(i) / sz,
-        l = Math.hypot(x, y, z) || 1;
-      normal.setXYZ(i, x / l, y / l, z / l);
-    }
-    normal.needsUpdate = true;
-  } else geometry.computeVertexNormals();
+  if (!geometry.userData.smoothNormals || !geometry.getAttribute('normal'))
+    geometry.computeVertexNormals();
   return geometry;
 }
 
@@ -262,30 +253,37 @@ const scratch = new THREE.Color(),
     new THREE.Color(),
   ];
 
+/** A coral design ready to size and colour. */
+interface CoralShape {
+  /** Three corners a facet (m), and their normals. */
+  readonly position: Float32Array;
+  readonly normal: Float32Array;
+  /** Where each facet falls on the palette (0 deep to 1 tip). */
+  readonly tone: Float32Array;
+  readonly box: THREE.Box3;
+}
+const coralShapes = new Map<string, CoralShape>();
 /**
- * Pass 027A: a tone mesh coloured through a palette (deep, base, body, tip at tones 0, 1/3, 2/3,
- * 1), one colour per facet, with normals softened up to the family's crease angle (0 = flat).
+ * Pass 027A: a tone mesh's facets with normals softened up to the family's crease angle (0 =
+ * flat). Model and performance pass: prepared once; hundreds of colonies are drawn from each.
  */
-function toneGeometry(
-  mesh: CompactMesh,
-  palette: readonly [number, number, number, number],
-  creaseDegrees: number,
-  family?: CoralFamily,
-): THREE.BufferGeometry {
-  palette.forEach((hex, i) => stops[i].setHex(hex));
+function coralShape(name: string, family: CoralFamily): CoralShape {
+  const known = coralShapes.get(name);
+  if (known) return known;
+  const mesh = CORAL_MESHES[name];
+  if (!mesh) throw Error(`Missing coral ${name}`);
   // Keep the authored ridges, pores and cavities. Layer a growth pattern
   // over the face tones without adding texture samplers or shader variants.
   let top = 1,
     radius = 1;
-  if (family)
-    for (let i = 0; i < mesh.v.length; i += 3) {
-      top = Math.max(top, mesh.v[i + 1]);
-      radius = Math.max(radius, mesh.v[i] ** 2 + mesh.v[i + 2] ** 2);
-    }
+  for (let i = 0; i < mesh.v.length; i += 3) {
+    top = Math.max(top, mesh.v[i + 1]);
+    radius = Math.max(radius, mesh.v[i] ** 2 + mesh.v[i + 2] ** 2);
+  }
   const tones = mesh.t ?? [],
     v = mesh.v,
     position: number[] = [],
-    color: number[] = [];
+    facetTones: number[] = [];
   for (let t = 0; t < mesh.f.length; t += 3) {
     const a = mesh.f[t] * 3,
       b = mesh.f[t + 1] * 3,
@@ -302,61 +300,57 @@ function toneGeometry(
       ux * wy - uy * wx === 0
     )
       continue;
-    let tone = (tones[t / 3] ?? 50) / 100;
-    if (family) {
-      const h = (v[a + 1] + v[b + 1] + v[c + 1]) / (3 * top);
-      const radial =
+    const tone = (tones[t / 3] ?? 50) / 100,
+      h = (v[a + 1] + v[b + 1] + v[c + 1]) / (3 * top),
+      radial =
         ((v[a] + v[b] + v[c]) ** 2 + (v[a + 2] + v[b + 2] + v[c + 2]) ** 2) /
         (9 * radius);
-      let edge = 0;
-      switch (family) {
-        case 'plate':
-          edge = 0.21 * radial ** 2 + 0.045 * Math.cos(28 * radial);
-          break;
-        case 'fan':
-          edge = 0.12 * radial + 0.09 * h;
-          break;
-        case 'branching':
-          edge = 0.24 * h ** 4;
-          break;
-        case 'cauliflower':
-          edge = 0.14 * h * h + 0.065 * radial;
-          break;
-        case 'soft':
-          edge = 0.18 * h ** 3;
-          break;
-        case 'brain':
-          edge = 0.17 * (tone - 0.5);
-          break;
-        case 'sponge':
-          edge = 0.19 * h * h * tone;
-          break;
-        case 'massive':
-          edge = 0.06 * Math.cos(13 * h + 3 * radial);
-          break;
-      }
-      tone = Math.round(80 * (tone + edge - 0.13 * (1 - h))) / 80;
+    let edge = 0;
+    switch (family) {
+      case 'plate':
+        edge = 0.21 * radial ** 2 + 0.045 * Math.cos(28 * radial);
+        break;
+      case 'fan':
+        edge = 0.12 * radial + 0.09 * h;
+        break;
+      case 'branching':
+        edge = 0.24 * h ** 4;
+        break;
+      case 'cauliflower':
+        edge = 0.14 * h * h + 0.065 * radial;
+        break;
+      case 'soft':
+        edge = 0.18 * h ** 3;
+        break;
+      case 'brain':
+        edge = 0.17 * (tone - 0.5);
+        break;
+      case 'sponge':
+        edge = 0.19 * h * h * tone;
+        break;
+      case 'massive':
+        edge = 0.06 * Math.cos(13 * h + 3 * radial);
+        break;
     }
-    const x = Math.min(0.9999, Math.max(0, tone)) * 3,
-      k = Math.floor(x);
-    scratch.copy(stops[k]).lerp(stops[k + 1], x - k);
-    for (const i of [a, b, c]) {
+    facetTones.push(Math.round(80 * (tone + edge - 0.13 * (1 - h))) / 80);
+    for (const i of [a, b, c])
       position.push(v[i] / 1000, v[i + 1] / 1000, v[i + 2] / 1000);
-      color.push(scratch.r, scratch.g, scratch.b);
-    }
   }
-  let g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
-  if (creaseDegrees > 0) {
-    const soft = toCreasedNormals(g, THREE.MathUtils.degToRad(creaseDegrees));
-    g.dispose();
-    g = soft;
-    g.userData.smoothNormals = true;
-  } else g.computeVertexNormals();
-  g.computeBoundingBox();
-  g.computeBoundingSphere();
-  return g;
+  const g = new THREE.BufferGeometry(),
+    at = new THREE.Float32BufferAttribute(position, 3);
+  g.setAttribute('position', at);
+  if (CREASE[family] > 0)
+    toCreasedNormals(g, THREE.MathUtils.degToRad(CREASE[family]));
+  else g.computeVertexNormals();
+  const shape: CoralShape = {
+    position: at.array as Float32Array,
+    normal: Float32Array.from(numbersOf(g.getAttribute('normal'))),
+    tone: Float32Array.from(facetTones),
+    box: new THREE.Box3().setFromBufferAttribute(at),
+  };
+  g.dispose();
+  coralShapes.set(name, shape);
+  return shape;
 }
 
 const seedScale = (seed: number) => {
@@ -438,7 +432,8 @@ export function coralPlacementShape(
   };
 }
 
-export function coralGeometry({
+/** How a build is drawn: its design, its palette, and its size (the seat's, at the seed's size). */
+function coralLook({
   family,
   seed,
   detail = 1,
@@ -446,7 +441,7 @@ export function coralGeometry({
   shape: chosenShape,
   design: chosenDesign,
   seat = 1,
-}: CoralBuild): THREE.BufferGeometry {
+}: CoralBuild) {
   const palettes = CORAL_PALETTES[family],
     slot = slotOf(seed, chosenShape),
     variant =
@@ -458,35 +453,77 @@ export function coralGeometry({
         ? Math.floor(seedHash(seed, 6) * CORAL_DESIGNS)
         : wrap(chosenDesign, CORAL_DESIGNS),
     name = `${family}_${slot}${'ab'[design]}_${detail}`,
-    mesh = CORAL_MESHES[name];
-  if (!mesh) throw Error(`Missing coral ${name}`);
-  const geometry = toneGeometry(
-    mesh,
-    palettes[variant],
-    CREASE[family],
-    family,
-  );
-  // Designs fill their slot's near seat exactly; a seed makes a colony a few percent smaller.
-  // Callers already turn each instance, so the library adds no yaw of its own.
-  const near = slotShape(family, slot, 1),
+    // Designs fill their slot's near seat exactly; a seed makes a colony a few percent smaller.
+    // Callers already turn each instance, so the library adds no yaw of its own.
+    near = slotShape(family, slot, 1),
     own = slotShape(family, slot, seat),
     k = seedScale(seed);
-  scaleLibraryGeometry(
-    geometry,
-    (k.x * (own.max.x - own.min.x)) / (near.max.x - near.min.x),
-    (k.y * own.max.y) / near.max.y,
-    (k.z * (own.max.z - own.min.z)) / (near.max.z - near.min.z),
+  return {
+    name,
+    variant,
+    palette: palettes[variant],
+    own,
+    k,
+    size: [
+      (k.x * (own.max.x - own.min.x)) / (near.max.x - near.min.x),
+      (k.y * own.max.y) / near.max.y,
+      (k.z * (own.max.z - own.min.z)) / (near.max.z - near.min.z),
+    ] as const,
+  };
+}
+/** How large a colony is drawn, without building it. */
+export function coralSize(build: CoralBuild): THREE.Vector3 {
+  const { name, size } = coralLook(build),
+    { min, max } = coralShape(name, build.family).box,
+    drawn = (v: number, k: number) => Math.fround(v * k);
+  return new THREE.Vector3(
+    drawn(max.x, size[0]) - drawn(min.x, size[0]),
+    drawn(max.y, size[1]) - drawn(min.y, size[1]),
+    drawn(max.z, size[2]) - drawn(min.z, size[2]),
   );
-  // Restrained tonal variation between neighbouring colonies.
-  const shift = 0.92 + seedHash(seed, 5) * 0.14,
-    colour = geometry.getAttribute('color');
-  for (let i = 0; i < colour.count; i++)
-    colour.setXYZ(
-      i,
-      colour.getX(i) * shift,
-      colour.getY(i) * shift,
-      colour.getZ(i) * (0.97 + (shift - 0.92) * 0.4),
-    );
+}
+
+export function coralGeometry(build: CoralBuild): THREE.BufferGeometry {
+  const { family, seed } = build,
+    { name, variant, palette, own, k, size } = coralLook(build),
+    shape = coralShape(name, family),
+    [sx, sy, sz] = size,
+    count = shape.position.length,
+    position = new Float32Array(count),
+    normal = new Float32Array(count),
+    color = new Float32Array(count),
+    // Restrained tonal variation between neighbouring colonies.
+    shift = 0.92 + seedHash(seed, 5) * 0.14,
+    blue = 0.97 + (shift - 0.92) * 0.4;
+  for (let i = 0; i < count; i += 3) {
+    position[i] = shape.position[i] * sx;
+    position[i + 1] = shape.position[i + 1] * sy;
+    position[i + 2] = shape.position[i + 2] * sz;
+    const x = shape.normal[i] / sx,
+      y = shape.normal[i + 1] / sy,
+      z = shape.normal[i + 2] / sz,
+      l = Math.sqrt(x * x + y * y + z * z) || 1;
+    normal[i] = x / l;
+    normal[i + 1] = y / l;
+    normal[i + 2] = z / l;
+  }
+  // One colour a facet, through the palette (deep, base, body, tip at tones 0, 1/3, 2/3, 1).
+  palette.forEach((hex, i) => stops[i].setHex(hex));
+  shape.tone.forEach((tone, facet) => {
+    const x = Math.min(0.9999, Math.max(0, tone)) * 3,
+      stop = Math.floor(x);
+    scratch.copy(stops[stop]).lerp(stops[stop + 1], x - stop);
+    for (let i = facet * 9; i < facet * 9 + 9; i += 3) {
+      color[i] = scratch.r * shift;
+      color[i + 1] = scratch.g * shift;
+      color[i + 2] = scratch.b * blue;
+    }
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
+  if (CREASE[family] > 0) geometry.userData.smoothNormals = true;
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
   // Whoever measures this colony for placement gets its seat, not its drawn branches.

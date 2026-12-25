@@ -49,6 +49,7 @@ import { warmUpScene } from './warmUp';
 import { packLargeGeometry } from '../environment/shared/packAttributes';
 import {
   nextFrame,
+  spareFrame,
   Staging,
   type BuildStats,
   type FrameWait,
@@ -147,7 +148,7 @@ export class ShipwreckScene implements WaterWorld {
   static async build(
     renderer: THREE.WebGLRenderer,
     libraries: WreckLibraries,
-    frame: FrameWait = nextFrame,
+    frame: FrameWait = spareFrame,
     wanted: () => boolean = () => true,
   ): Promise<ShipwreckScene | undefined> {
     const stage = new Staging(frame, wanted);
@@ -296,6 +297,9 @@ export class ShipwreckScene implements WaterWorld {
     // Beta playtest (iPhone memory): 8-bit normals and colours for the large terrain meshes,
     // before anything is uploaded.
     packLargeGeometry(this.scene);
+    // A frame between the long steps, so a swimmer near the passage feels none of them.
+    await spareFrame();
+    if (this.disposed) return false;
     // Wildlife has chosen its homes and resting routes against the full models: from here on,
     // only what is seen of the ship, its growth and the sand.
     const { ship } = this.environment;
@@ -309,6 +313,8 @@ export class ShipwreckScene implements WaterWorld {
       })),
     );
     this.visibility.prime();
+    await spareFrame();
+    if (this.disposed) return false;
     await warmUpScene(
       this.renderer,
       this.scene,

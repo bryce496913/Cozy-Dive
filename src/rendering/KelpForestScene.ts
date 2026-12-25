@@ -4,6 +4,8 @@ import {
   attachKelpGrowth,
   type WorldAttachment,
 } from '../environment/EnvironmentGrowth';
+import { placementMemo } from '../environment/shared/PlacementMemo';
+import { KELP_PLACEMENTS } from '../environment/placements/kelp';
 import {
   dressRockTops,
   type TopDressing,
@@ -58,6 +60,7 @@ import { Scenery, type SceneryOptions } from './Scenery';
 import { packLargeGeometry } from '../environment/shared/packAttributes';
 import {
   nextFrame,
+  spareFrame,
   Staging,
   type BuildStats,
   type FrameWait,
@@ -152,7 +155,7 @@ export class KelpForestScene implements WaterWorld {
   static async build(
     renderer: THREE.WebGLRenderer,
     libraries: KelpLibraries,
-    frame: FrameWait = nextFrame,
+    frame: FrameWait = spareFrame,
     wanted: () => boolean = () => true,
   ): Promise<KelpForestScene | undefined> {
     const stage = new Staging(frame, wanted);
@@ -179,7 +182,11 @@ export class KelpForestScene implements WaterWorld {
         ),
         // Pass 027C.2: each stalk's holdfast attached to the visible seabed or rock.
         attachment = await stage.step('attachment', () =>
-          attachKelpGrowth(environment.root, stalks.root),
+          attachKelpGrowth(
+            environment.root,
+            stalks.root,
+            placementMemo('kelp', KELP_PLACEMENTS),
+          ),
         ),
         dressing = await stage.step(
           'dressing',
@@ -412,10 +419,15 @@ export class KelpForestScene implements WaterWorld {
     // Beta playtest (iPhone memory): 8-bit normals and colours for the large terrain meshes,
     // before anything is uploaded.
     packLargeGeometry(this.scene);
+    // A frame between the long steps, so a swimmer near the passage feels none of them.
+    await spareFrame();
+    if (this.disposed) return false;
     this.stalks.prime();
     // The animals have chosen their homes among the full models: from here on, only what is seen.
     this.visibility = new Scenery([this.scene], KELP_SCENERY);
     this.visibility.prime();
+    await spareFrame();
+    if (this.disposed) return false;
     await warmUpScene(
       this.renderer,
       this.scene,

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { numbersOf } from '../environment/shared/rawAttributes';
 
 /**
  * Model and performance pass: a world's largest one-piece models (icebergs, seabeds, walls, the
@@ -21,30 +22,44 @@ export function facingTriangles(
   eye: THREE.Box3,
   matrix = new THREE.Matrix4(),
 ): Uint8Array {
-  const p = geometry.getAttribute('position'),
-    index = geometry.index,
-    count = (index ? index.count : p.count) / 3,
-    out = new Uint8Array(count),
-    [a, b, c, n, centre, half] = Array.from(
-      { length: 6 },
-      () => new THREE.Vector3(),
-    );
-  eye.getCenter(centre);
-  eye.getSize(half).multiplyScalar(0.5);
-  for (let t = 0; t < count; t++) {
-    const at = (k: number) => (index ? index.getX(t * 3 + k) : t * 3 + k);
-    a.fromBufferAttribute(p, at(0)).applyMatrix4(matrix);
-    b.fromBufferAttribute(p, at(1)).applyMatrix4(matrix).sub(a);
-    c.fromBufferAttribute(p, at(2)).applyMatrix4(matrix).sub(a);
-    n.crossVectors(b, c);
-    // The largest height of any point of the box over the triangle's plane.
-    const reach =
-      n.dot(centre) -
-      n.dot(a) +
-      Math.abs(n.x) * half.x +
-      Math.abs(n.y) * half.y +
-      Math.abs(n.z) * half.z;
-    out[t] = reach > 0 ? 1 : 0;
+  const position = geometry.getAttribute('position'),
+    p = numbersOf(position),
+    index = geometry.index?.array,
+    corners = index ? index.length : position.count,
+    out = new Uint8Array(corners / 3),
+    m = matrix.elements,
+    centre = eye.getCenter(new THREE.Vector3()),
+    half = eye.getSize(new THREE.Vector3()).multiplyScalar(0.5),
+    // The three corners in turn.
+    v = new Float64Array(9);
+  for (let t = 0; t < corners; t += 3) {
+    for (let k = 0; k < 3; k++) {
+      const i = (index ? index[t + k] : t + k) * 3,
+        x = p[i],
+        y = p[i + 1],
+        z = p[i + 2];
+      v[k * 3] = m[0] * x + m[4] * y + m[8] * z + m[12];
+      v[k * 3 + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+      v[k * 3 + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+    }
+    const ux = v[3] - v[0],
+      uy = v[4] - v[1],
+      uz = v[5] - v[2],
+      wx = v[6] - v[0],
+      wy = v[7] - v[1],
+      wz = v[8] - v[2],
+      nx = uy * wz - uz * wy,
+      ny = uz * wx - ux * wz,
+      nz = ux * wy - uy * wx,
+      // The largest height of any point of the box over the triangle's plane.
+      reach =
+        nx * (centre.x - v[0]) +
+        ny * (centre.y - v[1]) +
+        nz * (centre.z - v[2]) +
+        Math.abs(nx) * half.x +
+        Math.abs(ny) * half.y +
+        Math.abs(nz) * half.z;
+    out[t / 3] = reach > 0 ? 1 : 0;
   }
   return out;
 }
@@ -55,39 +70,40 @@ export function tileGeometry(
   cell: number,
   keep?: Uint8Array,
 ): THREE.BufferGeometry[] {
-  const p = source.getAttribute('position'),
-    index = source.index,
-    count = (index ? index.count : p.count) / 3,
-    at = (i: number) => (index ? index.getX(i) : i),
-    tiles = new Map<string, number[]>();
+  const position = source.getAttribute('position'),
+    p = numbersOf(position),
+    index = source.index?.array,
+    count = (index ? index.length : position.count) / 3,
+    tiles = new Map<number, number[]>();
   for (let t = 0; t < count; t++) {
     if (keep && !keep[t]) continue;
     let x = 0,
       z = 0;
-    for (let k = 0; k < 3; k++) {
-      x += p.getX(at(t * 3 + k)) / 3;
-      z += p.getZ(at(t * 3 + k)) / 3;
+    for (let k = t * 3; k < t * 3 + 3; k++) {
+      const i = (index ? index[k] : k) * 3;
+      x += p[i] / 3;
+      z += p[i + 2] / 3;
     }
-    const key = `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
+    const key = Math.floor(x / cell) * 65536 + Math.floor(z / cell);
     let list = tiles.get(key);
     if (!list) tiles.set(key, (list = []));
     list.push(t);
   }
+  // Where each shared vertex went in the tile now being made (0: not yet).
+  const slots = new Uint32Array(index ? position.count : 0);
   return [...tiles.values()].map((triangles) => {
-    const slots = new Map<number, number>(),
-      used: number[] = [],
+    const used: number[] = [],
       order: number[] = [];
     for (const t of triangles)
-      for (let k = 0; k < 3; k++) {
-        const v = at(t * 3 + k);
-        let slot = index ? slots.get(v) : undefined;
-        if (slot === undefined) {
-          slot = used.length;
-          used.push(v);
-          if (index) slots.set(v, slot);
+      for (let k = t * 3; k < t * 3 + 3; k++) {
+        if (!index) used.push(k);
+        else {
+          const v = index[k];
+          if (!slots[v]) slots[v] = used.push(v);
+          order.push(slots[v] - 1);
         }
-        order.push(slot);
       }
+    if (index) for (const v of used) slots[v] = 0;
     const g = new THREE.BufferGeometry();
     for (const [name, attribute] of Object.entries(source.attributes)) {
       if (!(attribute instanceof THREE.BufferAttribute))

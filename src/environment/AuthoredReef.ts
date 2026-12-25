@@ -70,6 +70,8 @@ import {
   protectedZone,
   type AttachmentProfile,
 } from './shared/SurfaceAttachment';
+import { placementMemo } from './shared/PlacementMemo';
+import { TANK_PLACEMENTS } from './placements/tank';
 import {
   nodeColonies,
   colonySolid,
@@ -1025,7 +1027,10 @@ export class AuthoredReef {
    */
   private attachment(): { query: SurfaceQuery; index: OccupancyIndex } {
     if (!this.surfaces) {
-      this.surfaces = new SurfaceQuery();
+      this.surfaces = new SurfaceQuery(
+        [],
+        placementMemo('tank', TANK_PLACEMENTS),
+      );
       this.root.updateMatrixWorld(true);
       this.rockSurfaces.forEach((mesh, i) =>
         this.surfaces!.add({ mesh, kind: 'rock', id: `tank-rock-${i}` }),
@@ -1192,19 +1197,24 @@ export class AuthoredReef {
           for (let k = 0; k < 12 && !placed; k++) {
             const a = (k * Math.PI) / 4 + (k >= 8 ? Math.PI / 8 : 0),
               r = reach * (k >= 8 ? 1.6 : 1),
-              hit = query.below(
-                p.x + Math.cos(a) * r,
-                p.z + Math.sin(a) * r,
-                p.y + 1.5,
-                3,
-              );
+              x = p.x + Math.cos(a) * r,
+              z = p.z + Math.sin(a) * r,
+              top = p.y + 1.5,
+              ground = query.once([x, top, z], () => {
+                const hit = query.below(x, z, top, 3);
+                return hit &&
+                  profile.surfaces.includes(hit.kind) &&
+                  Math.acos(Math.min(1, hit.normal.y)) <= profile.maxSlope
+                  ? hit.point.y
+                  : undefined;
+              });
             report.retries++;
-            if (!hit || !profile.surfaces.includes(hit.kind)) continue;
-            if (Math.acos(Math.min(1, hit.normal.y)) > profile.maxSlope)
-              continue;
-            const root = hit.point
-              .clone()
-              .addScaledVector(up, -profile.embed * height);
+            if (ground === undefined) continue;
+            const root = new THREE.Vector3(
+              x,
+              ground - profile.embed * height,
+              z,
+            );
             occupant = occupantOf(id, check, root, up, size);
             if (index.conflict(occupant, solid)) continue;
             p.copy(root);

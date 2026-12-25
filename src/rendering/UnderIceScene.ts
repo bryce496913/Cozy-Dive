@@ -4,6 +4,8 @@ import {
   attachIceGrowthSteps,
   type WorldAttachment,
 } from '../environment/EnvironmentGrowth';
+import { placementMemo } from '../environment/shared/PlacementMemo';
+import { ICE_PLACEMENTS } from '../environment/placements/ice';
 import { IceMinis } from '../environment/ice/IceMinis';
 import * as THREE from 'three';
 import { advanceCaustics } from './atmosphere/Caustics';
@@ -45,6 +47,7 @@ import { warmUpScene } from './warmUp';
 import { packLargeGeometry } from '../environment/shared/packAttributes';
 import {
   nextFrame,
+  spareFrame,
   Staging,
   type BuildStats,
   type FrameWait,
@@ -146,7 +149,7 @@ export class UnderIceScene implements WaterWorld {
   static async build(
     renderer: THREE.WebGLRenderer,
     libraries: IceLibraries,
-    frame: FrameWait = nextFrame,
+    frame: FrameWait = spareFrame,
     wanted: () => boolean = () => true,
   ): Promise<UnderIceScene | undefined> {
     const stage = new Staging(frame, wanted);
@@ -177,7 +180,11 @@ export class UnderIceScene implements WaterWorld {
         // Spread over frames: the gardens' placement is the longest part of the build.
         attachment = await stage.run(
           'attachment',
-          attachIceGrowthSteps(environment.root, garden),
+          attachIceGrowthSteps(
+            environment.root,
+            garden,
+            placementMemo('ice', ICE_PLACEMENTS),
+          ),
         ),
         // v0.6 Pass 052: more detail and life (brinicles, seabed life, jellyfish, salps).
         extras = await stage.step('detail', () => {
@@ -304,6 +311,10 @@ export class UnderIceScene implements WaterWorld {
     // v0.6 Pass 047: its life, on the seabed (and its stones), under the ice, inside the walls.
     await nextFrame();
     if (this.disposed) return false;
+    const minis = new IceMinis(this.environment, this.garden, this.extras.root);
+    this.minis = minis;
+    await spareFrame();
+    if (this.disposed) return false;
     const stones = this.environment.stones,
       ground = (x: number, z: number): number => {
         let g = iceFloor(x, z);
@@ -327,8 +338,6 @@ export class UnderIceScene implements WaterWorld {
     rare.arrive(this.roll);
     const schools = new OuterSchools(iceHabitat(), iceSpecies(), fish);
     this.schools = schools;
-    const minis = new IceMinis(this.environment, this.garden, this.extras.root);
-    this.minis = minis;
     await Promise.all([
       this.preparation.track('miniatures', minis.load(fish)),
       this.preparation.track('wildlife', life.ready),
@@ -350,9 +359,14 @@ export class UnderIceScene implements WaterWorld {
     // Beta playtest (iPhone memory): 8-bit normals and colours for the large terrain meshes,
     // before anything is uploaded.
     packLargeGeometry(this.scene);
+    // A frame between the long steps, so a swimmer near the passage feels none of them.
+    await spareFrame();
+    if (this.disposed) return false;
     // The animals have chosen their homes among the full models: from here on, only what is seen.
     this.visibility = new Scenery([this.scene], ICE_SCENERY);
     this.visibility.prime();
+    await spareFrame();
+    if (this.disposed) return false;
     await warmUpScene(
       this.renderer,
       this.scene,

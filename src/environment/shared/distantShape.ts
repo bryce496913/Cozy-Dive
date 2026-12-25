@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { compactGeometry } from './CoralLibrary';
 import type { CompactMesh } from './compactMesh';
+import { numbersOf } from './rawAttributes';
 import { DISTANT_SHAPES } from './distantShapes';
 
 /**
@@ -61,24 +62,28 @@ export function matchAttributes(
   near: THREE.BufferGeometry,
 ): THREE.BufferGeometry {
   const p = far.getAttribute('position'),
-    q = near.getAttribute('position'),
     extra = Object.keys(near.attributes).filter(
       (name) => !['position', 'normal', 'color'].includes(name),
     );
   for (const name of Object.keys(far.attributes))
     if (!near.getAttribute(name)) far.deleteAttribute(name);
   if (extra.length) {
-    const nearest = new Uint32Array(p.count);
+    const nearest = new Uint32Array(p.count),
+      from = numbersOf(p),
+      to = numbersOf(near.getAttribute('position'));
     for (let i = 0; i < p.count; i++) {
+      const x = from[i * 3],
+        y = from[i * 3 + 1],
+        z = from[i * 3 + 2];
       let best = Infinity;
-      for (let j = 0; j < q.count; j++) {
-        const d =
-          (q.getX(j) - p.getX(i)) ** 2 +
-          (q.getY(j) - p.getY(i)) ** 2 +
-          (q.getZ(j) - p.getZ(i)) ** 2;
+      for (let j = 0; j < to.length; j += 3) {
+        const dx = to[j] - x,
+          dy = to[j + 1] - y,
+          dz = to[j + 2] - z,
+          d = dx * dx + dy * dy + dz * dz;
         if (d < best) {
           best = d;
-          nearest[i] = j;
+          nearest[i] = j / 3;
         }
       }
     }
