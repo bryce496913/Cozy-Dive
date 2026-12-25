@@ -1,5 +1,7 @@
 # Astra phase 1
 
+[Model, frame rate and loading pass](model-performance/README.md): every place loads faster and draws less, with weak props rebuilt
+
 [Miniature creatures touch-up](miniatures/README.md): eight rebuilt, three repaired, four lightened
 
 [Common fish polish](common-fish/README.md): markings redrawn on all 29
