@@ -48,10 +48,10 @@ try {
         n.textContent.includes('Preparing aquarium'),
       ),
   );
-  // Pass 013 libraries + Pass 014 reef + Pass 015 nudibranchs + Pass 016 fish (chromis and four species)
-  // + Pass 082 reef benchmark + Pass 083 reef habitat (V0.8 Pass 094: the count was still Pass 016's).
-  assert.equal(modelResponses.size, 12);
-  assert.deepEqual([...modelResponses.values()], Array(12).fill(200));
+  // The start's libraries: reef environment, benchmark and habitat, tank props, nudibranchs, rare
+  // miniatures and anchored life. The low-poly fish are code-generated and fetch nothing.
+  assert.equal(modelResponses.size, 7);
+  assert.deepEqual([...modelResponses.values()], Array(7).fill(200));
   assert.equal(
     await page
       .getByText('Some aquarium details could not load.', { exact: false })

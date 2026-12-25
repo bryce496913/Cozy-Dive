@@ -15,6 +15,7 @@
  *   7. Rapid taps on "Add one" add exactly that many (within capacity), with no page turn.
  *   8. Close and reopen: the buttons still work. 9. Reload: the additions persist.
  *  10. The field album: a tap on a card opens it (no turn); a swipe across cards turns the page.
+ * Every view: part-way through a turn, the turning cards are as wide as the page's own.
  * Desktop: a mouse drag on the page turns once, the arrow keys turn, a click on a button does not.
  * Fails on any assertion or page error.
  */
@@ -104,7 +105,15 @@ async function pause(page, touch) {
   await page.evaluate(() => document.querySelector('#enter').click());
   await page.waitForTimeout(1500);
   if (touch) await page.tap('.touch-pause');
-  else await page.keyboard.press('Escape');
+  else {
+    // Escape does nothing until the pointer is captured, which a slow machine takes a while over.
+    await page
+      .waitForFunction(() => !!document.pointerLockElement, null, {
+        timeout: 30000,
+      })
+      .catch(() => {});
+    await page.keyboard.press('Escape');
+  }
   await page.waitForTimeout(500);
 }
 
@@ -145,6 +154,10 @@ async function goTo(page, key, touch) {
     if (touch) await b.tap();
     else await b.click();
     await page.waitForTimeout(950);
+    // A slow machine is still turning: pictures of the old page's cards stay until it lands.
+    await page.waitForFunction(
+      () => !document.querySelector('.page-turn-leaf'),
+    );
     return true;
   };
   const here = async () =>
@@ -185,6 +198,57 @@ const background = (page, room = 0) =>
       }
     return undefined;
   }, room);
+/** Turn the page with the arrow and hold it part-way: the turning cards must be the size of the page's own. */
+async function midTurn(page, name) {
+  for (const which of ['next', 'prev']) {
+    const held = await page.evaluate((which) => {
+      const book = document.querySelector('.tank-book'),
+        spread = book.querySelector('.album-spread'),
+        live = (sel) => [...spread.querySelectorAll(sel)],
+        scroll = book.scrollWidth;
+      book.querySelector(`.album-${which}`).click();
+      for (const a of document.getAnimations())
+        if (spread.contains(a.effect?.target)) {
+          a.pause();
+          a.currentTime = 280;
+        }
+      return {
+        leaf: live('.page-turn-leaf').length,
+        cards: live(':scope > .album-page .album-card').map(
+          (c) => c.offsetWidth,
+        ),
+        turning: live(':is(.page-turn-leaf, .page-turn-under) .album-card').map(
+          (c) => c.offsetWidth,
+        ),
+        wider: book.scrollWidth - scroll,
+      };
+    }, which);
+    await page.screenshot({
+      path: path.join(output, `${name.replace(/ /g, '-')}-turn-${which}.png`),
+    });
+    const width = Math.max(...held.cards, ...held.turning);
+    check(
+      `${name}: the page keeps its size while turning (${which})`,
+      held.leaf === 1 &&
+        held.turning.length > 0 &&
+        [...held.cards, ...held.turning].every((w) => width - w <= 2) &&
+        held.wider <= 0,
+      {
+        ...held,
+        cards: held.cards.length,
+        turning: [...new Set(held.turning)],
+      },
+    );
+    await page.evaluate(() =>
+      document.getAnimations().forEach((a) => {
+        if (a.effect?.target?.closest?.('.album-spread')) a.finish();
+      }),
+    );
+    await page.waitForFunction(
+      () => !document.querySelector('.page-turn-leaf'),
+    );
+  }
+}
 async function drag(cdp, page, [x, y], dx, dy, steps = 10) {
   const touch = (type, px, py) =>
     cdp.send('Input.dispatchTouchEvent', {
@@ -340,6 +404,9 @@ try {
           (await book(page)).page === before.page,
       );
     }
+
+    // Part-way through a turn, forward and back.
+    await midTurn(page, name);
 
     // 8. Close and reopen: still works.
     const count = await placed(page, fish);

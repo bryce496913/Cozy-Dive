@@ -14,7 +14,8 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { draco } from '@gltf-transform/functions';
 import draco3d from 'draco3dgltf';
 
-const FILE = 'public/assets/models/reef/reef-habitat.glb';
+// The original; the game's copy is made from it by tools/art/lowpoly/trim_libraries.mjs.
+const FILE = 'tools/art/legacy/reef-habitat.glb';
 const [mode, path] = process.argv.slice(2);
 const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)

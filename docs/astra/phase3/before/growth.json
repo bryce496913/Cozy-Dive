@@ -1,0 +1,66 @@
+{
+  "templates": [
+    {
+      "name": "Wreck encrusting sponges",
+      "count": 285,
+      "triangles": 2184,
+      "bounds": [
+        -1.196791172027588, -0.03680000081658363, -1.0175845623016357,
+        1.5947275161743164, 0.6819387078285217, 1.3191848993301392
+      ],
+      "matrixDigest": "c5ee8f86f4f16a20d9c442d43610562e4ffc29944105bdb485d7c170b81a1296"
+    },
+    {
+      "name": "Wreck barrel sponges",
+      "count": 70,
+      "triangles": 3476,
+      "bounds": [
+        -0.5002551674842834, -0.029600000008940697, -0.5017240643501282,
+        0.5107677578926086, 0.7878885269165039, 0.5288043022155762
+      ],
+      "matrixDigest": "6cd24b78e53a00974f801b29a9807c63b65e8f7e1c27d4aca1b7c9f880d55869"
+    },
+    {
+      "name": "Wreck soft corals",
+      "count": 195,
+      "triangles": 2300,
+      "bounds": [
+        -0.20667588710784912, -0.0016399198211729527, -0.20778512954711914,
+        0.22825723886489868, 0.6623764634132385, 0.24300363659858704
+      ],
+      "matrixDigest": "2380fe062d2cc2ef066f34cebdd2e1b3164680e6ac4cf9d0dd235e39c6dfa3d3"
+    }
+  ],
+  "views": {
+    "deck": {
+      "samples": [2367, 2428, 2467, 2440],
+      "triangles": 1625544,
+      "calls": 112,
+      "batches": {
+        "Wreck encrusting sponges": 380016,
+        "Wreck barrel sponges": 142516,
+        "Wreck soft corals": 269100
+      }
+    },
+    "exterior": {
+      "samples": [2432, 2403, 2382, 2434],
+      "triangles": 2013655,
+      "calls": 122,
+      "batches": {
+        "Wreck encrusting sponges": 469560,
+        "Wreck barrel sponges": 205084,
+        "Wreck soft corals": 347300
+      }
+    },
+    "hold": {
+      "samples": [1818, 1838, 1886, 1860],
+      "triangles": 1309530,
+      "calls": 86,
+      "batches": {
+        "Wreck encrusting sponges": 294840,
+        "Wreck barrel sponges": 118184,
+        "Wreck soft corals": 211600
+      }
+    }
+  }
+}

@@ -33,6 +33,12 @@ export const DEEP_FOG = {
 export const WATER_FOG = {
   nearHaze: 0.3,
   absorption: 0.6,
+  /**
+   * Astra A12B: fog follows the true distance to a thing, not its depth along the view, so turning
+   * the head no longer clears it. Towards the frame's edge that is up to half as far again, so the
+   * whole is eased by this much: the middle is a little clearer, the edges a little thicker.
+   */
+  gaze: 0.88,
 } as const;
 export const visibilityScale = (nearHaze: number): number => {
   const half = Math.sqrt(Math.LN2),
@@ -55,6 +61,52 @@ export function waterVeil(
   ) as [number, number, number];
 }
 
+/**
+ * Astra A12B: water has a direction. Light comes down from the surface, so open water is brighter
+ * looking up and darker looking down. Fog and the backdrop behind it (`atmosphere/WaterBackdrop.ts`)
+ * both take their colour from `waterToward` below, so a distant thing sinks into exactly the water
+ * that is painted behind it, whichever way the swimmer looks.
+ *
+ * `up` and `down` scale the fog colour at the zenith and the nadir (stored minus one, so zero, a
+ * material that never heard of them, is the plain fog colour). They are shared by every material:
+ * `clone` returns the same object, because three.js copies each shader's uniforms per material.
+ */
+class SharedVector extends THREE.Vector3 {
+  override clone(): this {
+    return this;
+  }
+}
+const look = { up: new SharedVector(), down: new SharedVector() };
+export const waterLookUniforms = {
+  waterUp: { value: look.up },
+  waterDown: { value: look.down },
+} as const;
+const ratio = (
+  out: THREE.Vector3,
+  end: THREE.Color,
+  level: THREE.Color,
+): void => {
+  // Fog mixes after output conversion, so the scale is between sRGB values.
+  const s = (c: number) =>
+      c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055,
+    of = (e: number, l: number) => s(e) / Math.max(s(l), 1e-3) - 1;
+  out.set(of(end.r, level.r), of(end.g, level.g), of(end.b, level.b));
+};
+/** Set the water for the world about to be drawn: its colour level, straight up and straight down. */
+export function lookThroughWater(
+  level: THREE.Color,
+  up: THREE.Color,
+  down: THREE.Color,
+): void {
+  ratio(look.up, up, level);
+  ratio(look.down, down, level);
+}
+/** The same water every way (the aquarium: a lit glass box). */
+export function stillWater(): void {
+  look.up.set(0, 0, 0);
+  look.down.set(0, 0, 0);
+}
+
 const glsl = (n: number): string => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
 let installed = false;
@@ -64,25 +116,40 @@ export function installDeepFog(): void {
   const d = DEEP_FOG,
     w = WATER_FOG,
     chunk = THREE.ShaderChunk;
+  // Built-in shaders merged the fog uniforms when three.js loaded; add these to each that has them.
+  Object.assign(THREE.UniformsLib.fog, waterLookUniforms);
+  for (const shader of Object.values(THREE.ShaderLib))
+    if ('fogColor' in shader.uniforms)
+      Object.assign(shader.uniforms, waterLookUniforms);
   chunk.fog_pars_vertex = /* glsl */ `
 #ifdef USE_FOG
-	varying float vFogDepth;
+	varying vec3 vFogView;
 	varying float vFogWorldY;
 #endif
 `;
-  // World height from the view-space position: the camera's height plus the view offset turned
+  // Astra A12B: the whole offset, not its depth along the view, so turning the head never clears
+  // or thickens the water. World height from the view-space position: the camera's height plus the view offset turned
   // back into world axes (the view matrix's rotation is orthonormal, so its transpose inverts it).
   chunk.fog_vertex = /* glsl */ `
 #ifdef USE_FOG
-	vFogDepth = - mvPosition.z;
+	vFogView = mvPosition.xyz;
 	vFogWorldY = cameraPosition.y + ( transpose( mat3( viewMatrix ) ) * mvPosition.xyz ).y;
 #endif
 `;
   chunk.fog_pars_fragment = /* glsl */ `
 #ifdef USE_FOG
 	uniform vec3 fogColor;
-	varying float vFogDepth;
+	uniform vec3 waterUp;
+	uniform vec3 waterDown;
+	varying vec3 vFogView;
 	varying float vFogWorldY;
+	float waterDepth( float worldY ) {
+		return smoothstep( 0.0, 1.0, ( ${glsl(d.from)} - worldY ) / ${glsl(d.from - d.to)} );
+	}
+	// The water's colour looking along a direction of this slope (-1 down to 1 up).
+	vec3 waterToward( float slope ) {
+		return max( fogColor * ( 1.0 + waterUp * pow( smoothstep( 0.0, 1.0, slope ), 1.6 ) + waterDown * smoothstep( 0.0, 0.8, - slope ) ), 0.0 );
+	}
 	#ifdef FOG_EXP2
 		uniform float fogDensity;
 	#else
@@ -93,17 +160,19 @@ export function installDeepFog(): void {
 `;
   chunk.fog_fragment = /* glsl */ `
 #ifdef USE_FOG
+	float fogDistance = length( vFogView );
+	float fogGaze = ${glsl(w.gaze)} * fogDistance;
 	#ifdef FOG_EXP2
-		float fogD = fogDensity * ${glsl(Number(visibilityScale(w.nearHaze).toFixed(6)))} * vFogDepth;
+		float fogD = fogDensity * ${glsl(Number(visibilityScale(w.nearHaze).toFixed(6)))} * fogGaze;
 		float fogOptical = fogD * fogD + ${glsl(w.nearHaze)} * fogD;
 		vec3 fogAbsorb = 1.0 + ${glsl(w.absorption)} * ( 1.0 - fogColor / max( max( fogColor.r, fogColor.g ), max( fogColor.b, 0.001 ) ) );
 		vec3 fogVeil = 1.0 - exp( - fogOptical * fogAbsorb );
 		float fogFactor = dot( fogVeil, vec3( 0.3333 ) );
-		float fogDeep = smoothstep( 0.0, 1.0, ( ${glsl(d.from)} - vFogWorldY ) / ${glsl(d.from - d.to)} );
-		vec3 fogDeepColor = fogColor * ( 1.0 - ${glsl(1 - d.darkest)} * fogDeep );
+		float fogDeep = waterDepth( vFogWorldY );
+		vec3 fogDeepColor = waterToward( ( vFogWorldY - cameraPosition.y ) / max( fogDistance, 0.001 ) ) * ( 1.0 - ${glsl(1 - d.darkest)} * fogDeep );
 		gl_FragColor.rgb = mix( gl_FragColor.rgb, fogDeepColor, max( fogVeil, vec3( ${glsl(d.veil)} * fogDeep ) ) );
 	#else
-		float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
+		float fogFactor = smoothstep( fogNear, fogFar, fogGaze );
 		gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
 	#endif
 #endif

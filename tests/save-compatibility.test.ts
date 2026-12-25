@@ -9,7 +9,6 @@ import {
   type TankItem,
 } from '../src/catalog/catalog';
 import { loadJournal } from '../src/discovery/journal';
-import { loadVisits } from '../src/creatures/wallVisitors';
 import {
   DEFAULT_SETTINGS,
   DIVE_HINT_KEY,
@@ -99,7 +98,7 @@ const v06: Profile = {
 };
 
 describe('save compatibility across updates (Pass 060)', () => {
-  it('loads a v0.5 profile: settings migrated, tank, babies, journal, visits, hint', () => {
+  it('loads a v0.5 profile: settings migrated, tank, babies, journal, hint (its old visit counter is ignored)', () => {
     const s = storeOf({ ...v05 });
     const settings = loadSettings(s, false);
     expect(settings.sensitivity).toBe(1.4);
@@ -119,7 +118,6 @@ describe('save compatibility across updates (Pass 060)', () => {
       babies: [baby.id],
     });
     expect(loadTankFish(s, seen)).toEqual({});
-    expect(loadVisits(s)).toBe(4);
     expect(loadDived(s)).toBe(true);
     // No onboarding key yet: greeted as a first visit, which is harmless.
     expect(loadOnboarding(s).visited).toBe(false);

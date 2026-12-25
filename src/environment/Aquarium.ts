@@ -10,8 +10,10 @@ import { PlantSystem } from './PlantSystem';
 import type { HabitatInterest } from '../fish/FishHabitat';
 import type { PlayerPresence } from '../fish/FishDiverReaction';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AQUARIUM, type Vec3 } from '../config/world';
 import { WATER_PROFILES } from '../config/waterProfiles';
+import { LIGHT_BEAMS, TANK_BEAM_TILT } from '../config/lightBeams';
 import { beamGeometry, beamMaterial } from './shared/LightBeam';
 import { CollisionWorld, type ConvexCollider } from '../player/collision';
 import { rockCollider } from './rockCollider';
@@ -28,6 +30,66 @@ export interface RockPlacement {
   readonly collider?: ConvexCollider;
 }
 
+/**
+ * Astra A11: how the tank is put together, seen from inside: a bead of black silicone down each
+ * corner, and the frame's lip at the waterline. All of it lies
+ * within the swimmer's clearance from the glass. One opaque mesh; `Aquarium.dispose` releases it.
+ */
+export function tankJoints(): THREE.Mesh {
+  const W = 18,
+    D = 14,
+    H = 14,
+    bead = 0.2,
+    parts: THREE.BufferGeometry[] = [];
+  for (const x of [-1, 1])
+    for (const z of [-1, 1]) {
+      // Three faces across the corner, hollow toward the water as a drawn bead is.
+      const g = new THREE.CylinderGeometry(
+        bead,
+        bead,
+        H,
+        3,
+        1,
+        true,
+        0,
+        Math.PI / 2,
+      );
+      g.scale(-1, 1, -1);
+      g.translate(bead, 0, bead);
+      g.scale(-x, 1, -z);
+      g.translate(x * W, H / 2, z * D);
+      parts.push(g);
+    }
+  for (const s of [-1, 1]) {
+    // The frame's lip round the top.
+    parts.push(
+      new THREE.BoxGeometry(W * 2, 0.5, 0.24).translate(
+        0,
+        H - 0.1,
+        s * (D - 0.12),
+      ),
+      new THREE.BoxGeometry(0.24, 0.5, D * 2).translate(
+        s * (W - 0.12),
+        H - 0.1,
+        0,
+      ),
+    );
+  }
+  const merged = mergeGeometries(parts, false);
+  parts.forEach((g) => g.dispose());
+  if (!merged) throw Error('The tank joints could not be built');
+  const mesh = new THREE.Mesh(
+    merged,
+    new THREE.MeshStandardMaterial({
+      color: 0x1a201f,
+      roughness: 0.5,
+      flatShading: true,
+      side: THREE.DoubleSide,
+    }),
+  );
+  mesh.name = 'Tank glass joints';
+  return mesh;
+}
 // Seeded scenery stays reproducible; no asset downloads or runtime randomness.
 function randomSource(seed: number): () => number {
   return () => {
@@ -90,6 +152,7 @@ export class Aquarium {
         roughness: 0.95,
       }),
     );
+    sand.name = 'Tank seabed';
     this.root.add(sand);
     this.sand = sand;
 
@@ -209,6 +272,7 @@ export class Aquarium {
     box.dispose();
     edges.position.y = 7;
     this.root.add(edges);
+    this.root.add(tankJoints());
     const surface = new THREE.Mesh(
       new THREE.PlaneGeometry(36, 28, 1, 1),
       new THREE.MeshBasicMaterial({
@@ -256,11 +320,11 @@ export class Aquarium {
         topFade: 0.12,
       });
       const material = beamMaterial('Tank light shaft');
-      for (let i = 0; i < 7; i++) {
+      for (const [i, [x, z]] of LIGHT_BEAMS.tank.beams.entries()) {
         const beam = new THREE.Mesh(geometry, material);
         beam.name = `Tank light shaft ${i}`;
-        beam.position.set(-12 + i * 4, AQUARIUM.max.y - 0.2, -6 + (i % 3) * 3);
-        beam.rotation.z = -0.23;
+        beam.position.set(x, LIGHT_BEAMS.tank.top, z);
+        beam.rotation.z = TANK_BEAM_TILT;
         beam.renderOrder = 2;
         this.beams.add(beam);
       }
@@ -340,28 +404,34 @@ export class Aquarium {
     const p = g.attributes.position,
       colors = new Float32Array(p.count * 3),
       color = new THREE.Color(),
-      grain = randomSource(271828);
+      grain = randomSource(271828),
+      // Each structure's upright faces (x, y, z, offset, and how far each leans): a flat list, for
+      // every grain of the bed is measured against every face near it.
+      footprints = solids.map(({ min, max, planes }) => ({
+        x0: min.x - 0.8,
+        x1: max.x + 0.8,
+        z0: min.z - 0.8,
+        z1: max.z + 0.8,
+        faces: Float64Array.from(
+          planes.flatMap((q) => {
+            const h = Math.hypot(q.x, q.z);
+            return h < 0.2 ? [] : [q.x, q.y * 0.05, q.z, q.offset, h];
+          }),
+        ),
+      }));
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i),
         z = p.getZ(i);
       // Signed distance to the nearest structure footprint at sand level (planes are unit length).
       let distance = Infinity;
-      for (const s of solids) {
-        if (
-          x < s.min.x - 0.8 ||
-          x > s.max.x + 0.8 ||
-          z < s.min.z - 0.8 ||
-          z > s.max.z + 0.8
-        )
-          continue;
+      for (const { x0, x1, z0, z1, faces } of footprints) {
+        if (x < x0 || x > x1 || z < z0 || z > z1) continue;
         let d = -Infinity;
-        for (const plane of s.planes) {
-          const h = Math.hypot(plane.x, plane.z);
-          if (h < 0.2) continue;
-          d = Math.max(
-            d,
-            (plane.x * x + plane.y * 0.05 + plane.z * z - plane.offset) / h,
-          );
+        for (let f = 0; f < faces.length; f += 5) {
+          const away =
+            (faces[f] * x + faces[f + 1] + faces[f + 2] * z - faces[f + 3]) /
+            faces[f + 4];
+          if (away > d) d = away;
         }
         distance = Math.min(distance, d);
       }
@@ -437,9 +507,10 @@ export class Aquarium {
       player,
       this.fish.simulation.fish,
     );
+    // Surface riders sample this frame’s shader clock.
+    this.plants.update(dt, active, reducedMotion);
     this.anchoredLife.update(dt, active, reducedMotion, player);
     this.fish.update(dt, active, reducedMotion, player);
-    this.plants.update(dt, active, reducedMotion);
     this.motes.position.y = reducedMotion ? 0 : Math.sin(time * 0.15) * 0.18;
     this.beams.rotation.y = reducedMotion ? 0 : Math.sin(time * 0.12) * 0.015;
   }

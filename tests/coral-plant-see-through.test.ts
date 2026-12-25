@@ -5,20 +5,18 @@ import {
   coralMaterial,
 } from '../src/environment/shared/CoralLibrary';
 
-/** Signed volume of a triangle soup: negative when its faces wind inwards. */
-function signedVolume(g: THREE.BufferGeometry): number {
+/** Edges with a face on one side only: where a surface is a sheet, not a closed solid. */
+function openEdges(g: THREE.BufferGeometry): number {
   const p = g.getAttribute('position'),
-    a = new THREE.Vector3(),
-    b = new THREE.Vector3(),
-    c = new THREE.Vector3();
-  let v = 0;
-  for (let i = 0; i + 2 < p.count; i += 3) {
-    a.fromBufferAttribute(p, i);
-    b.fromBufferAttribute(p, i + 1);
-    c.fromBufferAttribute(p, i + 2);
-    v += a.dot(b.cross(c)) / 6;
-  }
-  return v;
+    point = (i: number) =>
+      [p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(4)).join(),
+    edges = new Map<string, number>();
+  for (let i = 0; i + 2 < p.count; i += 3)
+    for (let k = 0; k < 3; k++) {
+      const key = [point(i + k), point(i + ((k + 1) % 3))].sort().join('/');
+      edges.set(key, (edges.get(key) ?? 0) + 1);
+    }
+  return [...edges.values()].filter((n) => n === 1).length;
 }
 
 describe('corals never look see-through', () => {
@@ -30,10 +28,12 @@ describe('corals never look see-through', () => {
     m.dispose();
   });
 
-  it('needs to: some authored plate shapes wind inwards, and sponges are open-mouthed', () => {
+  it('needs to: plates and sponges are open sheets, seen from inside as well as outside', () => {
     // Documents why the surface is double-sided (a single-sided one drew these hollow).
-    const plate = coralGeometry({ family: 'plate', seed: 1 });
-    expect(signedVolume(plate)).toBeLessThan(0);
-    plate.dispose();
+    for (const family of ['plate', 'sponge'] as const) {
+      const g = coralGeometry({ family, seed: 1 });
+      expect(openEdges(g), family).toBeGreaterThan(0);
+      g.dispose();
+    }
   });
 });

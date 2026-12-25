@@ -1,3 +1,4 @@
+import { addStrata } from '../shared/Strata';
 import { GROUND_PROFILES } from '../ground/GroundProfile';
 import { GroundSurface } from '../ground/GroundSurface';
 import { approachBox } from '../passage/SecretTunnel';
@@ -25,6 +26,7 @@ import { rockCollider } from '../rockCollider';
 import {
   bushyAlgaGeometry,
   strapAlgaGeometry,
+  ALGA_RESPONSE,
   SwayingAlgae,
   type AlgaPlacement,
 } from '../shared/LargeLife';
@@ -281,6 +283,121 @@ export function seaIceSheet(top: number): THREE.BufferGeometry {
   flatSheet.deleteAttribute('uv');
   return flatSheet;
 }
+/** Astra A11B: how the sea ice lets daylight through. */
+export const ICE_GLOW = {
+  /** Metres across a floe, and how wide the thin new ice between two floes is. */
+  floe: 7.5,
+  seam: 0.34,
+  /** Light through the seams, through the floes themselves, and round a breathing hole. */
+  strength: 0.17,
+  body: [0.012, 0.1],
+  rim: 0.2,
+  /** Eye distance (m) by which about two thirds of it is lost in the water. */
+  reach: 17,
+  tint: [0.42, 0.74, 1],
+} as const;
+/**
+ * How much daylight comes through the sea ice at (x, z), 0..1 (pure): the sheet is old floes
+ * frozen together, dull where they are thick and rafted, bright along the thin refrozen leads
+ * between them and brightest round the breathing holes.
+ */
+export function iceGlow(x: number, z: number): number {
+  const g = ICE_GLOW,
+    // Leads wander: the cells are looked up through a slow warp.
+    u =
+      (x + 1.1 * Math.sin(z * 0.31 + 1.7) + 0.5 * Math.sin(z * 0.83)) / g.floe,
+    v = (z + 1.1 * Math.sin(x * 0.27) + 0.5 * Math.sin(x * 0.91 + 2)) / g.floe,
+    i = Math.floor(u),
+    j = Math.floor(v);
+  let first = 9,
+    second = 9,
+    thickness = 0;
+  for (let a = i - 1; a <= i + 1; a++)
+    for (let b = j - 1; b <= j + 1; b++) {
+      const p = Math.sin(a * 127.1 + b * 311.7) * 43758.5453,
+        q = Math.sin(a * 269.5 + b * 183.3) * 43758.5453,
+        d = Math.hypot(
+          a + 0.15 + 0.7 * (p - Math.floor(p)) - u,
+          b + 0.15 + 0.7 * (q - Math.floor(q)) - v,
+        );
+      if (d < first) {
+        second = first;
+        first = d;
+        thickness = p - Math.floor(p);
+      } else if (d < second) second = d;
+    }
+  const lead = Math.exp(-0.5 * (((second - first) * g.floe) / g.seam) ** 2),
+    // Not every lead is thin: some have frozen as thick as the floes.
+    thin =
+      0.35 +
+      0.65 * smoothstep(0.35, 0.7, 0.5 + 0.5 * Math.sin(x * 0.19 + z * 0.23));
+  let hole = 0;
+  for (const h of ICE.holes)
+    hole = Math.max(
+      hole,
+      Math.exp(-Math.max(0, Math.hypot(x - h.x, z - h.z) - h.r) / 1.6),
+    );
+  return Math.min(
+    1,
+    g.strength * lead * thin +
+      g.body[0] +
+      (g.body[1] - g.body[0]) * thickness * thickness +
+      g.rim * hole,
+  );
+}
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+/**
+ * The light through the sheet, as one additive skin a finger below it. Like the holes' own light it
+ * is not veiled by the fog's colour; it fades with distance by itself.
+ */
+export function iceGlowSkin(): THREE.BufferGeometry {
+  const g = new THREE.PlaneGeometry(52, 60, 130, 150);
+  g.rotateX(Math.PI / 2);
+  g.translate(0, 0, -34);
+  const p = g.getAttribute('position'),
+    c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      z = p.getZ(i),
+      open = ICE.holes.some((h) => Math.hypot(x - h.x, z - h.z) < h.r * 0.9),
+      k = open ? 0 : iceGlow(x, z);
+    p.setY(i, iceUndersideAt(x, z) - 0.05);
+    ICE_GLOW.tint.forEach((t, n) => (c[i * 3 + n] = k * t));
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  g.deleteAttribute('uv');
+  g.deleteAttribute('normal');
+  return g;
+}
+export function iceGlowMaterial(): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({
+    name: 'Light through the sea ice',
+    vertexColors: true,
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+  });
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vIceFar;')
+      .replace(
+        '#include <project_vertex>',
+        '#include <project_vertex>\nvIceFar = length( mvPosition.xyz );',
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vIceFar;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>\ndiffuseColor.rgb *= exp( - vIceFar / ${ICE_GLOW.reach.toFixed(1)} );`,
+      );
+  };
+  m.customProgramCacheKey = () => 'ice-glow';
+  return m;
+}
 
 export class IceEnvironment {
   private readonly iceSurface = new HabitatSurface('ice');
@@ -374,6 +491,8 @@ export class IceEnvironment {
         roughness: 0.95,
       }),
     );
+    // Astra A10: folded, banded gneiss.
+    addStrata(rock, 'polar');
     // V0.7 Pass 064: soft layered beams (vertex-coloured, additive, fading with depth) replace
     // the hard-edged uniform cones, whose base read as a disc on the seabed.
     this.shafts = this.own(beamMaterial('Ice light'));
@@ -587,6 +706,11 @@ export class IceEnvironment {
     }
     // The underside of the sea ice: a lumpy sheet, its breathing holes open.
     blocks.push(seaIceSheet(top));
+    this.add(
+      iceGlowSkin(),
+      this.own(iceGlowMaterial()),
+      'Light through the sea ice',
+    ).renderOrder = 1;
     // Chunks hanging under the ice, and short chimneys up each hole.
     for (let i = 0; i < ICE_LAYOUT.hanging; i++) {
       const x = (rand() * 2 - 1) * (w.x - 2),
@@ -696,7 +820,11 @@ export class IceEnvironment {
     stones.forEach((g) => g.dispose());
     if (rocks) {
       // Pass 024: faceted Blender rock in clean colour blocks.
-      this.add(rocks, this.own(naturalMaterial('glacialStone')), 'Dropstones');
+      this.add(
+        rocks,
+        this.own(addStrata(naturalMaterial('glacialStone'), 'polar')),
+        'Dropstones',
+      );
     }
     yield;
     this.plantAlgae();
@@ -920,13 +1048,13 @@ export class IceEnvironment {
       'Giant strap algae',
       strapAlgaGeometry(3.2, 79510, [0.3, 0.2, 0.09], [0.56, 0.42, 0.17]),
       straps,
-      0.35,
+      { amount: 0.35, ...ALGA_RESPONSE.strap },
     );
     const bush = new SwayingAlgae(
       'Bushy brown algae',
       bushyAlgaGeometry(1.1, 79520, [0.36, 0.17, 0.08], [0.72, 0.38, 0.2]),
       bushes,
-      0.12,
+      { amount: 0.12, ...ALGA_RESPONSE.bush },
     );
     for (const a of [strap, bush]) {
       this.algae.push(a);

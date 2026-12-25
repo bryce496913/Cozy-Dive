@@ -25,6 +25,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import lowpoly as lp  # noqa: E402
+from anatomy import Hull, patch, ribbon  # noqa: E402
 from lowpoly import Section as S  # noqa: E402
 
 ROOT = HERE.parents[2]
@@ -46,94 +47,84 @@ def eye(b, centre, r, side):
 # ====================================================================== core fish (normalized)
 
 
+def reef_eye(b, h, x, row, r, dr, ring_part='eye_ring'):
+    """A round eye seated on the cheek: a coloured iris, a dark pupil and a glint."""
+    for side in (1, -1):
+        patch(b, h, x, side * row, r * 1.5, dr * 1.5, ring_part, 8, 0.004, sink=-0.0008)
+        patch(b, h, x + 0.0005, side * row, r, dr, 'eye', 8, 0.0085, sink=-0.0032)
+        patch(b, h, x + r * 0.42, side * (row - dr * 0.42), r * 0.32, dr * 0.32, 'glint', 4, 0.0098, sink=-0.0066)
+
+
 def firefish():
     b = lp.Builder()
-    body = [S(0.47, 0.035, 0.03, 0.028), S(0.4, 0.06, 0.055, 0.05), S(0.3, 0.075, 0.068, 0.06),
-            S(0.12, 0.077, 0.07, 0.064), S(-0.08, 0.068, 0.06, 0.056), S(-0.24, 0.048, 0.042, 0.038),
-            S(-0.35, 0.03, 0.026, 0.02)]
-    lp.loft(b, body, 8, 'body', nose=(0.51, -0.005), tail=(-0.39, 0.0))
+    keys = [(0.47, 0.032, 0.03, 0.028, 0.0, 104), (0.4, 0.057, 0.055, 0.05, 0.0, 104), (0.3, 0.073, 0.068, 0.06, 0.0, 106),
+            (0.12, 0.077, 0.07, 0.064, 0.0, 108), (-0.08, 0.068, 0.06, 0.056, 0.0, 110), (-0.24, 0.048, 0.042, 0.038, 0.0, 112),
+            (-0.35, 0.03, 0.026, 0.02, 0.0, 114)]
+    h = Hull(b, keys, (0.47, 0.42, 0.355, 0.27, 0.16, 0.04, -0.07, -0.16, -0.25, -0.35), (0.51, -0.005), (-0.39, 0.0), rows=6, split=4)
     # The firefish's mark: a tall, thin first dorsal held upright like a flag.
-    lp.fin(b, [(0.3, 0.07, 0.0), (0.27, 0.2, 0.0), (0.245, 0.36, 0.0), (0.225, 0.37, 0.0), (0.22, 0.2, 0.0),
-               (0.2, 0.07, 0.0)], 0.012, 'pennant', root=1)
-    lp.fin(b, [(0.14, 0.07, 0.0), (0.05, 0.11, 0.0), (-0.2, 0.1, 0.0), (-0.3, 0.06, 0.0), (-0.32, 0.03, 0.0)],
-           0.01, 'dorsal', root=1)
-    lp.fin(b, [(0.0, -0.055, 0.0), (-0.1, -0.1, 0.0), (-0.26, -0.09, 0.0), (-0.3, -0.03, 0.0)], 0.01, 'anal',
-           root=1)
+    lp.fin(b, [(0.3, 0.068, 0.0), (0.272, 0.2, 0.0), (0.262, 0.3, 0.0), (0.225, 0.3, 0.0), (0.22, 0.2, 0.0), (0.2, 0.068, 0.0)], 0.012,
+           'pennant', root=1)
+    lp.fin(b, [(0.262, 0.3, 0.0), (0.245, 0.36, 0.0), (0.225, 0.37, 0.0), (0.225, 0.3, 0.0)], 0.007, 'flame', root=1)
+    lp.fin(b, [(0.14, 0.068, 0.0), (0.05, 0.11, 0.0), (-0.1, 0.107, 0.0), (-0.12, 0.05, 0.0)], 0.01, 'dorsal', root=1)
+    lp.fin(b, [(-0.1, 0.05, 0.0), (-0.1, 0.107, 0.0), (-0.2, 0.1, 0.0), (-0.3, 0.06, 0.0), (-0.32, 0.028, 0.0)], 0.01, 'flame', root=1)
+    lp.fin(b, [(0.0, -0.055, 0.0), (-0.1, -0.1, 0.0), (-0.26, -0.09, 0.0), (-0.3, -0.028, 0.0)], 0.01, 'flame', root=1)
     # Swept, pointed tail.
     lp.fin(b, [(-0.34, 0.025, 0.0), (-0.44, 0.13, 0.0), (-0.5, 0.17, 0.0), (-0.46, 0.04, 0.0), (-0.48, 0.0, 0.0),
-               (-0.46, -0.04, 0.0), (-0.5, -0.17, 0.0), (-0.44, -0.13, 0.0), (-0.34, -0.025, 0.0)], 0.012, 'tail',
-           root=1)
+               (-0.46, -0.04, 0.0), (-0.5, -0.17, 0.0), (-0.44, -0.13, 0.0), (-0.34, -0.025, 0.0)], 0.012, 'flame', root=1)
     for side in (1, -1):
         pts = [(0.19, -0.02, 0.05), (0.12, -0.03, 0.12), (0.06, -0.035, 0.13), (0.08, -0.025, 0.06)]
         lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.008, 'pectoral', root=1)
-        eye(b, (0.4, 0.02, side * 0.05), 0.016, side)
-    cream, yellow, red, deep = '#efe7d0', '#f2c64a', '#e0503f', '#8f2a3c'
+    reef_eye(b, h, 0.405, 2.35, 0.0125, 0.5)
+    cream, red = '#efe7d0', '#e0503f'
 
     def colour(part, c, n):
-        if part == 'eye':
-            return '#101214'
-        if part == 'eye_ring':
-            return '#f6e36a'
-        if part == 'pennant':
-            return red if c[1] > 0.3 else cream
-        if part == 'tail':
-            return deep if abs(c[1]) > 0.11 else red
-        if part in ('dorsal', 'anal'):
-            return red if c[0] < -0.12 else cream
-        if part == 'pectoral':
-            return cream
-        # A yellow face, a white body, flushing to flame red at the rear.
-        if c[0] > 0.36:
-            return yellow
-        if c[0] < -0.22:
+        if part in ('eye', 'eye_ring', 'glint'):
+            return {'eye': '#101214', 'eye_ring': '#fff6d2', 'glint': '#def5ed'}[part]
+        if part == 'flame':
             return red
-        if c[0] < -0.06:
-            return '#ef8d5a'
-        return cream
+        if part in ('pennant', 'dorsal', 'pectoral'):
+            return cream
+        # A yellow face, a cream body, flushing step by step to flame red at the rear.
+        for limit, tone in ((0.35, '#f2c64a'), (-0.02, cream), (-0.11, '#f3bd8c'), (-0.2, '#ea8555')):
+            if c[0] > limit:
+                return tone
+        return red
 
     return b, colour
 
 
 def parrotfish():
+    """The bumphead: a deep heavy body whose forehead swells out over a steep face, and a beak of
+    fused plates."""
     b = lp.Builder()
-    # The bumphead: a heavy body, a steep bulbous forehead and a fused beak of pale plates.
-    body = [S(0.46, 0.06, 0.07, 0.06, -0.02), S(0.4, 0.17, 0.12, 0.1, 0.02), S(0.3, 0.24, 0.17, 0.125, 0.03),
-            S(0.12, 0.22, 0.19, 0.135, 0.0), S(-0.08, 0.19, 0.17, 0.125, 0.0), S(-0.26, 0.12, 0.11, 0.085, 0.0),
-            S(-0.36, 0.06, 0.055, 0.04, 0.0)]
-    lp.loft(b, body, 10, 'body', nose=None, tail=(-0.4, 0.0))
-    # The forehead bump: a faceted dome over the eyes.
-    lp.gem(b, (0.38, 0.17, 0.0), (0.09, 0.09, 0.08), 'bump', 8, 3)
-    # Fused dental plates: upper and lower beak, closed.
-    for y, top in ((0.0, True), (-0.06, False)):
-        lp.loft(b, [S(0.45, 0.03, 0.03, 0.055, y), S(0.53, 0.022, 0.022, 0.04, y + (0.0 if top else 0.005))], 6,
-                'beak', nose=(0.55, y + 0.0))
-    lp.fin(b, [(0.2, 0.2, 0.0), (0.1, 0.26, 0.0), (-0.2, 0.22, 0.0), (-0.32, 0.12, 0.0), (-0.34, 0.06, 0.0)], 0.014,
-           'dorsal', root=1)
-    lp.fin(b, [(-0.05, -0.16, 0.0), (-0.15, -0.22, 0.0), (-0.3, -0.13, 0.0), (-0.33, -0.05, 0.0)], 0.014, 'anal',
-           root=1)
-    lp.fin(b, [(-0.37, 0.05, 0.0), (-0.46, 0.15, 0.0), (-0.5, 0.17, 0.0), (-0.48, 0.0, 0.0), (-0.5, -0.17, 0.0),
-               (-0.46, -0.15, 0.0), (-0.37, -0.05, 0.0)], 0.016, 'tail', root=1)
+    keys = [(0.475, 0.085, 0.085, 0.062, -0.03, 106), (0.45, 0.175, 0.105, 0.082, -0.022, 106), (0.415, 0.243, 0.128, 0.102, -0.01, 106),
+            (0.36, 0.262, 0.15, 0.12, 0.0, 106), (0.29, 0.247, 0.17, 0.13, 0.0, 107), (0.2, 0.228, 0.184, 0.135, 0.0, 109), (0.08, 0.215, 0.187, 0.135, 0.0, 111),
+            (-0.08, 0.19, 0.17, 0.125, 0.0, 113), (-0.26, 0.12, 0.11, 0.085, 0.0, 116), (-0.36, 0.06, 0.055, 0.04, 0.0, 118)]
+    h = Hull(b, keys, (0.475, 0.45, 0.415, 0.36, 0.29, 0.19, 0.07, -0.06, -0.17, -0.27, -0.36), (0.485, -0.03), (-0.4, 0.0), rows=7, split=5)
+    # Fused dental plates, closed on a thin line: blunt, and as broad as the mouth.
+    for y, drop in ((-0.012, -0.006), (-0.058, 0.004)):
+        lp.loft(b, [S(0.46, 0.028, 0.022, 0.054, y), S(0.515, 0.022, 0.0205, 0.042, y + drop * 0.4), S(0.543, 0.011, 0.012, 0.024, y + drop)], 6,
+                'beak', nose=None)
+    lp.fin(b, [(0.2, 0.21, 0.0), (0.1, 0.262, 0.0), (-0.2, 0.225, 0.0), (-0.32, 0.12, 0.0), (-0.34, 0.06, 0.0)], 0.014, 'dorsal', root=1)
+    lp.fin(b, [(-0.05, -0.16, 0.0), (-0.15, -0.22, 0.0), (-0.3, -0.13, 0.0), (-0.33, -0.05, 0.0)], 0.014, 'anal', root=1)
+    lp.fin(b, [(-0.35, 0.05, 0.0), (-0.46, 0.15, 0.0), (-0.5, 0.17, 0.0), (-0.48, 0.0, 0.0), (-0.5, -0.17, 0.0), (-0.46, -0.15, 0.0), (-0.35, -0.05, 0.0)],
+           0.016, 'tail', root=1)
     for side in (1, -1):
         pts = [(0.17, -0.03, 0.12), (0.08, -0.05, 0.22), (0.02, -0.06, 0.22), (0.06, -0.04, 0.12)]
         lp.fin(b, pts if side > 0 else lp.mirror_z(pts), 0.012, 'pectoral', root=1)
-        eye(b, (0.33, 0.07, side * 0.115), 0.022, side)
-    green, pale, dark, beak = '#5d8f7d', '#a5c8a1', '#2f5a59', '#d9c79a'
+        ribbon(b, h, [(0.245, side * 2.6, 0, 0), (0.225, side * 3.6, 0.006, 0), (0.224, side * 5.0, 0.006, 0), (0.24, side * 5.9, 0, 0)], 'gill', lift=0.0045, sink=-0.0032)
+    reef_eye(b, h, 0.342, 3.25, 0.0185, 0.2)
 
     def colour(part, c, n):
-        if part == 'eye':
-            return '#0d1011'
-        if part == 'eye_ring':
-            return '#c8a24a'
-        if part == 'beak':
-            return beak
-        if part == 'bump':
-            return '#8fb79e'  # the pale forehead hump
-        if part in ('dorsal', 'anal', 'tail', 'pectoral'):
-            return dark
-        if c[0] > 0.36 and c[1] < 0.04:
-            return pale  # pale face and chin
-        return pale if c[1] < -0.1 else green
+        if part in COLOURS:
+            return COLOURS[part]
+        if part == 'body:belly':
+            return '#a5c8a1'
+        # The forehead pales towards the face.
+        return '#8fb79e' if c[0] > 0.385 else '#5d8f7d'
 
+    COLOURS = {'eye': '#0d1011', 'eye_ring': '#d8b45a', 'glint': '#def5ed', 'beak': '#e0d0a6', 'gill': '#41695f', 'dorsal': '#2f5a59', 'anal': '#2f5a59', 'tail': '#2f5a59',
+               'pectoral': '#2f5a59'}
     return b, colour
 
 

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { leaseKtx2, type Ktx2Lease } from '../../assets/AssetLoader';
+import { leaseKtx2, type Ktx2Lease } from '../../assets/ktx2';
 import { disposeAsset } from '../../assets/AssetValidation';
 import { triplanarMaterial } from '../../rendering/Triplanar';
 import { REEF_LAYOUT } from '../../environment/ReefLayout';
@@ -22,6 +22,7 @@ import {
   type Treatment,
 } from './treatments';
 import naturalUrl from './assets/style-natural.glb?url';
+import legacyReefUrl from '../../../tools/art/legacy/reef-environment.glb?url';
 import craftedUrl from './assets/style-crafted.glb?url';
 import naturalChromisUrl from './assets/natural-chromis.glb?url';
 import naturalClownUrl from './assets/natural-clownfish.glb?url';
@@ -34,7 +35,8 @@ export const MODEL_FILES: Readonly<
   Record<Treatment, Readonly<Record<'reef' | FishSubject, string>>>
 > = {
   baseline: {
-    reef: `${BASE}assets/models/reef/reef-environment.glb`,
+    // The library as it was drawn before the low-poly migration (the game ships a trimmed one).
+    reef: legacyReefUrl,
     chromis: `${BASE}assets/models/fish/chromis.glb`,
     clownfish: `${BASE}assets/models/fish/clownfish.glb`,
   },

@@ -324,7 +324,7 @@ export function polyhedron(
 export function colorRegions(
   source: THREE.BufferGeometry,
   palette: readonly THREE.ColorRepresentation[],
-  region: (centre: THREE.Vector3) => number,
+  region: (centre: THREE.Vector3, triangle: number) => number,
 ): THREE.BufferGeometry {
   if (!palette.length) throw Error('Palette is empty');
   const g = source.index ? source.toNonIndexed() : source.clone(),
@@ -339,7 +339,7 @@ export function colorRegions(
       centre.set(0, 0, 0);
       for (let j = 0; j < 3; j++) centre.add(tmp.fromBufferAttribute(p, i + j));
       centre.multiplyScalar(1 / 3);
-      const r = region(centre);
+      const r = region(centre, i / 3);
       if (!Number.isInteger(r) || !values[r])
         throw Error('Unknown color region');
       for (let j = 0; j < 3; j++) values[r].toArray(colors, (i + j) * 3);

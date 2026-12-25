@@ -294,7 +294,7 @@ try {
   const cleanup = await page.evaluate(() => {
     const a = window.__cozy,
       r = a.world.renderer,
-      c = a.audio.context,
+      c = a.music.context,
       before = { ...r.info.memory };
     a.dispose();
     return { before, after: { ...r.info.memory }, audio: c.state };

@@ -1,6 +1,7 @@
 import { terrainSurface } from '../shared/TerrainFacets';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../../config/waterProfiles';
+import { LIGHT_BEAMS, OUTER_BEAM_TILT } from '../../config/lightBeams';
 import { beamGeometry, beamMaterial } from '../shared/LightBeam';
 import { OUTER, TUNNEL_FRAME } from '../../config/passage';
 import type { ConvexCollider } from '../../player/collision';
@@ -564,11 +565,11 @@ export class OuterEnvironment {
       }),
       m = this.own(beamMaterial('Outer light shaft'));
     this.geometries.push(g);
-    for (let i = 0; i < 7; i++) {
+    for (const [x, z] of LIGHT_BEAMS.outer.beams) {
       const beam = new THREE.Mesh(g, m);
       // Hung from the top (the old cylinders were centred 30 m lower).
-      beam.position.set(-27 + i * 9, 42, -46 - (i % 3) * 9);
-      beam.rotation.set(0.18, 0, -0.2);
+      beam.position.set(x, LIGHT_BEAMS.outer.top, z);
+      beam.rotation.set(OUTER_BEAM_TILT.x, 0, OUTER_BEAM_TILT.z);
       beam.renderOrder = 2;
       group.add(beam);
     }

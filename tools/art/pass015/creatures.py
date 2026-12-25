@@ -29,7 +29,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 TEX = ROOT / 'tools/art/textures/pass015'
 SOURCE = HERE / 'anchored-life.pass013.glb'  # accepted Pass 013 export, the pinned input
-OUT = ROOT / 'public/assets/models/creatures/anchored-life.glb'
+# The original; the game's copy is made from it by tools/art/lowpoly/trim_libraries.mjs.
+OUT = ROOT / 'tools/art/legacy/anchored-life.glb'
 TAU = math.tau
 
 

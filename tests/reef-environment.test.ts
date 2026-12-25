@@ -25,9 +25,19 @@ import {
 import { ASSET_REGISTRY } from '../src/assets/AssetRegistry';
 import { triplanarWeights } from '../src/rendering/Triplanar';
 import type { ConvexCollider } from '../src/player/collision';
-import { installReefHulls, ReefAsset } from '../validation/ReefAsset';
+import {
+  fittedPlant,
+  plantKindForNode,
+} from '../src/environment/shared/VegetationLibrary';
+import {
+  installReefHulls,
+  LEGACY_LIBRARIES,
+  ReefAsset,
+} from '../validation/ReefAsset';
 
 const asset = new ReefAsset();
+/** The whole source library: the shipped one leaves out what the game builds in code. */
+const source = new ReefAsset(`${LEGACY_LIBRARIES}/reef-environment.glb`);
 const q = new Aquarium();
 afterAll(() => q.dispose());
 const inside = (c: ConvexCollider, p: THREE.Vector3, eps: number): boolean =>
@@ -56,9 +66,10 @@ describe('Pass 014 reef library', () => {
         p.positions.length / 3,
       );
     }
-    expect(meshes).toBeGreaterThan(40);
-    // Pass 015 hero corals (level-5 brain lobes, budding corallites) raised the library to ~31 MB.
-    expect(asset.bytes).toBeLessThan(34 * 1024 * 1024);
+    // Six rocks at three levels, pebbles, shells and rubble, and the two shapes read point by
+    // point; what the game replaces stays in the source library (it was 5.4 MB).
+    expect(meshes).toBe(28);
+    expect(asset.bytes).toBeLessThan(320 * 1024);
   });
   it('gives each rock archetype a hero silhouette and cheaper distance levels', () => {
     for (let i = 0; i < 6; i++) {
@@ -86,9 +97,13 @@ describe('Pass 014 reef library', () => {
   });
   it('keeps closed solids single-sided and thin vegetation double-sided', () => {
     expect(asset.primitive('Rock_0').doubleSided).toBe(false);
-    expect(asset.primitive('Coral_Plate_0').doubleSided).toBe(false);
-    expect(asset.primitive('Sea_Fan_0').doubleSided).toBe(true);
-    expect(asset.primitive('Meadow_Blade_0').doubleSided).toBe(true);
+    expect(asset.primitive('Shell_0').doubleSided).toBe(
+      source.primitive('Shell_0').doubleSided,
+    );
+    expect(asset.primitive('Sea_Fan_2').doubleSided).toBe(true);
+    expect(asset.primitive('Caulerpa_1').doubleSided).toBe(true);
+    expect(source.primitive('Coral_Plate_0').doubleSided).toBe(false);
+    expect(source.primitive('Meadow_Blade_0').doubleSided).toBe(true);
   });
   it('normalises plant templates to a rooted unit height with a phase channel', () => {
     for (const prefix of [
@@ -96,7 +111,7 @@ describe('Pass 014 reef library', () => {
       'Meadow_Blade',
     ])
       for (let t = 0; t < 3; t++) {
-        const p = asset.primitive(`${prefix}_${t}`);
+        const p = source.primitive(`${prefix}_${t}`);
         expect(p.attributes, prefix).toContain('TEXCOORD_1');
         let low = Infinity,
           high = -Infinity;
@@ -397,12 +412,27 @@ describe('attachment and habitat integration', () => {
       yaw = new THREE.Quaternion(),
       up = new THREE.Vector3(0, 1, 0);
     const rocks = [...q.rockColliders, ...q.hardscape.colliders];
+    const drawn: Record<string, ArrayLike<number>> = {},
+      shape = (node: string, template: number): ArrayLike<number> => {
+        const kind = plantKindForNode(node);
+        if (!kind) return source.primitive(node).positions;
+        const { min, max } = asset.bounds(node),
+          g = fittedPlant(kind, 3300 + template * 61, [
+            min.x,
+            min.y,
+            min.z,
+            max.x,
+            max.y,
+            max.z,
+          ]);
+        return g.getAttribute('position').array;
+      };
     let worst = 0;
     for (const plant of q.plants.placements) {
       if (plant.species.id === 'turtle-grass-meadow') continue;
-      const p = asset.primitive(
-        `${PLANT_TEMPLATE_NODES[plant.species.id]}_${plant.template}`,
-      ).positions;
+      // As drawn: a library plant fitted to its template's bounds, or the source's soft coral.
+      const node = `${PLANT_TEMPLATE_NODES[plant.species.id]}_${plant.template}`,
+        p = (drawn[node] ??= shape(node, plant.template));
       rotation
         .setFromUnitVectors(
           up,

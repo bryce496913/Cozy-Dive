@@ -13,7 +13,9 @@ describe('Pass 026 playtest: the deep gets darker', () => {
     expect(THREE.ShaderChunk.fog_pars_vertex).toContain('vFogWorldY');
     expect(THREE.ShaderChunk.fog_pars_fragment).toContain('vFogWorldY');
     // Exponential fog darkens below `from`; linear fog is untouched.
-    expect(fragment).toContain(`${DEEP_FOG.from}.0 - vFogWorldY`);
+    expect(THREE.ShaderChunk.fog_pars_fragment).toContain(
+      `${DEEP_FOG.from}.0 - worldY`,
+    );
     expect(fragment).toContain(
       'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );',
     );

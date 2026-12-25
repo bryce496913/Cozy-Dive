@@ -7,14 +7,22 @@ import { substrateHeight } from '../environment/HabitatRegions';
 import { hullTop } from '../player/collision';
 import { integrationRoutes } from '../environment/SwimRoutes';
 import { CREVICE } from '../config/passage';
-/** Snapshot protected homes/routes once the authored presentation has settled. */
+/**
+ * Snapshot protected homes/routes once the authored presentation has settled. The chest counts as
+ * shut: measured as its lid stood at the time, a piece set down beside the open chest was in the way
+ * of the shut one, and stayed hidden from the next visit on.
+ */
 export function tankContext(q: Aquarium): PlacementContext {
   const life = q.anchoredLife;
   const keepOut: KeepOut[] = [
     ...q.ornaments.colliders,
     ...q.hardscape.colliders,
     ...q.crevice.colliders,
-  ].map((c, i) => ({ name: `structure-${i}`, min: c.min, max: c.max }));
+  ].map((c, i) => {
+    const { min, max } =
+      c === q.ornaments.lidCollider ? q.ornaments.shutLid : c;
+    return { name: `structure-${i}`, min: { ...min }, max: { ...max } };
+  });
   for (const home of [
     life.anemone.host,
     life.moray.anchor,

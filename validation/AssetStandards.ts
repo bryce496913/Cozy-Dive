@@ -451,7 +451,12 @@ export function validateDocument(
   const dimension = Math.max(...hi.map((v, i) => v - lo[i]));
   stats.dimension = Number.isFinite(dimension) ? dimension : 0;
   const [min, max] = options.dimension ?? spec.dimension;
-  if (!Number.isFinite(dimension) || dimension < min || dimension > max)
+  // A library whose every part is built in code on its node (the anchored creatures) has no extent.
+  const empty = !root.listMeshes().length;
+  if (
+    !empty &&
+    (!Number.isFinite(dimension) || dimension < min || dimension > max)
+  )
     err(
       'scale',
       `largest dimension ${Number.isFinite(dimension) ? dimension.toFixed(3) : 'n/a'} m outside ${min}-${max} m (wrong units or unapplied scale?)`,

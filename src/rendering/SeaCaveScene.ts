@@ -7,10 +7,14 @@ import {
   attachCaveGrowthSteps,
   type WorldAttachment,
 } from '../environment/EnvironmentGrowth';
+import { placementMemo } from '../environment/shared/PlacementMemo';
+import { CAVE_PLACEMENTS } from '../environment/placements/cave';
 import { CaveMinis } from '../environment/cave/CaveMinis';
 import * as THREE from 'three';
 import { Geology, acquireGeology } from '../environment/shared/Geology';
 import { WATER_PROFILES } from '../config/waterProfiles';
+import { lightAnimals } from './atmosphere/AnimalLight';
+import { WaterBackdrop } from './atmosphere/WaterBackdrop';
 import { createLightRig } from './atmosphere/lightRig';
 import type { AssetLoader } from '../assets/AssetLoader';
 import { CAVE, CAVE_FRAME } from '../config/passage';
@@ -51,9 +55,11 @@ import {
 import type { WaterWorld } from './WaterWorld';
 import { WorldPreparation } from './WorldPreparation';
 import { warmUpScene } from './warmUp';
+import { Scenery, type SceneryOptions } from './Scenery';
 import { packLargeGeometry } from '../environment/shared/packAttributes';
 import {
   nextFrame,
+  spareFrame,
   Staging,
   type BuildStats,
   type FrameWait,
@@ -75,6 +81,26 @@ export interface CaveLibraries {
   readonly geologyWaitMs?: number;
 }
 
+/** How the cave's props and terrain are drawn (see `Scenery`). */
+const CAVE_SCENERY: SceneryOptions = {
+  props: {
+    'Cave hanging formations 0': { far: 'caveHanging0' },
+    'Cave hanging formations 1': { far: 'caveHanging1' },
+    'Cave hanging formations 2': { far: 'caveHanging2' },
+    'Cave stalagmites': { far: 'caveStalagmite' },
+    'Cave rubble': {},
+    'Cave sea fans': {},
+    'Sun coral cups': { far: 'sunCoralCups' },
+    'Sun coral polyps': { far: 'sunCoralPolyps', moving: true },
+    'Encrusting sponges': { far: 'caveCushion' },
+    'Tube sponges': { far: 'caveTubes' },
+    'Sea squirts': { far: 'caveSquirts' },
+    'Mysid swarm': { far: 'krill', moving: true },
+    'Lobster dens': { far: 'lobsterDen' },
+  },
+  tiles: ['Cave wall', 'Cave boulders', 'Cave sand'],
+  swim: CAVE.bounds,
+};
 export class SeaCaveScene implements WaterWorld {
   readonly id = 'cave' as const;
   readonly scene = new THREE.Scene();
@@ -89,6 +115,8 @@ export class SeaCaveScene implements WaterWorld {
   readonly crabs: CaveCrabs;
   /** v0.6 Pass 035: hanging formations, sun corals, rubble and motes; drifting particles. */
   readonly dressing: CaveDressing;
+  /** Astra A12B: the water behind everything, brighter above and darker below. */
+  private readonly openWater = new WaterBackdrop('cave');
   readonly snow = new MarineSnow({
     count: 260,
     reach: 10,
@@ -109,13 +137,15 @@ export class SeaCaveScene implements WaterWorld {
   /** v0.6 Pass 046 review: how far it has got, and which parts loaded. */
   readonly preparation = new WorldPreparation();
   readonly soundSpots: Vec3[] = [];
+  /** Draws only the props and terrain in view (also read by the validation tools). */
+  visibility?: Scenery;
   /** Resolves once it can be entered: built, its life loaded, its shaders compiled. */
   readonly prepared: Promise<boolean>;
   private readonly world: TerrainCollisionWorld;
   private readonly lights: THREE.Light[] = [];
   /** Playtest: the mouth of the tunnel between the shipwreck and the sea cave. */
   // Playtest: the same crevice formation as every other world tunnel, solid.
-  private readonly link = creviceMouth(CAVE_LINK_FRAME, -1);
+  private readonly link = creviceMouth(CAVE_LINK_FRAME, -1, 'cave');
   private readonly size = new THREE.Vector2();
   private ready = false;
   private disposed = false;
@@ -127,7 +157,7 @@ export class SeaCaveScene implements WaterWorld {
   static async build(
     renderer: THREE.WebGLRenderer,
     libraries: CaveLibraries,
-    frame: FrameWait = nextFrame,
+    frame: FrameWait = spareFrame,
     wanted: () => boolean = () => true,
   ): Promise<SeaCaveScene | undefined> {
     const stage = new Staging(frame, wanted);
@@ -167,7 +197,11 @@ export class SeaCaveScene implements WaterWorld {
         // Spread over frames: the gardens' placement is the longest part of the build.
         attachment = await stage.run(
           'attachment',
-          attachCaveGrowthSteps(environment.root, dressing.root),
+          attachCaveGrowthSteps(
+            environment.root,
+            dressing.root,
+            placementMemo('cave', CAVE_PLACEMENTS),
+          ),
         ),
         scene = await stage.step('scene', () => {
           // Playtest: the gardens' boulders are solid.
@@ -214,6 +248,7 @@ export class SeaCaveScene implements WaterWorld {
       this.crabs.root,
       this.dressing.root,
       this.snow.points,
+      this.openWater.mesh,
     );
     // The same kinds and number of lights as the tank, so most programs are shared with it: a
     // sky light (its ground colour lighting the rock roof from below, so the roof reads), the sun from above through the roof, and a cool fill.
@@ -281,7 +316,11 @@ export class SeaCaveScene implements WaterWorld {
   private async prepare(fish: AssetLoader): Promise<boolean> {
     // v0.6 Pass 046 review: its life is set up a part per frame too (stopping if let go meanwhile).
     if (!(await this.nextPart())) return false;
-    this.schools = new OuterSchools(caveHabitat(), caveSpecies(), fish);
+    this.schools = new OuterSchools(
+      caveHabitat(this.attachment?.gardens?.colliders),
+      caveSpecies(),
+      fish,
+    );
     this.creatures = new OuterCreatures(
       caveObstacles,
       fish,
@@ -301,6 +340,7 @@ export class SeaCaveScene implements WaterWorld {
       this.environment,
       this.dressing.root,
       this.visitors.root,
+      this.lobsters.root,
     );
     const prep = this.preparation;
     const [schooled, cruising, resting, visiting] = await Promise.all([
@@ -358,6 +398,14 @@ export class SeaCaveScene implements WaterWorld {
     // Beta playtest (iPhone memory): 8-bit normals and colours for the large terrain meshes,
     // before anything is uploaded.
     packLargeGeometry(this.scene);
+    // A frame between the long steps, so a swimmer near the passage feels none of them.
+    await spareFrame();
+    if (this.disposed) return false;
+    // The animals have chosen their homes among the full models: from here on, only what is seen.
+    this.visibility = new Scenery([this.scene], CAVE_SCENERY);
+    this.visibility.prime();
+    await spareFrame();
+    if (this.disposed) return false;
     await warmUpScene(
       this.renderer,
       this.scene,
@@ -395,6 +443,8 @@ export class SeaCaveScene implements WaterWorld {
   ): void {
     if (this.disposed) return;
     this.renderer.getDrawingBufferSize(this.size);
+    lightAnimals('cave');
+    this.openWater.look();
     const aspect = this.size.x / Math.max(1, this.size.y);
     if (Math.abs(this.camera.aspect - aspect) > 1e-6) {
       this.camera.aspect = aspect;
@@ -412,11 +462,14 @@ export class SeaCaveScene implements WaterWorld {
     // Only once warmed up, so everything is drawn (and compiled) in the warm-up first.
     if (this.ready) this.visitors?.update(dt, active, reducedMotion, player);
     if (this.ready) this.minis?.update(dt, active, reducedMotion);
+    this.minis?.detail.update(this.camera);
+    if (this.ready) this.visibility?.update(this.camera);
     this.renderer.render(this.scene, this.camera);
   }
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.visibility?.dispose();
     this.link.dispose();
     this.preparation.dispose();
     this.ready = false;
@@ -430,6 +483,7 @@ export class SeaCaveScene implements WaterWorld {
     this.crabs.dispose();
     this.dressing.dispose();
     this.snow.dispose();
+    this.openWater.dispose();
     // Beta playtest (iPhone reloads): the coral gardens and occupancy went unreleased, so every
     // return to a released world leaked its gardens.
     this.attachment?.dispose();

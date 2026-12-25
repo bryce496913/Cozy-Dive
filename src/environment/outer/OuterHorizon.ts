@@ -18,9 +18,8 @@ import {
 export const OUTER_HORIZON = {
   /** Nothing nearer than this to the swimmer's reachable space (m). */
   clear: 6,
-  /** A dark shade of the blue, and how faint (0..1). */
-  colour: 0x0a2f48,
-  opacity: 0.34,
+  /** The share of the water's light each wall of a silhouette takes away (0..1). */
+  opacity: 0.12,
 } as const;
 
 type Placement = {
@@ -109,7 +108,7 @@ export function createOuterHorizon(): Horizon {
   const h = outerHorizon();
   return new Horizon(
     'Outer reef horizon',
-    { colour: OUTER_HORIZON.colour, opacity: OUTER_HORIZON.opacity },
+    { opacity: OUTER_HORIZON.opacity },
     h.silhouettes,
     h.passers,
   );

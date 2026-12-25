@@ -28,7 +28,9 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import lowpoly as lp  # noqa: E402
+from anatomy import Hull, limb, patch, ribbon  # noqa: E402
 from lowpoly import Section as S  # noqa: E402
+from mini_parts import leaf, rayfan, shrink  # noqa: E402
 
 ROOT = HERE.parents[2]
 MODELS = ROOT / 'public/assets/models/creatures'
@@ -53,31 +55,43 @@ def sway(b: lp.Builder, pose: str, amount: float, length: float, axis: int = 2) 
 
 
 def pikachu(pose: str):
+    """Thecacera: a plump yellow slug with sheathed black feelers, two long black-and-blue horns
+    over its back, and a frilled gill between them. Authored in decimetres."""
     b = lp.Builder()
-    body = [S(0.07, 0.008, 0.008, 0.011, 0.011), S(0.05, 0.016, 0.011, 0.019, 0.013),
-            S(0.02, 0.021, 0.013, 0.023, 0.015), S(-0.01, 0.019, 0.013, 0.021, 0.014),
-            S(-0.04, 0.013, 0.01, 0.015, 0.011), S(-0.065, 0.006, 0.006, 0.008, 0.007)]
-    lp.loft(b, body, 8, 'body', nose=(0.082, 0.01), tail=(-0.085, 0.005))
-    for z in (0.008, -0.008):
-        lp.tube(b, [(0.045, 0.026, z), (0.048, 0.044, z * 1.2), (0.05, 0.062, z * 1.3)], [0.0042, 0.0032, 0.0018], 5, 'rhino')
-        lp.cone(b, (0.072, 0.011, z * 0.9), (0.09, 0.006, z * 2.2), 0.003, 4, 'body')
-        lp.cone(b, (-0.03, 0.026, z * 1.3), (-0.034, 0.05, z * 2.0), 0.0045, 5, 'papilla', 'tip')
-    for dz, dx in ((0.0, -0.012), (0.009, -0.018), (-0.009, -0.018)):
-        lp.cone(b, (-0.015, 0.03, dz * 0.5), (-0.015 + dx, 0.05, dz), 0.0035, 4, 'gill')
+    keys = [(0.72, 0.075, 0.075, 0.125, 0.1, 104), (0.6, 0.13, 0.1, 0.175, 0.115, 106), (0.42, 0.155, 0.115, 0.2, 0.125, 106),
+            (0.18, 0.18, 0.125, 0.22, 0.135, 106), (-0.08, 0.185, 0.125, 0.215, 0.135, 106), (-0.3, 0.14, 0.1, 0.165, 0.11, 106),
+            (-0.52, 0.08, 0.065, 0.095, 0.075, 106), (-0.7, 0.04, 0.035, 0.045, 0.05, 106)]
+    h = Hull(b, keys, (0.72, 0.6, 0.42, 0.2, -0.02, -0.2, -0.38, -0.55, -0.7), (0.79, 0.09), (-0.86, 0.055), rows=6, split=4)
+    for z in (1, -1):
+        # The front of the head spreads into two soft lobes.
+        lp.tube(b, [(0.66, 0.09, z * 0.07), (0.78, 0.075, z * 0.13), (0.88, 0.055, z * 0.2)], [0.05, 0.036, 0.012], 5, 'body')
+        # Feelers: a yellow sheath, then a ridged black club.
+        lp.tube(b, [(0.5, 0.2, z * 0.085), (0.515, 0.33, z * 0.1)], [0.058, 0.066], 7, 'sheath')
+        lp.tube(b, [(0.515, 0.31, z * 0.1), (0.52, 0.38, z * 0.106), (0.525, 0.43, z * 0.11), (0.53, 0.5, z * 0.117), (0.535, 0.59, z * 0.125), (0.54, 0.65, z * 0.13)],
+                [0.04, 0.05, 0.036, 0.044, 0.028, 0.008], 6, 'black')
+        lp.gem(b, (0.655, 0.18, z * 0.075), (0.017, 0.017, 0.012), 'black', 5, 2)
+        # The long horns lean back and out: yellow, then black, tipped in blue-white.
+        path = [(-0.2, 0.22, z * 0.11), (-0.27, 0.37, z * 0.15), (-0.35, 0.49, z * 0.18), (-0.43, 0.56, z * 0.2), (-0.5, 0.6, z * 0.21)]
+        lp.tube(b, path[:3], [0.055, 0.046, 0.04], 6, 'body')
+        lp.tube(b, path[2:4], [0.041, 0.034], 6, 'black')
+        lp.tube(b, path[3:], [0.035, 0.008], 6, 'blue')
+        for x, row in ((0.3, 1.4), (0.02, 1.9)):
+            patch(b, h, x, z * row, 0.035, 0.34, 'black', 5, 0.012, turn=0.4, sink=0.006)
+    # The gill: three frilled plumes in front of the horns.
+    for a, lean in ((0.0, 1.0), (2.2, 0.8), (-2.2, 0.8)):
+        d = np.array([math.cos(a) * 0.09 - 0.05, 0.0, math.sin(a) * 0.13]) * lean
+        base = np.array([-0.12, 0.29, 0.0]) + d * 0.2
+        rayfan(b, 'gill', (base + (0.02, 0, 0.02), base - (0.02, 0, 0.02)),
+               [base + d * 0.7 + (0.05, 0.12, 0.05), base + d + (0.0, 0.2, 0.0), base + d * 0.7 + (-0.05, 0.12, -0.05)], (0, 0.6, 1), 0.012, 0.6)
+    ribbon(b, h, [(-0.32, 0.0, 0, 0), (-0.45, 0.0, 0, 0.7), (-0.6, 0.0, 0, 0.9), (-0.69, 0.0, 0, 0)], 'black', lift=0.01, sink=0.005)
+    shrink(b, 0.1)
     sway(b, pose, 0.008, 0.16)
     lp.rotate_x_to_z(b)
-    yellow, deep, black = '#f2c21c', '#d9951a', '#16130f'
 
     def colour(part, c, n):
-        if part == 'tip':
-            return black
-        if part == 'rhino':
-            return black if c[1] > 0.048 else yellow
-        if part == 'gill':
-            return '#f5d24a'
-        if c[1] < 0.006:
-            return deep
-        return yellow
+        if part.startswith('gill'):
+            return '#16130f' if part.split(':')[1] == '1' else '#f7dc6a'
+        return {'black': '#16130f', 'blue': '#a9c9f0', 'sheath': '#f7d44e', 'body:belly': '#d9951a'}.get(part, '#f2c21c')
 
     return b, colour
 
@@ -140,60 +154,112 @@ def candy_crab(pose: str):
 
 
 def harlequin(pose: str):
+    """The harlequin shrimp: a humped cream body with ringed blue spots, two great flat paddle
+    claws held out in front, leaf-shaped feelers and banded legs. Authored in centimetres."""
     b = lp.Builder()
     s = side(pose)
-    lp.loft(b, [S(0.016, 0.004, 0.004, 0.005, 0.012), S(0.004, 0.006, 0.005, 0.007, 0.013),
-                S(-0.01, 0.005, 0.004, 0.006, 0.012), S(-0.02, 0.003, 0.003, 0.004, 0.01)], 8, 'body',
-            nose=(0.022, 0.012), tail=(-0.028, 0.008))
-    lp.fin(b, [(-0.025, 0.008, 0.0), (-0.034, 0.007, 0.006), (-0.036, 0.007, 0.0), (-0.034, 0.007, -0.006)], 0.001, 'body', root=1)
-    for zs in (1, -1):
-        wave = 0.004 * s * zs
-        lp.tube(b, [(0.012, 0.012, zs * 0.004), (0.02, 0.016 + wave, zs * 0.008)], 0.0012, 4, 'leg')
-        lp.gem(b, (0.026, 0.018 + wave, zs * 0.01), (0.008, 0.0013, 0.0045), 'claw', 6, 2)
-        lp.tube(b, [(0.017, 0.013, zs * 0.002), (0.02, 0.017, zs * 0.004)], 0.0008, 4, 'body')
-        lp.gem(b, (0.023, 0.02, zs * 0.006), (0.004, 0.0008, 0.0026), 'antennule', 5, 2)
-        for x in (0.008, 0.002, -0.004, -0.01):
-            lp.tube(b, [(x, 0.009, zs * 0.004), (x + 0.001, 0.012, zs * 0.01), (x + 0.002, 0.0, zs * 0.013)], 0.0007, 4, 'leg')
+    keys = [(1.75, 0.2, 0.18, 0.2, 1.3, 104), (1.35, 0.42, 0.36, 0.4, 1.3, 104), (0.8, 0.6, 0.48, 0.56, 1.32, 104), (0.2, 0.66, 0.5, 0.6, 1.36, 104),
+            (-0.5, 0.62, 0.46, 0.54, 1.38, 104), (-1.1, 0.56, 0.42, 0.46, 1.3, 104), (-1.75, 0.42, 0.32, 0.34, 1.06, 104), (-2.3, 0.26, 0.2, 0.22, 0.8, 104)]
+    h = Hull(b, keys, (1.75, 1.35, 0.85, 0.3, -0.25, -0.8, -1.3, -1.8, -2.3), (1.95, 1.32), (-2.5, 0.7), rows=6, split=4)
+    lp.cone(b, (1.6, 1.5, 0), (2.3, 1.78, 0), 0.1, 4, 'cream')
+    patch(b, h, 0.35, 0.0, 0.46, 1.0, 'rim', 7, 0.05, sink=-0.012)
+    patch(b, h, 0.35, 0.0, 0.27, 0.58, 'spot', 7, 0.085, sink=-0.04)
+    for z in (1, -1):
+        for x, row, r in ((1.05, 2.4, 0.26), (0.1, 2.9, 0.32), (-0.55, 1.5, 0.3), (-1.0, 3.0, 0.22), (-1.55, 1.6, 0.22)):
+            patch(b, h, x, z * row, r * 1.15, r * 2.1, 'rim', 6, 0.045, turn=0.3, sink=-0.012)
+            patch(b, h, x, z * row, r * 0.62, r * 1.15, 'spot', 6, 0.08, turn=0.3, sink=-0.035)
+        # Eyes on short stalks.
+        lp.tube(b, [(1.5, 1.55, z * 0.16), (1.72, 1.74, z * 0.34)], [0.07, 0.06], 5, 'cream')
+        lp.gem(b, (1.76, 1.78, z * 0.38), (0.11, 0.11, 0.11), 'eye', 6, 3)
+        # Leaf-shaped feelers, raised like a pair of ears.
+        lp.tube(b, [(1.7, 1.5, z * 0.14), (2.0, 1.86, z * 0.3)], 0.045, 4, 'cream')
+        leaf(b, 'cream', (2.2, 2.08, z * 0.38), (0.3, 0.24, z * 0.1), (-0.1, 0.14, z * 0.16), 0.035, 7, ((0.15, 0.0, 0.5),))
+        # The paddles: two joints, then a plate as broad as the head, with a small dark pincer.
+        wave = 0.35 * s * z
+        lp.tube(b, [(1.2, 1.12, z * 0.35), (1.5, 0.98, z * 0.85), (1.95, 1.2 + wave * 0.6, z * 0.98)], [0.09, 0.08, 0.07], 5, 'cream')
+        paddle = ((2.55, 1.45 + wave, z * 1.04), (0.78, 0.26, z * 0.02), (-0.16, 0.5, z * 0.16))
+        spots = ((-0.36, 0.28, 0.33), (0.06, -0.36, 0.35), (0.48, 0.24, 0.29))
+        leaf(b, 'cream', *paddle, 0.1, 10, spots, 'rim')
+        for u, v, r in spots:
+            at = np.array(paddle[0]) + np.array(paddle[1]) * u + np.array(paddle[2]) * v
+            leaf(b, 'spot', at, np.array(paddle[1]) * r * 0.6, np.array(paddle[2]) * r * 0.6, 0.1 * (1 - math.hypot(u, v)) + 0.055, 6)
+        for d in (0.1, -0.08):
+            lp.cone(b, (3.22, 1.68 + wave + d * 0.6, z * 1.06), (3.44, 1.8 + wave + d * 0.3, z * 1.04), 0.055, 4, 'eye')
+        # Skirt plates along the abdomen, and banded walking legs.
+        for x, y in ((-0.45, 0.98), (-0.95, 0.94), (-1.45, 0.82)):
+            leaf(b, 'cream', (x, y, z * 0.46), (0.06, -0.3, z * 0.08), (0.27, 0.06, 0.0), 0.04, 6, ((0.4, 0.0, 0.42),), 'rim')
+        for k, x in enumerate((0.95, 0.4, -0.15)):
+            foot = (x + 0.25 - 0.3 * k, 0.0, z * 1.32)
+            pts = [np.array(p, float) for p in ((x, 0.95, z * 0.4), (x + 0.12 - 0.1 * k, 1.12, z * 0.92), (x + 0.2 - 0.2 * k, 0.5, z * 1.2), foot)]
+            for i, (p, q) in enumerate(zip(pts, pts[1:])):
+                middle = p + (q - p) * 0.62
+                lp.tube(b, [p, middle], [0.075 - 0.015 * i, 0.066 - 0.015 * i], 4, 'cream')
+                lp.tube(b, [middle, q], [0.07 - 0.015 * i, 0.058 - 0.018 * i], 4, 'rim')
+    for k, a in enumerate((-0.62, -0.3, 0.0, 0.3, 0.62)):
+        d = np.array([-math.cos(a), -0.12, math.sin(a)])
+        leaf(b, 'cream', np.array([-2.35, 0.76, 0.0]) + d * 0.55, d * 0.52, (math.sin(a) * 0.17, 0.0, math.cos(a) * 0.17), 0.035, 6,
+             ((0.45, 0.0, 0.36),), 'spot' if k % 2 else 'rim')
+    shrink(b, 0.01)
     lp.rotate_x_to_z(b)
-    cream, violet, white = '#f4ead8', '#8e4fb0', '#fbf8f2'
 
     def colour(part, c, n):
-        if part == 'leg':
-            return white
-        if part in ('claw', 'antennule'):
-            return violet if int((c[0] + c[2]) * 600) % 3 == 0 else white
-        return violet if int(c[2] * 500) % 4 == 0 or int(c[0] * 500) % 5 == 0 else cream
+        return {'rim': '#8a3f7c', 'spot': '#4f7fd6', 'eye': '#241a33', 'body:belly': '#efd9c4'}.get(part, '#fbf1e2')
 
     return b, colour
 
 
 def pipefish(pose: str):
+    """The ornate ghost pipefish: a long trumpet snout, an angular body and outsized fins on rays,
+    all streaked red, yellow and white, with a fringe of skin threads. Authored in centimetres."""
     b = lp.Builder()
     s = side(pose)
-    lp.loft(b, [S(0.012, 0.004, 0.004, 0.003, 0.042), S(-0.005, 0.005, 0.005, 0.004, 0.042),
-                S(-0.025, 0.004, 0.004, 0.003, 0.041), S(-0.045, 0.002, 0.002, 0.002, 0.04)], 6, 'body',
-            nose=(0.02, 0.043), tail=(-0.055, 0.04))
-    lp.tube(b, [(0.018, 0.043, 0), (0.05, 0.041, 0)], [0.0018, 0.0013], 5, 'snout')
-    for z in (0.003, -0.003):
-        lp.gem(b, (0.016, 0.046, z), (0.0016, 0.0016, 0.0016), 'eye', 4, 2)
-    lp.fin(b, [(0.0, 0.046, 0.0), (-0.004, 0.068, s * 0.004), (-0.014, 0.072, s * 0.004), (-0.022, 0.06, 0.0), (-0.02, 0.046, 0.0)],
-           0.0012, 'fin', root=1)
-    for zs in (1, -1):
-        lp.fin(b, [(-0.004, 0.038, zs * 0.002), (-0.01, 0.004, zs * 0.012 + s * 0.003), (-0.024, 0.001, zs * 0.012 + s * 0.003),
-                   (-0.026, 0.034, zs * 0.003)], 0.0012, 'fin', root=1)
-    lp.fin(b, [(-0.05, 0.04, 0.0), (-0.066, 0.056, s * 0.006), (-0.07, 0.04, s * 0.006), (-0.066, 0.024, s * 0.006)], 0.001, 'fin', root=1)
+    keys = [(2.1, 0.24, 0.22, 0.2, 4.24, 100), (1.7, 0.42, 0.34, 0.33, 4.26, 100), (1.25, 0.5, 0.42, 0.38, 4.24, 100), (0.75, 0.38, 0.36, 0.3, 4.2, 100),
+            (0.2, 0.5, 0.5, 0.4, 4.18, 100), (-0.6, 0.58, 0.7, 0.46, 4.16, 100), (-1.4, 0.5, 0.62, 0.42, 4.12, 100), (-2.2, 0.34, 0.36, 0.28, 4.06, 100),
+            (-3.4, 0.27, 0.27, 0.21, 4.0, 100), (-4.6, 0.2, 0.2, 0.15, 3.98, 100)]
+    # Bony plates: every other ring stands a little proud.
+    xs = (2.1, 1.7, 1.25, 0.8, 0.35, -0.15, -0.65, -1.15, -1.65, -2.2, -2.8, -3.4, -4.0, -4.6)
+    h = Hull(b, keys, xs, (2.3, 4.24), (-4.8, 3.98), rows=4, split=2, shape=lambda x, r: 1.07 if xs.index(x) % 2 else 0.95)
+    lp.tube(b, [(2.0, 4.24, 0), (2.7, 4.2, 0)], [0.2, 0.16], 6, 'red')
+    lp.tube(b, [(2.7, 4.2, 0), (3.4, 4.15, 0)], [0.16, 0.145], 6, 'white')
+    lp.tube(b, [(3.4, 4.15, 0), (4.2, 4.1, 0)], [0.145, 0.15], 6, 'red')
+    lp.tube(b, [(4.2, 4.1, 0), (4.75, 4.07, 0), (5.0, 4.12, 0)], [0.15, 0.2, 0.11], 6, 'yellow')
+    for z in (1, -1):
+        patch(b, h, 1.55, z * 1.45, 0.24, 0.62, 'yellow', 8, 0.05, sink=0.0)
+        patch(b, h, 1.56, z * 1.45, 0.14, 0.36, 'black', 8, 0.1, sink=-0.03)
+        # The pelvic fins: two broad fans the fish hides behind.
+        rayfan(b, 'pelvic', ((0.15, 3.7, z * 0.2), (-1.5, 3.62, z * 0.22)),
+               [(0.75, 1.5, z * 0.95 + s * 0.2), (0.25, 0.55, z * 1.2 + s * 0.3), (-0.6, 0.1, z * 1.35 + s * 0.35), (-1.6, 0.05, z * 1.35 + s * 0.35),
+                (-2.55, 0.55, z * 1.2 + s * 0.3), (-3.1, 1.55, z * 0.95 + s * 0.2)], (0, 0.34, 0.68, 1), 0.07, 0.84)
+        rayfan(b, 'small', ((0.55, 4.2, z * 0.3), (0.4, 3.95, z * 0.3)), [(0.35, 4.5, z * 0.75), (0.0, 4.2, z * 0.95), (0.15, 3.85, z * 0.8)], (0, 0.55, 1), 0.03, 0.8)
+    rayfan(b, 'dorsal', ((0.05, 4.62, 0), (-1.5, 4.55, 0)),
+           [(0.7, 6.1, s * 0.25), (0.35, 6.85, s * 0.4), (-0.45, 7.2, s * 0.4), (-1.35, 7.1, s * 0.4), (-2.15, 6.55, s * 0.3), (-2.6, 5.7, s * 0.2)],
+           (0, 0.34, 0.68, 1), 0.07, 0.84)
+    rayfan(b, 'anal', ((-2.2, 3.78, 0), (-3.1, 3.78, 0)), [(-2.4, 3.1, 0), (-2.95, 2.9, 0), (-3.5, 3.15, 0)], (0, 0.5, 1), 0.04, 0.8)
+    rayfan(b, 'back', ((-2.2, 4.34, 0), (-3.1, 4.24, 0)), [(-2.4, 4.98, 0), (-2.95, 5.1, 0), (-3.5, 4.85, 0)], (0, 0.5, 1), 0.04, 0.8)
+    rayfan(b, 'tail', ((-4.55, 4.16, 0), (-4.55, 3.8, 0)),
+           [(-5.7, 6.0, s * 0.4), (-6.6, 5.35, s * 0.6), (-7.0, 4.45, s * 0.7), (-7.0, 3.5, s * 0.7), (-6.6, 2.6, s * 0.6), (-5.7, 1.95, s * 0.4)],
+           (0, 0.36, 0.7, 1), 0.06, 0.84)
+    # Skin threads on the snout, chin, back and belly.
+    for x, y, dx, dy in ((2.9, 4.36, 0.12, 0.4), (3.7, 4.28, 0.1, 0.36), (3.0, 4.03, 0.1, -0.42), (3.8, 3.98, 0.08, -0.34), (1.75, 4.6, -0.05, 0.6), (1.2, 4.66, -0.15, 0.5),
+                         (1.3, 3.84, 0.0, -0.45), (0.7, 3.86, -0.1, -0.35), (-1.9, 4.45, -0.2, 0.4), (-3.9, 4.2, -0.15, 0.4), (-3.9, 3.76, -0.15, -0.4)):
+        lp.cone(b, (x, y, 0), (x + dx, y + dy, 0), 0.06, 4, 'yellow')
+    shrink(b, 0.01)
     lp.rotate_x_to_z(b)
-    red, yellow, white, black = '#c23a2a', '#e8c04a', '#f2ece0', '#1a1010'
+    red, yellow, white, black = '#c8392a', '#eec24b', '#f5ecdd', '#1d1112'
 
     def colour(part, c, n):
-        if part == 'eye':
-            return black
-        if part == 'fin':
-            h = int(c[1] * 300 + c[2] * 200) % 5
-            return black if h == 0 else yellow if h in (1, 3) else red
-        if part == 'snout':
-            return yellow if int(c[2] * 150) % 2 else red
-        return white if int(c[2] * 120) % 3 == 0 else red if int(c[2] * 120) % 3 == 1 else yellow
+        name, *cell = part.split(':')
+        if name == 'body':
+            ring = sum(c[2] * 100 < x for x in xs)
+            upper = cell[0] == 'back'
+            return (red, white, yellow, red, black, white)[ring % 6] if upper else (white, red, yellow)[ring % 3]
+        if cell:
+            row, k = int(cell[0]), int(cell[1])
+            if len([1 for p in ('small', 'anal', 'back') if p == name]):
+                return (yellow, red)[(row + k // 2) % 2]
+            # Streaks along the rays: a white and yellow root, dark eyes in the middle, red edge.
+            return ((white, yellow), (red, black), (yellow, red))[row][((k + 1) // 2) % 2]
+        return {'red': red, 'white': white, 'yellow': yellow, 'black': black}[part]
 
     return b, colour
 
@@ -306,16 +372,30 @@ def krill():
 
 
 def sea_butterfly():
-    """A sea butterfly, about 1 cm, wings out to the sides (x) (seaButterflyShape's contract)."""
+    """A sea butterfly, about 1 cm: a coiled glassy shell under two broad wing-feet, out to the
+    sides (x) (seaButterflyShape's contract). Authored in centimetres."""
     b = lp.Builder()
-    lp.gem(b, (0.0, -0.001, 0.0), (0.0035, 0.0055, 0.0032), 'body', 6, 3)
-    for xs in (1, -1):
-        lp.fin(b, [(xs * 0.002, 0.003, 0.0), (xs * 0.009, 0.0075, 0.002), (xs * 0.0143, 0.004, 0.0), (xs * 0.011, 0.0, -0.002),
-                   (xs * 0.003, 0.0, 0.0)], 0.0007, 'wing', root=1)
-    lp.gem(b, (0.0, 0.0035, 0.0), (0.0022, 0.0018, 0.0022), 'head', 5, 2)
+    # The shell coils in a flat spiral, facing the viewer.
+    turns, points, radii = 1.6, [], []
+    for i in range(11):
+        u = i / 10
+        a, r = -0.4 - u * turns * 2 * math.pi, 0.26 * (1 - u) ** 0.8
+        points.append((math.sin(a) * r, -0.3 - math.cos(a) * r, 0.05 + 0.14 * u))
+        radii.append(0.155 * (1 - u) + 0.05)
+    limb(b, [(*p, r, r) for p, r in zip(points, radii)], 'shell', 6)
+    lp.gem(b, (0, 0.06, 0), (0.2, 0.2, 0.17), 'body', 6, 3)
+    for x in (1, -1):
+        rayfan(b, 'wing', ((x * 0.1, 0.2, 0), (x * 0.12, -0.06, 0)),
+               [(x * 0.55, 0.66, 0.12), (x * 1.1, 0.72, 0.16), (x * 1.43, 0.42, 0.06), (x * 1.12, 0.06, -0.08), (x * 0.6, -0.08, -0.06)], (0, 0.72, 1), 0.05, 0.9)
+        lp.cone(b, (x * 0.07, 0.2, 0.04), (x * 0.13, 0.42, 0.08), 0.035, 4, 'body')
+    shrink(b, 0.01)
 
     def colour(part, c, n):
-        return {'body': '#e9c27a', 'wing': '#f3d9a6', 'head': '#f0e2c4'}[part]
+        if part.startswith('wing'):
+            return '#f6e3bd' if part.split(':')[1] == '0' else '#d79a6a'
+        if part == 'shell':
+            return '#e9c27a' if int((math.atan2(c[1] + 0.003, c[0]) + math.pi) * 5 / math.pi) % 2 else '#c98f52'
+        return '#8a4a52'
 
     return b, colour
 

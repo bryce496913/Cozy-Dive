@@ -1,8 +1,11 @@
+import { VisitRoll } from '../creatures/visitRoll';
 import { BlockerPool, type Blocker } from '../player/creatureBlock';
 import {
   attachKelpGrowth,
   type WorldAttachment,
 } from '../environment/EnvironmentGrowth';
+import { placementMemo } from '../environment/shared/PlacementMemo';
+import { KELP_PLACEMENTS } from '../environment/placements/kelp';
 import {
   dressRockTops,
   type TopDressing,
@@ -11,6 +14,8 @@ import { seaStarShape } from '../environment/kelp/KelpShapes';
 import * as THREE from 'three';
 import { Geology, acquireGeology } from '../environment/shared/Geology';
 import { WATER_PROFILES } from '../config/waterProfiles';
+import { lightAnimals } from './atmosphere/AnimalLight';
+import { WaterBackdrop } from './atmosphere/WaterBackdrop';
 import { createLightRig } from './atmosphere/lightRig';
 import { advanceCaustics } from './atmosphere/Caustics';
 import type { AssetLoader } from '../assets/AssetLoader';
@@ -51,9 +56,11 @@ import {
 import type { WaterWorld } from './WaterWorld';
 import { WorldPreparation } from './WorldPreparation';
 import { warmUpScene } from './warmUp';
+import { Scenery, type SceneryOptions } from './Scenery';
 import { packLargeGeometry } from '../environment/shared/packAttributes';
 import {
   nextFrame,
+  spareFrame,
   Staging,
   type BuildStats,
   type FrameWait,
@@ -74,6 +81,25 @@ export interface KelpLibraries {
   readonly geologyWaitMs?: number;
 }
 
+/** How the forest's props and terrain are drawn (see `Scenery`). */
+const KELP_SCENERY: SceneryOptions = {
+  props: {
+    'Sea urchins': { far: 'kelpUrchin' },
+    'Sea stars': { far: 'seaStar' },
+    'Anemone columns': { far: 'kelpAnemoneColumn' },
+    'Anemone tentacles': { far: 'kelpAnemoneCrown', moving: true },
+    Cobbles: { far: 'kelpCobble' },
+    'Kelp understory': { far: 'kelpUnderstory' },
+    'Kelp wall kelp': {},
+  },
+  tiles: [
+    'Kelp seabed',
+    'Kelp boulders',
+    'Kelp wall boulders',
+    'Kelp tank walls',
+  ],
+  swim: KELP_SWIM_BOUNDS,
+};
 export class KelpForestScene implements WaterWorld {
   readonly id = 'kelp' as const;
   readonly scene = new THREE.Scene();
@@ -83,6 +109,8 @@ export class KelpForestScene implements WaterWorld {
   /** v0.6 Pass 035: urchins, sea stars, anemones and cobbles; sunbeams; drifting particles. */
   readonly dressing: KelpDressing;
   readonly light: KelpLight;
+  /** Astra A12B: the water behind everything, brighter above and darker below. */
+  private readonly openWater = new WaterBackdrop('kelp');
   readonly snow = new MarineSnow({
     count: 700,
     reach: 11,
@@ -110,6 +138,8 @@ export class KelpForestScene implements WaterWorld {
   /** v0.6 Pass 046 review: how far it has got, and which parts loaded. */
   readonly preparation = new WorldPreparation();
   readonly soundSpots: Vec3[] = [];
+  /** Draws only the props and terrain in view (also read by the validation tools). */
+  visibility?: Scenery;
   /** Resolves once it can be entered: built, its fish and rays loaded, its shaders compiled. */
   readonly prepared: Promise<boolean>;
   private readonly world: TerrainCollisionWorld;
@@ -125,7 +155,7 @@ export class KelpForestScene implements WaterWorld {
   static async build(
     renderer: THREE.WebGLRenderer,
     libraries: KelpLibraries,
-    frame: FrameWait = nextFrame,
+    frame: FrameWait = spareFrame,
     wanted: () => boolean = () => true,
   ): Promise<KelpForestScene | undefined> {
     const stage = new Staging(frame, wanted);
@@ -152,7 +182,11 @@ export class KelpForestScene implements WaterWorld {
         ),
         // Pass 027C.2: each stalk's holdfast attached to the visible seabed or rock.
         attachment = await stage.step('attachment', () =>
-          attachKelpGrowth(environment.root, stalks.root),
+          attachKelpGrowth(
+            environment.root,
+            stalks.root,
+            placementMemo('kelp', KELP_PLACEMENTS),
+          ),
         ),
         dressing = await stage.step(
           'dressing',
@@ -184,6 +218,8 @@ export class KelpForestScene implements WaterWorld {
       geology?.release();
     }
   }
+  /** This visit's luck: who comes, drawn afresh on each entry (see `arrive`). */
+  private roll = new VisitRoll();
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
     libraries: KelpLibraries,
@@ -197,6 +233,7 @@ export class KelpForestScene implements WaterWorld {
   ) {
     this.environment = parts.environment;
     this.stalks = parts.stalks;
+    this.stalks.prepareVisibility();
     this.dressing = parts.dressing;
     this.light = parts.light;
     this.grotto = parts.grotto;
@@ -234,6 +271,7 @@ export class KelpForestScene implements WaterWorld {
       this.dressing.root,
       this.light.root,
       this.snow.points,
+      this.openWater.mesh,
     );
     // The same kinds and number of lights as the tank, so most programs are shared with it.
     const { sky, sun, fill } = createLightRig(profile);
@@ -292,7 +330,7 @@ export class KelpForestScene implements WaterWorld {
     // v0.6 Pass 046 review: its life is set up a part per frame too (stopping if let go meanwhile).
     if (!(await this.nextPart())) return false;
     this.schools = new OuterSchools(
-      kelpHabitat(boulders),
+      kelpHabitat(boulders, this.environment.hut),
       [...kelpSpecies(boulders), ...kelpBassSpecies(), ...kelpSchoolSpecies()],
       fish,
     );
@@ -314,7 +352,9 @@ export class KelpForestScene implements WaterWorld {
       this.stalks.placements.slice(0, STALKS.count),
       this.dressing.urchinSpots,
       kelpObstacles(boulders),
+      this.environment.rockHulls,
     );
+    this.visitors.arrive(this.roll);
     this.minis = new KelpMinis(
       this.environment,
       this.stalks.placements,
@@ -379,6 +419,15 @@ export class KelpForestScene implements WaterWorld {
     // Beta playtest (iPhone memory): 8-bit normals and colours for the large terrain meshes,
     // before anything is uploaded.
     packLargeGeometry(this.scene);
+    // A frame between the long steps, so a swimmer near the passage feels none of them.
+    await spareFrame();
+    if (this.disposed) return false;
+    this.stalks.prime();
+    // The animals have chosen their homes among the full models: from here on, only what is seen.
+    this.visibility = new Scenery([this.scene], KELP_SCENERY);
+    this.visibility.prime();
+    await spareFrame();
+    if (this.disposed) return false;
     await warmUpScene(
       this.renderer,
       this.scene,
@@ -394,6 +443,11 @@ export class KelpForestScene implements WaterWorld {
   private async nextPart(): Promise<boolean> {
     await nextFrame();
     return !this.disposed;
+  }
+  /** The swimmer has entered: `roll` decides which of the rare visitors come this time. */
+  arrive(roll = new VisitRoll()): void {
+    this.roll = roll;
+    this.visitors?.arrive(roll);
   }
   get bounds(): Bounds {
     return KELP_SWIM_BOUNDS;
@@ -425,13 +479,17 @@ export class KelpForestScene implements WaterWorld {
     if (this.disposed) return;
     // V0.7 Pass 064: the sand's caustics follow simulation time (frozen under reduced motion).
     advanceCaustics(time, reducedMotion);
+    lightAnimals('kelp');
+    this.openWater.look();
     this.renderer.getDrawingBufferSize(this.size);
     const aspect = this.size.x / Math.max(1, this.size.y);
     if (Math.abs(this.camera.aspect - aspect) > 1e-6) {
       this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();
     }
+    if (this.ready) this.stalks.cull(this.camera);
     this.stalks.update(dt, active, reducedMotion, this.camera.position);
+    this.environment.update(dt, active, reducedMotion);
     this.dressing.update(dt, active, reducedMotion);
     this.light.update(dt, active, reducedMotion, this.camera.position);
     this.snow.update(dt, active, reducedMotion, this.camera.position);
@@ -442,10 +500,13 @@ export class KelpForestScene implements WaterWorld {
     if (this.ready)
       this.visitors?.update(dt, active, reducedMotion, player, this.camera);
     if (this.ready) this.minis?.update(dt, active, reducedMotion);
+    this.minis?.detail.update(this.camera);
+    if (this.ready) this.visibility?.update(this.camera);
     this.renderer.render(this.scene, this.camera);
   }
   dispose(): void {
     if (this.disposed) return;
+    this.visibility?.dispose();
     this.grottoLife?.dispose();
     this.disposed = true;
     this.preparation.dispose();
@@ -460,6 +521,7 @@ export class KelpForestScene implements WaterWorld {
     this.dressing.dispose();
     this.light.dispose();
     this.snow.dispose();
+    this.openWater.dispose();
     this.grotto.dispose();
     // Beta playtest (iPhone reloads): the coral gardens and occupancy went unreleased, so every
     // return to a released world leaked its gardens.

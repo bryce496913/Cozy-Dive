@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { numbersOf } from './rawAttributes';
 
 /**
  * Pass 024b: faceted low-poly terrain. The code-generated seabeds, walls, tunnels and ice keep
@@ -80,23 +81,29 @@ export const TERRAIN_FACET_HINT = 0.25;
 
 /** Blend each vertex normal of non-indexed geometry toward its triangle's face normal. */
 function facetHint(g: THREE.BufferGeometry, amount: number): void {
-  const p = g.getAttribute('position'),
-    n = g.getAttribute('normal'),
-    a = new THREE.Vector3(),
-    b = new THREE.Vector3(),
-    c = new THREE.Vector3(),
-    v = new THREE.Vector3();
-  for (let t = 0; t + 2 < p.count; t += 3) {
-    a.fromBufferAttribute(p, t);
-    b.fromBufferAttribute(p, t + 1).sub(a);
-    c.fromBufferAttribute(p, t + 2).sub(a);
-    b.cross(c).normalize();
-    for (let j = 0; j < 3; j++) {
-      v.fromBufferAttribute(n, t + j)
-        .multiplyScalar(1 - amount)
-        .addScaledVector(b, amount)
-        .normalize();
-      n.setXYZ(t + j, v.x, v.y, v.z);
+  const p = numbersOf(g.getAttribute('position')),
+    n = g.getAttribute('normal') as THREE.BufferAttribute,
+    to = n.array,
+    keep = 1 - amount;
+  for (let t = 0; t + 8 < p.length; t += 9) {
+    const ux = p[t + 3] - p[t],
+      uy = p[t + 4] - p[t + 1],
+      uz = p[t + 5] - p[t + 2],
+      wx = p[t + 6] - p[t],
+      wy = p[t + 7] - p[t + 1],
+      wz = p[t + 8] - p[t + 2],
+      fx = uy * wz - uz * wy,
+      fy = uz * wx - ux * wz,
+      fz = ux * wy - uy * wx,
+      own = amount / (Math.sqrt(fx * fx + fy * fy + fz * fz) || 1);
+    for (let i = t; i < t + 9; i += 3) {
+      const x = to[i] * keep + fx * own,
+        y = to[i + 1] * keep + fy * own,
+        z = to[i + 2] * keep + fz * own,
+        l = Math.sqrt(x * x + y * y + z * z) || 1;
+      to[i] = x / l;
+      to[i + 1] = y / l;
+      to[i + 2] = z / l;
     }
   }
   n.needsUpdate = true;
@@ -107,39 +114,69 @@ function facetHint(g: THREE.BufferGeometry, amount: number): void {
  * between separately built pieces of one surface shade as one. Indexed or not.
  */
 export function smoothNormals(g: THREE.BufferGeometry): void {
-  const p = g.getAttribute('position'),
-    index = g.index,
-    n = p.count,
-    weld = new Int32Array(n),
-    ids = new Map<string, number>();
+  const position = g.getAttribute('position'),
+    p = numbersOf(position),
+    index = g.index?.array,
+    n = position.count,
+    weld = new Int32Array(n);
+  // One id a place: a table open at the next free slot (0: empty), told apart by the places
+  // themselves.
+  let size = 1024;
+  while (size < n * 2) size *= 2;
+  const table = new Int32Array(size),
+    places = new Float64Array(n * 3);
+  let ids = 0;
   for (let i = 0; i < n; i++) {
-    const k = `${Math.round(p.getX(i) * 1e4)},${Math.round(p.getY(i) * 1e4)},${Math.round(p.getZ(i) * 1e4)}`;
-    let id = ids.get(k);
-    if (id === undefined) {
-      id = ids.size;
-      ids.set(k, id);
+    const x = Math.round(p[i * 3] * 1e4),
+      y = Math.round(p[i * 3 + 1] * 1e4),
+      z = Math.round(p[i * 3 + 2] * 1e4);
+    let slot =
+      Math.imul(
+        Math.imul(x, 73856093) ^
+          Math.imul(y, 19349663) ^
+          Math.imul(z, 83492791),
+        0x9e3779b1,
+      ) >>> 8;
+    for (; ; slot++) {
+      slot &= size - 1;
+      const at = (table[slot] - 1) * 3;
+      if (at < 0) {
+        places[ids * 3] = x;
+        places[ids * 3 + 1] = y;
+        places[ids * 3 + 2] = z;
+        weld[i] = ids++;
+        table[slot] = ids;
+        break;
+      }
+      if (places[at] === x && places[at + 1] === y && places[at + 2] === z) {
+        weld[i] = at / 3;
+        break;
+      }
     }
-    weld[i] = id;
   }
-  const sums = new Float64Array(ids.size * 3),
-    a = new THREE.Vector3(),
-    b = new THREE.Vector3(),
-    c = new THREE.Vector3(),
-    count = index ? index.count : n,
-    at = (k: number) => (index ? index.getX(k) : k);
+  const sums = new Float64Array(ids * 3),
+    count = index ? index.length : n;
   for (let t = 0; t + 2 < count; t += 3) {
-    const i0 = at(t),
-      i1 = at(t + 1),
-      i2 = at(t + 2);
-    a.fromBufferAttribute(p, i0);
-    b.fromBufferAttribute(p, i1).sub(a);
-    c.fromBufferAttribute(p, i2).sub(a);
-    b.cross(c);
-    for (const i of [i0, i1, i2]) {
-      const w = weld[i] * 3;
-      sums[w] += b.x;
-      sums[w + 1] += b.y;
-      sums[w + 2] += b.z;
+    const i0 = index ? index[t] : t,
+      i1 = index ? index[t + 1] : t + 1,
+      i2 = index ? index[t + 2] : t + 2,
+      a = i0 * 3,
+      b = i1 * 3,
+      c = i2 * 3,
+      ux = p[b] - p[a],
+      uy = p[b + 1] - p[a + 1],
+      uz = p[b + 2] - p[a + 2],
+      wx = p[c] - p[a],
+      wy = p[c + 1] - p[a + 1],
+      wz = p[c + 2] - p[a + 2],
+      x = uy * wz - uz * wy,
+      y = uz * wx - ux * wz,
+      z = ux * wy - uy * wx;
+    for (let k = 0; k < 3; k++) {
+      const w = weld[k === 0 ? i0 : k === 1 ? i1 : i2] * 3;
+      sums[w] += x;
+      sums[w + 1] += y;
+      sums[w + 2] += z;
     }
   }
   const normals = new Float32Array(n * 3);
@@ -148,7 +185,7 @@ export function smoothNormals(g: THREE.BufferGeometry): void {
       x = sums[w],
       y = sums[w + 1],
       z = sums[w + 2],
-      l = Math.hypot(x, y, z) || 1;
+      l = Math.sqrt(x * x + y * y + z * z) || 1;
     normals[i * 3] = x / l;
     normals[i * 3 + 1] = y / l;
     normals[i * 3 + 2] = z / l;

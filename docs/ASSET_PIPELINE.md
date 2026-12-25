@@ -189,3 +189,43 @@ New and remade assets follow the [V0.7 art production specification](V07_ART_PRO
 - Validator: `node validation/AssetStandards.ts <file.glb>`, or `--all`.
 
 `compress.mjs` takes an optional directory for non-shipped asset folders.
+
+## Trimmed scenery libraries, crafted props and distant shapes (model and performance pass)
+
+Since the low-poly migration the game builds its corals, plants, anchored creatures and sea fans in code, but the five Blender libraries that used to hold them still shipped whole. Their originals now live in `tools/art/legacy/` and every tool that authors them writes there; the game's copies are made from them:
+
+```bash
+node tools/art/lowpoly/trim_libraries.mjs           # writes the five GLBs and their manifest rows
+node tools/art/lowpoly/trim_libraries.mjs --check   # says whether they are current (also a unit test)
+```
+
+- **What ships.** Everything the game draws or measures: rocks, pebbles, shells, sponges, collision hulls, root nodes and the few shapes read point by point, byte for byte as authored. A shape that is only measured ships as its bounds (`extras.bounds`) or as its colonies' boxes (`extras.colonies`), read by `nodeBounds` and `nodeColonies`. The unused images go too.
+- **Benchmark-only files.** `vite.config.ts` leaves out of the game build the fish and barracuda GLBs (built in code), the benchmark coral and the Basis texture decoder; no model the game loads carries an image. `src/assets/ktx2.ts` is used by the benchmark pages only.
+
+Props drawn dozens or hundreds of times are cut by hand in `src/environment/shared/CraftedProps.ts`, each in the exact box of the shape it replaced. The copies that are only a few dozen pixels tall wear a stand-in from the generated `src/environment/shared/distantShapes.ts`:
+
+```bash
+node tools/art/lowpoly/distant_shapes.mjs                  # all of them, about a minute
+node tools/art/lowpoly/distant_shapes.mjs --only=seaStar   # try one, writing nothing
+node tools/art/lowpoly/distant_shapes.mjs --check
+```
+
+The tool draws every candidate next to the full model from ten sides at the size it will be seen and keeps the one closest in outline and colour. A new repeated prop is added to `tools/art/lowpoly/distant_sources.mjs` and to its place's prop plan (see `src/rendering/Scenery.ts`).
+
+### Growth that knows its place
+
+Working out where every coral, sponge, crust and holdfast attaches was up to half of a place's first load, and the answer never changes. It is worked out once and shipped with each place's code, in `src/environment/placements/`:
+
+```bash
+node tools/art/lowpoly/bake_placements.mjs                # all places
+node tools/art/lowpoly/bake_placements.mjs --only=cave    # one of tank, outer, kelp, wreck, hull, cave, ice
+node tools/art/lowpoly/bake_placements.mjs --check        # says whether they are current
+```
+
+Run it after changing anything growth stands on, or how it is placed. The game never trusts the file blindly: `PlacementMemo` compares every surface and request with the ones it was made from, and at the first difference works the rest out by itself. So forgetting to run it makes a place load slower, never look wrong. `--check` needs a browser, so it is not part of the unit tests.
+
+### Meshes in code
+
+The corals, rocks, plants, small creatures and core fish that the art tools write as `*Meshes.ts` stay readable lists of numbers in the source. As text they were most of the game's first download, so `tools/build/packMeshes.ts` (a Vite plugin, in the dev server and in every build) packs each list into bytes, and `src/assets/meshPack.ts` unpacks a mesh the first time it is asked for. Every number comes back exactly: the build stops at any that does not, and `tests/mesh-pack.test.ts` compares each module with its source.
+
+A new generated mesh module is added to `PACKED_MESHES` in that plugin. Its exports must be plain tables of numbers and strings.

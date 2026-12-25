@@ -12,6 +12,7 @@ import {
   type AttachmentProfile,
   type SurfaceKind,
 } from './shared/SurfaceAttachment';
+import { placementMemo } from './shared/PlacementMemo';
 import type { GrowthMode } from './wreck/WreckGrowth';
 import { SHIP, wreckShade } from './wreck/WreckLayout';
 import {
@@ -93,15 +94,20 @@ export function attachCaveGrowth(
 export function* attachCaveGrowthSteps(
   environment: THREE.Object3D,
   growth: THREE.Object3D,
+  memo = placementMemo('cave'),
 ): Generator<void, WorldAttachment> {
-  const query = environmentQuery([environment], (n) =>
-    n === 'Cave wall' || n === 'Cave chimney'
-      ? 'caveWall'
-      : n === 'Cave sand'
-        ? 'sand'
-        : n === 'Cave boulders'
-          ? 'rock'
-          : undefined,
+  const query = environmentQuery(
+    [environment],
+    (n) =>
+      n === 'Cave wall' || n === 'Cave chimney'
+        ? 'caveWall'
+        : n === 'Cave sand'
+          ? 'sand'
+          : n === 'Cave boulders'
+            ? 'rock'
+            : undefined,
+    undefined,
+    memo,
   );
   const wall = (name: string): InstancedAttachment => ({
     mesh: instanced(growth, name),
@@ -153,6 +159,7 @@ export function attachWreckGrowth(
 export function* attachWreckGrowthSteps(
   cavern: THREE.Object3D,
   growth: readonly { mesh: THREE.InstancedMesh; mode: GrowthMode }[],
+  memo = placementMemo('wreck'),
 ): Generator<void, WorldAttachment> {
   const own = new Set<THREE.Object3D>(growth.map((g) => g.mesh)),
     query = environmentQuery(
@@ -168,6 +175,7 @@ export function* attachWreckGrowthSteps(
               ? 'rock'
               : 'wreck',
       own,
+      memo,
     );
   let gardens: CoralGardens | undefined;
   const result = yield* attachEnvironmentSteps(
@@ -296,15 +304,20 @@ export function* attachIceGrowthSteps(
     >;
     rebase(): void;
   },
+  memo = placementMemo('ice'),
 ): Generator<void, WorldAttachment> {
-  const query = environmentQuery([environment], (n) =>
-      n === 'Ice seabed'
-        ? 'sediment'
-        : n === 'Dropstones' || n === 'Ice rock wall'
-          ? 'rock'
-          : n === 'Icebergs and sea ice'
-            ? 'ice'
-            : undefined,
+  const query = environmentQuery(
+      [environment],
+      (n) =>
+        n === 'Ice seabed'
+          ? 'sediment'
+          : n === 'Dropstones' || n === 'Ice rock wall'
+            ? 'rock'
+            : n === 'Icebergs and sea ice'
+              ? 'ice'
+              : undefined,
+      undefined,
+      memo,
     ),
     g = garden.attachable,
     mud: SurfaceKind[] = ['sediment'];
@@ -368,15 +381,20 @@ export function* attachIceGrowthSteps(
 export function attachKelpGrowth(
   environment: THREE.Object3D,
   stalks: THREE.Object3D,
+  memo = placementMemo('kelp'),
 ): WorldAttachment {
-  const query = environmentQuery([environment], (n) =>
-      n === 'Kelp seabed'
-        ? 'sand'
-        : /boulder|rock|geology/i.test(n) && n !== 'Kelp tank walls'
-          ? 'rock'
-          : n === 'Kelp wall'
+  const query = environmentQuery(
+      [environment],
+      (n) =>
+        n === 'Kelp seabed'
+          ? 'sand'
+          : /boulder|rock|geology/i.test(n) && n !== 'Kelp tank walls'
             ? 'rock'
-            : undefined,
+            : n === 'Kelp wall'
+              ? 'rock'
+              : undefined,
+      undefined,
+      memo,
     ),
     meshes: THREE.InstancedMesh[] = [];
   stalks.traverse((o) => {

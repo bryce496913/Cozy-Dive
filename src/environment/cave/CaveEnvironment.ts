@@ -1,3 +1,4 @@
+import { addStrata } from '../shared/Strata';
 import { GROUND_PROFILES } from '../ground/GroundProfile';
 import { GroundSurface } from '../ground/GroundSurface';
 import { naturalMaterial } from '../shared/NaturalMaterials';
@@ -30,11 +31,18 @@ import { PassageGlow } from '../shared/PassageGlow';
 import { seaFan } from '../wreck/WreckGrowth';
 import {
   strapAlgaGeometry,
+  ALGA_RESPONSE,
   SwayingAlgae,
   type AlgaPlacement,
 } from '../shared/LargeLife';
 import { CAVE_LIFE } from './CaveLife';
-import { caveFloor, chamberDepth, wallLumps, wallPoint } from './CaveTerrain';
+import {
+  caveFloor,
+  chamberDepth,
+  roofAbove,
+  wallLumps,
+  wallPoint,
+} from './CaveTerrain';
 
 /**
  * V0.7 Pass 080: the stone of the rocks heaped round the cave's two tunnel mouths, matched to the
@@ -224,6 +232,8 @@ export class CaveEnvironment {
       new THREE.MeshBasicMaterial({ name: 'Cave glow', color: 0x3fb8a4 }),
     );
     const mouthZ = tunnelMouthZ();
+    // Astra A10: thick limestone beds with seep stains, running through every piece of the cave.
+    for (const stone of [this.rock, wall, tunnel]) addStrata(stone, 'cave');
     this.add(this.shellMesh(), wall, 'Cave wall');
     yield;
     this.add(this.floorMesh(), sand, 'Cave sand');
@@ -319,7 +329,7 @@ export class CaveEnvironment {
     );
     yield;
     const s = CAVE.skylight,
-      top = this.roofAt(s.x, s.z);
+      top = roofAbove(s.x, s.z);
     this.skylightTop = top;
     // The hole's chimney, and the bright water above it.
     this.add(this.chimneyMesh(top), wall, 'Cave chimney');
@@ -411,7 +421,11 @@ export class CaveEnvironment {
     rocks.forEach((g) => g.dispose());
     // Pass 024: the boulders and pillars are faceted Blender rock in clean colour blocks.
     if (merged)
-      this.add(merged, this.own(naturalMaterial('volcanic')), 'Cave boulders');
+      this.add(
+        merged,
+        this.own(addStrata(naturalMaterial('volcanic'), 'cave')),
+        'Cave boulders',
+      );
     yield;
     // Playtest: the big sea fans are solid to the swimmer.
     colliders.push(...this.largeLife());
@@ -455,20 +469,6 @@ export class CaveEnvironment {
     mesh.updateMatrix();
     this.root.add(mesh);
     return mesh;
-  }
-  /** The roof's height above (x, z). */
-  private roofAt(x: number, z: number): number {
-    const c = CAVE.chamber,
-      p: Vec3 = { x, y: c.y, z };
-    // Bisect along the vertical for the wall's height.
-    let lo: number = c.y,
-      hi: number = c.y + c.ry * 1.3;
-    for (let i = 0; i < 30; i++) {
-      p.y = (lo + hi) / 2;
-      if (chamberDepth(p) < 1) lo = p.y;
-      else hi = p.y;
-    }
-    return lo;
   }
   /**
    * The dome: a lumpy ellipsoid seen from inside, without the faces where the tunnel and the
@@ -603,7 +603,7 @@ export class CaveEnvironment {
         Math.ceil((c.rz * 2 + 4) / 0.6),
       ),
       // Where the sunbeam's pool falls (as in poolMesh) and its radius.
-      poolX = s.x - 0.12 * (this.roofAt(s.x, s.z) - caveFloor(s.x, s.z)),
+      poolX = s.x - 0.12 * (roofAbove(s.x, s.z) - caveFloor(s.x, s.z)),
       poolR = s.radius * 2.2;
     g.rotateX(-Math.PI / 2);
     g.translate(c.x, 0, c.z);
@@ -670,7 +670,7 @@ export class CaveEnvironment {
    */
   private skylightRubble(): THREE.BufferGeometry[] {
     const s = CAVE.skylight,
-      poolX = s.x - 0.12 * (this.roofAt(s.x, s.z) - caveFloor(s.x, s.z)),
+      poolX = s.x - 0.12 * (roofAbove(s.x, s.z) - caveFloor(s.x, s.z)),
       rand = random(79100),
       out: THREE.BufferGeometry[] = [],
       m = new THREE.Matrix4(),
@@ -754,7 +754,7 @@ export class CaveEnvironment {
       [15.6, -31.5],
     ].forEach(([x, z], i) => {
       const floor = caveFloor(x, z),
-        roof = this.roofAt(x, z),
+        roof = roofAbove(x, z),
         span = roof - floor;
       // V0.8 Pass 091: one authored, continuous column from below the sand into the roof, in the
       // footprint of the old foot (4.4 by 4.0 m), instead of four stacked carved parts.
@@ -841,11 +841,20 @@ export class CaveEnvironment {
       if (p.z > c.z + c.rz - 3.5 && Math.abs(p.x) < 4.5) continue;
       if (p.z < c.z - c.rz + 3.5 && Math.abs(p.x - CAVE.backTunnel.x) < 4.5)
         continue;
-      const k = 0.9,
-        x = c.x + (p.x - c.x) * k,
-        z = c.z + (p.z - c.z) * k,
-        y = Math.max(caveFloor(x, z) + 0.2, p.y),
+      // On the sand at the wall's foot, or, higher up than that, on the wall itself.
+      const foot = (k: number) => {
+          x = c.x + (p.x - c.x) * k;
+          z = c.z + (p.z - c.z) * k;
+          return caveFloor(x, z) + 0.2;
+        },
         s = 1.3 + rand() * 1.1;
+      let x = 0,
+        z = 0,
+        y = foot(0.9);
+      if (p.y > y) {
+        foot(0.995);
+        y = p.y;
+      }
       e.set(
         (rand() - 0.5) * 0.25,
         Math.atan2(c.x - x, c.z - z) + (rand() - 0.5) * 0.5,
@@ -870,7 +879,7 @@ export class CaveEnvironment {
     const fanSolids = instanceSolids(fans);
     // Kelp: round the sunbeam's pool (in its light) and in the entrance's light.
     const s = CAVE.skylight,
-      poolX = s.x - 0.12 * (this.roofAt(s.x, s.z) - caveFloor(s.x, s.z)),
+      poolX = s.x - 0.12 * (roofAbove(s.x, s.z) - caveFloor(s.x, s.z)),
       clear = [...CAVE_LIFE.settle, ...CAVE_LIFE.resting],
       kelp: AlgaPlacement[] = [],
       free = (x: number, z: number) =>
@@ -908,7 +917,7 @@ export class CaveEnvironment {
       'Cave kelp',
       strapAlgaGeometry(3.2, 79710, [0.22, 0.2, 0.08], [0.48, 0.44, 0.18]),
       kelp,
-      0.25,
+      { amount: 0.25, ...ALGA_RESPONSE.strap },
     );
     this.algae.push(algae);
     this.root.add(algae.mesh);
@@ -999,7 +1008,7 @@ export class CaveEnvironment {
   /** The pool of light where the beam meets the sand: a grid that follows the ripples. */
   private poolMesh(): THREE.BufferGeometry {
     const s = CAVE.skylight,
-      x = s.x - 0.12 * (this.roofAt(s.x, s.z) - caveFloor(s.x, s.z)),
+      x = s.x - 0.12 * (roofAbove(s.x, s.z) - caveFloor(s.x, s.z)),
       r = s.radius * 2.2,
       g = new THREE.PlaneGeometry(r * 2, r * 2, 40, 40);
     g.rotateX(-Math.PI / 2);

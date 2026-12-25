@@ -1,3 +1,4 @@
+import { everyone } from './fixtures/visitRolls';
 import { describe, expect, it } from 'vitest';
 import { ASSET_REGISTRY } from '../src/assets/AssetRegistry';
 import { BLENDER_AUTHORED_ASSETS } from '../src/creatures/lowPoly/blenderAuthored';
@@ -9,40 +10,21 @@ import { ReefAsset } from '../validation/ReefAsset';
 const near = { x: 0, y: 8, z: -10 },
   far = { x: 0, y: 8, z: -55 };
 
-/** Run the pod for `seconds` in fixed steps; how many passes began. */
-function run(pod: DolphinPod, seconds: number, dt: number, from = near) {
-  let passes = 0,
-    was = false;
-  for (let t = 0; t < seconds; t += dt) {
-    pod.update(dt, false, from);
-    if (pod.present && !was) passes++;
-    was = pod.present;
-  }
-  return passes;
-}
-
 describe('the wreck dolphin pod', () => {
-  it('is away at first, then passes now and then at random times', () => {
-    const pod = new DolphinPod();
-    expect(pod.present).toBe(false);
-    pod.update(DOLPHIN_POD.first[0] - 1, false, near);
-    expect(pod.present).toBe(false);
-    // Over half an hour there are several passes, but far from constantly.
-    const passes = run(pod, 1800, 0.05);
-    expect(passes).toBeGreaterThanOrEqual(8);
-    expect(passes).toBeLessThanOrEqual(26);
-    // Different seeds pass at different times.
-    const a = new DolphinPod(1),
-      b = new DolphinPod(2);
-    const first = (p: DolphinPod) => {
+  it('is away at first, then passes at a different moment each visit it is drawn for', () => {
+    const first = (seed: number) => {
+      const pod = new DolphinPod();
+      pod.arrive(everyone(seed));
+      expect(pod.present).toBe(false);
       let t = 0;
-      while (!p.present && t < 200) {
-        p.update(0.1, false, near);
+      while (!pod.present && t < 200) {
+        pod.update(0.1, false, near);
         t += 0.1;
       }
+      expect(t).toBeLessThan(DOLPHIN_POD.odds.first[1] + 1);
       return t;
     };
-    expect(first(a)).not.toBeCloseTo(first(b), 1);
+    expect(first(1)).not.toBeCloseTo(first(2), 1);
   });
 
   it('starts at the end of the cavern farther from the swimmer and swims away from it', () => {

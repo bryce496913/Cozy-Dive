@@ -119,6 +119,8 @@ export interface ReefPrimitive {
   readonly doubleSided: boolean;
 }
 
+/** Where the scenery libraries' originals are kept (tools/art/lowpoly/trim_libraries.mjs). */
+export const LEGACY_LIBRARIES = 'tools/art/legacy';
 export class ReefAsset {
   readonly doc: GltfDocument;
   private readonly bin: Buffer;
@@ -243,6 +245,13 @@ export class ReefAsset {
       material: material?.name ?? '',
       doubleSided: material?.doubleSided ?? false,
     };
+  }
+  /** A node's bounds as the game reads them: stored with the node, or its own mesh's. */
+  bounds(name: string): THREE.Box3 {
+    const stored = this.node(name).extras?.bounds;
+    if (Array.isArray(stored))
+      return new THREE.Box3().setFromArray(stored.map(Number));
+    return new THREE.Box3().setFromArray(this.primitive(name).positions);
   }
   /** Relative authored morph positions, in the same decoded vertex order as the primitive. */
   morphPositions(name: string): Float32Array[] {

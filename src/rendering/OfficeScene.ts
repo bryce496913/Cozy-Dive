@@ -1,3 +1,4 @@
+import { MiniatureDetail } from './MiniatureDetail';
 import * as THREE from 'three';
 import { OFFICE, TANK, TANK_SCALE } from '../config/office';
 import { glassClarity } from '../player/dive';
@@ -90,6 +91,11 @@ export class OfficeScene {
     260,
   );
   readonly prepared: Promise<void>;
+  private readonly miniature = new MiniatureDetail();
+  private readonly glassBounds = new THREE.Box3();
+  private readonly view = new THREE.Frustum();
+  private readonly clip = new THREE.Matrix4();
+  private distant = false;
   private readonly target: THREE.WebGLRenderTarget;
   private readonly portal: THREE.ShaderMaterial;
   private readonly lights: THREE.Light[] = [];
@@ -179,6 +185,12 @@ export class OfficeScene {
       new THREE.Vector3(),
     );
     this.inverseTank.copy(this.office.tankRoot.matrixWorld).invert();
+    for (const panel of this.office.tankGlass)
+      this.glassBounds.expandByObject(panel);
+    this.glassBounds.expandByScalar(0.01);
+    void world.prepared.then((ok) => {
+      if (ok && !this.disposed) this.miniature.prepare(world.scene);
+    });
     this.camera.position.set(OFFICE.spawn.x, OFFICE.spawn.y, OFFICE.spawn.z);
     this.camera.rotation.set(-0.12, OFFICE.spawnYaw, 0, 'YXZ');
     // Pass 027: once ready, the tank gets its blurred view of the office through the glass.
@@ -253,8 +265,12 @@ export class OfficeScene {
       this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();
     }
-    const w = Math.max(1, Math.round(this.size.x * MINIATURE_RESOLUTION)),
-      h = Math.max(1, Math.round(this.size.y * MINIATURE_RESOLUTION));
+    // Hysteresis prevents render-target churn while standing near a tier boundary.
+    const distance = this.glassBounds.distanceToPoint(this.camera.position);
+    this.distant = distance > (this.distant ? 0.42 : 0.55);
+    const resolution = this.distant ? 0.45 : MINIATURE_RESOLUTION;
+    const w = Math.max(1, Math.round(this.size.x * resolution)),
+      h = Math.max(1, Math.round(this.size.y * resolution));
     if (this.target.width !== w || this.target.height !== h)
       this.target.setSize(w, h);
     this.portal.uniforms.resolution.value.copy(this.size);
@@ -334,8 +350,23 @@ export class OfficeScene {
       active,
       this.inactive,
       this.miniatureCamera,
+      this.distant,
     );
-    this.world.renderView(this.miniatureCamera, this.target, MINIATURE_FOG);
+    // Simulation stays live even when the tank is entirely behind the viewer.
+    this.view.setFromProjectionMatrix(
+      this.clip.multiplyMatrices(
+        this.camera.projectionMatrix,
+        this.camera.matrixWorldInverse,
+      ),
+    );
+    if (this.view.intersectsBox(this.glassBounds)) {
+      if (this.distant) this.miniature.apply(true);
+      try {
+        this.world.renderView(this.miniatureCamera, this.target, MINIATURE_FOG);
+      } finally {
+        if (this.distant) this.miniature.apply(false);
+      }
+    }
     this.world.renderer.render(this.scene, this.camera);
   }
 
@@ -349,6 +380,7 @@ export class OfficeScene {
     this.office.dispose();
     this.lights.forEach((l) => l.dispose());
     this.portal.dispose();
+    this.miniature.dispose();
     this.target.dispose();
     this.outsideTarget?.dispose();
     this.scene.clear();

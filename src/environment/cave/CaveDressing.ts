@@ -2,13 +2,13 @@ import { CORAL_MESHES } from '../shared/coralMeshes';
 import { compactGeometry } from '../shared/CoralLibrary';
 import { HabitatSurface } from '../shared/HabitatSurface';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAVE } from '../../config/passage';
 import type { Vec3 } from '../../config/world';
 import { createRockGeometry } from '../RockGeometry';
+import { craftedHanging, craftedStalagmite } from '../shared/CraftedProps';
 import { dotTexture } from '../shared/MarineSnow';
 import { CAVE_ROCKS } from './CaveEnvironment';
-import { caveFloor, wallPoint } from './CaveTerrain';
+import { caveFloor, chamberDepth, roofAbove, wallPoint } from './CaveTerrain';
 import { CaveEncrusting } from './CaveEncrusting';
 
 /**
@@ -42,7 +42,7 @@ function only(g: THREE.BufferGeometry, keep: readonly string[]) {
   return g;
 }
 /** A unit rock (1 m box, base at y 0) with positions, normals and colours. */
-function unitRock(seed: number, family: number, detail: number) {
+export function unitRock(seed: number, family: number, detail: number) {
   const g = only(createRockGeometry(seed, family, detail), [
     'position',
     'normal',
@@ -55,134 +55,32 @@ function unitRock(seed: number, family: number, detail: number) {
   g.scale(1 / size.x, 1 / size.y, 1 / size.z);
   return g;
 }
-/**
- * One fluted stalactite hanging from y 0 to y -len: ribbed down its length, with drip bulges, a
- * fine wet tip and a drop of rock at its end. Positions, normals and colours, non-indexed.
- */
-function stalactite(
-  x: number,
-  z: number,
-  radius: number,
-  len: number,
-  seed: number,
-): THREE.BufferGeometry {
-  const rand = random(seed),
-    sides = 12,
-    rings = 14,
-    flutes = 5 + Math.floor(rand() * 4),
-    bulges = 2 + rand() * 3,
-    twist = (rand() - 0.5) * 1.2,
-    lean = (rand() - 0.5) * 0.12,
-    phase = rand() * 6.3,
-    positions: number[] = [],
-    colors: number[] = [],
-    ring = (j: number, i: number): [number, number, number, number] => {
-      const t = j / rings,
-        a = (i / sides) * Math.PI * 2,
-        rib = Math.sin(a * flutes + t * twist * 6 + phase),
-        r =
-          radius *
-            Math.pow(1 - t, 0.85) *
-            (1 + 0.12 * Math.sin(t * Math.PI * bulges + phase)) *
-            (1 + 0.1 * rib * (1 - 0.6 * t)) +
-          (j < rings ? 0.012 : 0);
-      // Shade: darker in the flutes' grooves and near the roof; paler and wet towards the tip.
-      const shade = (0.82 + 0.1 * rib) * (0.86 + 0.2 * t);
-      return [
-        x + Math.cos(a) * r + lean * t * len,
-        -t * len,
-        z + Math.sin(a) * r,
-        shade,
-      ];
-    };
-  for (let j = 0; j < rings; j++)
-    for (let i = 0; i < sides; i++) {
-      const q = [
-        ring(j, i),
-        ring(j, i + 1),
-        ring(j + 1, i + 1),
-        ring(j + 1, i),
-      ];
-      for (const k of [0, 2, 1, 0, 3, 2]) {
-        positions.push(q[k][0], q[k][1], q[k][2]);
-        colors.push(q[k][3], q[k][3] * 0.97, q[k][3] * 0.9);
-      }
-    }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  g.computeVertexNormals();
-  // A drop of rock forming at the tip.
-  const drip = new THREE.SphereGeometry(Math.max(0.012, radius * 0.16), 6, 4);
-  drip.scale(1, 1.5, 1);
-  drip.translate(x + lean * len, -len - radius * 0.1, z);
-  return mergeGeometries([g, painted(drip, 0.98)], false)!;
-}
-/** Non-indexed, with a flat pale colour. */
-function painted(g: THREE.BufferGeometry, shade: number): THREE.BufferGeometry {
-  const out = only(g.toNonIndexed(), ['position', 'normal']);
-  g.dispose();
-  const n = out.getAttribute('position').count,
-    c = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    c[i * 3] = shade;
-    c[i * 3 + 1] = shade * 0.97;
-    c[i * 3 + 2] = shade * 0.9;
-  }
-  out.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-  return out;
-}
 /** How many hanging-formation templates there are (one instanced draw each). */
 export const HANGING_KINDS = 3;
-/**
- * v0.6 Pass 041: a hanging formation, one of `HANGING_KINDS`: a knobbly boss of rock set into
- * the roof (its top at y 0) with a cluster of fluted stalactites beneath, one long (to y -1) and
- * several shorter, plus a few thin soda straws.
- */
-export function hangingGeometry(kind = 0): THREE.BufferGeometry {
-  const rand = random(35101 + kind * 977),
-    parts: THREE.BufferGeometry[] = [];
-  const boss = unitRock(35101 + kind * 31, kind % 4, 2);
-  boss.rotateX(Math.PI);
-  boss.scale(1.1, 0.3, 1.1);
-  boss.translate(0, 0.04, 0);
-  const flat = boss.index ? boss.toNonIndexed() : boss;
-  if (flat !== boss) boss.dispose();
-  parts.push(flat);
-  // The long one and its neighbours, then the short ones round them.
-  const stems = 3 + kind * 2;
-  for (let i = 0; i < stems; i++) {
-    const main = i === 0,
-      a = rand() * Math.PI * 2,
-      d = main ? rand() * 0.08 : 0.12 + rand() * 0.28,
-      len = main ? 1 : 0.3 + rand() * 0.5,
-      r = main ? 0.2 : 0.07 + rand() * 0.1;
-    parts.push(
-      stalactite(
-        Math.cos(a) * d,
-        Math.sin(a) * d,
-        r,
-        len,
-        35200 + kind * 50 + i,
-      ),
-    );
-  }
-  for (let i = 0; i < 2 + kind; i++) {
-    const a = rand() * Math.PI * 2,
-      d = 0.2 + rand() * 0.25;
-    parts.push(
-      stalactite(
-        Math.cos(a) * d,
-        Math.sin(a) * d,
-        0.025,
-        0.15 + rand() * 0.25,
-        35300 + kind * 50 + i,
-      ),
-    );
-  }
-  const g = mergeGeometries(parts, false)!;
-  parts.forEach((p) => p.dispose());
-  return g;
+/** A cluster hanging from the roof, one of `HANGING_KINDS` (see `craftedHanging`). */
+export const hangingGeometry = craftedHanging;
+/** Metres a formation's top is set into the roof. */
+const ROOTED = 0.35;
+/** Where a hanging formation's own outline meets the rock: its points at the very top (x, y, z). */
+export function hangingTop(geometry: THREE.BufferGeometry): THREE.Vector3[] {
+  const p = geometry.getAttribute('position'),
+    out = new Map<string, THREE.Vector3>();
+  if (!geometry.boundingBox) geometry.computeBoundingBox();
+  const top = geometry.boundingBox!.max.y - 0.01;
+  for (let i = 0; i < p.count; i++)
+    if (p.getY(i) > top) {
+      const v = new THREE.Vector3().fromBufferAttribute(p, i);
+      out.set(`${v.x.toFixed(3)},${v.z.toFixed(3)}`, v);
+    }
+  return [...out.values()];
+}
+/** Whether the whole top of a formation placed by `m` is inside the rock. */
+export function rooted(
+  top: readonly THREE.Vector3[],
+  m: THREE.Matrix4,
+  v = new THREE.Vector3(),
+): boolean {
+  return top.every((p) => chamberDepth(v.copy(p).applyMatrix4(m)) > 1.004);
 }
 /** A cluster of sun-coral cups: short orange tubes, each crowned with a ring of yellow polyp tips. */
 export function coralClusterGeometry(): {
@@ -251,10 +149,12 @@ export class CaveDressing {
         hangingGeometry(k),
         rock,
         CAVE_DRESSING.hanging,
-        'Cave hanging formations',
+        `Cave hanging formations ${k}`,
       ),
     );
-    const perKind = hanging.map(() => 0);
+    const perKind = hanging.map(() => 0),
+      tops = hanging.map((mesh) => hangingTop(mesh.geometry)),
+      at = new THREE.Vector3();
     let total = 0;
     for (let tries = 0; total < CAVE_DRESSING.hanging && tries < 600; tries++) {
       const a = rand() * Math.PI * 2,
@@ -268,12 +168,18 @@ export class CaveDressing {
         k = total % HANGING_KINDS;
       e.set(0, rand() * Math.PI * 2, 0);
       q.setFromEuler(e);
-      // Its top set well into the roof, so it grows from the rock.
-      m.compose(
-        new THREE.Vector3(p.x, p.y + 0.35, p.z),
-        q,
-        s.set(w, len + 0.35, w),
-      );
+      // Its top set well into the roof, so it grows from the rock. Where the roof is too steep to
+      // take all of it, it hangs a little nearer the middle.
+      at.set(p.x, p.y + ROOTED, p.z);
+      s.set(w, len + ROOTED, w);
+      m.compose(at, q, s);
+      for (let step = 0; step < 40 && !rooted(tops[k], m, n); step++) {
+        const far = Math.hypot(at.x - c.x, at.z - c.z);
+        at.x += ((c.x - at.x) / far) * 0.15;
+        at.z += ((c.z - at.z) / far) * 0.15;
+        at.y = roofAbove(at.x, at.z) + ROOTED;
+        m.compose(at, q, s);
+      }
       hanging[k].setMatrixAt(perKind[k]++, m);
       total++;
     }
@@ -282,12 +188,10 @@ export class CaveDressing {
       mesh.instanceMatrix.needsUpdate = true;
     });
 
-    // v0.6 Pass 041: stalagmites, the same formations standing up from the sand: banked against
+    // v0.6 Pass 041: stalagmites, terraced flowstone standing up from the sand: banked against
     // the walls, and beside the boulders (never in the pool of light or at the tunnel's foot).
-    const standing = hangingGeometry(1);
-    standing.rotateX(Math.PI);
     const stalagmites = this.instanced(
-      standing,
+      craftedStalagmite(),
       rock,
       CAVE_DRESSING.stalagmites,
       'Cave stalagmites',

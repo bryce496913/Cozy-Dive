@@ -1,5 +1,4 @@
-import { blenderGeometry } from '../../creatures/lowPoly/blender/blenderGeometry';
-import { BLENDER_SMALL_MESHES_B7 } from '../../creatures/lowPoly/blender/smallMeshesB7';
+import { craftedSeaStar } from '../shared/CraftedProps';
 import * as THREE from 'three';
 import { smoothed } from '../shared/organicGeometry';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -47,9 +46,8 @@ function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 }
 
 /** A sea star lying on y 0, about 0.22 m across. */
-/** Pass B7: authored in Blender (tools/art/lowpoly/small_b7.py) in the same bounds and frame. */
 export function seaStarShape(): THREE.BufferGeometry {
-  return blenderGeometry(BLENDER_SMALL_MESHES_B7.seaStar);
+  return craftedSeaStar();
 }
 /** The earlier code-built shape, kept for reference. */
 export function seaStarShapeCoded(): THREE.BufferGeometry {
@@ -152,7 +150,7 @@ const TEST: RGB = [0.2, 0.06, 0.22],
 export function urchinShape(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   // The test: a domed sphere with five paler ambulacral bands from top to bottom.
-  const test = new THREE.SphereGeometry(0.06, 14, 9);
+  const test = new THREE.SphereGeometry(0.06, 12, 7);
   test.scale(1, 0.72, 1);
   test.translate(0, 0.04, 0);
   parts.push(
@@ -180,7 +178,7 @@ export function urchinShape(): THREE.BufferGeometry {
     if (d.y < -0.45) continue;
     const len = 0.07 + 0.05 * (1 - Math.abs(d.y)) + 0.015 * Math.sin(i * 7.1),
       // Open-ended: the base sits inside the test.
-      spine = new THREE.ConeGeometry(0.0045, len, 6, 1, true);
+      spine = new THREE.ConeGeometry(0.0046, len, 5, 1, true);
     spine.translate(0, len / 2 + 0.05, 0);
     q.setFromUnitVectors(up, d);
     spine.applyQuaternion(q);

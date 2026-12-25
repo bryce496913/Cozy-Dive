@@ -1,0 +1,14 @@
+{
+  "OuterWaters": {
+    "readyMs": 10625,
+    "samples": [1280, 789, 814, 802],
+    "calls": 102,
+    "triangles": 763989,
+    "geometries": 483,
+    "textures": 89,
+    "afterDispose": {
+      "geometries": 381,
+      "textures": 41
+    }
+  }
+}

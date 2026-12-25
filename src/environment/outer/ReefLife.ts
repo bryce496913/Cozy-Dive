@@ -1,3 +1,5 @@
+import { ENCOUNTERS } from '../../config/encounters';
+import type { VisitRoll } from '../../creatures/visitRoll';
 import { FISH_RECOLOR } from '../../config/creatureLooks';
 import * as THREE from 'three';
 import type { AssetId } from '../../assets/AssetRegistry';
@@ -59,9 +61,7 @@ export const TREVALLY: CirclingConfig = {
   ],
   hidden: 36,
   drift: 1,
-  first: [60, 150],
-  every: [150, 260],
-  chance: 0.25,
+  odds: ENCOUNTERS.outerReef['bigeye-trevally'],
   stay: [90, 150],
   strokeHz: 2,
   stroke: 0.8,
@@ -454,11 +454,11 @@ export class ReefLife {
     if (this.shark) this.shark.root.visible = true;
     return results.some(Boolean);
   }
-  /** The swimmer has entered the outer reef again: the rare ones start over, away. */
-  arrive(): void {
-    this.trevally.arrive();
-    this.cleaning.arrive();
-    this.greatWhite.arrive();
+  /** The swimmer has entered the outer reef: the rare ones are away, and `roll` decides who comes. */
+  arrive(roll: VisitRoll): void {
+    this.trevally.arrive(roll);
+    this.cleaning.arrive(roll);
+    this.greatWhite.arrive(roll);
   }
   private place(camera: THREE.Camera | undefined): void {
     this.parrotFish?.update(camera);

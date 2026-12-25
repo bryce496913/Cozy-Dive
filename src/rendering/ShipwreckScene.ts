@@ -1,3 +1,5 @@
+import { VisitRoll } from '../creatures/visitRoll';
+import { Scenery, type SceneryOptions } from './Scenery';
 import { BlockerPool, type Blocker } from '../player/creatureBlock';
 import { WreckInteriorLife } from '../environment/wreck/WreckInteriorLife';
 import {
@@ -7,6 +9,8 @@ import {
 import { WRECK_LINK_FRAME } from '../config/passage';
 import * as THREE from 'three';
 import { WATER_PROFILES } from '../config/waterProfiles';
+import { lightAnimals } from './atmosphere/AnimalLight';
+import { WaterBackdrop } from './atmosphere/WaterBackdrop';
 import { createLightRig } from './atmosphere/lightRig';
 import type { AssetLoader } from '../assets/AssetLoader';
 import type { PlayerPresence } from '../fish/FishDiverReaction';
@@ -45,6 +49,7 @@ import { warmUpScene } from './warmUp';
 import { packLargeGeometry } from '../environment/shared/packAttributes';
 import {
   nextFrame,
+  spareFrame,
   Staging,
   type BuildStats,
   type FrameWait,
@@ -70,12 +75,27 @@ const AIM = 5;
  * swimmer's torch comes on by itself, fading out again on the way back out. The torch is always in
  * the scene (dark when not needed), so turning it on never compiles anything.
  */
+/** How the wreck and its cavern are drawn (see `Scenery`; the ship lists its own growth). */
+const WRECK_SCENERY: SceneryOptions = {
+  props: { 'Wreck hold shrimp': { far: 'holdShrimp', moving: true } },
+  tiles: [
+    'Wreck hull',
+    'Wreck sand',
+    'Wreck hold',
+    'Wreck hold maze',
+    'Wreck made fittings',
+  ],
+  cell: 16,
+  swim: WRECK.bounds,
+};
 export class ShipwreckScene implements WaterWorld {
   readonly id = 'wreck' as const;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(64, 1, 0.08, 120);
   readonly environment: WreckEnvironment;
   buildStats?: BuildStats;
+  /** Astra A12B: the water behind everything, brighter above and darker below. */
+  private readonly openWater = new WaterBackdrop('wreck');
   readonly snow = new MarineSnow({
     count: 420,
     reach: 10,
@@ -108,13 +128,15 @@ export class ShipwreckScene implements WaterWorld {
   private readonly interior = new WreckInteriorLife();
   /** Playtest: the mouth of the tunnel between the shipwreck and the sea cave. */
   // Playtest: the same crevice formation as every other world tunnel, solid.
-  private readonly link = creviceMouth(WRECK_LINK_FRAME, 1);
+  private readonly link = creviceMouth(WRECK_LINK_FRAME, 1, 'cave');
   private readonly base: number[] = [];
   private readonly water = new THREE.Color(WATER_PROFILES.wreck.water);
   private readonly black = new THREE.Color(0x020405);
   private readonly fog: THREE.FogExp2;
   private readonly size = new THREE.Vector2();
   private readonly ahead = new THREE.Vector3();
+  /** Draws only the props and terrain in view (also read by the validation tools). */
+  visibility?: Scenery;
   private ready = false;
   private disposed = false;
   /** Its fish: the sea bass in the hold, and the schools round the ship. */
@@ -126,7 +148,7 @@ export class ShipwreckScene implements WaterWorld {
   static async build(
     renderer: THREE.WebGLRenderer,
     libraries: WreckLibraries,
-    frame: FrameWait = nextFrame,
+    frame: FrameWait = spareFrame,
     wanted: () => boolean = () => true,
   ): Promise<ShipwreckScene | undefined> {
     const stage = new Staging(frame, wanted);
@@ -154,6 +176,8 @@ export class ShipwreckScene implements WaterWorld {
       throw error;
     }
   }
+  /** This visit's luck: who comes, drawn afresh on each entry (see `arrive`). */
+  private roll = new VisitRoll();
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
     libraries: WreckLibraries,
@@ -172,6 +196,7 @@ export class ShipwreckScene implements WaterWorld {
       environment.root,
       this.link.root,
       this.snow.points,
+      this.openWater.mesh,
     );
     // Dim light from far above (through the kelp and the shaft), deep blue-green fill.
     const { sky, sun, fill } = createLightRig(WATER_PROFILES.wreck);
@@ -248,6 +273,8 @@ export class ShipwreckScene implements WaterWorld {
     this.minis = minis;
     const extras = new WreckExtras(this.environment.root);
     this.extras = extras;
+    extras.arrive(this.roll);
+    life.dolphins.arrive(this.roll);
     const riders = new RemoraRiders(
       this.scene,
       [TIGER_SHARK_NAME, 'Manta ray'],
@@ -270,6 +297,24 @@ export class ShipwreckScene implements WaterWorld {
     // Beta playtest (iPhone memory): 8-bit normals and colours for the large terrain meshes,
     // before anything is uploaded.
     packLargeGeometry(this.scene);
+    // A frame between the long steps, so a swimmer near the passage feels none of them.
+    await spareFrame();
+    if (this.disposed) return false;
+    // Wildlife has chosen its homes and resting routes against the full models: from here on,
+    // only what is seen of the ship, its growth and the sand.
+    const { ship } = this.environment;
+    ship.prepareGrowthDetail();
+    this.visibility = new Scenery(
+      [this.scene],
+      WRECK_SCENERY,
+      ship.growthMeshes.map(({ mesh }) => ({
+        mesh,
+        far: ship.distantGrowth.get(mesh),
+      })),
+    );
+    this.visibility.prime();
+    await spareFrame();
+    if (this.disposed) return false;
     await warmUpScene(
       this.renderer,
       this.scene,
@@ -281,6 +326,12 @@ export class ShipwreckScene implements WaterWorld {
     this.preparation.settle();
     this.ready = true;
     return true;
+  }
+  /** The swimmer has entered: `roll` decides which of the rare visitors come this time. */
+  arrive(roll = new VisitRoll()): void {
+    this.roll = roll;
+    this.extras?.arrive(roll);
+    this.life?.dolphins.arrive(roll);
   }
   get bounds(): Bounds {
     return WRECK.bounds;
@@ -452,6 +503,8 @@ export class ShipwreckScene implements WaterWorld {
       this.camera.updateProjectionMatrix();
     }
     this.light(dt, active);
+    lightAnimals('wreck', 1 - WRECK.animalDarkness * this.shade);
+    this.openWater.look();
     // Only once warmed up, so everything is drawn (and compiled) in the warm-up first.
     if (this.ready && player)
       this.life?.update(dt, active, reducedMotion, player, this.camera);
@@ -463,11 +516,15 @@ export class ShipwreckScene implements WaterWorld {
     if (player) this.interior.update(dt, active, reducedMotion, player);
     this.snow.update(dt, active, reducedMotion, this.camera.position);
     this.environment.updatePassages(this.camera.position);
+    this.environment.ship.update(dt, active, reducedMotion);
+    if (this.ready) this.visibility?.update(this.camera);
+    this.minis?.detail.update(this.camera);
     this.renderer.render(this.scene, this.camera);
   }
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.visibility?.dispose();
     this.link.dispose();
     this.hold?.traverse((o) => {
       if (o instanceof THREE.Mesh) {
@@ -483,6 +540,7 @@ export class ShipwreckScene implements WaterWorld {
     this.riders?.dispose();
     this.extras?.dispose();
     this.snow.dispose();
+    this.openWater.dispose();
     this.environment.dispose();
     this.lights.forEach((l) => l.dispose());
     this.torch.dispose();

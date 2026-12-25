@@ -286,9 +286,16 @@ try {
   await page
     .getByRole('button', { name: 'For your tank', exact: true })
     .click();
-  await page.locator('[data-key="fish-add-blue-tang"]').click();
-  await page.locator('[data-key="fish-add-blue-tang"]').click();
-  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  // The tank book: turn to the blue tang's card and add two.
+  const tang = page.locator('.tank-book [data-key="species:blue-tang:add"]');
+  for (let i = 0; i < 30 && !(await tang.count()); i++) {
+    await page.locator('.tank-book .album-next').click();
+    await page.waitForTimeout(950);
+  }
+  await tang.click();
+  await page.waitForTimeout(300);
+  await tang.click();
+  await page.getByLabel('Close the book', { exact: true }).click();
   await page.locator('.settings-toggle').click();
   await page.locator('#sensitivity').fill('1.4');
   await page.locator('#swimming-feel').selectOption('relaxed');
@@ -542,6 +549,8 @@ try {
   check(s.mode === 'office', 'surfaces back to the office', {
     prompt: surfacePrompt,
   });
+  // The next visit's welcome is noted on the first frames back in the room.
+  await step(3);
   const before = await page.evaluate(() => ({
     tank: localStorage.getItem('cozy-diver.tank.v1'),
     settings: localStorage.getItem('cozy-diver.settings.v3'),

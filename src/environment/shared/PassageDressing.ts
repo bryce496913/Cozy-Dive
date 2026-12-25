@@ -44,7 +44,7 @@ export function coralOverRocks(
       supports: rocks,
       palette,
       span: 0.42,
-      lodDistance: 20,
+      lodDistance: 8,
     },
   );
   query.dispose();

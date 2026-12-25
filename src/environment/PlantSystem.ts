@@ -75,7 +75,7 @@ export class PlantSystem {
           '#include <begin_vertex>\ntransformed.xz += cozyFlow*plantMotion.x;',
         );
     };
-    this.material.customProgramCacheKey = () => 'cozy-plants-v4';
+    this.material.customProgramCacheKey = () => 'cozy-plants-v5';
     const templates = new Map<string, THREE.BufferGeometry>();
     const geometries: THREE.BufferGeometry[] = [],
       matrix = new THREE.Matrix4(),
@@ -161,6 +161,8 @@ export class PlantSystem {
           instances.length,
         );
         mesh.name = `${species.name} ${template}`;
+        // As far as its tips are ever carried (for culling), in the plant's own height.
+        mesh.userData.currentReach = species.sway * 1.5;
         instances.forEach((plant, i) => {
           position.set(plant.position.x, plant.position.y, plant.position.z);
           scale.setScalar(plant.height);

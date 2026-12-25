@@ -1,0 +1,226 @@
+/* The props that have a distant stand-in: where the full model comes from, and the budget. */
+const ice = '/src/environment/ice/',
+  kelp = '/src/environment/kelp/',
+  cave = '/src/environment/cave/',
+  shared = '/src/environment/shared/',
+  small = '/src/creatures/lowPoly/blender/',
+  reef = 'public/assets/models/reef/reef-environment.glb';
+/** Library plants: `distantShape` fits each to the box its full model was fitted to. */
+const plants = [
+  ['seagrass', 3, 96],
+  ['seagrassShort', 3, 72],
+  ['caulerpa', 3, 190],
+  ['redAlga', 3, 160],
+  ['halimeda', 3, 170],
+  ['bushyAlga', 3, 110],
+].flatMap(([kind, variants, target]) =>
+  Array.from({ length: variants }, (_, i) => ({
+    key: `${kind}_${i}`,
+    from: shared + 'CoralLibrary.ts',
+    build: (m, load) =>
+      load(shared + 'vegetationMeshes.ts').then((v) =>
+        m.compactGeometry(v.VEGETATION_MESHES[`${kind}_${i}`]),
+      ),
+    target,
+    plant: true,
+  })),
+);
+export const DISTANT_SOURCES = [
+  {
+    key: 'iceAnemoneCrown',
+    from: ice + 'IceGarden.ts',
+    build: (m) => m.antarcticAnemoneCrown(),
+    target: 180,
+  },
+  {
+    key: 'iceAnemoneColumn',
+    from: ice + 'IceGarden.ts',
+    build: (m) => m.antarcticAnemoneColumn(),
+    target: 60,
+  },
+  {
+    key: 'iceSoftCoral',
+    from: ice + 'IceGarden.ts',
+    build: (m) => m.softCoralGeometry(),
+    target: 170,
+  },
+  {
+    key: 'iceFeatherStar',
+    from: ice + 'IceGarden.ts',
+    build: (m) => m.featherStarGeometry(),
+    target: 130,
+  },
+  {
+    key: 'iceScallop',
+    from: ice + 'IceExtras.ts',
+    build: (m) => m.scallopGeometry(),
+    target: 50,
+  },
+  {
+    key: 'iceSalp',
+    from: ice + 'IceExtras.ts',
+    build: (m) => m.salpGeometry(),
+    target: 90,
+  },
+  {
+    key: 'iceUrchin',
+    from: ice + 'IceExtras.ts',
+    build: (m) => m.urchinGeometry(),
+    target: 50,
+  },
+  {
+    key: 'iceBrittleStar',
+    from: ice + 'IceExtras.ts',
+    build: (m) => m.brittleStarGeometry(),
+    target: 50,
+  },
+  {
+    key: 'iceCucumber',
+    from: ice + 'IceExtras.ts',
+    build: (m) => m.cucumberGeometry(),
+    target: 40,
+  },
+  {
+    key: 'iceSeaPen',
+    from: ice + 'IceExtras.ts',
+    build: (m) => m.seaPenGeometry(),
+    target: 70,
+  },
+  {
+    key: 'krill',
+    from: ice + 'IceCritterShapes.ts',
+    build: (m) => m.krillShape(),
+    target: 40,
+  },
+  {
+    key: 'seaButterfly',
+    from: ice + 'IceCritterShapes.ts',
+    build: (m) => m.seaButterflyShape(),
+    target: 80,
+  },
+  {
+    key: 'seaStar',
+    from: kelp + 'KelpShapes.ts',
+    build: (m) => m.seaStarShape(),
+    target: 32,
+  },
+  {
+    key: 'kelpUrchin',
+    from: kelp + 'KelpShapes.ts',
+    build: (m) => m.urchinShape(),
+    target: 110,
+  },
+  {
+    key: 'kelpAnemoneCrown',
+    from: kelp + 'KelpDressing.ts',
+    build: (m) => m.anemoneCrown(),
+    target: 150,
+  },
+  {
+    key: 'kelpAnemoneColumn',
+    from: kelp + 'KelpDressing.ts',
+    build: (m) => m.anemoneColumn(),
+    target: 30,
+  },
+  {
+    key: 'kelpUnderstory',
+    from: kelp + 'KelpEnvironment.ts',
+    build: (m) => m.understoryRosette(),
+    target: 130,
+    limbs: false,
+  },
+  {
+    key: 'sunCoralCups',
+    from: cave + 'CaveDressing.ts',
+    build: (m) => m.coralClusterGeometry().cups,
+    target: 110,
+  },
+  {
+    key: 'sunCoralPolyps',
+    from: cave + 'CaveDressing.ts',
+    build: (m) => m.coralClusterGeometry().polyps,
+    target: 80,
+  },
+  {
+    key: 'kelpCobble',
+    from: shared + 'CraftedProps.ts',
+    build: (m) => m.craftedCobble(),
+    target: 26,
+  },
+  {
+    key: 'caveHanging0',
+    from: shared + 'CraftedProps.ts',
+    build: (m) => m.craftedHanging(0),
+    target: 90,
+  },
+  {
+    key: 'caveHanging1',
+    from: shared + 'CraftedProps.ts',
+    build: (m) => m.craftedHanging(1),
+    target: 100,
+  },
+  {
+    key: 'caveHanging2',
+    from: shared + 'CraftedProps.ts',
+    build: (m) => m.craftedHanging(2),
+    target: 100,
+  },
+  {
+    key: 'caveStalagmite',
+    from: shared + 'CraftedProps.ts',
+    build: (m) => m.craftedStalagmite(),
+    target: 90,
+  },
+  {
+    key: 'caveCushion',
+    from: cave + 'CaveEncrusting.ts',
+    build: (m) => m.cushionGeometry(),
+    target: 50,
+  },
+  {
+    key: 'caveTubes',
+    from: cave + 'CaveEncrusting.ts',
+    build: (m) => m.tubeClusterGeometry(),
+    target: 80,
+  },
+  {
+    key: 'caveSquirts',
+    from: cave + 'CaveEncrusting.ts',
+    build: (m) => m.squirtClusterGeometry(),
+    target: 110,
+  },
+  {
+    key: 'lobsterDen',
+    from: cave + 'CaveLobsters.ts',
+    build: (m) => m.lobsterDen(),
+    target: 220,
+  },
+  {
+    key: 'iceDropstone',
+    from: ice + 'IceExtras.ts',
+    build: (m) => m.dropstoneGeometry(),
+    target: 60,
+  },
+  {
+    key: 'christmasTreeWorm',
+    from: kelp + '../outer/ChristmasTreeWorms.ts',
+    build: (m) => m.wormPlumes(),
+    target: 80,
+  },
+  {
+    key: 'holdShrimp',
+    from: small + 'blenderGeometry.ts',
+    build: (m, load) =>
+      load(small + 'smallMeshesB7.ts').then((v) =>
+        m.blenderGeometry(v.BLENDER_SMALL_MESHES_B7.shrimp),
+      ),
+    target: 130,
+  },
+  { key: 'shell_0', from: reef, node: 'Shell_0', target: 70 },
+  { key: 'shell_1', from: reef, node: 'Shell_1', target: 70 },
+  { key: 'shell_2', from: reef, node: 'Shell_2', target: 56 },
+  { key: 'pebble_0', from: reef, node: 'Pebble_0', target: 50 },
+  { key: 'pebble_1', from: reef, node: 'Pebble_1', target: 50 },
+  { key: 'pebble_2', from: reef, node: 'Pebble_2', target: 50 },
+  ...plants,
+];

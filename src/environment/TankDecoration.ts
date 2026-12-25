@@ -10,6 +10,8 @@ import {
 import { authoredPlantGeometry } from './AuthoredReef';
 import { kelpPatchGeometry } from './kelp/KelpStalks';
 import { LevelInstances } from './outer/LevelInstances';
+import { naturalMaterial } from './shared/NaturalMaterials';
+import { addStrata } from './shared/Strata';
 import {
   coralGeometry,
   coralMaterial,
@@ -102,6 +104,15 @@ export class TankDecoration {
         // Pass 027E: the sea cave's code (and its creature tables) only for the arch, on demand.
         const { caveArchGeometry } = await import('./cave/CaveEnvironment');
         if (this.disposed) return false;
+        // Only one ghost can be active. Every piece uses its validity colour.
+        const preview = new THREE.MeshBasicMaterial({
+          color: 0xa9dbcd,
+          transparent: true,
+          opacity: 0.32,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        this.ownedMaterials.add(preview);
         for (const d of TANK_ITEMS) {
           const pieces: Piece[] = [],
             box = new THREE.Box3();
@@ -137,9 +148,12 @@ export class TankDecoration {
               : lease.model.getObjectByName(d.node + suffix);
             if (!(node instanceof THREE.Mesh)) continue;
             let geometry = node.geometry,
-              material = Array.isArray(node.material)
-                ? node.material[0]
-                : node.material;
+              // The library's rock and stones wear the reef's own rock surface.
+              material: THREE.Material = procedural
+                ? Array.isArray(node.material)
+                  ? node.material[0]
+                  : node.material
+                : this.rock();
             if (
               d.kind === 'soft' ||
               d.kind === 'sea-fan' ||
@@ -155,12 +169,8 @@ export class TankDecoration {
               });
               this.ownedGeometry.add(geometry);
               const m = this.plants.clone();
-              if (material instanceof THREE.MeshStandardMaterial) {
-                m.map = material.map;
-                m.normalMap = material.normalMap;
-              }
               m.onBeforeCompile = this.plants.onBeforeCompile;
-              m.customProgramCacheKey = () => 'cozy-plants-authored-v2';
+              m.customProgramCacheKey = () => 'cozy-plants-authored-v3';
               this.ownedMaterials.add(m);
               material = m;
             }
@@ -169,14 +179,6 @@ export class TankDecoration {
             const far = procedural
               ? undefined
               : lease.model.getObjectByName(d.node + suffix + '_LOD1');
-            const preview = new THREE.MeshBasicMaterial({
-              color: 0xa9dbcd,
-              transparent: true,
-              opacity: 0.32,
-              depthWrite: false,
-              side: THREE.DoubleSide,
-            });
-            this.ownedMaterials.add(preview);
             pieces.push({
               geometry,
               far: far instanceof THREE.Mesh ? far.geometry : undefined,
@@ -215,6 +217,15 @@ export class TankDecoration {
       this.ownedMaterials.add(this.coralSurface);
     }
     return this.coralSurface;
+  }
+  private rockSurface?: THREE.MeshStandardMaterial;
+  /** The tank's own reef rock, for the rocks and stones placed in it (owned here). */
+  private rock(): THREE.MeshStandardMaterial {
+    if (!this.rockSurface) {
+      this.rockSurface = addStrata(naturalMaterial('sandstone'), 'reef');
+      this.ownedMaterials.add(this.rockSurface);
+    }
+    return this.rockSurface;
   }
   /** v0.6 Pass 034: the arch's pale limestone (owned here). */
   private limestone(): THREE.MeshStandardMaterial {

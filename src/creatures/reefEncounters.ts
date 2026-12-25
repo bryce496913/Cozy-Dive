@@ -1,3 +1,6 @@
+import { ENCOUNTERS } from '../config/encounters';
+import type { VisitRoll } from './visitRoll';
+import type { SolidGround } from './solidGround';
 import { OUTER } from '../config/passage';
 import type { Vec3 } from '../config/world';
 import type { PlayerPresence } from '../fish/FishDiverReaction';
@@ -116,6 +119,8 @@ export interface GrazeConfig {
    * target, so the mouth (not the middle of the fish) meets it while nose-down.
    */
   readonly mouth?: number;
+  /** Half its length (m): the room its body needs behind the mouth (with `solid` ground only). */
+  readonly half?: number;
 }
 export const PARROT: GrazeConfig = {
   count: 4,
@@ -147,16 +152,34 @@ export class ParrotGrazers {
   readonly bites: Vec3[] = [];
   bitCount = 0;
   private readonly grazers: Grazer[] = [];
+  /** The heading each target is grazed at (with `solid` only). */
+  private readonly facing: number[] = [];
   private readonly rand: Seeded;
 
   constructor(
-    private readonly corals: readonly Readonly<Vec3>[],
+    private corals: readonly Readonly<Vec3>[],
     makePose: () => FishPose,
     seed = 43011,
     private readonly config: GrazeConfig = PARROT,
+    /**
+     * Astra creature baseline: the rocks the targets sit among. With it, each target is approached
+     * from its open side (targets with none are left alone), and the fish climbs over what is in
+     * its way.
+     */
+    private readonly solid?: SolidGround,
   ) {
     this.rand = new Seeded(seed);
     this.poses = [];
+    if (solid) {
+      const reachable: Readonly<Vec3>[] = [];
+      for (const c of corals) {
+        const yaw = this.openSide(c, solid);
+        if (yaw === undefined) continue;
+        reachable.push(c);
+        this.facing.push(yaw);
+      }
+      corals = this.corals = reachable;
+    }
     for (let i = 0; i < config.count; i++) {
       const pose = makePose(),
         coral = corals.length
@@ -164,7 +187,10 @@ export class ParrotGrazers {
           : 0,
         c = corals[coral] ?? { x: 0, y: 2, z: -40 };
       pose.position.x = c.x + 1.5;
-      pose.position.y = c.y + 1.2;
+      pose.position.y = Math.max(
+        c.y + 1.2,
+        (solid?.top(c.x + 1.5, c.z, config.half ?? 0) ?? -Infinity) + 0.5,
+      );
       pose.position.z = c.z;
       this.poses.push(pose);
       this.grazers.push({
@@ -191,6 +217,40 @@ export class ParrotGrazers {
     }
     g.state = 'swim';
   }
+  /** The heading at which a grazer's body has the most room behind its mouth, if any has enough. */
+  private openSide(c: Readonly<Vec3>, solid: SolidGround): number | undefined {
+    const half = this.config.half ?? 0,
+      back = this.mouthReach(),
+      belly = c.y + this.config.above - 0.25;
+    let best: number | undefined,
+      lowest = belly;
+    for (let i = 0; i < 16; i++) {
+      const yaw = (i / 16) * Math.PI * 2,
+        fx = Math.cos(yaw),
+        fz = -Math.sin(yaw);
+      let top = -Infinity;
+      for (const d of [back, back + half * 0.5, back + half])
+        top = Math.max(top, solid.top(c.x - fx * d, c.z - fz * d, 0.15));
+      if (top < lowest) {
+        lowest = top;
+        best = yaw;
+      }
+    }
+    return best;
+  }
+  /** The height to swim at so the body clears the rocks under it and just ahead. */
+  private overRocks(g: Grazer, solid: SolidGround): number {
+    const p = g.swim.pose.position,
+      half = this.config.half ?? 0,
+      fx = Math.cos(g.swim.pose.yaw),
+      fz = -Math.sin(g.swim.pose.yaw);
+    return (
+      Math.max(
+        solid.top(p.x, p.z, half),
+        solid.top(p.x + fx * 2 * half, p.z + fz * 2 * half, half * 0.6),
+      ) + 0.4
+    );
+  }
   /** Horizontal mouth offset with the body pitched nose-down for grazing. */
   private mouthReach(): number {
     return (this.config.mouth ?? 0) * Math.cos(0.55);
@@ -215,18 +275,47 @@ export class ParrotGrazers {
       if (g.state === 'swim') {
         // Approach so the mouth, pitched nose-down, ends over the target.
         const back = this.mouthReach(),
-          dx = c.x - p.x,
-          dz = c.z - p.z,
-          h = Math.hypot(dx, dz) || 1;
-        const d = swimTo(
-          g.swim,
-          c.x - (dx / h) * back,
-          c.y + this.config.above,
-          c.z - (dz / h) * back,
-          this.config.speed,
-          dt,
-          1.4,
-        );
+          yaw = this.facing[g.coral],
+          dx = yaw === undefined ? c.x - p.x : Math.cos(yaw),
+          dz = yaw === undefined ? c.z - p.z : -Math.sin(yaw),
+          h = Math.hypot(dx, dz) || 1,
+          tx = c.x - (dx / h) * back,
+          tz = c.z - (dz / h) * back,
+          left = Math.hypot(tx - p.x, tz - p.z);
+        let d: number;
+        if (this.solid && left > 0.4) {
+          // Over the rocks between: up first where they stand higher than the fish.
+          const over = this.overRocks(g, this.solid),
+            climb = p.y < over - 0.15;
+          swimTo(
+            g.swim,
+            climb ? p.x : tx,
+            Math.max(c.y + this.config.above, over),
+            climb ? p.z : tz,
+            this.config.speed,
+            dt,
+            1.4,
+          );
+          d = left;
+        } else if (
+          yaw !== undefined &&
+          p.y > c.y + this.config.above + 0.3 &&
+          Math.abs(wrap(yaw - g.swim.pose.yaw)) > 0.35
+        ) {
+          // Above its place: round to the open side before sinking, so its tail misses the rock.
+          swimTo(g.swim, tx, p.y, tz, this.config.speed, dt, 1.4);
+          turnTo(g.swim, yaw, dt, 4);
+          d = Infinity;
+        } else
+          d = swimTo(
+            g.swim,
+            tx,
+            c.y + this.config.above,
+            tz,
+            this.config.speed,
+            dt,
+            1.4,
+          );
         if (d < 0.35) {
           g.state = 'graze';
           g.bites = Math.round(this.rand.between(this.config.bites));
@@ -241,7 +330,9 @@ export class ParrotGrazers {
         p.y += (c.y + this.config.above - 0.18 * lunge - p.y) * ease(6, dt);
         // Keep the mouth on the target as the heading settles.
         const back = this.mouthReach(),
-          fx = Math.cos(g.swim.pose.yaw),
+          open = this.facing[g.coral];
+        if (open !== undefined) turnTo(g.swim, open, dt, 1.5);
+        const fx = Math.cos(g.swim.pose.yaw),
           fz = -Math.sin(g.swim.pose.yaw);
         p.x += (c.x - fx * back - p.x) * ease(4, dt);
         p.z += (c.z - fz * back - p.z) * ease(4, dt);
@@ -400,10 +491,7 @@ export const CLEANING = {
   /** The sunfish hovers this far beyond the station (m), and rises from (and sinks to) `deep`. */
   sunfishOut: 1.8,
   deep: -42,
-  /** Seconds: the first check, then between checks, and the chance each time (very rare). */
-  first: [120, 240] as const,
-  every: [240, 420] as const,
-  chance: 0.15,
+  odds: ENCOUNTERS.outerReef['ocean-sunfish'],
   /**
    * Seconds: the sunfish starts up from the deep while the bannerfish gather (the sign), then
    * rises the rest of the way, is cleaned, and sinks.
@@ -423,11 +511,13 @@ export class CleaningEncounter {
   readonly bannerfish: Swim[];
   readonly sunfish: Swim;
   readonly station: Vec3;
-  private wait = 0;
+  /** Seconds until it comes (Infinity: not this visit). */
+  private wait = Infinity;
+  private roll?: VisitRoll;
   private clock = 0;
   private time = 0;
   private cleanFor = 0;
-  private readonly rand: Seeded;
+  private rand: Seeded;
 
   constructor(makePose: () => FishPose, seed = 43031) {
     this.rand = new Seeded(seed);
@@ -440,12 +530,13 @@ export class CleaningEncounter {
     });
     this.sunfish = createSwim(makePose());
     Object.assign(this.sunfish.pose.position, this.sunfishAt(CLEANING.deep));
-    this.arrive();
   }
-  /** The swimmer has (re-)entered the outer reef: nothing is happening; its first check waits. */
-  arrive(): void {
+  /** The swimmer has entered the outer reef: nothing is happening; this visit decides if it will. */
+  arrive(roll: VisitRoll): void {
+    this.roll = roll;
+    this.rand = new Seeded(roll.seed());
     this.state = 'idle';
-    this.wait = this.rand.between(CLEANING.first);
+    this.wait = roll.first(CLEANING.odds);
     Object.assign(this.sunfish.pose.position, this.sunfishAt(CLEANING.deep));
   }
   get sunfishPresent(): boolean {
@@ -504,10 +595,7 @@ export class CleaningEncounter {
     switch (this.state) {
       case 'idle':
         this.wait -= dt;
-        if (this.wait <= 0) {
-          if (this.rand.next() < CLEANING.chance) this.begin();
-          else this.wait = this.rand.between(CLEANING.every);
-        }
+        if (this.wait <= 0) this.begin();
         break;
       case 'gathering': {
         // v0.6 Pass 052: the sunfish starts up from the deep (out of sight) as they gather.
@@ -557,7 +645,7 @@ export class CleaningEncounter {
         sp.y = st.y + (CLEANING.deep - st.y) * e;
         if (k >= 1) {
           this.state = 'idle';
-          this.wait = this.rand.between(CLEANING.every);
+          this.wait = this.roll?.again(CLEANING.odds) ?? Infinity;
         }
         break;
       }
@@ -624,23 +712,23 @@ export const GREAT_WHITE = {
   heights: [-3, 3] as const,
   /** Starts and ends this far along the glass beyond its side panes (m): out of sight. */
   beyond: 32,
-  first: [90, 200] as const,
-  every: [180, 320] as const,
-  chance: 0.25,
+  odds: ENCOUNTERS.outerReef['great-white-shark'],
 } as const;
 
 export class RarePass {
   passing = false;
   readonly swim: Swim;
-  private wait = 0;
+  /** Seconds until it comes (Infinity: not this visit). */
+  private wait = Infinity;
+  private roll?: VisitRoll;
   private dir = 1;
   private y = 0;
   private time = 0;
-  private readonly rand: Seeded;
+  private rand: Seeded;
   constructor(pose: FishPose, seed = 43041) {
     this.rand = new Seeded(seed);
     this.swim = createSwim(pose);
-    this.arrive();
+    this.away();
   }
   get end(): number {
     return OUTER.glass.halfWidth + GREAT_WHITE.beyond;
@@ -648,9 +736,15 @@ export class RarePass {
   laneZ(): number {
     return OUTER.glass.z - GREAT_WHITE.gap - GREAT_WHITE.radius;
   }
-  arrive(): void {
+  /** The swimmer has entered the outer reef: it is away; this visit decides if it passes. */
+  arrive(roll: VisitRoll): void {
+    this.roll = roll;
+    this.rand = new Seeded(roll.seed());
+    this.away();
+    this.wait = roll.first(GREAT_WHITE.odds);
+  }
+  private away(): void {
     this.passing = false;
-    this.wait = this.rand.between(GREAT_WHITE.first);
     this.swim.pose.position.x = -this.end;
     this.swim.pose.position.z = this.laneZ() - 20;
   }
@@ -673,10 +767,7 @@ export class RarePass {
     this.time += dt;
     if (!this.passing) {
       this.wait -= dt;
-      if (this.wait <= 0) {
-        if (this.rand.next() < GREAT_WHITE.chance) this.begin();
-        else this.wait = this.rand.between(GREAT_WHITE.every);
-      }
+      if (this.wait <= 0) this.begin();
       return;
     }
     const p = this.swim.pose.position,
@@ -695,7 +786,7 @@ export class RarePass {
     );
     if (Math.abs(p.x) > this.end && Math.sign(p.x) === this.dir) {
       this.passing = false;
-      this.wait = this.rand.between(GREAT_WHITE.every);
+      this.wait = this.roll?.again(GREAT_WHITE.odds) ?? Infinity;
     }
   }
 }

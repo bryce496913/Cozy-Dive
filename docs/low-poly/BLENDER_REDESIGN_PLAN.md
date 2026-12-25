@@ -218,3 +218,7 @@ Each pass:
   - the animated octopus, sea spider, ribbon worm, colossal squid and jellyfish;
   - the coral-like glass sponge, soft coral and feather star;
   - smaller shapes such as the purple urchin, Christmas tree worms, sea angel, krill swarm instances and encrusting life.
+
+## Later: large creatures with their own body plans
+
+The sharks and rays from B1, B3 and B4 have been redesigned, and the great white joined them. See [the pass report](../astra/large-creatures/README.md). The humpback and killer whale followed, with the minke, in [the whale pass](../astra/large-creatures/whales.md), and the four seals and the sea lion in [the seal pass](../astra/large-creatures/seals.md), and the two penguins, the turtle and the sunfish in [the fourth pass](../astra/large-creatures/divers.md), and the sea otter and polar bear in [the fifth](../astra/large-creatures/otter-bear.md). The bottlenose dolphin and western gull, kept outside the large-creature list, followed in [the sixth](../astra/large-creatures/dolphin-gull.md).

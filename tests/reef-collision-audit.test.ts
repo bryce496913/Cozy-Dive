@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { it, expect } from 'vitest';
 import { Aquarium } from '../src/environment/Aquarium';
 import { insideRock } from '../src/fish/FishHabitat';
-import { ReefAsset } from '../validation/ReefAsset';
+import { LEGACY_LIBRARIES, ReefAsset } from '../validation/ReefAsset';
 
 it('uses the shipped plate hull height instead of invisible procedural towers in the original reef', () => {
   const q = new Aquarium(),
-    asset = new ReefAsset();
+    asset = new ReefAsset(),
+    drawn = new ReefAsset(`${LEGACY_LIBRARIES}/reef-environment.glb`);
   try {
     for (const [i, f] of q.hardscape.formations
       .filter((f) => f.kind === 'plate')
@@ -17,7 +18,7 @@ it('uses the shipped plate hull height instead of invisible procedural towers in
           f.position.z,
         ),
         authored = asset.colliders(`Coral_Plate_${i}_Root`, transform),
-        p = asset.primitive(`Coral_Plate_${i}`).positions;
+        p = drawn.primitive(`Coral_Plate_${i}`).positions;
       let visualTop = -Infinity;
       for (let k = 1; k < p.length; k += 3)
         visualTop = Math.max(visualTop, p[k]);

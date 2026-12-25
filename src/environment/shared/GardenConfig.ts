@@ -9,6 +9,7 @@ import type { GardenFamily, GardenSpec, GardenTone } from './CoralGardens';
  *   - `reach`: how far past the formation's footprint a garden extends onto the sand (m);
  *   - `foundations`: small half-buried stones laid on the sand of each garden;
  *   - `span`: a medium colony's span (m); large colonies are 1.45x, small 0.62x;
+ *   - `lodDistance`: how far from a garden's edge the distant colonies take over (m);
  *   - `mixes` / `tones`: rotated across gardens so neighbouring gardens differ.
  */
 type Mix = Partial<Record<GardenFamily, number>>;
@@ -32,7 +33,7 @@ const TONES: readonly GardenTone[] = [
 
 export const AQUARIUM_GARDENS = {
   span: 0.42,
-  lodDistance: 22,
+  lodDistance: 8,
   ornamentClearance: 1.1,
   passageClearance: 0.9,
   formations: {
@@ -49,7 +50,7 @@ export const AQUARIUM_GARDENS = {
 
 export const OUTER_GARDENS = {
   span: 0.85,
-  lodDistance: 26,
+  lodDistance: 10,
   /** Rocks are gathered into gardens by square cells of this size (m). */
   cell: 9,
   /** The octopus's den and creeping ground, and the kelp cleft's mouth. */
@@ -73,7 +74,7 @@ export const OUTER_GARDENS = {
 
 export const WRECK_GARDENS = {
   span: 0.6,
-  lodDistance: 22,
+  lodDistance: 8,
   cell: 10,
   /** Kept clear beside the hull (m past its sides): its openings and the swim around it. */
   hullClearance: 3,
@@ -96,7 +97,7 @@ export const WRECK_GARDENS = {
 /** The cave: localised sponge gardens only (no tropical hard coral in the cave). */
 export const CAVE_GARDENS = {
   span: 0.32,
-  lodDistance: 16,
+  lodDistance: 8,
   cell: 6,
   formations: {
     prefix: 'cave',
@@ -138,7 +139,7 @@ export const ICE_ARCHES = [{ x: 0.5, z: -36, width: 5.5, yaw: 0 }];
 /** Playtest: cold-water gardens under the ice (sponges and pale boulder corals, cool tones). */
 export const ICE_GARDENS = {
   span: 0.45,
-  lodDistance: 22,
+  lodDistance: 8,
   cell: 7,
   formations: {
     prefix: 'ice',

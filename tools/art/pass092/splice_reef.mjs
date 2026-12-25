@@ -22,7 +22,8 @@ import { mergeDocuments, prune, unpartition } from '@gltf-transform/functions';
 const repo = path.resolve(import.meta.dirname, '../../..');
 const shipped = path.join(
   repo,
-  'public/assets/models/reef/reef-environment.glb',
+  // The original; the game's copy is made from it by tools/art/lowpoly/trim_libraries.mjs.
+  'tools/art/legacy/reef-environment.glb',
 );
 const [raw, ...roots] = process.argv.slice(2);
 if (!raw || !roots.length)

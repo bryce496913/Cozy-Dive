@@ -169,7 +169,7 @@ describe('V0.7 Pass 079 follow-up: large life, formations and tunnels', () => {
       'test',
       strapAlgaGeometry(3, 1, [0.3, 0.2, 0.1], [0.5, 0.4, 0.2]),
       [{ x: 0, y: 0, z: 0, scale: 1, yaw: 0 }],
-      0.3,
+      { amount: 0.3, lag: 1, ripple: 0.2, rate: 1 },
     );
     try {
       const sway = a.geometry.getAttribute('sway');

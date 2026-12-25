@@ -238,14 +238,13 @@ try {
   // On the sand (or on a low piece of reef just above it), never below.
   assert(s.y >= floor - 1e-6 && s.y < floor + 0.35, 'resting on the seabed');
 
-  // Pass 026: the wall can be swum down a little, then swimming eases to a hover.
+  // The reef's edge (a display tank since a playtest change): its sand holds, not the old wall.
   await place(0, 0, -59, 0, -1.4);
   await page.keyboard.down('w');
   s = await step(300);
   await page.keyboard.up('w');
   report.downTheWall = { y: +s.y.toFixed(2), z: +s.z.toFixed(2) };
-  assert(s.y < -5, 'some way down the wall');
-  assert(s.y > -16, 'but not into the deep');
+  assert(s.y > -1 && s.y < 2, 'held at the edge, not into the deep');
   await page.screenshot({ path: path.join(output, 'down-the-wall.png') });
 
   // Out over the blue: holding W past the lip slows to a hover a little way out.
@@ -275,8 +274,8 @@ try {
   }
   await page.keyboard.up('w');
   report.edge = { furthestX: +furthest.toFixed(2) };
-  assert(furthest < 34, 'eased to a hover well before the outer bounds');
-  assert(furthest > 25, 'but free to swim into the edge band');
+  assert(furthest < 20, 'eased to a hover before the side glass');
+  assert(furthest > 15.5, 'but free to swim into the edge band');
 
   // Return to the tank, release far away; then a second visit and release.
   const release = async () => {

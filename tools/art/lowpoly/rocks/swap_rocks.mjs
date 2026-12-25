@@ -2,7 +2,8 @@
  *
  *   node tools/art/lowpoly/rocks/swap_rocks.mjs <facet-dir> [file.glb ...] [--untexture]
  *
- * Pass 025 reuses it for the tank decorations (ornaments/reef-props.glb): `--untexture` also
+ * Files are given by path. Pass 025 reuses it for the tank decorations
+ * (public/assets/models/ornaments/reef-props.glb): `--untexture` also
  * drops the photographic textures of every material a swapped mesh uses (the facet colours carry
  * the look), sets their base colour to white, and prunes the unused images.
  *
@@ -17,12 +18,14 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { draco, prune } from '@gltf-transform/functions';
 import draco3d from 'draco3dgltf';
 
+// The first four are the scenery libraries' originals: run tools/art/lowpoly/trim_libraries.mjs
+// afterwards to make the game's copies from them.
 const ROCK_FILES = [
-  'reef/reef-environment.glb',
-  'reef/reef-benchmark.glb',
-  'reef/reef-habitat.glb',
-  'reef/reef-outer.glb',
-  'reef/geology.glb',
+  'tools/art/legacy/reef-environment.glb',
+  'tools/art/legacy/reef-benchmark.glb',
+  'tools/art/legacy/reef-habitat.glb',
+  'tools/art/legacy/reef-outer.glb',
+  'public/assets/models/reef/geology.glb',
 ];
 const dir = process.argv[2],
   untexture = process.argv.includes('--untexture'),
@@ -35,8 +38,7 @@ const io = new NodeIO()
     'draco3d.encoder': await draco3d.createEncoderModule(),
   });
 for (const file of FILES) {
-  const target = path.join('public/assets/models', file),
-    doc = await io.read(target),
+  const doc = await io.read(file),
     buffer = doc.getRoot().listBuffers()[0];
   let swapped = 0;
   for (const node of doc.getRoot().listNodes()) {
@@ -140,6 +142,6 @@ for (const file of FILES) {
       quantizeGeneric: 12,
     }),
   );
-  await io.write(target, doc);
+  await io.write(file, doc);
   console.log(`${file}: ${swapped} meshes`);
 }

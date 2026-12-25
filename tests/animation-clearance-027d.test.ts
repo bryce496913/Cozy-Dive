@@ -14,6 +14,7 @@ import {
 import {
   fittedPlant,
   plantKindForNode,
+  type Bounds,
 } from '../src/environment/shared/VegetationLibrary';
 import {
   ATTACHMENT_PROFILES,
@@ -103,12 +104,9 @@ describe('A. the motion envelope covers the shipped deformation', () => {
   it('aquarium and outer reef plants, fitted to their real templates', () => {
     const habitat = new ReefAsset('public/assets/models/reef/reef-habitat.glb'),
       outer = new ReefAsset('public/assets/models/reef/reef-outer.glb'),
-      node = (a: ReefAsset, name: string) => {
-        const p = a.primitive(name),
-          g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.BufferAttribute(p.positions, 3));
-        g.setIndex(new THREE.BufferAttribute(p.indices, 1));
-        return g;
+      node = (a: ReefAsset, name: string): Bounds => {
+        const { min, max } = a.bounds(name);
+        return [min.x, min.y, min.z, max.x, max.y, max.z];
       },
       profileFor = (kind: string) =>
         /grass|blade/i.test(kind)

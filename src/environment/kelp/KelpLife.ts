@@ -175,7 +175,11 @@ export function kelpFishRocks(boulders: readonly Boulder[]): ConvexCollider[] {
   ];
 }
 /** The garibaldi's habitat: the forest's bounds, boulders and seabed. */
-export function kelpHabitat(boulders: readonly Boulder[]): FishHabitat {
+export function kelpHabitat(
+  boulders: readonly Boulder[],
+  /** Astra creature baseline: the stone hut by the sinkhole, which the schools swam through. */
+  hut?: ConvexCollider,
+): FishHabitat {
   const up: Vec3 = { x: 0, y: 1, z: 0 },
     interests: HabitatInterest[] = [];
   for (const r of boulders)
@@ -199,7 +203,7 @@ export function kelpHabitat(boulders: readonly Boulder[]): FishHabitat {
       max: { x: w.x - 0.8, y: KELP.surfaceY - 1, z: KELP.tunnel.wallZ },
       clearance: KELP.bounds.clearance,
     },
-    rocks: kelpFishRocks(boulders),
+    rocks: [...kelpFishRocks(boulders), ...(hut ? [hut] : [])],
     interests,
     substrateHeight: kelpFloor,
     floorHeight: kelpFloor,

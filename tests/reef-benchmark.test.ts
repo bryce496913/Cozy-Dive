@@ -8,6 +8,7 @@ import {
   isBenchmarkCoral,
   isBenchmarkRock,
 } from '../src/environment/ReefBenchmark';
+import { plantKindForNode } from '../src/environment/shared/VegetationLibrary';
 import { ReefAsset } from '../validation/ReefAsset';
 import { ASSET_REGISTRY } from '../src/assets/AssetRegistry';
 
@@ -85,12 +86,11 @@ describe('V0.8 Pass 082 reef benchmark', () => {
 
   it('ships unit-height plant templates for the shared sway contract', () => {
     for (const kind of Object.keys(REEF_BENCHMARK.plantMotion)) {
-      const ys = points(`Reef_Plant_${kind}`).map((v) => v.y);
-      expect(Math.min(...ys)).toBeGreaterThanOrEqual(-0.01);
-      expect(Math.max(...ys)).toBeCloseTo(1, 2);
-      expect(asset.primitive(`Reef_Plant_${kind}`).attributes).toContain(
-        'TEXCOORD_1',
-      );
+      // The bounds the shared plant library is fitted to (its shapes carry their own phases).
+      const { min, max } = asset.bounds(`Reef_Plant_${kind}`);
+      expect(min.y).toBeGreaterThanOrEqual(-0.01);
+      expect(max.y).toBeCloseTo(1, 2);
+      expect(plantKindForNode(`Reef_Plant_${kind}`)).toBeDefined();
     }
   });
 });

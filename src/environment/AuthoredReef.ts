@@ -1,6 +1,8 @@
+import { seatSponge, SPONGE_SEATS } from './spongeSeats';
+import { addStrata } from './shared/Strata';
 import { instanceSolids } from './shared/InstanceSolids';
+import { debrisGeometry } from './shared/Debris';
 import { debrisMaterial, naturalMaterial } from './shared/NaturalMaterials';
-import { facetMaterial } from './shared/TerrainFacets';
 import { rockMaterial } from './shared/RockSurface';
 import * as THREE from 'three';
 import {
@@ -16,7 +18,6 @@ import { addCaustics } from '../rendering/atmosphere/Caustics';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { AssetLoader, type AssetLease } from '../assets/AssetLoader';
 import { isCollisionNode } from '../assets/AssetValidation';
-import { triplanarMaterial } from '../rendering/Triplanar';
 import { carveDen } from './RockDen';
 import { MORAY_DEN } from '../creatures/MorayBehavior';
 import type { ConvexCollider } from '../player/collision';
@@ -50,7 +51,11 @@ import {
   coralMaterial,
   coralMotion,
 } from './shared/CoralLibrary';
-import { fittedPlant, plantKindForNode } from './shared/VegetationLibrary';
+import {
+  fittedPlant,
+  nodeBounds,
+  plantKindForNode,
+} from './shared/VegetationLibrary';
 import {
   attachmentDebugRequested,
   attachmentOverlay,
@@ -65,8 +70,10 @@ import {
   protectedZone,
   type AttachmentProfile,
 } from './shared/SurfaceAttachment';
+import { placementMemo } from './shared/PlacementMemo';
+import { TANK_PLACEMENTS } from './placements/tank';
 import {
-  fieldColonies,
+  nodeColonies,
   colonySolid,
   patchVariant,
   libraryField,
@@ -108,8 +115,12 @@ const ROCK_TINTS = [0xfae6cf, 0xd2dadf, 0xefe5c8, 0xf6d8d0] as const;
  */
 export function authoredPlantGeometry(
   source: THREE.BufferGeometry,
-  species: Pick<PlantSpecies, 'sway' | 'frequency'>,
+  species: Pick<PlantSpecies, 'sway' | 'frequency'> & {
+    /** A09: how the bend gathers up the plant: 2 limber all the way up, more = stiff but for the tips. */
+    readonly bend?: number;
+  },
 ): THREE.BufferGeometry {
+  const bend = species.bend ?? 2;
   const g = new THREE.BufferGeometry();
   const position = source.getAttribute('position'),
     color = source.getAttribute('color'),
@@ -126,9 +137,9 @@ export function authoredPlantGeometry(
     rgb[i * 3] = color ? color.getX(i) : 1;
     rgb[i * 3 + 1] = color ? color.getY(i) : 1;
     rgb[i * 3 + 2] = color ? color.getZ(i) : 1;
-    motion[i * 4] = t * t * species.sway;
+    motion[i * 4] = Math.pow(t, bend) * species.sway;
     motion[i * 4 + 1] = phase * Math.PI * 2;
-    motion[i * 4 + 2] = 2 * t * species.sway;
+    motion[i * 4 + 2] = bend * Math.pow(t, bend - 1) * species.sway;
     motion[i * 4 + 3] = species.frequency;
   }
   g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
@@ -220,7 +231,7 @@ export class AuthoredReef {
   private readonly sectionSolids: ConvexCollider[] = [];
   /** Shared composed-reef materials (both sections draw with the same families). */
   private sectionMaterials?: Record<
-    'rock' | 'branching' | 'massive' | 'soft' | 'sponge' | 'algae',
+    'rock' | 'sponge' | 'algae',
     THREE.MeshStandardMaterial
   >;
   /**
@@ -268,9 +279,14 @@ export class AuthoredReef {
       .reduce((sum, m) => sum + m.count, 0);
     return { rocks, corals, debris };
   }
-  private part(name: string): THREE.Mesh {
+  private node(name: string): THREE.Object3D {
     const node = this.lease!.model.getObjectByName(name);
-    if (!(node instanceof THREE.Mesh)) throw Error(`Missing reef node ${name}`);
+    if (!node) throw Error(`Missing reef node ${name}`);
+    return node;
+  }
+  private part(name: string): THREE.Mesh {
+    const node = this.node(name);
+    if (!(node instanceof THREE.Mesh)) throw Error(`${name} is not a mesh`);
     return node;
   }
   private own<T extends THREE.Material | THREE.BufferGeometry>(value: T): T {
@@ -284,24 +300,26 @@ export class AuthoredReef {
    */
   private libraryPlant(
     node: string,
-    template: THREE.BufferGeometry,
+    template: THREE.Object3D,
     seed: number,
   ): THREE.BufferGeometry {
     const kind = plantKindForNode(node);
     if (!kind) throw Error(`No library plant for ${node}`);
-    return this.own(fittedPlant(kind, seed, template));
+    return this.own(fittedPlant(kind, seed, nodeBounds(template)));
   }
   private hardCoral?: THREE.MeshStandardMaterial;
   private readonly debris: Partial<
     Record<'shell' | 'rubble', THREE.MeshStandardMaterial>
   > = {};
+  /** Near soft fields use tank coordinates and an identity instance. */
+  readonly softFields: THREE.BufferGeometry[] = [];
   private softCoral?: THREE.MeshStandardMaterial;
   /**
    * Pass 022: a composed section's coral field as library colonies, near and far tiers (the far
    * tier repeated for any further levels), on the shared coral surfaces.
    */
   private libraryLevels(
-    field: THREE.Mesh,
+    field: THREE.Object3D,
     kind: FieldKind,
     seed: number,
     levels: number,
@@ -316,7 +334,7 @@ export class AuthoredReef {
       scale,
     );
     const worldScale = Math.max(scale.x, scale.z),
-      colonies = fieldColonies(field.geometry),
+      colonies = nodeColonies(field),
       near = this.own(
         libraryField(
           colonies,
@@ -345,12 +363,6 @@ export class AuthoredReef {
           ? (this.softCoral ??= this.coralTissue())
           : (this.hardCoral ??= this.own(coralMaterial())),
     };
-  }
-  private standard(name: string): THREE.MeshStandardMaterial {
-    const m = this.part(name).material;
-    if (!(m instanceof THREE.MeshStandardMaterial))
-      throw Error(`${name}: reef material is not PBR`);
-    return m;
   }
   private async load(): Promise<boolean> {
     try {
@@ -428,7 +440,9 @@ export class AuthoredReef {
   }
   private buildRocks(): void {
     // Pass 024: faceted rock in clean colour blocks, each formation with its gentle tint.
-    const materials = ROCK_TINTS.map((tint) => this.own(rockMaterial(tint)));
+    const materials = ROCK_TINTS.map((tint) =>
+      this.own(addStrata(rockMaterial(tint), 'reef')),
+    );
     const majors = this.q.rocks.filter((r) => r.solid),
       den = this.q.anchoredLife.moray.den;
     this.rockSurfaces.length = 0;
@@ -613,7 +627,7 @@ export class AuthoredReef {
     m.flatShading = true;
     m.roughness = 0.86;
     m.onBeforeCompile = plants.onBeforeCompile;
-    m.customProgramCacheKey = () => 'cozy-plants-coral-v1';
+    m.customProgramCacheKey = () => 'cozy-plants-coral-v2';
     return m;
   }
   private buildVegetation(): void {
@@ -648,9 +662,7 @@ export class AuthoredReef {
         } else {
           const source = this.libraryPlant(
             node,
-            organic
-              ? this.habitatNode(node).geometry
-              : this.part(node).geometry,
+            organic ? this.habitatNode(node) : this.node(node),
             3300 + batch.template * 61,
           );
           geometry = this.own(
@@ -682,7 +694,7 @@ export class AuthoredReef {
         authoredPlantGeometry(
           this.libraryPlant(
             `Meadow_Blade_${template}`,
-            this.part(`Meadow_Blade_${template}`).geometry,
+            this.node(`Meadow_Blade_${template}`),
             3400 + template * 29,
           ),
           meadowSpecies,
@@ -754,9 +766,10 @@ export class AuthoredReef {
     ] as const;
     sources.forEach((name, template) => {
       const items = debris.filter((d) => d.template === template);
-      const node = this.part(name);
+      const source = this.part(name).geometry,
+        clean = debrisGeometry(name, source);
       const mesh = new THREE.InstancedMesh(
-        node.geometry,
+        clean ? this.own(clean) : source,
         // Pass 028: faceted, flat-toned debris (the photographic coral maps are retired).
         (this.debris[name.startsWith('Shell') ? 'shell' : 'rubble'] ??=
           this.own(
@@ -778,7 +791,9 @@ export class AuthoredReef {
       : [];
     const rocks = backdropRocks(keep);
     // Slightly cooler and darker: distant reef reads behind the hero formations.
-    const material = this.own(naturalMaterial('reefFoundation'));
+    const material = this.own(
+      addStrata(naturalMaterial('reefFoundation'), 'reef'),
+    );
     for (let template = 0; template < 6; template++) {
       const items = rocks.filter((r) => r.template === template);
       if (!items.length) continue;
@@ -853,10 +868,14 @@ export class AuthoredReef {
    */
   private buildBenchmark(): void {
     const model = this.benchLease!.model;
-    const node = (name: string): THREE.Mesh => {
+    const node = (name: string): THREE.Object3D => {
       const found = model.getObjectByName(name);
-      if (!(found instanceof THREE.Mesh))
-        throw Error(`Missing benchmark ${name}`);
+      if (!found) throw Error(`Missing benchmark ${name}`);
+      return found;
+    };
+    const mesh = (name: string): THREE.Mesh => {
+      const found = node(name);
+      if (!(found instanceof THREE.Mesh)) throw Error(`${name} is not a mesh`);
       return found;
     };
     const m = this.composedMaterials();
@@ -868,7 +887,9 @@ export class AuthoredReef {
           ['Reef_Sponge', m.sponge],
         ] as const
       ).map(([name, material]) => ({
-        levels: [node(name), node(`${name}_LOD1`)],
+        levels: [mesh(name), mesh(`${name}_LOD1`)].map((level) =>
+          material === m.sponge ? this.seated(name, level) : level,
+        ),
         material,
       })),
       // Pass 022: the section's coral fields are redrawn colony by colony with the shared library;
@@ -879,7 +900,7 @@ export class AuthoredReef {
           kind,
           seed: 5100 + k * 997,
         })),
-        [node('Reef_Ridge'), node('Reef_Bommie')],
+        [mesh('Reef_Ridge'), mesh('Reef_Bommie')],
       ).map(({ mesh, kind, seed, plans }) =>
         this.libraryLevels(mesh, kind, seed, 2, plans),
       ),
@@ -895,16 +916,30 @@ export class AuthoredReef {
     ) as BenchmarkPlant[])
       this.addPlants(
         `Reef benchmark ${kind}`,
-        node(`Reef_Plant_${kind}`).geometry,
+        node(`Reef_Plant_${kind}`),
         REEF_BENCHMARK.plantMotion[kind],
         model,
         `Reef_PlantSpot_${kind}_`,
       );
   }
-  /** A mesh of the habitat asset, by name. */
-  private habitatNode(name: string): THREE.Mesh {
+  /** A level of the sponge mesh `name`, its clumps set on the rock as it is now sculpted. */
+  private seated(name: string, level: THREE.Mesh): THREE.Mesh {
+    if (!Object.hasOwn(SPONGE_SEATS, name)) return level;
+    const geometry = this.own(level.geometry.clone()),
+      mesh = new THREE.Mesh(geometry, level.material);
+    mesh.name = level.name;
+    seatSponge(name, geometry);
+    return mesh;
+  }
+  /** A node of the habitat asset, by name. */
+  private habitatNode(name: string): THREE.Object3D {
     const found = this.habitatLease?.model.getObjectByName(name);
-    if (!(found instanceof THREE.Mesh)) throw Error(`Missing habitat ${name}`);
+    if (!found) throw Error(`Missing habitat ${name}`);
+    return found;
+  }
+  private habitatMesh(name: string): THREE.Mesh {
+    const found = this.habitatNode(name);
+    if (!(found instanceof THREE.Mesh)) throw Error(`${name} is not a mesh`);
     return found;
   }
   /**
@@ -914,20 +949,13 @@ export class AuthoredReef {
   private buildHabitat(): void {
     const model = this.habitatLease!.model;
     const m = this.composedMaterials();
-    const families = {
-      Rock: m.rock,
-      Branching: m.branching,
-      Massive: m.massive,
-      Soft: m.soft,
-      Sponge: m.sponge,
-    } as const;
     const meshes: { levels: THREE.Mesh[]; material: THREE.Material }[] = [],
-      fields: { mesh: THREE.Mesh; kind: FieldKind; seed: number }[] = [],
+      fields: { mesh: THREE.Object3D; kind: FieldKind; seed: number }[] = [],
       rocks: THREE.Mesh[] = [];
     model.traverse((o) => {
       const match =
         /^Habitat_(Rock|Branching|Massive|Soft|Sponge)_[A-Za-z]+$/.exec(o.name);
-      if (!match || !(o instanceof THREE.Mesh)) return;
+      if (!match) return;
       const kind = match[1];
       if (kind === 'Branching' || kind === 'Massive' || kind === 'Soft') {
         // Pass 022: coral fields are redrawn colony by colony with the shared library (the seed
@@ -939,14 +967,17 @@ export class AuthoredReef {
         });
         return;
       }
-      if (kind === 'Rock') rocks.push(o);
+      const near = this.habitatMesh(o.name);
+      if (kind === 'Rock') rocks.push(near);
       meshes.push({
         levels: [
-          o,
-          this.habitatNode(`${o.name}_LOD1`),
-          this.habitatNode(`${o.name}_LOD2`),
-        ],
-        material: families[match[1] as keyof typeof families],
+          near,
+          this.habitatMesh(`${o.name}_LOD1`),
+          this.habitatMesh(`${o.name}_LOD2`),
+        ].map((level) =>
+          kind === 'Sponge' ? this.seated(o.name, level) : level,
+        ),
+        material: kind === 'Rock' ? m.rock : m.sponge,
       });
     });
     // Pass 027C: every colony of every field attached together to the visible formations.
@@ -961,78 +992,31 @@ export class AuthoredReef {
     for (const kind of Object.keys(REEF_HABITAT.plantMotion) as HabitatPlant[])
       this.addPlants(
         `Reef habitat ${kind}`,
-        this.habitatNode(`Habitat_Plant_${kind}`).geometry,
+        this.habitatNode(`Habitat_Plant_${kind}`),
         REEF_HABITAT.plantMotion[kind],
         model,
         `Habitat_PlantSpot_${kind}_`,
       );
   }
   /**
-   * V0.8 Pass 082B: each family its own material identity, shared by every composed section. The
-   * rock reads its authored weathering from vertex alpha; the living families take relief maps of
-   * their own kind (branching corallites, massive and plating colonies, fleshy soft tissue, porous
-   * sponge) and their own roughness, but their colour from their painting.
+   * The composed sections' surfaces: the shared reef rock (Pass 024), their matte painted sponges
+   * and the plants' sway surface (their corals wear the shared coral library's).
    */
   private composedMaterials(): NonNullable<AuthoredReef['sectionMaterials']> {
     if (this.sectionMaterials) return this.sectionMaterials;
-    const family = (
-      source: THREE.MeshStandardMaterial,
-      name: string,
-      scale: number,
-      roughness: number,
-      surface = false,
-    ): THREE.MeshStandardMaterial => {
-      const m = this.own(
-        triplanarMaterial(source, { scale, ao: 0.4, surface }),
+    const rock = this.own(addStrata(naturalMaterial('sandstone'), 'reef')),
+      sponge = this.own(
+        new THREE.MeshStandardMaterial({
+          name: 'Reef section sponge',
+          vertexColors: true,
+          roughness: 0.92,
+          metalness: 0,
+          // Tube sponges open at their mouths: looking in, the far wall's inner face must draw
+          // too, or the colony looks see-through.
+          side: THREE.DoubleSide,
+        }),
       );
-      m.vertexColors = true;
-      m.roughness = roughness;
-      m.name = name;
-      return m;
-    };
-    // Pass 024: the sections' rock is the shared faceted rock surface.
-    const rock = this.own(naturalMaterial('sandstone')),
-      branching = family(
-        this.relief('Coral_Branching_0'),
-        'Reef benchmark branching coral',
-        REEF_LAYOUT.coralTexelScale * 2.2,
-        0.6,
-      ),
-      massive = family(
-        this.relief('Coral_Massive_2'),
-        'Reef benchmark massive coral',
-        REEF_LAYOUT.coralTexelScale * 1.4,
-        0.7,
-      ),
-      soft = family(
-        this.relief('Soft_Coral_0'),
-        'Reef benchmark soft coral',
-        REEF_LAYOUT.coralTexelScale * 1.6,
-        0.5,
-      ),
-      sponge = family(
-        this.relief('Rock_0'),
-        'Reef benchmark sponge',
-        REEF_LAYOUT.rockTexelScale * 3.2,
-        0.92,
-      );
-    soft.normalScale.setScalar(0.45);
-    // Pass 028: sponges were the last section surface with relief maps.
-    facetMaterial(sponge);
-    // Plating colonies are thin shells: both faces must shade.
-    massive.side = THREE.DoubleSide;
-    // Tube sponges and soft colonies open at their mouths: looking in, the far wall's inner face
-    // must draw too, or the colony looks see-through.
-    soft.side = THREE.DoubleSide;
-    sponge.side = THREE.DoubleSide;
-    this.sectionMaterials = {
-      rock,
-      branching,
-      massive,
-      soft,
-      sponge,
-      algae: this.coralTissue(),
-    };
+    this.sectionMaterials = { rock, sponge, algae: this.coralTissue() };
     return this.sectionMaterials;
   }
   /**
@@ -1043,7 +1027,10 @@ export class AuthoredReef {
    */
   private attachment(): { query: SurfaceQuery; index: OccupancyIndex } {
     if (!this.surfaces) {
-      this.surfaces = new SurfaceQuery();
+      this.surfaces = new SurfaceQuery(
+        [],
+        placementMemo('tank', TANK_PLACEMENTS),
+      );
       this.root.updateMatrixWorld(true);
       this.rockSurfaces.forEach((mesh, i) =>
         this.surfaces!.add({ mesh, kind: 'rock', id: `tank-rock-${i}` }),
@@ -1113,7 +1100,7 @@ export class AuthoredReef {
   }
   /** Plan a section's coral fields together, attached to its visible rock (Pass 027C). */
   private attachCoral<
-    T extends { mesh: THREE.Mesh; kind: FieldKind; seed: number },
+    T extends { mesh: THREE.Object3D; kind: FieldKind; seed: number },
   >(
     fields: readonly T[],
     rocks: readonly THREE.Mesh[],
@@ -1134,7 +1121,7 @@ export class AuthoredReef {
       return {
         name: f.mesh.name,
         kind: f.kind,
-        colonies: fieldColonies(f.mesh.geometry),
+        colonies: nodeColonies(f.mesh),
         seed: f.seed,
         worldScale: Math.max(scale.x, scale.z),
       };
@@ -1210,19 +1197,24 @@ export class AuthoredReef {
           for (let k = 0; k < 12 && !placed; k++) {
             const a = (k * Math.PI) / 4 + (k >= 8 ? Math.PI / 8 : 0),
               r = reach * (k >= 8 ? 1.6 : 1),
-              hit = query.below(
-                p.x + Math.cos(a) * r,
-                p.z + Math.sin(a) * r,
-                p.y + 1.5,
-                3,
-              );
+              x = p.x + Math.cos(a) * r,
+              z = p.z + Math.sin(a) * r,
+              top = p.y + 1.5,
+              ground = query.once([x, top, z], () => {
+                const hit = query.below(x, z, top, 3);
+                return hit &&
+                  profile.surfaces.includes(hit.kind) &&
+                  Math.acos(Math.min(1, hit.normal.y)) <= profile.maxSlope
+                  ? hit.point.y
+                  : undefined;
+              });
             report.retries++;
-            if (!hit || !profile.surfaces.includes(hit.kind)) continue;
-            if (Math.acos(Math.min(1, hit.normal.y)) > profile.maxSlope)
-              continue;
-            const root = hit.point
-              .clone()
-              .addScaledVector(up, -profile.embed * height);
+            if (ground === undefined) continue;
+            const root = new THREE.Vector3(
+              x,
+              ground - profile.embed * height,
+              z,
+            );
             occupant = occupantOf(id, check, root, up, size);
             if (index.conflict(occupant, solid)) continue;
             p.copy(root);
@@ -1278,6 +1270,7 @@ export class AuthoredReef {
     const rock = this.composedMaterials().rock;
     for (const { levels, material } of meshes) {
       const near = levels[0];
+      if (material === this.softCoral) this.softFields.push(near.geometry);
       near.geometry.computeBoundingSphere();
       const centre = near.geometry.boundingSphere!.center.clone();
       const lod = new THREE.LOD();
@@ -1304,7 +1297,7 @@ export class AuthoredReef {
   /** Instanced plants of one template at the asset's spots (empties named `<prefix><n>`). */
   private addPlants(
     name: string,
-    template: THREE.BufferGeometry,
+    template: THREE.Object3D,
     motion: { readonly sway: number; readonly frequency: number },
     model: THREE.Object3D,
     prefix: string,
@@ -1325,6 +1318,7 @@ export class AuthoredReef {
       spots.length,
     );
     mesh.name = name;
+    mesh.userData.currentReach = motion.sway * 1.5;
     spots.forEach((o, i) => mesh.setMatrixAt(i, o.matrixWorld));
     mesh.computeBoundingSphere();
     if (mesh.boundingSphere) mesh.boundingSphere.radius += 1.5;
@@ -1428,16 +1422,6 @@ export class AuthoredReef {
         else moved.copy(zero);
         this.reseated.push({ mesh, index: i, original: m.clone(), moved });
       }
-  }
-  /**
-   * A reef material's relief and roughness maps without its colour map: the benchmark's
-   * colonies carry their own painted colour, which a brain coral's colour map would tint.
-   */
-  private relief(name: string): THREE.MeshStandardMaterial {
-    const m = this.standard(name).clone();
-    m.map = null;
-    this.materials.add(m);
-    return m;
   }
   private applySections(value: boolean): void {
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);

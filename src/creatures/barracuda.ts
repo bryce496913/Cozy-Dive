@@ -1,14 +1,16 @@
+import { ENCOUNTERS, type PassingOdds } from '../config/encounters';
 import { OUTER } from '../config/passage';
 import type { Vec3 } from '../config/world';
+import type { VisitRoll } from './visitRoll';
 
 /**
  * v0.6 Pass 042: a school of great barracuda that now and then comes in from the deep blue
  * beyond the outer reef's glass and circles there, a slowly turning column of silver, before
  * drifting away again. Pure (no rendering), allocation-free per frame, deterministic for a seed.
  *
- * It is not there when the swimmer arrives. Every so often (a check every few minutes) there is a
- * small chance it comes: it drifts in from far out (always lost in the haze there), circles for a
- * couple of minutes, then drifts back out. Nothing is counted or scored.
+ * It is not there when the swimmer arrives. Whether it comes at all is drawn on the way in (see
+ * `VisitRoll`): it drifts in from far out (always lost in the haze there), circles for a couple of
+ * minutes, then drifts back out. Nothing is counted or scored.
  */
 export const BARRACUDA = {
   count: 40,
@@ -28,10 +30,7 @@ export const BARRACUDA = {
   /** It comes in from, and goes back out to, this far beyond the glass (m), drifting (m/s). */
   hidden: 36,
   drift: 0.9,
-  /** First check after arriving, then between checks (s); the chance it comes at each. */
-  first: [25, 90] as const,
-  every: [120, 220] as const,
-  chance: 0.3,
+  odds: ENCOUNTERS.outerReef['great-barracuda'],
   /** How long it circles once there (s). */
   stay: [110, 190] as const,
   /** Strokes per second, and how hard. */
@@ -53,14 +52,18 @@ export interface CirclingConfig {
   readonly spots: readonly { readonly x: number; readonly y: number }[];
   readonly hidden: number;
   readonly drift: number;
-  readonly first: readonly [number, number];
-  readonly every: readonly [number, number];
-  readonly chance: number;
+  readonly odds: PassingOdds;
   readonly stay: readonly [number, number];
   readonly strokeHz: number;
   readonly stroke: number;
   readonly ball?: boolean;
 }
+
+/**
+ * Astra creature baseline: the fastest a fish goes round (rad/s). Near a ball's top and bottom the
+ * rings are tight, and at the school's speed its fish spun there like tops, bobbing as they went.
+ */
+const MOST_TURN = 0.9;
 
 export type BarracudaState = 'away' | 'arriving' | 'circling' | 'leaving';
 
@@ -77,7 +80,9 @@ export class CirclingVisit {
   state: BarracudaState = 'away';
   /** The column's centre (updated in place; far out in the haze while away). */
   readonly centre: Vec3;
-  private wait = 0;
+  /** Seconds until it comes (Infinity: not this visit), or until it leaves. */
+  private wait = Infinity;
+  private roll?: VisitRoll;
   private time = 0;
   private seed: number;
 
@@ -87,7 +92,6 @@ export class CirclingVisit {
   ) {
     this.seed = seed >>> 0;
     this.centre = { x: 0, y: 0, z: this.hiddenZ() };
-    this.arrive();
   }
   hiddenZ(): number {
     return OUTER.glass.z - this.config.hidden;
@@ -102,11 +106,13 @@ export class CirclingVisit {
   private between(range: readonly [number, number]): number {
     return range[0] + this.random() * (range[1] - range[0]);
   }
-  /** The swimmer has (re-)entered the outer reef: the school is away, its first chance to come. */
-  arrive(): void {
+  /** The swimmer has entered the outer reef: the school is away, and this visit decides if it comes. */
+  arrive(roll: VisitRoll): void {
+    this.roll = roll;
+    this.seed = roll.seed();
     this.state = 'away';
     this.centre.z = this.hiddenZ();
-    this.wait = this.between(this.config.first);
+    this.wait = roll.first(this.config.odds);
   }
   /** Whether any of it may be in view. */
   get present(): boolean {
@@ -128,10 +134,7 @@ export class CirclingVisit {
     const c = this.centre;
     if (this.state === 'away') {
       this.wait -= dt;
-      if (this.wait <= 0) {
-        if (this.random() < this.config.chance) this.come();
-        else this.wait = this.between(this.config.every);
-      }
+      if (this.wait <= 0) this.come();
     } else if (this.state === 'arriving') {
       c.z = Math.min(this.circleZ(), c.z + this.config.drift * dt);
       if (c.z >= this.circleZ()) {
@@ -146,7 +149,7 @@ export class CirclingVisit {
       if (c.z <= this.hiddenZ()) {
         c.z = this.hiddenZ();
         this.state = 'away';
-        this.wait = this.between(this.config.every);
+        this.wait = this.roll?.again(this.config.odds) ?? Infinity;
       }
     }
   }
@@ -159,13 +162,24 @@ export class CirclingVisit {
       lift = h2 - 0.5,
       shape = b.ball ? Math.sqrt(Math.max(0.05, 1 - 4 * lift * lift)) : 1,
       r = (b.radius[0] + (b.radius[1] - b.radius[0]) * h1) * shape,
-      a = (i / b.count) * Math.PI * 2 * 3.1 + (b.speed / r) * this.time,
+      turn = Math.min(b.speed / r, MOST_TURN),
+      a = (i / b.count) * Math.PI * 2 * 3.1 + turn * this.time,
+      drift =
+        this.state === 'arriving'
+          ? b.drift
+          : this.state === 'leaving'
+            ? -b.drift
+            : 0,
       c = this.centre;
     out.x = c.x + Math.cos(a) * r;
     out.y = c.y + lift * b.height + 0.25 * Math.sin(a * 2 + i);
     out.z = c.z + Math.sin(a) * r;
-    // Swimming round with increasing angle: its velocity is along (-sin a, 0, cos a).
-    out.yaw = Math.atan2(-Math.cos(a), -Math.sin(a));
+    // Swimming round with increasing angle, its velocity is along (-sin a, 0, cos a), and it is
+    // carried by the whole school's drift as that comes and goes: it faces the way it moves.
+    out.yaw = Math.atan2(
+      -Math.cos(a) * r * turn - drift,
+      -Math.sin(a) * r * turn,
+    );
     out.effort = Math.sin(this.time * b.strokeHz * Math.PI * 2 + i * 2.39);
     return out;
   }

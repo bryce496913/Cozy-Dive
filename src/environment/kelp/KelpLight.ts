@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { KELP } from '../../config/passage';
 import type { Vec3 } from '../../config/world';
+import { KELP_SUN, LIGHT_BEAMS } from '../../config/lightBeams';
 import { beamGeometry, beamMaterial } from '../shared/LightBeam';
 
 /**
@@ -10,21 +11,10 @@ import { beamGeometry, beamMaterial } from '../shared/LightBeam';
  */
 export const KELP_BEAMS = {
   /** Where the gaps in the canopy are (x, z), over glades and the lane. */
-  at: [
-    [-3, -16],
-    [9, -24],
-    [-14, -28],
-    [4, -36],
-    [15, -44],
-    [-8, -44],
-    [10, -53],
-    [-16, -52],
-    [1, -56],
-    [17, -30],
-  ] as readonly (readonly [number, number])[],
+  at: LIGHT_BEAMS.kelp.beams,
   length: 21,
   /** The sun's direction (towards it), as the scene's sun light. */
-  sun: { x: -15, y: 60, z: -30 },
+  sun: KELP_SUN,
   /** Fully visible within `near` m of the eye, gone beyond `far`. */
   near: 9,
   far: 24,

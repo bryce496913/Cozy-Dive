@@ -83,6 +83,22 @@ export interface CaveNooks {
   readonly lionfish: readonly { readonly at: Vec3; readonly yaw: number }[];
 }
 
+/** A cleaning station on the wall, `a` round the cavern: the patch, the way out, the fish's wait. */
+export function wallStation(a: number): CaveNooks['station'] {
+  const st = onWall(a, -0.05, 0.975),
+    out = inward(st),
+    patch = offWall({ x: st.x, y: caveFloor(st.x, st.z) + 2.2, z: st.z }, 0.08);
+  return {
+    patch,
+    out,
+    home: {
+      x: patch.x + out.x * 3,
+      y: patch.y - 0.3,
+      z: patch.z + out.z * 3,
+    },
+  };
+}
+
 export function caveNooks(skylightTop: number): CaveNooks {
   // The moray: low in the right-hand wall, looking into the cave.
   const m = onWall(1.7, -0.22, 0.985),
@@ -105,9 +121,9 @@ export function caveNooks(skylightTop: number): CaveNooks {
       z: tr.z - 1.1,
     };
   // The cleaner shrimps: mid-height on the left-hand wall, the soldierfish waiting nearby.
-  const st = onWall(-1.6, -0.05, 0.975),
-    out = inward(st),
-    patch = offWall({ x: st.x, y: caveFloor(st.x, st.z) + 2.2, z: st.z }, 0.08);
+  // Astra creature baseline: clear of the great pillar on that side (which had been raised round it,
+  // hiding the shrimps and the fish they clean inside the rock).
+  const station = wallStation(-1.2);
   // The octopus: at the foot of the boulder at the left, on its side away from the middle.
   const or = rock(-14, -26),
     oa = Math.atan2(c.x - or.x, c.z - or.z) + 1.4,
@@ -158,15 +174,7 @@ export function caveNooks(skylightTop: number): CaveNooks {
       yaw: 2.2,
       air: { x: CAVE.skylight.x, y: skylightTop - 1.2, z: CAVE.skylight.z },
     },
-    station: {
-      patch,
-      out,
-      home: {
-        x: patch.x + out.x * 3,
-        y: patch.y - 0.3,
-        z: patch.z + out.z * 3,
-      },
-    },
+    station,
     octopus: { x: ox, y: caveFloor(ox, oz), z: oz, yaw: oa },
     octopusRocks: CAVE_ROCKS.filter(
       (r) => r !== or && Math.hypot(r.x - or.x, r.z - or.z) < 9,

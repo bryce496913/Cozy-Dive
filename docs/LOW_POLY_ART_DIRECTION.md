@@ -17,7 +17,47 @@ Rocks, stone formations and natural terrain follow their own rule, which superse
 - **Shading.** Smooth (or weighted) normals over broad planes: lighting reveals the geological form, not every triangle. Rock and terrain materials are not flat-shaded. Ice keeps its own crisp faceted identity, and man-made steel (the wreck) keeps its facets.
 - **Colour.** One dominant matte stone colour per world, with close secondary tones in a smooth field: sunlit tops lighter, undersides and grooves darker, a few broad patches. Never per-triangle colour, harsh white or black facets, gloss or photographic maps. The palettes are in `src/environment/shared/RockLibrary.ts` (`ROCK_PALETTES`) and `tools/art/lowpoly/rocks/soften_rocks.py`.
 - **Hierarchy.** Large stone masses set the landscape, coral gives colour and recognisable forms, plants give movement, animals give focus. Stone stays neutral and leaves bare surfaces and sand between colonies.
+- **Structure** (Astra A10). Detail on stone comes from geology: beds, partings, joints, silt and stains, from the one description in `src/environment/shared/Strata.ts`. Give new stone materials `addStrata` with their world's geology rather than adding noise. Stone may be worn back from its built shape (`carveStrata`), never built out, and colliders are made first, so animals keep their room.
 - **Budgets** (provisional): pebbles 24–100 triangles, small stones 50–200, standard rocks 120–400, large boulders 250–800, clusters 400–1,500, large reef foundations 800–3,000. Near and far tiers are decimated from one source and keep the silhouette, proportions and attachment surfaces.
+
+## Man-made things
+
+- **Built, not decorated** (Astra A11). Draw a made thing from the parts it is made of: a keyboard has keys, a tank has a hood with lids, an engine has cylinders, a chest has staves and nailed iron. Do not suggest them with a plain block or a texture.
+- Keep facets flat, edges cut with one plane, and colours in clear blocks. Wear, rust and silt vary by area, never per triangle.
+- Draw machinery inside the solid that stops the swimmer, and leave open any gap a swimmer fits through (0.56 m).
+- On the wreck, new parts go in `WreckInterior.ts` or `WreckExterior.ts`. They join the scene after growth is placed, so coral keeps its homes and stays outside.
+
+## Composition
+
+- **One subject per place** (Astra A11B). Office: the tank and its prints. Outer reef: the sand channels between coral heads. Kelp: the lit lane between dark stems. Wreck: the hull's outline. Sea cave: the floor under the skylight. Antarctic: the ice ceiling and its bright openings. New work supports that subject or stays out of its way.
+- Frame open water from its edges. Never plant in a lane, a channel or an animal's route.
+- Light and water colour come first: change those before adding geometry.
+- A small animal must be visible from its viewing spot in the scenery _as drawn_ (`src/discovery/DrawnScenery.ts`), not only past the collision hulls. Check all 22 with `validation/astra-composition.py --minis`.
+
+## Creature readability
+
+Astra A12 turned the Phase 2 seven-metre comparison into requirements. Each kind of animal is staged seven metres away in its own world, against the backdrop that suits it least, and compared with the same view without it. Differences are in OKLab; 0.035 counts as visible.
+
+| Kind                                                                | Visible outline | Mean difference along the outline |
+| ------------------------------------------------------------------- | --------------: | --------------------------------: |
+| Large animals, and small ones coloured to be seen                   |    at least 45% |                    at least 0.050 |
+| Small animals coloured like their water or their dark (camouflaged) |    at least 33% |                    at least 0.030 |
+| Rare miniatures, from their viewing spots                           |    at least 70% |                    at least 0.070 |
+
+- **Nothing glows.** No staged animal is more than 0.15 lighter than what is around it.
+- **Light tells.** The same animal is measurably lighter inside a shaft of light than beside it, and passes in both.
+- **Camouflage stays.** Never recolour a species, thin the fog or add a lamp to pass. Over pale sand and under bright ice an animal reads by being dark: leave it dark.
+- The six cases to protect: rays on sand, sharks by cave walls, pale animals beneath ice, dark fish in the wreck, miniatures among coral, and fish crossing between shade and light.
+- Animals take the water's light from `src/rendering/atmosphere/AnimalLight.ts`, set per world by `animals` in `src/config/waterProfiles.ts`. Copy an animal's material with `cloneAnimalMaterial`; a plain `clone()` loses it.
+- Shafts are placed in `src/config/lightBeams.ts`, for the drawn beam and the animals crossing it alike.
+
+Check with `python validation/astra-readability.py OUT`, which fails if any case misses. New species join its list with their hardest backdrop.
+
+## Water
+
+- **Water has a direction** (Astra A12B): brighter overhead, darker below. A roofed place darkens both ways.
+- Fog and the open water behind it share one colour, `waterToward` in `src/rendering/deepFog.ts`. Anything meant to fade into the distance must use the scene's fog or take its light from the water behind it. Never paint a fixed blue.
+- Set a place's water with `water`, `open` and `fogDensity` in `src/config/waterProfiles.ts`. Rerun the readability check after any change to them.
 
 ## Color
 

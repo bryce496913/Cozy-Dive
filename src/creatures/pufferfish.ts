@@ -22,6 +22,9 @@ export const PUFFER = {
   inflate: 0.7,
   deflate: 3.5,
   hold: 4,
+  /** How far ahead it watches for rising reef (m), and how fast it climbs over it (m/s). */
+  look: 0.6,
+  climb: 0.45,
   /** Tail beats (Hz) cruising, and how hard. */
   strokeHz: 1.6,
   stroke: 0.55,
@@ -88,7 +91,16 @@ export class Pufferfish {
         this.puff = Math.max(0, this.puff - dt / PUFFER.deflate);
     }
     // Puffed, it all but stops and turns to face the swimmer; otherwise it potters on.
-    const pace = PUFFER.speed * (1 - 0.9 * this.puff),
+    const above = PUFFER.above[0] * 0.7,
+      ahead =
+        this.ground(
+          p.x + Math.cos(this.pose.yaw) * PUFFER.look,
+          p.z - Math.sin(this.pose.yaw) * PUFFER.look,
+        ) + above,
+      // Where the reef rises ahead it climbs, waiting for its height rather than being lifted.
+      climb = Math.max(0, ahead - p.y),
+      pace =
+        PUFFER.speed * (1 - 0.9 * this.puff) * Math.max(0, 1 - climb / 0.25),
       tx = this.puff > 0.2 ? e.x : this.aim.x,
       tz = this.puff > 0.2 ? e.z : this.aim.z,
       want = Math.atan2(-(tz - p.z), tx - p.x),
@@ -97,12 +109,21 @@ export class Pufferfish {
       maxTurn = PUFFER.turn * dt;
     this.pose.yaw = yaw + Math.max(-maxTurn, Math.min(maxTurn, turn));
     // Forward is +X in the model; yaw turns it about +Y.
-    p.x += Math.cos(this.pose.yaw) * pace * dt;
-    p.z -= Math.sin(this.pose.yaw) * pace * dt;
-    p.y += (this.aim.y - p.y) * Math.min(1, dt * 0.4);
-    // Never into the reef.
-    const floor = this.ground(p.x, p.z) + PUFFER.above[0] * 0.7;
-    if (p.y < floor) p.y = floor;
+    const nx = p.x + Math.cos(this.pose.yaw) * pace * dt,
+      nz = p.z - Math.sin(this.pose.yaw) * pace * dt;
+    // Brushing past a ledge it was not facing: it waits there too, rising, until it is clear.
+    const under = this.ground(nx, nz) + above - p.y,
+      rise = Math.max(climb, under);
+    if (under < 0.2) {
+      p.x = nx;
+      p.z = nz;
+    }
+    const most = PUFFER.climb * dt,
+      drift = (this.aim.y - p.y) * Math.min(1, dt * 0.4);
+    p.y +=
+      rise > 0
+        ? Math.min(rise + 0.02, most)
+        : Math.max(-most, Math.min(most, drift));
     if (Math.hypot(this.aim.x - p.x, this.aim.z - p.z) < 0.4) this.pick();
     // Drifted too far from home (it was busy watching the swimmer): head back.
     if (Math.hypot(p.x - this.home.x, p.z - this.home.z) > PUFFER.range * 1.4)

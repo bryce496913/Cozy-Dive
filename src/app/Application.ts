@@ -39,7 +39,7 @@ import type { SeaCaveScene } from '../rendering/SeaCaveScene';
 import type { UnderIceScene } from '../rendering/UnderIceScene';
 import type { ShipwreckScene } from '../rendering/ShipwreckScene';
 import { SINKHOLE } from '../config/wreck';
-import { nextFrame, type BuildStats } from '../rendering/StagedBuild';
+import { spareFrame, type BuildStats } from '../rendering/StagedBuild';
 import type { OuterWatersScene } from '../rendering/OuterWatersScene';
 import type { WaterWorld } from '../rendering/WaterWorld';
 import { CLEFT, GROTTO, PASSAGE } from '../config/passage';
@@ -64,6 +64,7 @@ import {
 import { seenList } from '../discovery/sights';
 import { OFFICE, OFFICE_FOOTPRINTS } from '../config/office';
 import { FrameMeter, formatFrameSummary } from '../ui/frameMeter';
+import { SessionLog, tabStore } from '../ui/sessionLog';
 import {
   FIRST_VISIT,
   createSwimHint,
@@ -92,7 +93,6 @@ import {
   capabilityNotice,
   detectCapabilities,
 } from '../rendering/capabilities';
-import { loadVisits, saveVisits } from '../creatures/wallVisitors';
 import {
   DEFAULT_SETTINGS,
   defaultSettings,
@@ -161,14 +161,14 @@ export class Application {
   private officeTime = 0;
   /** Pass 022: whether the player has ever dived (hides the first-visit hint for good). */
   private dived = false;
-  /** v0.6 Pass 033: the number of the next visit to the outer reef. */
-  private visits = 0;
   /** Seconds walked in the office this visit, before the first-visit hint appears. */
   private officeVisit = 0;
   /** v0.6 Pass 054: earlier visits (greeting, first choice) and the one-time swim hint. */
   private onboarding!: Onboarding;
   private swimHint!: SwimHint;
   private readonly frameMeter = new FrameMeter();
+  /** Astra A13: how each place ran and loaded, kept while the frame time is shown. */
+  private readonly sessionLog = new SessionLog(tabStore());
   private lastFrameAt = 0;
   /** v0.3 Pass 021: the dive or surfacing in progress, if any. */
   private dive?: { path: DivePath; elapsed: number; splashed: boolean };
@@ -291,12 +291,6 @@ export class Application {
       this.onboarding = { ...FIRST_VISIT };
     }
     this.swimHint = createSwimHint(this.onboarding.swimHint);
-    // v0.6 Pass 033: the number of the next visit to the outer reef (0 without storage).
-    try {
-      this.visits = loadVisits(localStorage);
-    } catch {
-      this.visits = 0;
-    }
     try {
       this.sightings = loadJournal(localStorage);
     } catch {
@@ -428,6 +422,7 @@ export class Application {
         'pagehide',
         (event) => {
           // Cached pages retain their systems and resume after pageshow.
+          this.sessionLog.left();
           if (!event.persisted) this.dispose();
           else {
             this.music?.setVisible(false);
@@ -439,6 +434,7 @@ export class Application {
         'pageshow',
         () => {
           this.music?.setVisible(!document.hidden);
+          this.sessionLog.resumed();
         },
         { signal: this.abort.signal },
       );
@@ -461,6 +457,7 @@ export class Application {
           frame: this.frameMeter.summary
             ? formatFrameSummary(this.frameMeter.summary)
             : null,
+          session: this.settings.frameTime ? this.sessionLog.text() : null,
         });
       });
       this.ui.setLoading(true);
@@ -799,18 +796,13 @@ export class Application {
     // Retained as an idempotent safety net. Normal entry now starts this work at the tank-side
     // preload boundary, before the swimmer reaches the tunnel threshold.
     if (id === 'outer') this.outer?.begin();
-    // v0.6 Pass 033: each entry to the outer reef is a new visit for the wall's visitors.
-    if (id === 'outer' && this.waterWorld !== 'outer' && this.outer) {
-      this.outer.arrive(this.visits);
-      this.visits++;
-      try {
-        saveVisits(localStorage, this.visits);
-      } catch {
-        /* Unavailable storage: visits still change within this session. */
-      }
+    // Each entry to an area is a new visit: its luck, and so which rare visitors come, is drawn now.
+    if (id !== this.waterWorld) {
+      if (id === 'outer') this.outer?.arrive();
+      if (id === 'kelp') this.kelp?.arrive();
+      if (id === 'wreck') this.wreck?.arrive();
+      if (id === 'ice') this.ice?.arrive();
     }
-    // v0.6 Pass 048: each arrival under the ice starts its rare encounters over (none at once).
-    if (id === 'ice' && this.waterWorld !== 'ice') this.ice?.arrive();
     this.waterWorld = id;
     this.syncMusic();
     // Return to the tank is offered from either of the waters beyond it.
@@ -856,6 +848,9 @@ export class Application {
         // between deterministic construction batches, and disposing this scene cancels the build
         // if the player turns away long enough for the normal release policy to run.
         this.outer.begin();
+        void this.outer.reefPrepared.then((ok) => {
+          if (ok) this.sessionLog.loaded('outer', performance.now() - begun);
+        });
         const ms = performance.now() - begun;
         this.buildTimes.outer = {
           longest: ms,
@@ -900,7 +895,7 @@ export class Application {
                 fish: this.world!.authored.loader,
                 soundSpots: this.tankSoundSpots.length,
               },
-              nextFrame,
+              spareFrame,
               wanted,
             ),
           (scene) => {
@@ -947,7 +942,7 @@ export class Application {
                 fish: this.world!.authored.loader,
                 soundSpots: this.tankSoundSpots.length,
               },
-              nextFrame,
+              spareFrame,
               wanted,
             ),
           (scene) => {
@@ -978,7 +973,13 @@ export class Application {
    * when built, unless the application has closed meanwhile (then it is let go). How long it took,
    * piece by piece and in all, is kept in `buildTimes`.
    */
-  private buildWorld<T extends { dispose(): void; buildStats?: BuildStats }>(
+  private buildWorld<
+    T extends {
+      dispose(): void;
+      buildStats?: BuildStats;
+      prepared?: Promise<boolean>;
+    },
+  >(
     id: WaterWorldId,
     build: (wanted: () => boolean) => Promise<T | undefined>,
     take: (scene: T) => void,
@@ -1006,6 +1007,9 @@ export class Application {
           pieces: { ...(scene.buildStats?.pieces ?? {}) },
         };
         take(scene);
+        void scene.prepared?.then((ok) => {
+          if (ok) this.sessionLog.loaded(id, performance.now() - begun);
+        });
       },
       (error: unknown) => {
         if (this.building.get(id) === state) this.building.delete(id);
@@ -1036,7 +1040,7 @@ export class Application {
                 fish: this.world!.authored.loader,
                 soundSpots: this.tankSoundSpots.length,
               },
-              nextFrame,
+              spareFrame,
               wanted,
             ),
           (scene) => {
@@ -1081,7 +1085,7 @@ export class Application {
                 fish: this.world!.authored.loader,
                 soundSpots: this.tankSoundSpots.length,
               },
-              nextFrame,
+              spareFrame,
               wanted,
             ),
           (scene) => {
@@ -1178,14 +1182,24 @@ export class Application {
     }
   }
   /** Pass 022: feed the optional frame-time readout with real frame intervals. */
+  private wasPlaying = false;
   private measureFrame(now: number): void {
     if (!this.settings.frameTime) {
       this.ui.setFrameTime(null);
       this.lastFrameAt = 0;
+      this.wasPlaying = false;
       return;
     }
     const interval = this.lastFrameAt ? now - this.lastFrameAt : 0;
     this.lastFrameAt = now;
+    // Only time in play: paused or hidden, the interval is not a frame.
+    const playing = !!this.controls?.locked && !document.hidden;
+    if (playing && this.wasPlaying)
+      this.sessionLog.frame(
+        this.mode === 'office' ? 'office' : this.waterWorld,
+        interval,
+      );
+    this.wasPlaying = playing;
     const summary = this.frameMeter.record(interval);
     if (summary) this.ui.setFrameTime(formatFrameSummary(summary));
     else if (!this.frameMeter.summary) this.ui.setFrameTime('measuring…');

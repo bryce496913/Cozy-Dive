@@ -14,6 +14,7 @@ import { ReefAsset } from '../validation/ReefAsset';
  */
 const CASES = [
   ['humpbackWhale', 'Humpback_Root', 'vertical'],
+  ['minkeWhale', 'Minke_Root', 'vertical'],
   ['emperorPenguin', 'EmperorPenguin_Root', 'flippers'],
   ['harbourSeal', 'Seal_Root', 'lateral'],
   ['reefShark', 'Shark_Root', 'lateral'],
@@ -27,6 +28,7 @@ const CASES = [
   ['batRay', 'BatRay_Root', 'wings'],
   // Pass B4
   ['whitetipShark', 'Whitetip_Root', 'lateral'],
+  ['greatWhite', 'GreatWhite_Root', 'lateral'],
   ['leopardShark', 'LeopardShark_Root', 'lateral'],
   ['nurseShark', 'NurseShark_Root', 'lateral'],
   ['hammerhead', 'Hammerhead_Root', 'lateral'],

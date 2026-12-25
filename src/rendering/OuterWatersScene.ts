@@ -1,7 +1,12 @@
+import { VisitRoll } from '../creatures/visitRoll';
 import { RemoraRiders } from '../environment/shared/RemoraRiders';
 import { BlockerPool, type Blocker } from '../player/creatureBlock';
 import * as THREE from 'three';
+import { DrawnScenery } from '../discovery/DrawnScenery';
+import { inSlices } from '../environment/shared/Slices';
+import { ReefCrests, crestSeats } from '../environment/outer/ReefCrests';
 import { WATER_PROFILES } from '../config/waterProfiles';
+import { lightAnimals } from './atmosphere/AnimalLight';
 import { createLightRig } from './atmosphere/lightRig';
 import { advanceCaustics } from './atmosphere/Caustics';
 import type { AssetLoader } from '../assets/AssetLoader';
@@ -51,6 +56,7 @@ import {
 import type { WaterWorld } from './WaterWorld';
 import { WorldPreparation } from './WorldPreparation';
 import { warmUpScene } from './warmUp';
+import { Scenery, type SceneryOptions } from './Scenery';
 import { packLargeGeometry } from '../environment/shared/packAttributes';
 
 /**
@@ -76,6 +82,13 @@ export interface SharedLibraries {
   readonly soundSpots: number;
 }
 
+/** How the reef's own props and terrain are drawn (see `Scenery`; the reef sorts its corals). */
+const OUTER_SCENERY: SceneryOptions = {
+  props: { 'Christmas tree worms': { far: 'christmasTreeWorm', moving: true } },
+  tiles: ['Outer wall', 'Outer seabed', 'Cliff face'],
+  cell: 26,
+  swim: OUTER.bounds,
+};
 export class OuterWatersScene implements WaterWorld {
   readonly id = 'outer' as const;
   readonly scene = new THREE.Scene();
@@ -129,14 +142,16 @@ export class OuterWatersScene implements WaterWorld {
   /** V0.8 Pass 101: the reef's four rare miniatures. */
   minis?: ReefMinis;
   riders?: RemoraRiders;
-  /** This visit's number (see `arrive`), kept until the visitors exist. */
-  private visit = 0;
+  /** This visit's luck: who comes, drawn afresh on each entry (see `arrive`). */
+  private roll = new VisitRoll();
   /** What can be seen here: the reef's corals and seagrass, and its big creatures. */
   readonly sightings: SightCandidate[] = [];
   /** v0.6 Pass 046 review: how far it has got, and which parts loaded. */
   readonly preparation = new WorldPreparation();
   /** Where the soundscape's small sounds come from here (at the coral heads). */
   readonly soundSpots: Vec3[] = [];
+  /** Draws only the props and terrain in view (also read by the validation tools). */
+  visibility?: Scenery;
   /**
    * Resolves once it can be entered: the tunnel and cliff built and their shaders compiled
    * (false if disposed first). Pass 026: the reef itself is prepared later, in the tunnel.
@@ -311,6 +326,7 @@ export class OuterWatersScene implements WaterWorld {
           ...this.secret.colliders,
           ...this.reef.colliders,
         ]);
+      void this.dressCrests();
     });
     // Pass 026: one map of the reef's tops places the schools and lifts the creatures' routes.
     const drawn = this.reef.drawnPlacements,
@@ -373,18 +389,21 @@ export class OuterWatersScene implements WaterWorld {
     if (this.disposed) return false;
     const visitors = new WallVisitors(obstacles, fishLoader, this.sightings);
     this.visitors = visitors;
-    visitors.arrive(this.visit);
+    visitors.arrive(this.roll);
     this.scene.add(visitors.root);
     const sides = new SideVisitors(obstacles, fishLoader);
     this.sides = sides;
+    sides.arrive(visitors.plan.map((p) => p.id));
     this.scene.add(sides.root);
     const barracuda = new BarracudaSchool(fishLoader);
     this.barracuda = barracuda;
+    barracuda.arrive(this.roll);
     this.scene.add(barracuda.root);
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     if (this.disposed) return false;
     const life = new ReefLife(fishLoader, drawn, obstacles);
     this.life = life;
+    life.arrive(this.roll);
     this.scene.add(life.root);
     // Homes with viewing spots in open water (the reef's own solid hulls); initialization only.
     const solid = this.world;
@@ -400,7 +419,10 @@ export class OuterWatersScene implements WaterWorld {
           solid.contains(c, x, y, z),
       ),
     );
+    // Astra A11B: seated in plain sight of the reef as drawn, not only of its hulls.
     this.minis = minis;
+    await inSlices(minis.settle(this.sceneryBeside), () => !this.disposed);
+    if (this.disposed) return false;
     const prep = this.preparation;
     const [, loaded, visiting, , schooling, living, small] = await Promise.all([
       prep.track('schools', this.schools.ready),
@@ -450,11 +472,16 @@ export class OuterWatersScene implements WaterWorld {
     this.sightings.push(
       ...reefSightings(drawn),
       ...creatures.sightings,
+      // The hammerheads pass too deep to be noted from the back edge; beside the glass they are near.
+      ...sides.sightings,
       ...this.reef.sightings,
     );
     // v0.6 Pass 041: while the swimmer is in the tunnel, upload every coral and rock at every
     // detail level (one copy of each drawn in the warm-up), so none pops in on first sight.
     this.reef.primeAll();
+    // The miniatures have chosen their homes: from here on, only what is seen of the terrain.
+    this.visibility = new Scenery([this.scene], OUTER_SCENERY);
+    this.visibility.prime();
     await warmUpScene(
       this.renderer,
       this.scene,
@@ -467,17 +494,57 @@ export class OuterWatersScene implements WaterWorld {
     return true;
   }
   /**
-   * v0.6 Pass 033: the swimmer has entered the outer reef again (visit number `visit`): the wall's
-   * visitors start over, in this visit's order. Call on crossing in, far from the wall.
+   * The swimmer has entered the outer reef: everyone starts over, and `roll` decides which of the
+   * rare visitors come this time. Call on crossing in, far from the wall.
    */
-  arrive(visit: number): void {
-    this.visit = visit;
-    this.visitors?.arrive(visit);
-    this.barracuda?.arrive();
-    this.life?.arrive();
+  arrive(roll = new VisitRoll()): void {
+    this.roll = roll;
+    if (this.visitors) {
+      this.visitors.arrive(roll);
+      this.sides?.arrive(this.visitors.plan.map((p) => p.id));
+    }
+    this.barracuda?.arrive(roll);
+    this.life?.arrive(roll);
   }
   get bounds(): Bounds {
     return OUTER.bounds;
+  }
+  /** The reef as it is drawn from `at` (it draws only what is near the eye). Initialization only. */
+  private readonly sceneryBeside = (at: Readonly<Vec3>): DrawnScenery => {
+    this.reef.resort(this.beside.set(at.x, at.y, at.z));
+    const scenery = new DrawnScenery(
+      [this.reef.root, this.environment.root],
+      at,
+      3,
+      /water|light|beam|glow|mote|worms/i,
+    );
+    // Copied: back to what the swimmer sees before another frame is drawn.
+    this.reef.resort(this.camera.position);
+    return scenery;
+  };
+  private readonly beside = new THREE.Vector3();
+  private crests?: ReefCrests;
+  /** Astra A11B: soft corals on the rocks' bare tops, once the gardens have taken their ledges. */
+  private async dressCrests(): Promise<void> {
+    // The miniatures choose their places first.
+    if (!(await this.reefPrepared) || this.disposed) return;
+    const seats = await inSlices(
+      crestSeats(
+        this.reef.drawnPlacements,
+        (template) => {
+          const rock = this.reef.root.getObjectByName(
+            `Outer rock ${template} (detail 0)`,
+          );
+          return rock instanceof THREE.Mesh ? rock.geometry : undefined;
+        },
+        this.reef.gardens?.root,
+        Object.values(this.minis?.homes ?? {}).map((h) => h.position),
+      ),
+      () => !this.disposed,
+    );
+    if (!seats?.length || this.disposed) return;
+    this.crests = new ReefCrests(seats);
+    this.scene.add(this.crests.mesh);
   }
   get collision(): CollisionWorld {
     return this.world;
@@ -532,6 +599,7 @@ export class OuterWatersScene implements WaterWorld {
       (LOADING.dark + (1 - LOADING.dark) * this.reveal);
     for (let i = 0; i < this.lights.length; i++)
       this.lights[i].intensity = this.brightness[i] * dim;
+    lightAnimals('outer', dim);
     this.background.copy(this.dome.horizon);
     this.glass.update(this.camera.position);
     this.horizon.update(dt, active);
@@ -561,6 +629,8 @@ export class OuterWatersScene implements WaterWorld {
       this.camera,
       player.position,
     );
+    this.minis?.detail.update(this.camera);
+    if (this.reefReady) this.visibility?.update(this.camera);
     this.renderer.render(this.scene, this.camera);
   }
   /** Remoras on the whale shark, the manta and the great white, seated once each appears. */
@@ -575,6 +645,7 @@ export class OuterWatersScene implements WaterWorld {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.visibility?.dispose();
     this.secret.dispose();
     this.preparation.dispose();
     this.ready = false;
@@ -591,6 +662,7 @@ export class OuterWatersScene implements WaterWorld {
     this.minis?.dispose();
     this.riders?.dispose();
     this.sightings.length = 0;
+    this.crests?.dispose();
     this.reef.dispose();
     this.environment.dispose();
     this.dome.dispose();

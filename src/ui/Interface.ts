@@ -115,13 +115,13 @@ export class Interface {
         <label class="check"><input id="reduced-motion" type="checkbox" aria-describedby="reduced-motion-note" />Reduced camera motion</label><p id="reduced-motion-note">Direct mouse-look, with plant and particle motion still. Breathing buoyancy and subtle swimming sway are suppressed, and transitions are shorter and calmer.</p>
         <label class="check"><input id="audio-enabled" type="checkbox" />Ambient audio</label>
         <label for="graphics-detail">Graphics detail</label><select id="graphics-detail" aria-describedby="graphics-note"><option value="full">Full detail</option><option value="lighter">Lighter</option></select><p id="graphics-note">Lighter draws at a lower resolution, for smoother swimming on modest graphics. Every creature and scene stays the same.</p>
-        <label class="check"><input id="frame-time" type="checkbox" />Show frame time</label><p>A small readout of frame time and frame rate, for checking performance on this device.</p>
+        <label class="check"><input id="frame-time" type="checkbox" />Show frame time</label><p>A small readout of frame time and frame rate. While it is on, Beta feedback below also sums up how each place ran and loaded this session.</p>
         <label for="master-volume">Master volume <output id="master-volume-value"></output></label><input id="master-volume" type="range" min="0" max="100" step="1" />
         <p id="audio-status" role="status">Audio begins when you enter. Press M while swimming to mute.</p>
         <p class="save-status" id="save-status" role="status">Preferences saved on this device.</p>
         <details class="feedback" id="feedback"><summary>Beta feedback</summary>
           <p>Thank you for trying Cozy Diver. Tell us what felt calm, and what got in the way. Nothing is sent automatically; the details below are only what you choose to paste.</p>
-          <label for="feedback-details">Your browser and graphics</label><textarea id="feedback-details" rows="4" readonly></textarea>
+          <label for="feedback-details">Your browser, graphics and session</label><textarea id="feedback-details" rows="4" readonly></textarea>
           <div class="feedback-actions"><button type="button" id="copy-details">Copy details</button><a id="feedback-link" href="${FEEDBACK_URL}" target="_blank" rel="noopener noreferrer">Open the feedback form ↗</a></div>
           <p class="copy-status" id="copy-status" role="status"></p>
         </details>
@@ -552,6 +552,14 @@ export class Interface {
     this.enter.disabled = loading;
     this.enter.setAttribute('aria-busy', String(loading));
     this.labelEnter();
+    // A returning visitor's first choice could not take the focus while it was settling.
+    if (
+      !loading &&
+      !this.entered &&
+      !this.enter.classList.contains('secondary') &&
+      document.activeElement === document.body
+    )
+      this.enter.focus();
   }
   /** The water button's words: where it goes, or that the water is still settling. */
   private labelEnter(): void {

@@ -6,14 +6,22 @@ import { reefPresentation } from '../environment/ReefHabitat';
 import { AuthoredReef } from '../environment/AuthoredReef';
 import { TankOutlook } from './TankOutlook';
 import { warmUpScene } from './warmUp';
+import { Scenery, type PropPlan } from './Scenery';
 import { pixelRatioFor, type GraphicsDetail } from './graphicsDetail';
 import { findSeahorseGrip } from '../creatures/discoveries/SeahorseGrip';
 import { SEAHORSE_SCALE } from '../creatures/discoveries/Seahorse';
 import { AssetLoader } from '../assets/AssetLoader';
 import type { PlayerPresence } from '../fish/FishDiverReaction';
 import * as THREE from 'three';
+import {
+  hasPlantShape,
+  type DistantId,
+} from '../environment/shared/distantShape';
+import { DrawnScenery } from '../discovery/DrawnScenery';
 import { advanceCaustics } from './atmosphere/Caustics';
 import { WATER_PROFILES } from '../config/waterProfiles';
+import { lightAnimals } from './atmosphere/AnimalLight';
+import { stillWater } from './deepFog';
 import { createLightRig } from './atmosphere/lightRig';
 import { TANK_LIGHTING } from '../config/tankLighting';
 import { Aquarium } from '../environment/Aquarium';
@@ -41,7 +49,30 @@ export interface Presentation {
   dispose(): void;
 }
 
+/** How the tank's instanced plants and loose shells are drawn (see `Scenery`). */
+function tankProps(root: THREE.Object3D): PropPlan {
+  const props: Record<string, PropPlan[string]> = {},
+    shells = /^Reef debris (?:pebbles (\d)|Shell_(\d))$/;
+  root.traverse((o) => {
+    if (!(o instanceof THREE.InstancedMesh)) return;
+    const near = o.geometry as THREE.BufferGeometry,
+      debris = shells.exec(o.name);
+    if (debris)
+      props[o.name] = {
+        far: (debris[1]
+          ? `pebble_${debris[1]}`
+          : `shell_${debris[2]}`) as DistantId,
+      };
+    // The library's plants have a distant shape; its corals and the fallback plants do not.
+    else if (near.getAttribute('plantMotion'))
+      props[o.name] = hasPlantShape(near) ? { far: 'plant' } : {};
+    else if (/^(Reef debris|Backdrop reef)/.test(o.name)) props[o.name] = {};
+  });
+  return props;
+}
 export class UnderwaterScene implements WaterWorld {
+  /** Draws only the props and seabed in view (also read by the validation tools). */
+  visibility?: Scenery;
   readonly scene = new THREE.Scene();
   /** v0.6 Pass 059: see `setDetail`. */
   private detail: GraphicsDetail = 'full';
@@ -102,6 +133,9 @@ export class UnderwaterScene implements WaterWorld {
       antialias: true,
       powerPreference: 'high-performance',
     });
+    // Astra A13: reading back every program's logs makes the driver finish compiling at once, on
+    // the frame. Kept while developing, where a broken shader must say so.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.setPixelRatio(
       pixelRatioFor(window.devicePixelRatio, this.detail),
     );
@@ -132,9 +166,8 @@ export class UnderwaterScene implements WaterWorld {
     this.assetStatus.style.cssText =
       'position:absolute;bottom:1rem;left:1rem;color:white;pointer-events:none;font:14px sans-serif';
     host.append(this.assetStatus);
-    // KTX2 textures need the renderer to choose a GPU-compressed transcode target.
-    this.authored = new AuthoredAquarium(this.aquarium, this.renderer);
-    this.reefLoader = new AssetLoader(undefined, undefined, this.renderer);
+    this.authored = new AuthoredAquarium(this.aquarium);
+    this.reefLoader = new AssetLoader();
     // V0.8 Pass 082/083: the composed reef (the benchmark section and the habitat), unless
     // `?reef=original` asks for the accepted tank (`?reef=benchmark`: the Pass 082 section alone).
     this.reef = new AuthoredReef(
@@ -161,6 +194,13 @@ export class UnderwaterScene implements WaterWorld {
             )
               this.reef.drapeSand(o);
           });
+        // Everything has its place: from here on, only what is seen is drawn.
+        this.visibility = new Scenery([this.aquarium.root], {
+          props: tankProps(this.aquarium.root),
+          tiles: ['Tank seabed'],
+          cell: 14,
+        });
+        this.visibility.prime();
         // Pass 021: include the surfacing view's shader, so the first surfacing does not hitch.
         const probe = this.outsideMesh();
         this.scene.add(probe);
@@ -243,18 +283,53 @@ export class UnderwaterScene implements WaterWorld {
   private async showRareMinis(): Promise<void> {
     const rare = this.aquarium.anchoredLife.hidden.rare;
     if (!(await rare.load(this.authored.loader))) return;
-    rare.perchCrab((plant) => {
-      const toWorld = new THREE.Matrix4();
-      if (
-        plant.species.id !== 'soft-coral' ||
-        !this.aquarium.plants.drawnMatrix(plant, toWorld)
-      )
-        return undefined;
-      return {
-        points: this.reef.plantTemplatePositions('soft-coral', plant.template),
-        toWorld,
-      };
-    });
+    rare.perchCrab(
+      (plant) => {
+        const toWorld = new THREE.Matrix4();
+        if (
+          plant.species.id !== 'soft-coral' ||
+          !this.aquarium.plants.drawnMatrix(plant, toWorld)
+        )
+          return undefined;
+        return {
+          points: this.reef.plantTemplatePositions(
+            'soft-coral',
+            plant.template,
+          ),
+          toWorld,
+        };
+      },
+      this.reef.softFields,
+      this.aquarium.plants.timeUniform,
+    );
+    // Astra A11B: the leaf sheep up on its frond, in plain sight of the tank as drawn.
+    rare.climbLeafSheep(
+      (plant) => {
+        const toWorld = new THREE.Matrix4();
+        if (
+          plant.species.id !== 'caulerpa' ||
+          !this.aquarium.plants.drawnMatrix(plant, toWorld)
+        )
+          return undefined;
+        return {
+          points: this.reef.plantTemplatePositions('caulerpa', plant.template),
+          toWorld,
+        };
+      },
+      (at) =>
+        new DrawnScenery(
+          [
+            this.aquarium.hardscape.root,
+            this.aquarium.ornaments.root,
+            this.aquarium.plants.root,
+            this.aquarium.grass.root,
+            this.reef.root,
+          ],
+          at,
+          2.4,
+          /water|light|mote/i,
+        ),
+    );
     const home = rare.homes.pikachu,
       n = home.orientation,
       down = new THREE.Vector3(-n.x, -n.y, -n.z),
@@ -303,6 +378,8 @@ export class UnderwaterScene implements WaterWorld {
     player?: PlayerPresence,
   ): void {
     this.simulate(time, reducedMotion, dt, active, player, this.camera);
+    this.aquarium.anchoredLife.hidden.rare.detail.update(this.camera);
+    this.visibility?.update(this.camera);
     this.renderer.render(this.scene, this.camera);
   }
   /**
@@ -361,7 +438,10 @@ export class UnderwaterScene implements WaterWorld {
     active: boolean,
     player: PlayerPresence | undefined,
     camera: THREE.Camera,
+    miniature = false,
   ): void {
+    lightAnimals('tank');
+    stillWater();
     if (this.babies) {
       this.babies.update(dt, active, reducedMotion, player, camera);
       if (this.babies.empty) {
@@ -373,7 +453,7 @@ export class UnderwaterScene implements WaterWorld {
     this.aquarium.update(time, reducedMotion, dt, active, player);
     // After the home fish move, so the added fish school with where they are now.
     this.tankFish?.update(dt, active, reducedMotion, player, camera);
-    this.authored.update(camera);
+    this.authored.update(camera, miniature);
     this.decoration?.update(camera);
     this.presentation?.update();
   }
@@ -394,6 +474,7 @@ export class UnderwaterScene implements WaterWorld {
       clearColor = this.renderer.getClearColor(this.clearColor),
       clearAlpha = this.renderer.getClearAlpha();
     if (fog instanceof THREE.FogExp2) fog.density = fogDensity;
+    stillWater();
     // Seen from the room, the tank shows the room itself, not a capture of it (Pass 027).
     const outlook = this.outlook.mesh.visible;
     this.outlook.mesh.visible = false;
@@ -406,6 +487,8 @@ export class UnderwaterScene implements WaterWorld {
     try {
       this.renderer.setRenderTarget(target);
       this.renderer.clear();
+      this.aquarium.anchoredLife.hidden.rare.detail.update(camera);
+      this.visibility?.update(camera);
       this.renderer.render(this.scene, camera);
     } finally {
       this.renderer.setRenderTarget(previous);
@@ -429,6 +512,8 @@ export class UnderwaterScene implements WaterWorld {
     this.babies = undefined;
     this.tankFish?.dispose();
     this.tankFish = undefined;
+    this.visibility?.dispose();
+    this.visibility = undefined;
     this.reef.dispose();
     this.authored.dispose();
     this.aquarium.dispose();

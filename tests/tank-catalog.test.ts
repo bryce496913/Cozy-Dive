@@ -331,3 +331,41 @@ it('releases an incomplete decoration library and exposes no invisible colliders
     material.dispose();
   }
 });
+
+it('gives the same answer beside the chest whether its lid is up or down', async () => {
+  const { Aquarium } = await import('../src/environment/Aquarium');
+  const { tankContext } = await import('../src/catalog/TankContext');
+  const q = new Aquarium();
+  try {
+    const lid = () => {
+        const { min, max } = q.ornaments.lidCollider;
+        return { min: { ...min }, max: { ...max } };
+      },
+      shut = lid(),
+      context = tankContext(q),
+      allowed = (c: typeof context) => {
+        const out: string[] = [];
+        for (let x = -8; x <= -3; x += 0.25)
+          for (let z = 6.5; z <= 12.5; z += 0.25) {
+            const i: TankItem = {
+              id: 'tank-1',
+              kind: 'caulerpa',
+              position: { x, y: c.surface(x, z), z },
+              rotation: 0.5,
+            };
+            if (validPlacement(i, [], c)) out.push(`${x},${z}`);
+          }
+        return out;
+      },
+      before = allowed(context);
+    expect(before.length).toBeGreaterThan(0);
+    // Ten seconds or so in, the lid is up.
+    for (let i = 0; i < 140; i++) q.ornaments.update(0.1, true, false);
+    expect(lid().max.y).toBeGreaterThan(shut.max.y + 0.4);
+    expect(allowed(context)).toEqual(before);
+    // And for a tank opened at that moment.
+    expect(allowed(tankContext(q))).toEqual(before);
+  } finally {
+    q.dispose();
+  }
+});

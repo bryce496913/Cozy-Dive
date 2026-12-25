@@ -4,6 +4,7 @@ import type { AssetId } from '../../assets/AssetRegistry';
 import type { AssetLease, AssetLoader } from '../../assets/AssetLoader';
 import { ICE } from '../../config/passage';
 import type { Vec3 } from '../../config/world';
+import type { SolidGround } from '../../creatures/solidGround';
 import {
   AdelieGroup,
   EmperorDives,
@@ -63,9 +64,10 @@ export class IceLife {
     private readonly loader: AssetLoader,
     ground: (x: number, z: number) => number,
     stones: readonly { x: number; y: number; z: number; size: number }[],
+    solid?: SolidGround,
   ) {
     this.root.name = 'Under-ice life';
-    const limits = iceLimits(ground);
+    const limits = iceLimits(ground, solid);
     this.emperors = new EmperorDives(createPose, limits);
     this.adelies = new AdelieGroup(createPose, limits);
     this.seal = new WeddellSeal(createPose(), limits, 0);

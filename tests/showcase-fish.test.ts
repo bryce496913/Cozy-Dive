@@ -53,30 +53,33 @@ describe('Pass 018 showcase anatomy and independent fins', () => {
     const d = CORE_FISH['ocellaris-clownfish'],
       white = new THREE.Color(d.palette[3]),
       dark = new THREE.Color(d.palette[2]);
-    for (const center of [-0.29, -0.01, 0.31]) {
+    const [a, b, e] = [0, 1, 2].map(() => new THREE.Vector3()),
+      match = (i: number, want: THREE.Color) =>
+        Math.abs(c.getX(i) - want.r) < 1e-6 &&
+        Math.abs(c.getY(i) - want.g) < 1e-6;
+    // The bands lean and swell, so each is measured by its area within reach of its middle.
+    for (const center of [-0.3, -0.01, 0.285]) {
       let whites = 0,
-        borders = 0;
+        borders = 0,
+        borderFacets = 0;
       for (let i = 0; i < p.count; i += 3) {
-        const x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / (3 * d.length);
-        const delta = Math.abs(x - center);
-        const actual = new THREE.Color().fromBufferAttribute(c, i);
-        if (delta < 0.04) {
-          if (
-            Math.abs(actual.r - white.r) < 1e-6 &&
-            Math.abs(actual.g - white.g) < 1e-6
-          )
-            whites++;
+        a.fromBufferAttribute(p, i);
+        b.fromBufferAttribute(p, i + 1);
+        e.fromBufferAttribute(p, i + 2);
+        const x = (a.x + b.x + e.x) / (3 * d.length),
+          area = b.sub(a).cross(e.sub(a)).length() / 2;
+        if (Math.abs(x - center) > 0.09) continue;
+        // The dorsal fin's dark edge stands clear of the torso.
+        if (Math.abs(a.y) > 0.5 * d.depth * d.length) continue;
+        if (match(i, white)) whites += area;
+        if (match(i, dark)) {
+          borders += area;
+          borderFacets++;
         }
-        if (
-          delta > 0.04 &&
-          delta < 0.052 &&
-          Math.abs(actual.r - dark.r) < 1e-6 &&
-          Math.abs(actual.g - dark.g) < 1e-6
-        )
-          borders++;
       }
-      expect(whites).toBeGreaterThan(6);
-      expect(borders).toBeGreaterThan(6);
+      expect(whites).toBeGreaterThan(0);
+      expect(borderFacets).toBeGreaterThan(6);
+      expect(borders).toBeLessThan(whites * 0.5);
     }
     expect(g.groups).toHaveLength(0);
     g.dispose();

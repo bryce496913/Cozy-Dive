@@ -1482,6 +1482,21 @@ button.album-card:hover {
 :is(.page-turn-under, .page-turn-reveal, .page-turn-leaf).is-right {
   left: 50%;
 }
+/* A narrow screen's stacked pages turn together, at their full width (see turnStack). */
+:is(.page-turn-under, .page-turn-leaf).is-stacked {
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+  background-color: var(--album-paper);
+}
+.page-turn-leaf.is-stacked {
+  transform-origin: left center;
+  backface-visibility: hidden;
+  box-shadow: 0 0 22px rgb(0 0 0 / 22%);
+}
+.page-turn-under.is-stacked > .album-page {
+  position: static;
+}
 .page-turn-reveal {
   z-index: 2;
   background: linear-gradient(90deg, rgb(40 30 10 / 45%), rgb(40 30 10 / 8%));

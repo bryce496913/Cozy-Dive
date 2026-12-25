@@ -28,6 +28,7 @@ import {
 } from '../src/environment/ReefHabitat';
 import { integrationRoutes } from '../src/environment/SwimRoutes';
 import type { ConvexCollider } from '../src/player/collision';
+import { plantKindForNode } from '../src/environment/shared/VegetationLibrary';
 import { ReefAsset } from '../validation/ReefAsset';
 
 /** V0.8 Pass 083: the whole-tank habitat stays safe to swim, fish, decorate and roll back. */
@@ -234,12 +235,11 @@ describe('V0.8 Pass 083 reef habitat', () => {
 
   it('ships unit-height organic plant templates and roots every plant clear of solid rock', () => {
     for (const kind of Object.keys(REEF_HABITAT.plantMotion)) {
-      const ys = points(`Habitat_Plant_${kind}`).map((v) => v.y);
-      expect(Math.min(...ys)).toBeGreaterThanOrEqual(-0.01);
-      expect(Math.max(...ys)).toBeCloseTo(1, 2);
-      expect(asset.primitive(`Habitat_Plant_${kind}`).attributes).toContain(
-        'TEXCOORD_1',
-      );
+      // The bounds the shared plant library is fitted to (its shapes carry their own phases).
+      const { min, max } = asset.bounds(`Habitat_Plant_${kind}`);
+      expect(min.y).toBeGreaterThanOrEqual(-0.01);
+      expect(max.y).toBeCloseTo(1, 2);
+      expect(plantKindForNode(`Habitat_Plant_${kind}`)).toBeDefined();
     }
     const spots = asset.doc.nodes.filter((n) =>
       n.name.startsWith('Habitat_PlantSpot_'),

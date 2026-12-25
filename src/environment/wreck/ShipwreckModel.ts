@@ -1,3 +1,7 @@
+import { GARDEN_SLICE_MS } from '../shared/CoralGardens';
+import { placementMemo } from '../shared/PlacementMemo';
+import { HULL_PLACEMENTS } from '../placements/hull';
+import { SurfaceQuery } from '../shared/SurfaceAttachment';
 import { facetTerrain } from '../shared/TerrainFacets';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -16,9 +20,11 @@ import {
 } from './WreckLayout';
 import {
   WRECK_GROWTH,
+  growthTier,
   type GrowthMode,
   type GrowthSurface,
 } from './WreckGrowth';
+import { currentReach, swayInCurrent } from '../shared/LargeLife';
 
 /**
  * The shipwreck's meshes, built in code from `WreckLayout` so they match its collision: a riveted
@@ -30,13 +36,13 @@ import {
  * winches, ventilator cowls and bollards; rudder and propeller under the counter; and sponges,
  * soft corals and sea fans grown over it all. Owns its GPU objects.
  */
-type RGB = readonly [number, number, number];
-const RUST: RGB = [0.4, 0.22, 0.14];
-const STEEL: RGB = [0.37, 0.34, 0.3];
-const PAINT: RGB = [0.5, 0.48, 0.43];
+export type RGB = readonly [number, number, number];
+export const RUST: RGB = [0.4, 0.22, 0.14];
+export const STEEL: RGB = [0.37, 0.34, 0.3];
+export const PAINT: RGB = [0.5, 0.48, 0.43];
 const DECK: RGB = [0.37, 0.32, 0.25];
 const BOTTOM: RGB = [0.42, 0.16, 0.12];
-const DARK: RGB = [0.08, 0.07, 0.06];
+export const DARK: RGB = [0.08, 0.07, 0.06];
 const GROWTH_FILM: RGB = [0.3, 0.34, 0.23];
 const frac = (v: number) => v - Math.floor(v);
 
@@ -52,7 +58,7 @@ function random(seed: number): () => number {
  * the surface normal's vertical component. V0.8 Pass 086: normals come first so the colour can
  * follow the surface's facing: silt settles on what faces up, grime gathers under overhangs.
  */
-function painted(
+export function painted(
   g: THREE.BufferGeometry,
   colour: (x: number, y: number, z: number, up: number) => RGB,
   smoothNormals = false,
@@ -76,7 +82,7 @@ function painted(
  * whatever faces up (patchy, thickest on level surfaces), dark grime under whatever faces down.
  */
 const SILT: RGB = [0.5, 0.46, 0.36];
-function settled(c: RGB, x: number, z: number, up: number): RGB {
+export function settled(c: RGB, x: number, z: number, up: number): RGB {
   const patchy =
       0.65 + 0.35 * Math.sin(x * 1.7 + z * 0.9) * Math.sin(z * 2.3 - x * 1.3),
     silt = Math.max(0, Math.min(1, (up - 0.55) / 0.4)) * 0.5 * patchy,
@@ -179,8 +185,8 @@ function crustColour(c: RGB, k: number, x: number, y: number, z: number): RGB {
     tint = mix(mix(CORALLINE, OCHRE, b * 0.6), TURF, a * a * 0.7);
   return mix(c, tint, Math.min(0.85, k));
 }
-const scale = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
-const mix = (a: RGB, b: RGB, t: number): RGB => [
+export const scale = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
+export const mix = (a: RGB, b: RGB, t: number): RGB => [
   a[0] + (b[0] - a[0]) * t,
   a[1] + (b[1] - a[1]) * t,
   a[2] + (b[2] - a[2]) * t,
@@ -190,7 +196,7 @@ const mix = (a: RGB, b: RGB, t: number): RGB => [
  * world-space grid (dark lines, rust bleeding below them) and a patchy growth film, so decks,
  * the hold and the superstructure read as the same plated steel as the hull.
  */
-function weathered(base: RGB, box?: THREE.Box3) {
+export function weathered(base: RGB, box?: THREE.Box3) {
   return (x: number, y: number, z: number, up = 0): RGB => {
     const mottle =
         0.8 +
@@ -1465,6 +1471,37 @@ interface PreparedShipwreck {
   readonly parts: readonly THREE.BufferGeometry[];
 }
 
+function seeded(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+/** Astra A11B: where growth takes the ship's bare ends and port side, and how much of it. */
+export const RECLAIM = {
+  seed: 111201,
+  /** `band`: height up the side, 0 at the turn of the bilge to 1 at the rail. */
+  clumps: [
+    { side: -1, z: SHIP.bowZ + 2.2, band: 0.85, spread: 1.8 },
+    { side: 1, z: SHIP.bowZ + 2.6, band: 0.7, spread: 2 },
+    { side: -1, z: SHIP.bowZ + 5.5, band: 0.45, spread: 2 },
+    { side: -1, z: SHIP.bowZ + 10, band: 0.95, spread: 2.6 },
+    { side: -1, z: -36, band: 0.8, spread: 2.4 },
+    { side: -1, z: -22, band: 0.95, spread: 2 },
+    { side: -1, z: SHIP.sternZ - 5, band: 0.8, spread: 2.2 },
+    { side: -1, z: SHIP.sternZ - 2, band: 0.5, spread: 1.4 },
+    { side: 1, z: SHIP.sternZ - 2, band: 0.85, spread: 1.4 },
+  ],
+  kinds: [
+    ['Wreck encrusting mats', 60],
+    ['Wreck encrusting sponges', 54],
+    ['Wreck soft corals', 40],
+    ['Wreck sea fans', 16],
+    ['Wreck plate corals', 16],
+  ],
+} as const;
+
 export class ShipwreckModel {
   readonly root = new THREE.Group();
   private readonly geometries: THREE.BufferGeometry[] = [];
@@ -1572,7 +1609,7 @@ export class ShipwreckModel {
   /** Sponges and soft corals over the decks and the upper hull, sea fans on the sides. */
   private growth(
     rand: () => number,
-    surfaces: Record<GrowthSurface, THREE.Material>,
+    surfaces: Record<GrowthSurface, THREE.MeshStandardMaterial>,
   ): void {
     const m = new THREE.Matrix4(),
       q = new THREE.Quaternion(),
@@ -1709,7 +1746,19 @@ export class ShipwreckModel {
         s.set(k * (0.8 + rand() * 0.5), k, k * (0.8 + rand() * 0.5));
         mesh.setMatrixAt(placed, m.compose(at, q, s));
         const [r, g, bl] = palette[Math.floor(rand() * palette.length)];
-        mesh.setColorAt(placed, colour.setRGB(r, g, bl));
+        // Related colonies share the local current and silt exposure. No
+        // extra random samples: every authored transform stays reproducible.
+        const exposure =
+          Math.sin(at.z * 0.73 + at.x * 0.35) +
+          0.45 * Math.cos(at.y * 1.7 - at.z * 0.3);
+        mesh.setColorAt(
+          placed,
+          colour.setRGB(
+            r * (1 + 0.075 * exposure),
+            g * (1 + 0.035 * exposure),
+            bl * (1 - 0.055 * exposure),
+          ),
+        );
         placed++;
       }
       mesh.count = placed;
@@ -1731,6 +1780,157 @@ export class ShipwreckModel {
         kind.palette,
         kind.mode,
       );
+      if (kind.current) {
+        // Same surface, moving: seated, coloured and culled exactly as before.
+        const { mesh } = this.growthMeshes[this.growthMeshes.length - 1],
+          material = surfaces[kind.surface].clone();
+        swayInCurrent(material, this.currentTime, kind.current);
+        this.materials.push(material);
+        mesh.material = material;
+        mesh.userData.currentReach = currentReach(kind.current);
+      }
+    }
+    this.reclaimed = { surfaces, clear: clearOfOpenings };
+  }
+  /** What the later growth needs of the first. */
+  private reclaimed?: {
+    readonly surfaces: Record<GrowthSurface, THREE.MeshStandardMaterial>;
+    readonly clear: (x: number, y: number, z: number) => boolean;
+  };
+  /**
+   * Astra A11B: the ends and the port side, which the shared sites had left almost bare plate:
+   * growth takes hold along the edges first (the rail, the rubbing strake, the stem and the
+   * counter), in a few clumps, so it breaks up the steel's long lines while the outline of the
+   * ship still reads. Outside only, seated on the hull as drawn. In steps, and only once the
+   * gardens stand: they read the growth round them, so it would otherwise move them and their
+   * boulders.
+   */
+  *reclaim(): Generator<void, void> {
+    const from = this.reclaimed,
+      hull = this.root.getObjectByName('Wreck hull');
+    if (!from || !(hull instanceof THREE.Mesh)) return;
+    this.reclaimed = undefined;
+    const { surfaces, clear } = from,
+      // In the ship's own frame.
+      plate = new THREE.Mesh(
+        hull.geometry as THREE.BufferGeometry,
+        new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
+      ),
+      query = new SurfaceQuery(
+        [{ mesh: plate, kind: 'wreck', id: 'hull' }],
+        placementMemo('hull', HULL_PLACEMENTS),
+      );
+    let slice = performance.now();
+    try {
+      const rand = seeded(RECLAIM.seed),
+        m = new THREE.Matrix4(),
+        q = new THREE.Quaternion(),
+        turn = new THREE.Quaternion(),
+        n = new THREE.Vector3(),
+        up = new THREE.Vector3(0, 1, 0),
+        at = new THREE.Vector3(),
+        s = new THREE.Vector3(),
+        colour = new THREE.Color();
+      for (const [name, count] of RECLAIM.kinds) {
+        const kind = WRECK_GROWTH.find((k) => k.name === name)!,
+          geometry = kind.build(),
+          mesh = new THREE.InstancedMesh(
+            geometry,
+            surfaces[kind.surface],
+            count,
+          );
+        mesh.name = name;
+        this.geometries.push(geometry);
+        let placed = 0;
+        for (let tries = 0; placed < count && tries < count * 30; tries++) {
+          const clump =
+              RECLAIM.clumps[Math.floor(rand() * RECLAIM.clumps.length)],
+            z = clump.z + (rand() + rand() - 1) * clump.spread,
+            band = clump.band + (rand() + rand() - 1) * 0.2,
+            size =
+              kind.size[0] + (kind.size[1] - kind.size[0]) * rand() * rand();
+          if (z < SHIP.bowZ + 0.6 || z > SHIP.sternZ - 0.4) continue;
+          const y = 1.2 + Math.min(1, Math.max(0, band)) * (railAt(z) - 1.6),
+            x = clump.side * (hullX(z, y) - hullInset(y, z));
+          if (Math.abs(x) < 0.3 || !clear(x, y, z)) continue;
+          // Astra A13: a frame for every few milliseconds of work, not one for every ray.
+          if (performance.now() - slice > GARDEN_SLICE_MS) {
+            yield;
+            slice = performance.now();
+          }
+          const from = x + clump.side,
+            side = query.once(
+              [from, y, z],
+              () =>
+                query.cast(at.set(from, y, z), s.set(-clump.side, 0, 0), 2)
+                  ?.point.x,
+            );
+          // Not through a breach to the far side.
+          if (side === undefined || Math.abs(side - x) > 0.25) continue;
+          at.set(side - clump.side * 0.01, y, z);
+          n.set(
+            clump.side,
+            kind.mode === 'fan'
+              ? 1.6
+              : kind.mode === 'shelf'
+                ? 4
+                : kind.mode === 'crust'
+                  ? 0.02
+                  : 0.15,
+            0,
+          ).normalize();
+          q.setFromUnitVectors(up, n).multiply(
+            turn.setFromAxisAngle(
+              up,
+              kind.mode === 'fan'
+                ? Math.PI / 2 + (rand() - 0.5) * 0.5
+                : rand() * Math.PI * 2,
+            ),
+          );
+          mesh.setMatrixAt(placed, m.compose(at, q, s.setScalar(size)));
+          const [r, g, b] =
+            kind.palette[Math.floor(rand() * kind.palette.length)];
+          mesh.setColorAt(placed++, colour.setRGB(r, g, b));
+        }
+        mesh.count = placed;
+        mesh.computeBoundingSphere();
+        this.root.add(mesh);
+        this.growthMeshes.push({ mesh, mode: kind.mode });
+      }
+    } finally {
+      query.dispose();
+      plate.material.dispose();
+    }
+  }
+  private readonly currentTime = { value: 0 };
+  /** A09: advance the algae's current (simulation seconds; still while paused or with reduced motion). */
+  update(dt: number, active: boolean, reducedMotion: boolean): void {
+    if (this.disposed || !active || reducedMotion || !(dt > 0)) return;
+    this.currentTime.value += Math.min(dt, 0.1);
+  }
+  readonly distantGrowth = new Map<THREE.InstancedMesh, THREE.BufferGeometry>();
+  /** Only after seating. Keep transforms and materials, retire the dense
+   * placement proxy before the first shader warm-up. */
+  prepareGrowthDetail(): void {
+    for (const { mesh } of this.growthMeshes) {
+      const kind = WRECK_GROWTH.find((k) => k.name === mesh.name);
+      if (!kind || this.distantGrowth.has(mesh)) continue;
+      if (kind.distant) {
+        const far = kind.distant();
+        this.geometries.push(far);
+        this.distantGrowth.set(mesh, far);
+        continue;
+      }
+      if (!kind.draw) continue;
+      const proxy = mesh.geometry;
+      proxy.computeBoundingBox();
+      const near = growthTier(kind, proxy.boundingBox!, 1);
+      const far = growthTier(kind, proxy.boundingBox!, 0);
+      this.geometries[this.geometries.indexOf(proxy)] = near;
+      this.geometries.push(far);
+      this.distantGrowth.set(mesh, far);
+      mesh.geometry = near;
+      proxy.dispose();
     }
   }
   /** Pass 027C.2: the surface growth meshes and how each kind grows (for attachment). */
@@ -1743,6 +1943,7 @@ export class ShipwreckModel {
       if (o instanceof THREE.InstancedMesh) o.dispose();
     });
     this.root.clear();
+    this.distantGrowth.clear();
     this.geometries.forEach((g) => g.dispose());
     this.materials.forEach((m) => m.dispose());
   }

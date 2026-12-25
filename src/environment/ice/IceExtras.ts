@@ -157,7 +157,7 @@ function brinicleGeometry(): THREE.BufferGeometry {
  * (a few flat fracture faces worn round at their edges) over a lumpy body, in the dark basalt of
  * the seabed's erratics (was a pale, evenly lumpy icosahedron, a second rock family beside them).
  */
-function dropstoneGeometry(): THREE.BufferGeometry {
+export function dropstoneGeometry(): THREE.BufferGeometry {
   const g = new THREE.IcosahedronGeometry(0.5, 3),
     p = g.getAttribute('position'),
     cuts = [

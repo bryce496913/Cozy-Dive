@@ -93,7 +93,7 @@ try {
         reefReady: !!a.outer?.isReefReady,
         edgeTime: w?.edgeTime ?? 0,
         arrived: w?.arrived ?? 0,
-        order: w ? [...w.order] : [],
+        order: w ? w.plan.map((p) => p.id) : [],
         shown: w
           ? w.creatures.root.children.filter((c) => c.visible).length
           : 0,
@@ -127,6 +127,15 @@ try {
     assert.equal(s.world, 'outer', 'swimming through the crevice');
     for (let i = 0; i < 900 && !s.reefReady; i++) s = await step(2);
     assert(s.reefReady, 'the outer reef is prepared');
+    // Its animals follow the reef. Nobody is drawn for this visit: only what is called here comes.
+    await page.evaluate(async () => {
+      const { outer } = window.__cozy;
+      await outer.prepared;
+      outer.arrive();
+      const { roll } = outer;
+      roll.first = () => Infinity;
+      outer.arrive(roll);
+    });
     return step(1);
   };
   await step(2);

@@ -1,9 +1,12 @@
+import { addStrata } from '../shared/Strata';
 import { GROUND_PROFILES } from '../ground/GroundProfile';
 import { GroundSurface } from '../ground/GroundSurface';
 import {
   attachWreckGrowthSteps,
   type WorldAttachment,
 } from '../EnvironmentGrowth';
+import { placementMemo } from '../shared/PlacementMemo';
+import { WRECK_PLACEMENTS } from '../placements/wreck';
 import { drain } from '../shared/AttachmentPlacement';
 import { terrainSurface } from '../shared/TerrainFacets';
 import * as THREE from 'three';
@@ -107,6 +110,8 @@ export class WreckEnvironment {
         vertexColors: true,
         roughness: 1,
       });
+    // Astra A10: the wreck lies in the sea cave's own limestone.
+    for (const stone of [rock, inside]) addStrata(stone, 'cave');
     this.materials.push(rock, inside, sand);
     const add = (g: THREE.BufferGeometry, m: THREE.Material, name: string) => {
       // Pass 027B: soft low-poly natural surfaces (ice keeps its facets).
@@ -388,11 +393,13 @@ export class WreckEnvironment {
     const attachment = yield* attachWreckGrowthSteps(
       this.root,
       this.ship.growthMeshes,
+      placementMemo('wreck', WRECK_PLACEMENTS),
     );
     this.attachment = attachment;
     // Playtest: the gardens' boulders are solid.
     this.colliders.push(...(attachment.gardens?.colliders ?? []));
-    this.root.add(this.maze.mesh);
+    this.root.add(this.maze.mesh, this.maze.fittings);
+    yield* this.ship.reclaim();
     return this;
   }
   /** Fade the shaft's glow with the eye's distance (every frame, any motion setting). */

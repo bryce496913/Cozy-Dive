@@ -12,6 +12,8 @@ import type { AssetLease, AssetLoader } from '../assets/AssetLoader';
 import { babyDefinition } from '../config/babies';
 import { acquireCollectionArt } from '../environment/TankCollectionArt';
 import { creatureStroke } from '../environment/creatureStroke';
+import { naturalMaterial } from '../environment/shared/NaturalMaterials';
+import { addStrata } from '../environment/shared/Strata';
 import { addShapeMotion, driveShapeMotion } from '../environment/ShapeMotion';
 import type { CollectionEntry } from './registry';
 
@@ -94,9 +96,42 @@ export const PREVIEW_FLAT_TILT = 0.55;
 export const PREVIEW_SLENDER = 0.28;
 export const PREVIEW_SLENDER_SCALE = 1.4;
 
+/** How one card differs from the usual framing. */
+export interface PreviewView {
+  /** Drawn this much larger. */
+  readonly zoom?: number;
+  /** Tipped towards the viewer by this much (radians) rather than the usual. */
+  readonly tilt?: number;
+  /** Turned this much further (radians; positive shows more of its side). */
+  readonly turn?: number;
+  /** Fitted by its resting body, not by everywhere its poses could reach (the mimic's others). */
+  readonly resting?: boolean;
+}
+/**
+ * Astra A14: animals the usual framing left small, because long antennae, arms or wings, or the
+ * reach of a pose the card never shows, set their size. Every other card keeps the usual framing.
+ */
+export const PREVIEW_VIEWS: Readonly<Record<string, PreviewView>> = {
+  'species:mimic-octopus': { zoom: 1.05, tilt: 0.7, resting: true },
+  'species:wonderpus': { zoom: 1.75, tilt: 0.4 },
+  'species:banded-coral-shrimp': { zoom: 1.3 },
+  'species:spiny-lobster': { zoom: 1.3 },
+  'species:cleaner-shrimp': { zoom: 1.45 },
+  'species:skeleton-shrimp': { zoom: 1.25 },
+  'species:sea-pen': { zoom: 1.12 },
+  'species:western-gull': { zoom: 1.28, turn: -0.6 },
+  'species:weedy-seadragon': { zoom: 1.35 },
+  'species:ornate-ghost-pipefish': { zoom: 1.25 },
+  'species:cleaner-wrasse': { zoom: 1.5 },
+  'species:conger-eel': { zoom: 1.12, turn: 0.35 },
+  'species:moray-eel': { zoom: 1.4 },
+  'species:juvenile-wolf-eel': { zoom: 1.12, turn: 0.35 },
+  'species:ribbon-worm': { zoom: 1.1, tilt: 0.9 },
+};
+
 /** Centre `model` and scale it to fit a unit box (tall models a little less); returns the holder. */
-function fitted(model: THREE.Object3D): THREE.Group {
-  const box = visibleBounds(model),
+function fitted(model: THREE.Object3D, view: PreviewView = {}): THREE.Group {
+  const box = visibleBounds(model, view.resting),
     size = box.getSize(new THREE.Vector3()),
     holder = new THREE.Group(),
     inner = new THREE.Group();
@@ -109,10 +144,13 @@ function fitted(model: THREE.Object3D): THREE.Group {
   const rest = visibleBounds(model, true).getSize(new THREE.Vector3());
   if (rest.y < PREVIEW_FLAT * Math.max(rest.x, rest.z))
     inner.rotation.x = PREVIEW_FLAT_TILT;
+  if (view.tilt !== undefined) inner.rotation.x = view.tilt;
+  inner.rotation.y = view.turn ?? 0;
   const stretch =
     second < PREVIEW_SLENDER * longest ? PREVIEW_SLENDER_SCALE : 1;
   inner.scale.setScalar(
-    stretch / Math.max(1e-6, size.x, size.y / PREVIEW_TALL_MARGIN, size.z),
+    ((view.zoom ?? 1) * stretch) /
+      Math.max(1e-6, size.x, size.y / PREVIEW_TALL_MARGIN, size.z),
   );
   holder.add(inner);
   return holder;
@@ -123,7 +161,8 @@ export async function buildPreview(
   entry: CollectionEntry,
   loaders: PreviewLoaders,
 ): Promise<Preview> {
-  const m = entry.model;
+  const m = entry.model,
+    view = PREVIEW_VIEWS[entry.id];
   // Animals placed in the tank, and the aquarium's residents built from the same anchored-life
   // library: the tank's own collection art (its models, tints, nodes and procedural shapes).
   if (entry.tank?.slot === 'animal' || (m.type === 'asset' && m.nodes)) {
@@ -143,7 +182,7 @@ export async function buildPreview(
         loaders.creatures,
       );
     art.far.visible = false;
-    const object = fitted(art.model);
+    const object = fitted(art.model, view);
     return {
       object,
       update: (t, stroke) => art.update(1, stroke, t),
@@ -175,7 +214,7 @@ export async function buildPreview(
           right: keys.Stroke_Right,
         });
     });
-    const object = fitted(lease.model);
+    const object = fitted(lease.model, view);
     return {
       object,
       update: (time, stroke) => {
@@ -204,7 +243,7 @@ export async function buildPreview(
       if (sways) addShapeMotion(geometry, 'sway');
       const material = coralMaterial(),
         mesh = new THREE.Mesh(geometry, material),
-        object = fitted(mesh);
+        object = fitted(mesh, view);
       return {
         object,
         update: (t) => {
@@ -223,17 +262,23 @@ export async function buildPreview(
       throw Error(`Reef library has no ${m.node}`);
     }
     node.updateMatrixWorld(true);
-    const copy = node.clone(true);
+    const copy = node.clone(true),
+      // As the tank draws it: the reef's own rock surface.
+      stone = addStrata(naturalMaterial('sandstone'), 'reef');
     copy.position.set(0, 0, 0);
     copy.rotation.set(0, 0, 0);
     copy.traverse((o) => {
       if (/_LOD\d/.test(o.name)) o.visible = false;
+      if (o instanceof THREE.Mesh) o.material = stone;
     });
-    const object = fitted(copy);
+    const object = fitted(copy, view);
     return {
       object,
       update: () => undefined,
-      dispose: () => release(lease, loaders.reef, 'reef'),
+      dispose: () => {
+        stone.dispose();
+        release(lease, loaders.reef, 'reef');
+      },
     };
   }
   throw Error(`No preview for ${entry.id}`);

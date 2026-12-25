@@ -4,16 +4,20 @@ import { AssetLoader } from '../src/assets/AssetLoader';
 import { ASSET_REGISTRY } from '../src/assets/AssetRegistry';
 import { CRUISE_SPECIES } from '../src/config/creatures';
 import { OUTER } from '../src/config/passage';
-import { VISITING, WALL_VISITOR_IDS } from '../src/config/visitors';
+import {
+  VISITING,
+  WALL_VISITOR_IDS,
+  type WallVisitorId,
+} from '../src/config/visitors';
+import {
+  SIDE_VISITORS,
+  SideVisitors,
+} from '../src/environment/outer/SideVisitors';
 import type { Vec3 } from '../src/config/world';
 import {
   atWallEdge,
   entryDistance,
-  loadVisits,
-  saveVisits,
-  visitorOrder,
-  visitorsDue,
-  type VisitStore,
+  planVisitors,
 } from '../src/creatures/wallVisitors';
 import type { SightCandidate } from '../src/discovery/journal';
 import { SIGHTS, creatureSight, sightLabel } from '../src/discovery/sights';
@@ -28,7 +32,9 @@ import {
   hiddenMargin,
 } from '../src/environment/outer/WallVisitors';
 import type { PlayerPresence } from '../src/fish/FishDiverReaction';
+import { ENCOUNTERS } from '../src/config/encounters';
 import { assetFixture } from './fixtures/assetFixture';
+import { everyone, nobody, rollOf } from './fixtures/visitRolls';
 
 const v = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 const lip = OUTER.dropOff.start;
@@ -47,35 +53,26 @@ const edgeSpots = [-widest, -18, -6, 0, 9, 18, widest].flatMap((x) => [
 ]);
 
 describe('Pass 033 wall visitors: who comes, and when', () => {
-  it('opens each visit with a different animal, and brings all five', () => {
-    const firsts = new Set<string>();
-    for (let visit = 0; visit < 40; visit++) {
-      const order = visitorOrder(visit);
-      expect([...order].sort()).toEqual([...WALL_VISITOR_IDS].sort());
-      expect(visitorOrder(visit)).toEqual(order);
-      expect(order[0]).not.toBe(visitorOrder(visit + 1)[0]);
-      if (visit < WALL_VISITOR_IDS.length) firsts.add(order[0]);
-    }
-    // Five visits in a row open with each of the five.
-    expect(firsts.size).toBe(WALL_VISITOR_IDS.length);
-    // The rest are not always in the same order.
-    const tails = new Set(
-      Array.from({ length: 20 }, (_, i) => visitorOrder(i).slice(1).join()),
+  it('draws who comes on each visit: not everyone, not always the same, soonest first', () => {
+    const plans = Array.from({ length: 200 }, (_, i) =>
+      planVisitors(rollOf(i)),
     );
-    expect(tails.size).toBeGreaterThan(5);
-    // Nonsense visit numbers still give a full order.
-    for (const odd of [Number.NaN, -3, 2.7, Number.MAX_SAFE_INTEGER])
-      expect(visitorOrder(odd)).toHaveLength(WALL_VISITOR_IDS.length);
-  });
-  it('brings one more kind the longer the swimmer stays at the edge', () => {
-    expect(visitorsDue(0)).toBe(0);
-    expect(visitorsDue(VISITING.first - 0.01)).toBe(0);
-    expect(visitorsDue(VISITING.first)).toBe(1);
-    expect(visitorsDue(VISITING.first + VISITING.interval - 0.01)).toBe(1);
-    expect(visitorsDue(VISITING.first + VISITING.interval)).toBe(2);
-    expect(visitorsDue(VISITING.first + 4 * VISITING.interval)).toBe(5);
-    expect(visitorsDue(1e9)).toBe(WALL_VISITOR_IDS.length);
-    expect(visitorsDue(Number.NaN)).toBe(0);
+    for (const plan of plans)
+      for (let i = 0; i < plan.length; i++) {
+        const { first } = ENCOUNTERS.outerReef[plan[i].id];
+        expect(plan[i].at).toBeGreaterThanOrEqual(first[0]);
+        expect(plan[i].at).toBeLessThanOrEqual(first[1]);
+        if (i) expect(plan[i].at).toBeGreaterThanOrEqual(plan[i - 1].at);
+      }
+    const sizes = new Set(plans.map((p) => p.length));
+    expect(sizes.has(0)).toBe(true);
+    expect(sizes.has(WALL_VISITOR_IDS.length)).toBe(true);
+    for (const id of WALL_VISITOR_IDS) {
+      const share =
+        plans.filter((p) => p.some((v) => v.id === id)).length / plans.length;
+      expect(share, id).toBeGreaterThan(0.15);
+      expect(share, id).toBeLessThan(0.7);
+    }
   });
   it('counts as at the edge only near the lip, across the reef', () => {
     for (const p of edgeSpots)
@@ -83,30 +80,6 @@ describe('Pass 033 wall visitors: who comes, and when', () => {
     expect(atWallEdge(v(0, 2, lip + VISITING.near + 1))).toBe(false);
     expect(atWallEdge(v(0, 7, OUTER.cliffZ - 2))).toBe(false);
     expect(atWallEdge(v(widest + 1, 1, edgeZ))).toBe(false);
-  });
-  it('keeps its visit counter through absent, corrupt and unavailable storage', () => {
-    const map = new Map<string, string>(),
-      store: VisitStore = {
-        getItem: (k) => map.get(k) ?? null,
-        setItem: (k, value) => void map.set(k, value),
-      };
-    expect(loadVisits(store)).toBe(0);
-    expect(saveVisits(store, 3)).toBe(true);
-    expect(loadVisits(store)).toBe(3);
-    for (const bad of ['-2', 'three', '1.5', '1e400', '{}']) {
-      map.set(VISITING.storageKey, bad);
-      expect(loadVisits(store)).toBe(0);
-    }
-    const broken: VisitStore = {
-      getItem: () => {
-        throw Error('denied');
-      },
-      setItem: () => {
-        throw Error('full');
-      },
-    };
-    expect(loadVisits(broken)).toBe(0);
-    expect(saveVisits(broken, 4)).toBe(false);
   });
   it('lists each visitor as a sight with its own name', () => {
     expect(sightLabel('species:manta-ray')).toBe('Reef manta ray');
@@ -246,15 +219,15 @@ describe('Pass 033 wall visitors: on the reef', () => {
     c.updateMatrixWorld();
     return c;
   };
-  it('come one by one while the swimmer waits at the edge, each out of sight, and start over on the next visit', async () => {
+  it('those drawn come one by one while the swimmer is at the edge, each out of sight, and start over on the next visit', async () => {
     const sightings: SightCandidate[] = [],
       loader = new AssetLoader(async (url) => visitorFixture(url)),
       w = new WallVisitors(obstacles, loader, sightings);
     try {
       expect(await w.ready).toBe(true);
-      w.arrive(2);
-      const order = visitorOrder(2);
-      expect(w.order).toEqual(order);
+      w.arrive(everyone(2));
+      const order = w.plan.map((p) => p.id);
+      expect([...order].sort()).toEqual([...WALL_VISITOR_IDS].sort());
       // Away from the edge, nobody comes however long the swimmer stays.
       const back = v(0, 2, OUTER.cliffZ - 6),
         edge = v(-6, 1.2, edgeZ);
@@ -269,18 +242,14 @@ describe('Pass 033 wall visitors: on the reef', () => {
       for (let i = 0; i < 30 * 60; i++)
         w.update(1 / 30, false, false, player(edge), camera(edge), edge);
       expect(w.arrived).toBe(0);
-      // At the edge: the first after `first` seconds, then one more each interval.
+      // At the edge: each at its own moment.
       const seen = new Set<string>();
-      for (
-        let i = 0;
-        i < 30 * (VISITING.first + 4 * VISITING.interval + 1);
-        i++
-      ) {
+      for (let i = 0; i < 30 * (w.plan[w.plan.length - 1].at + 1); i++) {
         const before = w.arrived;
         w.update(1 / 30, true, false, player(edge), camera(edge), edge);
         if (w.arrived > before) {
-          const id = w.order[before];
-          expect(id).toBe(order[before]);
+          const { id, at } = w.plan[before];
+          expect(w.edgeTime).toBeGreaterThanOrEqual(at);
           expect(w.isHere(id)).toBe(true);
           // Every member of it starts out of sight.
           w.creatures.cruisers.forEach((c, k) => {
@@ -311,20 +280,51 @@ describe('Pass 033 wall visitors: on the reef', () => {
       expect(
         Math.hypot(first.position.x - was.x, first.position.z - was.z),
       ).toBeGreaterThan(1.5);
-      // The next visit starts over: nobody here, no sights, a different first animal.
-      w.arrive(3);
-      w.update(1 / 30, true, false, player(back), camera(back), back);
+      // The next visit starts over: nobody here, no sights. Nobody was drawn for this one, so
+      // nobody comes however long the swimmer waits at the edge.
+      w.arrive(nobody());
+      for (let i = 0; i < 30 * 600; i++)
+        w.update(1 / 30, true, false, player(edge), camera(edge), edge);
       expect(w.arrived).toBe(0);
       expect(sightings).toHaveLength(0);
       expect(w.creatures.root.children.filter((c) => c.visible)).toHaveLength(
         0,
       );
-      expect(w.order[0]).not.toBe(order[0]);
     } finally {
       w.dispose();
       w.dispose();
       loader.dispose();
     }
     expect(w.creatures.root.children).toHaveLength(0);
+  });
+  it('only those drawn for the visit circle the side glass, and only they can be seen', async () => {
+    const loader = new AssetLoader(async (url) => visitorFixture(url)),
+      sides = new SideVisitors(obstacles, loader),
+      at = v(0, 2, OUTER.cliffZ - 6);
+    const shown = () =>
+      SIDE_VISITORS.filter((_, i) => sides.creatures.isGroupShown(i)).map(
+        (g) => g.species,
+      );
+    const visit = (ids: WallVisitorId[]) => {
+      sides.arrive(ids);
+      sides.update(1 / 30, true, false, player(at), camera(at));
+    };
+    try {
+      expect(await sides.ready).toBe(true);
+      visit([]);
+      expect(shown()).toEqual([]);
+      expect(sides.sightings.length).toBeGreaterThan(0);
+      expect(sides.sightings.some((c) => c.visibleFrom!(at))).toBe(false);
+      visit(['whale-shark', 'humpback-whale']);
+      expect(shown()).toEqual(['whale-shark']);
+      expect(
+        new Set(
+          sides.sightings.filter((c) => c.visibleFrom!(at)).map((c) => c.id),
+        ),
+      ).toEqual(new Set([creatureSight('whale-shark')]));
+    } finally {
+      sides.dispose();
+      loader.dispose();
+    }
   });
 });

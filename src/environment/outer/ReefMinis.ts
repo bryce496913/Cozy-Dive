@@ -1,3 +1,4 @@
+import { SmallCreatureDetail } from '../../rendering/CreatureDetail';
 import * as THREE from 'three';
 import type { AssetLease, AssetLoader } from '../../assets/AssetLoader';
 import type { SightCandidate } from '../../discovery/journal';
@@ -5,6 +6,7 @@ import { OUTER_SIGHTS } from '../../discovery/sights';
 import type { Sight } from '../../discovery/sights';
 import type { PlayerPresence } from '../../fish/FishDiverReaction';
 import type { Vec3 } from '../../config/world';
+import type { DrawnScenery } from '../../discovery/DrawnScenery';
 import { OUTER } from '../../config/passage';
 import { creatureStroke } from '../creatureStroke';
 import type { ReefPlacement } from './OuterReefLayout';
@@ -14,8 +16,8 @@ import { seabedHeight } from './OuterTerrain';
  * V0.8 Pass 101: the outer reef's four rare miniatures. Each lives in one stable microhabitat
  * of the existing reef (nothing is added to the reef itself and nothing spawns at random):
  *
- * - a **pair of harlequin shrimp** (Hymenocera picta) on the sand in the shade beneath a plate
- *   coral's shelf, stepping now and then and waving their petal claws;
+ * - a **pair of harlequin shrimp** (Hymenocera picta) sharing an open ledge of a plate
+ *   coral, stepping now and then and waving their petal claws;
  * - an **ornate ghost pipefish** (Solenostomus paradoxus) hovering head-down in front of a sea
  *   fan, swaying with it;
  * - a **hairy frogfish** (Antennarius striatus) by a patch of rubble, shuffling slowly on its fins
@@ -82,6 +84,8 @@ export interface ReefMiniHome {
 
 /** Height (m) of the drawn sand's ripples above the terrain function. */
 export const SAND_LIFT = 0.02;
+/** Where the harlequin shrimp's mate stands beside it (m). */
+const MATE = { x: 0.09, z: -0.03 } as const;
 /** Directions sand is looked for in: towards the open water first. */
 const TOWARDS_OPEN = [0, 0.7, -0.7, 1.4, -1.4] as const;
 /**
@@ -101,6 +105,56 @@ function inside(p: Readonly<Vec3>): boolean {
 const flat = (a: { x: number; z: number }, b: { x: number; z: number }) =>
   Math.hypot(a.x - b.x, a.z - b.z);
 
+/** Whether a point is inside the reef's solid hulls. */
+type Blocked = (x: number, y: number, z: number) => boolean;
+/**
+ * A clear spot to look from: the first of eight directions round the animal (towards the open
+ * water first) where the reef stays well below the eye along the whole line of sight. `sees` may
+ * also ask the reef as drawn.
+ */
+function viewOf(
+  at: Readonly<Vec3>,
+  lift: number,
+  blocked: Blocked,
+  sees: (eye: Readonly<Vec3>) => boolean = () => true,
+): Vec3 | undefined {
+  // Lower and nearer first; the eye may rise (looking down into the reef) while the animal
+  // stays well within reach.
+  for (const [d, rise] of [
+    [1.1, 0],
+    [1.5, 0],
+    [1.1, 0.5],
+    [1.5, 0.5],
+    [1.2, 1],
+    [1.4, 1.4],
+  ] as const)
+    for (const a of [0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, Math.PI]) {
+      const v = {
+        x: at.x + Math.sin(a) * d,
+        y: at.y + lift + rise,
+        z: at.z + Math.cos(a) * d,
+      };
+      if (Math.hypot(d, lift + rise) > REEF_MINI_TUNING.reach - 0.3) continue;
+      if (!inside(v)) continue;
+      let clear = true;
+      for (const u of [0.35, 0.6, 0.85, 1]) {
+        const x = at.x + (v.x - at.x) * u,
+          z = at.z + (v.z - at.z) * u,
+          y = at.y + (v.y - at.y) * u;
+        // The line of sight through open water, and room for the swimmer at the eye.
+        if (
+          blocked(x, y, z) ||
+          (u === 1 && (blocked(x, y - 0.3, z) || blocked(x, y + 0.3, z)))
+        ) {
+          clear = false;
+          break;
+        }
+      }
+      if (clear && sees(v)) return v;
+    }
+  return undefined;
+}
+
 /**
  * The four homes from the reef's layout alone (pure; no WebGL). `placements` are the reef's
  * pieces as drawn (seated on the rocks).
@@ -108,7 +162,7 @@ const flat = (a: { x: number; z: number }, b: { x: number; z: number }) =>
 export function reefMiniHomes(
   placements: readonly ReefPlacement[],
   /** Whether a point is inside the reef's solid hulls (the scene's collision; none if absent). */
-  blocked: (x: number, y: number, z: number) => boolean = () => false,
+  blocked: Blocked = () => false,
 ): Readonly<Record<ReefMiniKind, ReefMiniHome>> {
   const t = REEF_MINI_TUNING,
     taken: Vec3[] = [];
@@ -124,47 +178,6 @@ export function reefMiniHomes(
     x: p.x + Math.sin(angle) * r,
     z: p.z + Math.cos(angle) * r,
   });
-  /**
-   * A clear spot to look from: the first of eight directions round the animal (towards the
-   * open water first) where the reef stays well below the eye along the whole line of sight.
-   */
-  const viewOf = (at: Readonly<Vec3>, lift: number): Vec3 | undefined => {
-    // Lower and nearer first; the eye may rise (looking down into the reef) while the animal
-    // stays well within reach.
-    for (const [d, rise] of [
-      [1.1, 0],
-      [1.5, 0],
-      [1.1, 0.5],
-      [1.5, 0.5],
-      [1.2, 1],
-      [1.4, 1.4],
-    ] as const)
-      for (const a of [0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, Math.PI]) {
-        const v = {
-          x: at.x + Math.sin(a) * d,
-          y: at.y + lift + rise,
-          z: at.z + Math.cos(a) * d,
-        };
-        if (Math.hypot(d, lift + rise) > t.reach - 0.3) continue;
-        if (!inside(v)) continue;
-        let clear = true;
-        for (const u of [0.35, 0.6, 0.85, 1]) {
-          const x = at.x + (v.x - at.x) * u,
-            z = at.z + (v.z - at.z) * u,
-            y = at.y + (v.y - at.y) * u;
-          // The line of sight through open water, and room for the swimmer at the eye.
-          if (
-            blocked(x, y, z) ||
-            (u === 1 && (blocked(x, y - 0.3, z) || blocked(x, y + 0.3, z)))
-          ) {
-            clear = false;
-            break;
-          }
-        }
-        if (clear) return v;
-      }
-    return undefined;
-  };
   /**
    * Open sand: clear of every rock and coral by more than its own drawn size (their hulls are
    * smaller than the rock as drawn), not under the reef and not screened by seagrass.
@@ -214,7 +227,7 @@ export function reefMiniHomes(
     for (const { p, index } of order) {
       const found = locate(p);
       if (!found || taken.some((q) => flat(q, found.at) < t.spacing)) continue;
-      const view = viewOf(found.at, lift);
+      const view = viewOf(found.at, lift, blocked);
       if (!view) continue;
       taken.push(found.at);
       return {
@@ -287,7 +300,9 @@ interface Animal {
   readonly kind: ReefMiniKind;
   readonly pose: THREE.Group;
   readonly origin: THREE.Vector3;
-  readonly yaw: number;
+  yaw: number;
+  /** The lean of what it stands on (its own frame's up, from world up). */
+  readonly tilt: THREE.Quaternion;
   readonly sight: SightCandidate & { position: Vec3 };
   meshes: THREE.Mesh[];
   shy: number;
@@ -297,8 +312,9 @@ interface Animal {
 
 /** Owner of the four animals' scene objects, behaviour and sighting candidates. */
 export class ReefMinis {
+  readonly detail = new SmallCreatureDetail();
   readonly root = new THREE.Group();
-  readonly homes: Readonly<Record<ReefMiniKind, ReefMiniHome>>;
+  homes: Readonly<Record<ReefMiniKind, ReefMiniHome>>;
   /** Sighting candidates (once the models are shown), updated in place. */
   readonly sightings: SightCandidate[] = [];
   private readonly animals: Animal[] = [];
@@ -314,8 +330,8 @@ export class ReefMinis {
   >();
 
   constructor(
-    placements: readonly ReefPlacement[],
-    blocked?: (x: number, y: number, z: number) => boolean,
+    private readonly placements: readonly ReefPlacement[],
+    private readonly blocked: Blocked = () => false,
   ) {
     this.root.name = 'Outer reef rare miniatures';
     this.homes = reefMiniHomes(placements, blocked);
@@ -330,6 +346,7 @@ export class ReefMinis {
         pose,
         origin: new THREE.Vector3(h.position.x, h.position.y, h.position.z),
         yaw: h.yaw,
+        tilt: new THREE.Quaternion(),
         sight: {
           id: SIGHT[kind].id,
           label: SIGHT[kind].label,
@@ -347,6 +364,167 @@ export class ReefMinis {
     this.partner.name = 'Harlequin_Shrimp_Partner';
     this.partner.visible = false;
     this.root.add(this.partner);
+    this.pose(false);
+  }
+  /**
+   * Astra A11B: seat the pair and the pipefish by the reef as it is drawn. The layout's homes put
+   * the shrimp at the plate coral's foot, under a shelf that hid them, and the pipefish against
+   * whichever side of its fan the rock was on. The shrimp now share an open ledge of a plate, the
+   * lowest there is with a clear view; the pipefish hangs on the fan's open side. Without a
+   * better seat each keeps its home. `around` gives the scenery as drawn from beside a point.
+   * Initialization only.
+   */
+  *settle(around: (at: Readonly<Vec3>) => DrawnScenery): Generator<void, void> {
+    const { blocked } = this,
+      up = new THREE.Vector3(0, 1, 0),
+      home = (kind: ReefMiniKind) => this.homes[kind].position,
+      near = (family: ReefPlacement['family'], at: Readonly<Vec3>) =>
+        this.placements
+          .map((p, index) => ({ p, index }))
+          .filter(({ p }) => p.family === family && flat(p.position, at) < 6)
+          .sort((a, b) => flat(a.p.position, at) - flat(b.p.position, at)),
+      free = (kind: ReefMiniKind, at: Readonly<Vec3>) =>
+        inside(at) &&
+        (Object.keys(this.homes) as ReefMiniKind[]).every(
+          (k) =>
+            k === kind ||
+            flat(this.homes[k].position, at) >= REEF_MINI_TUNING.spacing,
+        );
+    const move = (
+      kind: ReefMiniKind,
+      source: ReefMiniHome['source'],
+      at: Vec3,
+      yaw: number,
+      view: Vec3,
+    ) => {
+      const a = this.animals.find((x) => x.kind === kind)!;
+      this.homes = {
+        ...this.homes,
+        [kind]: { kind, source, position: at, yaw, view },
+      };
+      a.origin.set(at.x, at.y, at.z);
+      a.yaw = yaw;
+      return a;
+    };
+    /** A piece as it is drawn: leaning with its rock where it was attached to one. */
+    const drawn = (p: ReefPlacement) =>
+      p.attached
+        ? new THREE.Matrix4().fromArray(p.attached)
+        : new THREE.Matrix4().compose(
+            new THREE.Vector3(p.position.x, p.position.y, p.position.z),
+            new THREE.Quaternion().setFromAxisAngle(up, p.yaw),
+            new THREE.Vector3(p.scale.x, p.scale.y, p.scale.z),
+          );
+    const shrimp = function* (this: void): Generator<void, void> {
+      for (const { p, index } of near('plate', home('harlequin'))) {
+        yield;
+        const seats: { at: THREE.Vector3; n: THREE.Vector3; yaw: number }[] =
+            [],
+          matrix = drawn(p),
+          scenery = around(p.position),
+          top = new THREE.Vector3();
+        for (let i = 0; i < 16; i++)
+          for (const r of [0.5, 0.42, 0.34, 0.26]) {
+            yield;
+            const a = (i * Math.PI) / 8;
+            top.set(Math.sin(a) * r, 0.3, Math.cos(a) * r).applyMatrix4(matrix);
+            top.y += 0.6;
+            const hit = scenery.below(top, 1.6);
+            if (
+              !hit ||
+              !hit.name.includes('plate') ||
+              hit.normal.y < 0.85 ||
+              !free('harlequin', hit.point)
+            )
+              continue;
+            // Room on the same ledge for its mate, and level under both.
+            const mate = scenery.below(
+              { x: hit.point.x + MATE.x, y: top.y, z: hit.point.z + MATE.z },
+              1.6,
+            );
+            if (
+              !mate?.name.includes('plate') ||
+              Math.abs(mate.point.y - hit.point.y) > 0.05
+            )
+              continue;
+            seats.push({
+              at: hit.point,
+              n: hit.normal.normalize(),
+              yaw: Math.atan2(
+                hit.point.x - p.position.x,
+                hit.point.z - p.position.z,
+              ),
+            });
+          }
+        seats.sort((a, b) => a.at.y - b.at.y);
+        for (const { at, n, yaw } of seats) {
+          yield;
+          const view = viewOf(at, 0.4, blocked, (eye) =>
+            [0, 1].every((k) =>
+              scenery.clear(eye, {
+                x: at.x + k * MATE.x,
+                y: at.y + 0.04,
+                z: at.z + k * MATE.z,
+              }),
+            ),
+          );
+          if (!view) continue;
+          move(
+            'harlequin',
+            { family: 'plate', index },
+            { x: at.x, y: at.y, z: at.z },
+            yaw,
+            view,
+          ).tilt.setFromUnitVectors(up, n);
+          return;
+        }
+      }
+    };
+    const pipefish = function* (this: void): Generator<void, void> {
+      const middle = new THREE.Vector3(),
+        face = new THREE.Vector3();
+      for (const { p, index } of near('fan', home('pipefish'))) {
+        const matrix = drawn(p),
+          scenery = around(p.position);
+        for (const height of [0.5, 0.62, 0.38])
+          for (const off of [0.14, 0.2, 0.28])
+            for (const side of [1, -1]) {
+              yield;
+              face.set(0, 0, side).transformDirection(matrix);
+              middle
+                .set(0, height, 0)
+                .applyMatrix4(matrix)
+                .addScaledVector(face, off);
+              const at = { x: middle.x, y: middle.y, z: middle.z };
+              if (!free('pipefish', at)) continue;
+              const view = viewOf(at, 0.15, blocked, (eye) => {
+                // From its own side of the fan, so that it shows against it.
+                const out =
+                  (eye.x - at.x) * face.x +
+                  (eye.y - at.y) * face.y +
+                  (eye.z - at.z) * face.z;
+                return (
+                  out > 0.6 &&
+                  [-0.07, 0, 0.07].every((dy) =>
+                    scenery.clear(eye, { ...at, y: at.y + dy }),
+                  )
+                );
+              });
+              if (!view) continue;
+              // Side on to whoever looks from there: end on it is as thin as a branch.
+              move(
+                'pipefish',
+                { family: 'fan', index },
+                at,
+                Math.atan2(view.x - at.x, view.z - at.z) + Math.PI / 2,
+                view,
+              );
+              return;
+            }
+      }
+    };
+    yield* shrimp();
+    yield* pipefish();
     this.pose(false);
   }
   /** Show the canonical models (once). Resolves false if the library is unavailable. */
@@ -385,6 +563,7 @@ export class ReefMinis {
         a.meshes.push(mate);
       }
       for (const m of a.meshes) {
+        this.detail.add(m);
         const k = m.morphTargetDictionary;
         if (k?.Stroke_Left === undefined || k.Stroke_Right === undefined)
           continue;
@@ -488,9 +667,16 @@ export class ReefMinis {
         this.offset.set(0, 0, 0);
         turn = a.kind === 'pipefish' ? turn : 0;
       }
-      a.pose.position.copy(a.origin).add(this.offset);
+      a.pose.position.copy(a.origin).add(this.offset.applyQuaternion(a.tilt));
       a.pose.position.y += lift;
+      // Astra creature baseline: its walk follows the sand's own rise and fall, not a flat slope.
+      if (a.kind === 'frogfish' && this.offset.lengthSq() > 0)
+        a.pose.position.y =
+          a.origin.y +
+          seabedHeight(a.pose.position.x, a.pose.position.z) -
+          seabedHeight(a.origin.x, a.origin.z);
       a.pose.rotation.set(pitch, a.yaw + turn, 0, 'YXZ');
+      a.pose.quaternion.premultiply(a.tilt);
       a.pose.scale.set(1, squash, 1);
       for (const mesh of a.meshes) {
         const k = this.morphs.get(mesh);
@@ -502,12 +688,12 @@ export class ReefMinis {
       }
       if (a.kind === 'harlequin') {
         // The mate, a hand's width beside it, a little out of step.
-        this.partner.position.set(
-          a.pose.position.x + 0.09,
-          a.pose.position.y,
-          a.pose.position.z - 0.03,
-        );
+        this.partner.position
+          .set(MATE.x, 0, MATE.z)
+          .applyQuaternion(a.tilt)
+          .add(a.pose.position);
         this.partner.rotation.set(0, a.yaw + 0.5 - turn, 0);
+        this.partner.quaternion.premultiply(a.tilt);
         const mate = a.meshes[1];
         const k = mate && this.morphs.get(mate);
         if (k) creatureStroke(mate, k, -stroke * 0.8);
@@ -531,6 +717,7 @@ export class ReefMinis {
     return !!this.lease;
   }
   dispose(): void {
+    this.detail.dispose();
     if (this.disposed) return;
     this.disposed = true;
     this.sightings.length = 0;

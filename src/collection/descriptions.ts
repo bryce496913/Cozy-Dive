@@ -115,13 +115,13 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
   'species:mimic-octopus':
     'Lives on sandy flats and can pose like a flatfish or a lionfish to deter predators.',
   'species:stargazer':
-    'A broad-headed stargazer, camouflaged in sand with upward eyes and mouth. Part of the cave’s intentional geographic mixture.',
+    'Buries itself in the sand until only its upturned eyes and mouth show, and waits for a fish to pass.',
   'species:psychedelic-frogfish':
-    'Histiophryne psychedelica: fingerprint swirls and fin-supported shuffles. An approved Indo-Pacific addition to this mixed cave.',
+    'Histiophryne psychedelica: swirled like a fingerprint, each with its own pattern; it shuffles along on its fins.',
   'species:banded-coral-shrimp':
     'Stenopus hispidus: red-and-white bands, large third claws and long white antennae reaching out of a sheltered crack.',
   'species:wonderpus':
-    'Wunderpus photogenicus: copper-brown and white arms, stalked eyes and quiet sand exploration; part of the cave’s geographic mixture.',
+    'Wunderpus photogenicus: long arms banded copper-brown and white, and eyes on tall stalks; it explores the sand at dusk.',
   'species:skeleton-shrimp':
     'Caprellidae: slender amphipods that grip hydroids with hooked rear legs and sway with the water.',
   'species:juvenile-wolf-eel':
@@ -151,7 +151,7 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
   'species:painted-greenling':
     'Oxylebius pictus: a striped little fish that rests on broad pectoral fins and makes short, controlled perch changes.',
   'species:weedy-seadragon':
-    'Phyllopteryx taeniolatus: drifts among kelp; an approved Australian temperate exception in this California-inspired forest.',
+    'Phyllopteryx taeniolatus: a leafy relative of the seahorse from southern Australia, drifting like a loose piece of weed.',
   'species:sarcastic-fringehead':
     'Neoclinus blanchardi: a small den-dwelling fish that occasionally unfurls a remarkably broad, colourful mouth.',
   'species:east-pacific-red-octopus':

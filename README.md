@@ -4,7 +4,7 @@ Current shared modelling tools: [low-poly pipeline and inspection guide](docs/lo
 
 Current art authority: [crafted low-poly direction](docs/LOW_POLY_ART_DIRECTION.md). Previous realism milestones below are historical. Migration ownership and integration/animation/verification stages are defined in that document.
 
-A quiet little world beneath the surface. **v0.8 / Complete tank collection (`0.8.0-beta.11`, public beta at beta.cozydiver.com)** is a first-person, browser-based aquarium prototype. Start in a small glass-walled office where a one-metre aquarium sits on its stand, then swim at your own pace through its rippled sand, carved reef rock, corals, seagrass and soft blue-green water. v0.2 (Living Aquarium) was accepted at `0.2.0-rc.15` and v0.3 (Office & Dive Transition) at `0.3.0-rc.1`. No scores, timers, combat, accounts, or external asset services.
+A quiet little world beneath the surface. **v0.8 / Complete tank collection (`0.8.0-beta.12`, public beta at beta.cozydiver.com)** is a first-person, browser-based aquarium prototype. Start in a small glass-walled office where a one-metre aquarium sits on its stand, then swim at your own pace through its rippled sand, carved reef rock, corals, seagrass and soft blue-green water. v0.2 (Living Aquarium) was accepted at `0.2.0-rc.15` and v0.3 (Office & Dive Transition) at `0.3.0-rc.1`. No scores, timers, combat, accounts, or external asset services.
 
 > **Your progress is saved only in this browser.** Sightings, your tank and settings live in this browser's local storage on this device. There are no accounts and no online saves or backups, so clearing browser or site data, a private window, or another browser or device starts afresh, and beta progress may not survive. **Settings → Start a new game** wipes it on purpose; **Restore the original tank** keeps your sightings.
 
@@ -59,6 +59,7 @@ v0.6 Expanding Oceans has begun, while the v0.4 and v0.5 candidates await macOS 
 
 ## Current features
 
+- **Rare encounters:** who you meet out in the wild is drawn each time you swim into an area. Some visits are quiet, some are lively, and waiting never forces an animal to appear. See [rare encounters](docs/RARE_ENCOUNTERS.md).
 - Seeded procedural aquarium with rippled sand, embedded rocks, planted banks, visible glass seams, and 41 tropical marine fish across six species with distinct social behavior.
 - Six marine habitat forms (seagrass, macroalgae and soft corals) in seeded habitat patches, with shared-current vertex bending, stable bases and smooth reduced-motion settling. Suspended particles, translucent light shafts, hemisphere and surface lighting, and distance fog.
 - First-person swimming at one steady, calm speed (it eases in within about a second, then holds; strokes show only as a subtle sway and soft sound), weighted direction changes, progressive water drag, and damped breathing buoyancy. Bounded 1/240-second steps sample forces and integrate linear drag analytically; long frame gaps are capped at 100 ms.
@@ -174,7 +175,7 @@ To test manually:
 - Collision covers major static rocks, solid ornament components and aquarium limits. Delicate foliage and decorative pebbles remain passable; there is no contact-driven plant deformation, per-triangle sand collision, or dynamic rigid-body physics.
 - Schooling is local steering rather than global pathfinding or hard fish collision. Occasional close passes or temporary fragmentation are possible. Diver reactions are soft avoidance rather than hard player-fish collision. Foraging is visual activity only; there is no food system or identification UI. No passages, customization, larger ocean or progression.
 - Sand is a rippled procedural surface with authored PBR detail (visual relief sits up to 7 cm above the habitat reference); light shafts remain simple and the full lighting overhaul is reserved for a later pass. The water surface is a visual plane, not a fluid simulation.
-- Shipped GLBs use Draco geometry and KTX2/Basis textures (about 14.5 MB of models). Textures stay block-compressed on the GPU where the browser supports a compressed format; otherwise three.js falls back to uncompressed RGBA. Reef rocks are carved inside their accepted footprints, so the overall layout and rock placement are unchanged from Pass 013.
+- The game's GLBs use Draco geometry and vertex colours, with no images (about 6 MB of models for every place together). KTX2/Basis textures remain only in the benchmark pages' models. Reef rocks are carved inside their accepted footprints, so the overall layout and rock placement are unchanged from Pass 013.
 - Player position is not persisted. Only settings are saved, per origin in browser local storage.
 - Pointer lock may be restricted by embedded frames or browser policies; use a top-level page. Graphics-context loss requires reloading.
 - The build reports a bundle-size advisory for Three.js (see the current validation record for measured size). No runtime asset downloads are needed.

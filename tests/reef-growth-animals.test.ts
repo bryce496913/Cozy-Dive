@@ -10,7 +10,7 @@ import {
   tubeClusterGeometry,
 } from '../src/environment/cave/CaveEncrusting';
 import { spongeGeometry } from '../src/environment/ice/IceGarden';
-import { ReefAsset } from '../validation/ReefAsset';
+import { LEGACY_LIBRARIES, ReefAsset } from '../validation/ReefAsset';
 
 /** V0.8 Pass 092: reef growth and the remaining marine animals. */
 
@@ -61,14 +61,15 @@ function waist(v: readonly THREE.Vector3[]) {
 
 describe('V0.8 Pass 092 reef growth', () => {
   it.each([
-    ['barrel sponge', barrelSponge, 0.74],
-    ['glass sponge', spongeGeometry, 1],
+    ['barrel sponge', barrelSponge, 0.74, 0.5],
+    // Its facets' rows of corners stand at about a third and two thirds of its height.
+    ['glass sponge', spongeGeometry, 1, 0.36],
   ] as const)(
     'grows the %s as an irregular vase (no lathe), with a dark atrium and a foot in the substrate',
-    (_n, build, height) => {
+    (_n, build, height, at) => {
       const g = build(),
         v = points(g),
-        r = ring(v, height * 0.5, height * 0.06),
+        r = ring(v, height * at, height * 0.06),
         mean = r.reduce((s, x) => s + x, 0) / r.length;
       // A lathe is round to the vertex; an irregular, leaning, ridged wall is not.
       expect(Math.max(...r) / Math.min(...r)).toBeGreaterThan(1.15);
@@ -122,7 +123,7 @@ describe('V0.8 Pass 092 reef growth', () => {
     'grows library plate coral %i from a broad base, not a mushroom stalk',
     (i) => {
       const p = new ReefAsset(
-          'public/assets/models/reef/reef-environment.glb',
+          `${LEGACY_LIBRARIES}/reef-environment.glb`,
         ).primitive(`Coral_Plate_${i}`).positions,
         v: THREE.Vector3[] = [];
       for (let k = 0; k < p.length; k += 3)
@@ -136,20 +137,8 @@ describe('V0.8 Pass 092 reef growth', () => {
 describe('V0.8 Pass 092 marine animals', () => {
   const asset = (id: string) =>
     new ReefAsset(`public/assets/models/creatures/${id}.glb`);
-  const rootExtras = (a: ReefAsset) =>
-    (a.doc.nodes.find((n) => n.name.endsWith('_Root'))?.extras ?? {}) as {
-      standards_pass?: string;
-    };
 
-  it.each([
-    'minke-whale',
-    'great-white-shark',
-    // The reef shark, humpback, polar bear, both rays, the whale shark and the sea otter are now the Blender faceted low-poly
-    // builds (see tests/lowpoly-benchmark.test.ts).
-  ])('%s is the Pass 092 build', (id) => {
-    expect(rootExtras(asset(id)).standards_pass).toBe('092');
-  });
-
+  // Every large animal is now a Blender faceted low-poly build (tests/lowpoly-benchmark.test.ts).
   it('gives the minke a slender whale body with flukes wider than it is deep', () => {
     const p = asset('minke-whale').primitive('Body').positions;
     let x0 = Infinity,

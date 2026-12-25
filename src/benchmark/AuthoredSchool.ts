@@ -1,4 +1,6 @@
+import { cloneAnimalMaterial } from '../rendering/atmosphere/AnimalLight';
 import { fishFinStroke } from '../fish/lowPoly/motion';
+import { FishView } from '../fish/FishView';
 import { CORE_FISH } from '../fish/lowPoly/designs';
 import * as THREE from 'three';
 import type { AssetLease } from '../assets/AssetLoader';
@@ -72,6 +74,7 @@ export class AuthoredSchool {
   private readonly level: boolean[];
   private readonly scratch = new THREE.Vector3();
   private readonly eye = new THREE.Vector3();
+  private readonly view = new FishView();
   private disposed = false;
   constructor(
     private readonly fish: FishSystem,
@@ -132,7 +135,7 @@ export class AuthoredSchool {
           throw Error('GLTF primitives must resolve single materials');
         let material = materials.get(part.material);
         if (!material) {
-          material = part.material.clone();
+          material = cloneAnimalMaterial(part.material);
           if (material instanceof THREE.MeshStandardMaterial) {
             if (material.name.includes('Fin_')) {
               material.transparent = true;
@@ -181,17 +184,27 @@ export class AuthoredSchool {
     this.meshes = [...this.near, ...this.far];
     this.update();
   }
-  /** Fish beyond the distance threshold of `camera` use the distance level when one exists. */
-  update(camera?: THREE.Camera): void {
+  /**
+   * Fish beyond the distance threshold of `camera` use the distance level when one exists; those
+   * out of its view are not drawn. Without a camera every fish is drawn, in full.
+   */
+  update(camera?: THREE.Camera, miniature = false): void {
     if (this.disposed) return;
     let n0 = 0,
       n1 = 0;
     const canSwitch = !!camera && this.far.length > 0;
-    if (camera) camera.getWorldPosition(this.eye);
+    if (camera) this.view.look(camera);
+    if (camera && !miniature) camera.getWorldPosition(this.eye);
     for (let i = 0; i < this.indices.length; i++) {
       const source = this.fish.visuals[this.indices[i]],
         sim = this.fish.simulation.fish[this.indices[i]],
         rig = this.rigs[i];
+      source.root.getWorldPosition(this.scratch);
+      if (
+        camera &&
+        !this.view.sees(this.scratch, sim.species.length * sim.size)
+      )
+        continue;
       rig.position.copy(source.root.position);
       rig.quaternion.copy(source.root.quaternion);
       // Authored rigs are modelled at `authoredLength`; scale them to the species' body length.
@@ -207,9 +220,19 @@ export class AuthoredSchool {
         -1,
         Math.min(1, source.tail.rotation.y / sim.species.tailAngle),
       );
+      const distance =
+        canSwitch && !miniature ? this.scratch.distanceTo(this.eye) : 0;
+      const finGain =
+        1 -
+        THREE.MathUtils.smoothstep(
+          distance / (sim.species.length * sim.size * this.detailLengths),
+          0.72,
+          1,
+        );
       const near = canSwitch
-        ? fishLevel(
-            source.root.getWorldPosition(this.scratch).distanceTo(this.eye),
+        ? !miniature &&
+          fishLevel(
+            distance,
             sim.species.length * sim.size,
             this.level[i],
             this.detailLengths,
@@ -229,9 +252,10 @@ export class AuthoredSchool {
       for (const part of parts)
         fishFinStroke(
           part,
-          typeof source.root.userData.finEffort === 'number'
-            ? source.root.userData.finEffort
-            : (source.leftPectoral.rotation.y - 0.45) / 0.14,
+          finGain *
+            (typeof source.root.userData.finEffort === 'number'
+              ? source.root.userData.finEffort
+              : (source.leftPectoral.rotation.y - 0.45) / 0.14),
         );
       if (near) {
         const left = rig.getObjectByName('Pectoral_Left'),
@@ -254,6 +278,8 @@ export class AuthoredSchool {
     ] as const)
       for (const mesh of list) {
         mesh.count = count;
+        // Empty tiers have no matrices, tints or morph weights to upload.
+        if (!count) continue;
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         if (mesh.morphTexture) mesh.morphTexture.needsUpdate = true;

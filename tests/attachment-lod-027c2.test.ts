@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { ReefAsset } from '../validation/ReefAsset';
 import {
-  fieldColonies,
+  nodeColonies,
   planCoralSection,
   type CoralFieldInput,
   type FieldKind,
@@ -12,12 +12,17 @@ import {
   PlacementReport,
   SurfaceQuery,
 } from '../src/environment/shared/SurfaceAttachment';
+/** A coral field's node as the loader gives it: its colonies stored in its own data. */
+function field(a: ReefAsset, name: string): THREE.Object3D {
+  const node = new THREE.Object3D();
+  node.name = name;
+  node.userData = { ...a.node(name).extras };
+  return node;
+}
 // Pass 027C.2 G: every accepted aquarium colony's root stays in contact with the far-tier rock.
 it('G: accepted colony roots hold contact against the LOD1 and LOD2 rocks', () => {
   const a = new ReefAsset('public/assets/models/reef/reef-habitat.glb'),
-    doc = (
-      a as unknown as { doc: { nodes: { name: string; mesh?: number }[] } }
-    ).doc;
+    doc = (a as unknown as { doc: { nodes: { name: string }[] } }).doc;
   const mesh = (name: string) => {
     const p = a.primitive(name),
       g = new THREE.BufferGeometry();
@@ -36,15 +41,11 @@ it('G: accepted colony roots hold contact against the LOD1 and LOD2 rocks', () =
         id: n.name.replace(/_LOD\d$/, ''),
       }));
   const fields: CoralFieldInput[] = doc.nodes
-    .filter(
-      (n) =>
-        /^Habitat_(Branching|Massive|Soft)_[A-Za-z]+$/.test(n.name) &&
-        n.mesh !== undefined,
-    )
+    .filter((n) => /^Habitat_(Branching|Massive|Soft)_[A-Za-z]+$/.test(n.name))
     .map((n, k) => ({
       name: n.name,
       kind: /^Habitat_(Branching|Massive|Soft)/.exec(n.name)![1] as FieldKind,
-      colonies: fieldColonies(mesh(n.name).geometry),
+      colonies: nodeColonies(field(a, n.name)),
       seed: 6100 + k * 131,
     }));
   const plans = planCoralSection(fields, {

@@ -18,14 +18,21 @@ Cozy Diver is a quiet underwater world in your browser. There are no scores, que
   - a wreck overgrown like the SS Yongala: groupers, trevally, barracuda, turtles and clouds of reef fish, with a torch that comes on by itself inside the ship.
 - **Seen in the outer waters:** a gentle list of what you've come across. Some things you see can come home to your tank.
 - **Your tank:** add fish, corals, plants and stones from the pause screen.
-- **Comfort settings:** mouse sensitivity, swimming speed and feel, reduced camera motion, field of view, invert look, graphics detail (Full or Lighter), volume and mute.
+- **Comfort settings:** look sensitivity, swimming speed and feel, reduced camera motion, field of view, invert look, graphics detail (Full or Lighter), volume and mute.
+
+## New in 0.8.0-beta.12
+
+- **Faster loading:** a much smaller first download, and every place opens sooner.
+- **Redrawn world:** animals, corals, rocks and the wreck have been remade in one low-poly style.
+- **Rare visitors come by chance.** Some visits are lucky and some are quiet, so it's worth coming back.
+- **Fixed:** decorations beside the treasure chest could disappear, the shipwreck could stop loading on the way down, and book pages looked squashed while turning on phones.
 
 ## Known limitations
 
-- **Desktop only.** Needs a mouse or trackpad and a keyboard; phones and touch-only tablets show an explanation. A tablet with a mouse or trackpad may work, but is untested.
-- **Browsers:** built and tested in Chrome. Safari, Firefox and Edge should work, but haven't been tested yet; please tell us how they go.
+- **Devices:** play with a mouse and keyboard, or by touch on a phone or tablet. Hold a phone sideways. Phones and tablets are the newest part and have had the least testing on real devices.
+- **Browsers:** built and tested in Chrome. Safari has had some playtesting; Firefox and Edge should work but haven't been tested yet. Please tell us how they go.
 - **Graphics:** needs WebGL 2 and hardware acceleration. On modest laptops, try Settings → Graphics detail → Lighter. Entering a new place can cause a brief hitch the first time.
-- **Download:** about 16 MB for the first visit (the office and tank), up to about 34 MB once every place has been explored. It's cached afterwards.
+- **Download:** about 3.5 MB for the first visit (the office and tank), up to about 18 MB once every place has been explored. It's cached afterwards.
 - **Saves** live in this browser on this device. Clearing site data, private windows or another browser start afresh. Nothing is stored online.
 - **Sound** starts after your first click (browsers require it).
 

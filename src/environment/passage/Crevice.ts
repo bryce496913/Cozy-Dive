@@ -1,3 +1,4 @@
+import { addStrata, type StrataName } from '../shared/Strata';
 import * as THREE from 'three';
 import { CREVICE, CREVICE_FRAME } from '../../config/passage';
 import type { ConvexCollider } from '../../player/collision';
@@ -65,7 +66,8 @@ export class Crevice {
   private readonly materials: THREE.Material[] = [];
   private disposed = false;
 
-  constructor() {
+  /** @param strata Astra A10: the geology of the world this mouth opens into. */
+  constructor(strata: StrataName = 'reef') {
     this.root.name = 'Hidden crevice';
     const rock = new THREE.MeshStandardMaterial({
       color: 0x6f7f78,
@@ -73,7 +75,7 @@ export class Crevice {
       vertexColors: true,
       metalness: 0,
     });
-    this.materials.push(rock);
+    this.materials.push(addStrata(rock, strata));
     const colliders: ConvexCollider[] = [],
       rocks: THREE.Mesh[] = [],
       box = new THREE.Box3(),

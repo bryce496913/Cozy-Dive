@@ -179,7 +179,8 @@ def export():
     stem = os.environ.get('PASS083_STEM', 'reef-habitat')
     ca.save_blend(HERE / f'{stem}.blend')
     raw = ca.export_glb(HERE / 'out' / f'{stem}.glb')
-    out = ROOT / 'public/assets/models/reef/reef-habitat.glb'
+    # The original; the game's copy is made from it by tools/art/lowpoly/trim_libraries.mjs.
+    out = ROOT / 'tools/art/legacy/reef-habitat.glb'
     if os.environ.get('PASS083_PUBLISH', '1') != '0':
         out.write_bytes(raw.read_bytes())
     else:

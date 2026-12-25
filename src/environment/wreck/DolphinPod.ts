@@ -1,5 +1,7 @@
+import { ENCOUNTERS } from '../../config/encounters';
 import { WRECK } from '../../config/wreck';
 import type { Vec3 } from '../../config/world';
+import type { VisitRoll } from '../../creatures/visitRoll';
 import { createPose, type FishPose } from '../outer/PosedFish';
 
 /**
@@ -10,9 +12,7 @@ import { createPose, type FishPose } from '../outer/PosedFish';
  */
 export const DOLPHIN_POD = {
   count: 5,
-  /** Seconds before the first pass, and between passes (a random time in each range). */
-  first: [20, 50] as const,
-  every: [70, 160] as const,
+  odds: ENCOUNTERS.shipwreck['bottlenose-dolphin'],
   /** Swimming speed (m/s), and how far beyond the cavern's ends a pass starts and finishes. */
   speed: 4.2,
   /** Lanes run the cavern's length this far either side of its middle (m), at these heights. */
@@ -52,7 +52,9 @@ export class DolphinPod {
     createPose,
   );
   state: PodState = 'away';
-  private wait: number;
+  /** Seconds until the next pass (Infinity: none this visit). */
+  private wait = Infinity;
+  private roll?: VisitRoll;
   private seed: number;
   private travelled = 0;
   private time = 0;
@@ -69,12 +71,18 @@ export class DolphinPod {
 
   constructor(seed = 51077) {
     this.seed = seed >>> 0 || 1;
-    this.wait = this.between(DOLPHIN_POD.first);
     for (let i = 0; i < this.phase.length; i++)
       this.phase[i] = this.rand() * Math.PI * 2;
     const b = WRECK.bounds;
     this.start = b.min.z - 6;
     this.end = b.max.z + 6;
+  }
+  /** The swimmer has entered the wreck: the pod is away; this visit decides if it passes. */
+  arrive(roll: VisitRoll): void {
+    this.roll = roll;
+    this.seed = roll.seed() || 1;
+    this.state = 'away';
+    this.wait = roll.first(DOLPHIN_POD.odds);
   }
   /** The leg towards the exit wall, as distance from the starting end to the turn. */
   private get turnDistance(): number {
@@ -177,7 +185,7 @@ export class DolphinPod {
     // Done once the last dolphin is past the far end (of the cavern, or back where it began).
     if (this.travelled > this.passLength + 4) {
       this.state = 'away';
-      this.wait = this.between(DOLPHIN_POD.every);
+      this.wait = this.roll?.again(DOLPHIN_POD.odds) ?? Infinity;
       return;
     }
     this.place(step);

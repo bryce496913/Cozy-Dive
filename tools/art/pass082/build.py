@@ -162,7 +162,8 @@ def export():
     ca.save_blend(HERE / 'reef-benchmark.blend')
     raw = ca.export_glb(HERE / 'out' / 'reef-benchmark.glb')
     import os  # noqa: PLC0415
-    out = ROOT / 'public/assets/models/reef/reef-benchmark.glb'
+    # The original; the game's copy is made from it by tools/art/lowpoly/trim_libraries.mjs.
+    out = ROOT / 'tools/art/legacy/reef-benchmark.glb'
     # PASS082_PUBLISH=0 keeps the result in tools/art/pass082/out (e.g. while captures run).
     if os.environ.get('PASS082_PUBLISH', '1') != '0':
         out.write_bytes(raw.read_bytes())

@@ -91,12 +91,16 @@ export class PackedCells {
 
   /** Open addressing with linear probing: `key`'s slot, or the empty slot where it would go. */
   private slot(key: number): number {
-    const lo = key % TWO_32,
-      hi = (key - lo) / TWO_32,
+    // `key | 0` is the low 32 bits exactly (a float remainder here was a third of a first load).
+    const lo = key | 0,
+      hi = (key - (lo >>> 0)) / TWO_32,
       keys = this.keys,
       mask = this.mask;
-    let h =
-      (Math.imul(lo | 0, 0x9e3779b1) ^ Math.imul(hi | 0, 0x85ebca6b)) & mask;
+    // Astra A13: folded, because a product's low bits know nothing of the key's high ones: whole
+    // columns of cells shared a slot, and every lookup walked a long run of them.
+    let h = Math.imul(lo, 0x9e3779b1) ^ Math.imul(hi | 0, 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+    h = (h ^ (h >>> 13)) & mask;
     while (keys[h] !== EMPTY && keys[h] !== key) h = (h + 1) & mask;
     return h;
   }

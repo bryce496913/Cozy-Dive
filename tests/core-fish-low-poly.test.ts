@@ -115,7 +115,43 @@ describe('Pass 017 canonical core fish', () => {
         expect(a.model.getObjectByName(name)).toBeDefined();
       const near = mesh(a.model),
         far = mesh(a.model, 'Body_LOD1');
-      expect(near.geometry).toBe(far.geometry);
+      expect(far.geometry).toBe(mesh(b.model, 'Body_LOD1').geometry);
+      expect(far.geometry.attributes.position.count).toBeLessThanOrEqual(
+        near.geometry.attributes.position.count,
+      );
+      expect(far.geometry.morphAttributes.position).toHaveLength(2);
+      expect(far.geometry.attributes.normal.normalized).toBe(true);
+      const reference = coreFishGeometry(id);
+      const farTriangles =
+        (far.geometry.index?.count ?? far.geometry.attributes.position.count) /
+        3;
+      expect(farTriangles).toBeLessThan(
+        near.geometry.attributes.position.count / 3,
+      );
+      let bytes = 0,
+        maxError = 0;
+      for (const level of [near, far])
+        for (const pose of level.geometry.morphAttributes.position!) {
+          expect(pose).toBeInstanceOf(THREE.Float16BufferAttribute);
+          bytes += pose.array.byteLength;
+          if (level === near) {
+            const full = reference.morphAttributes.position!.find(
+              (a) => a.name === pose.name,
+            )!;
+            for (let i = 0; i < pose.count; i++)
+              maxError = Math.max(
+                maxError,
+                Math.abs(pose.getX(i) - full.getX(i)),
+                Math.abs(pose.getY(i) - full.getY(i)),
+                Math.abs(pose.getZ(i) - full.getZ(i)),
+              );
+          }
+        }
+      expect(maxError).toBeLessThan(CORE_FISH[id].length * 0.00015);
+      expect(bytes).toBeLessThan(
+        reference.attributes.position.count * 3 * 4 * 4,
+      );
+      reference.dispose();
       expect(near.geometry).toBe(mesh(b.model).geometry);
       const material = near.material as THREE.MeshStandardMaterial;
       expect(material.map).toBeNull();

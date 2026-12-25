@@ -259,6 +259,10 @@ export function vaseSponge(spec: VaseSpec): THREE.BufferGeometry {
 }
 
 export interface CrustSpec {
+  readonly sides?: number;
+  readonly rings?: number;
+  /** Broader vent shadows keep oscula readable on a sparse grid. */
+  readonly ventShadow?: number;
   readonly seed: number;
   /** Radius and thickness (unit-scale pieces use about 1 and 0.3). */
   readonly radius: number;
@@ -274,8 +278,8 @@ export interface CrustSpec {
 
 /** An encrusting sponge: lobed, feathered into the substrate, with raised oscula. */
 export function encrustingSponge(spec: CrustSpec): THREE.BufferGeometry {
-  const sides = 56,
-    rings = 20,
+  const sides = spec.sides ?? 56,
+    rings = spec.rings ?? 20,
     R = spec.radius,
     T = spec.thickness,
     n1 = noiseField(spec.seed),
@@ -321,7 +325,11 @@ export function encrustingSponge(spec: CrustSpec): THREE.BufferGeometry {
       y += T * spec.osculumHeight * Math.exp(-q * q * 1.6) * dome;
       const pit = Math.exp(-q * q * 9);
       y -= T * spec.osculumHeight * 1.4 * pit * dome;
-      k = k * (1 - 0.8 * pit) + 0.08 * (1 - Math.exp(-q * q * 1.6));
+      const shadow =
+        spec.ventShadow === undefined
+          ? pit
+          : Math.exp(-q * q * spec.ventShadow);
+      k = k * (1 - 0.8 * shadow) + 0.08 * (1 - Math.exp(-q * q * 1.6));
     }
     return [y, k];
   };

@@ -1,3 +1,4 @@
+import { addStrata, carveStrata } from '../shared/Strata';
 import { GROUND_PROFILES } from '../ground/GroundProfile';
 import { GroundSurface } from '../ground/GroundSurface';
 import { naturalMaterial } from '../shared/NaturalMaterials';
@@ -15,12 +16,19 @@ import { rockShape } from '../RockGeometry';
 import { type Geology, placeGeology } from '../shared/Geology';
 import { BoulderSurface } from './BoulderSurface';
 import { rockCollider } from '../rockCollider';
-import { kelpPatchGeometry, STALKS } from './KelpStalks';
+import {
+  ALGA_RESPONSE,
+  SwayingAlgae,
+  strapAlgaGeometry,
+  type AlgaPlacement,
+} from '../shared/LargeLife';
+import { downstream, stalkTemplate, STALKS } from './KelpStalks';
 import { rockLibraryGeometry } from '../shared/RockLibrary';
 import {
   inGrottoClear,
   kelpFloor,
   kelpSeabed,
+  laneCentre,
   laneWeight,
   overSinkhole,
   sinkholeDip,
@@ -36,6 +44,8 @@ import { mouthArch } from '../shared/MouthArch';
 // V0.8 Pass 087: a coarser grain (was 1.1 repeats per metre) at a stronger relief (was 0.8): at swimming distance under the
 // canopy the fine pores averaged out and the boulders read as smooth blobs.
 const KELP_ROCK_GRAIN = 0.5;
+/** Astra A10: how far the softest beds are worn back into the boulders (m). */
+const LEDGE = 0.16;
 
 /**
  * v0.6 Pass 032: the kelp forest's ground and walls. The tunnel from the cleft runs straight
@@ -60,6 +70,18 @@ export interface Boulder {
   readonly yaw: number;
   /** V0.8 Pass 091: the authored rock's surface, for seating life on it (absent on code rock). */
   readonly surface?: BoulderSurface;
+}
+/** One box round all of `hulls`. */
+function hullBox(hulls: readonly ConvexCollider[]): ConvexCollider {
+  const box = new THREE.Box3();
+  for (const h of hulls) {
+    box.expandByPoint(new THREE.Vector3(h.min.x, h.min.y, h.min.z));
+    box.expandByPoint(new THREE.Vector3(h.max.x, h.max.y, h.max.z));
+  }
+  return boxCollider(
+    [box.min.x, box.min.y, box.min.z],
+    [box.max.x, box.max.y, box.max.z],
+  );
 }
 function random(seed: number): () => number {
   let s = seed >>> 0;
@@ -93,6 +115,66 @@ export function boulderLayout(): Boulder[] {
       continue;
     out.push({ x, y: kelpFloor(x, z), z, size, height, yaw });
   }
+  return out;
+}
+
+/**
+ * Astra A11B: the forest's middle layer (pure): beds of broad-bladed red algae between the canopy's
+ * stems and the life on the rocks, where there was bare sand. They line both margins of the sandy
+ * lane, in the shade just behind its edge, so they frame the open side and never close it, and
+ * keep off the sinkhole, the grotto and the way in.
+ */
+export const UNDERSTORY = { seed: 111302, every: 2.3, each: 4 } as const;
+/** One plant (about 0.8 m across): a rosette of short, broad blades arching out of one holdfast. */
+export function understoryRosette(): THREE.BufferGeometry {
+  const blades = [0, 1, 2, 3, 4].map((i) => {
+    const g = strapAlgaGeometry(
+        0.62 + 0.2 * Math.sin(i * 2.4),
+        111310 + i,
+        [0.2, 0.05, 0.07],
+        [0.62, 0.17, 0.2],
+      ),
+      a = (i / 5) * Math.PI * 2 + 0.3 * Math.sin(i * 5.1);
+    // Broader than the open-water straps it is cut from, and leaning out.
+    g.scale(2.1, 1, 2.1);
+    g.rotateX(i ? 0.5 + 0.2 * Math.sin(i * 3.3) : 0.1);
+    g.rotateY(a);
+    return g;
+  });
+  const out = mergeGeometries(blades, false);
+  blades.forEach((g) => g.dispose());
+  if (!out) throw Error('The kelp understory could not be built');
+  return out;
+}
+export function understoryLayout(): AlgaPlacement[] {
+  const rand = random(UNDERSTORY.seed),
+    f = KELP.forest,
+    out: AlgaPlacement[] = [];
+  for (let i = 0; f.maxZ - i * UNDERSTORY.every > f.minZ; i++)
+    for (const side of [-1, 1]) {
+      const cz = f.maxZ - (i + rand() * 0.6) * UNDERSTORY.every,
+        cx =
+          laneCentre(cz) +
+          side * (f.lane.halfWidth * 1.5 + 0.9 + rand() * rand() * 5);
+      for (let k = 0; k < UNDERSTORY.each; k++) {
+        const a = rand() * Math.PI * 2,
+          r = 0.35 + rand() * 1.5,
+          x = cx + Math.sin(a) * r,
+          z = cz + Math.cos(a) * r,
+          yaw = rand() * Math.PI * 2,
+          scale = 0.6 + rand() * 0.85;
+        if (
+          laneWeight(x, z) > 0.02 ||
+          Math.abs(x) > f.halfWidth ||
+          inGrottoClear(x, z, 0.8) ||
+          overSinkhole(x, z, SINKHOLE.funnel.width) ||
+          (Math.abs(x) < STALKS.exitClear.halfWidth + 1 &&
+            z > KELP.tunnel.wallZ - STALKS.exitClear.depth - 2)
+        )
+          continue;
+        out.push({ x, y: kelpSeabed(x, z) - 0.04, z, yaw, scale });
+      }
+    }
   return out;
 }
 
@@ -177,8 +259,14 @@ const COLLAR = SINKHOLE.radius + SINKHOLE.funnel.width + 0.6;
 
 export class KelpEnvironment {
   readonly root = new THREE.Group();
+  private youngKelp?: SwayingAlgae;
+  private understory?: SwayingAlgae;
   // Set as the environment is assembled (see `build`); read them once it is built.
   colliders!: readonly ConvexCollider[];
+  /** The hulls of the boulders and the rocks along the walls: what its animals steer round. */
+  rockHulls!: readonly ConvexCollider[];
+  /** A box round the stone hut by the sinkhole. */
+  hut!: ConvexCollider;
   boulders!: readonly Boulder[];
   /** v0.6 Pass 036: the big rocks along the walls' foot (V0.8 Pass 091: exposed for the kelp). */
   wallRocks!: readonly Boulder[];
@@ -229,6 +317,8 @@ export class KelpEnvironment {
     // On dark rock the shared surface's default relief nearly vanishes: the limestone template's
     // full normal strength, so the grain and pores still read under the canopy's dim light.
     this.rock.normalScale.setScalar(1.4);
+    // Astra A10: steeply bedded, jointed coast rock.
+    addStrata(this.rock, 'coast');
     // V0.7 Pass 075: the shared sediment surface (wandering ripples, grain and grit, world-space
     // triplanar), tinted by the seabed's vertex colours; it was a plain colour field.
     // Playtest: the shared ground system's fine golden sand with pebbles.
@@ -259,6 +349,7 @@ export class KelpEnvironment {
           depthWrite: false,
         }),
       );
+    addStrata(tunnel, 'coast');
     // V0.7 Pass 064: dappled surface caustics on the lane's shallow sand.
     const caustics = WATER_PROFILES.kelp.caustics;
     if (caustics) addCaustics(sand, caustics);
@@ -270,7 +361,11 @@ export class KelpEnvironment {
     this.add(this.wallMesh(), this.rock, 'Kelp wall');
     // Playtest: the tunnel's wall dressed like the forest's other walls: boulders and ledges
     // standing out of it at different sizes and heights, fronted by a band of kelp.
-    this.add(this.tunnelWallRocks(), this.rock, 'Kelp wall boulders');
+    this.add(
+      carveStrata(this.tunnelWallRocks(), 'coast', LEDGE),
+      this.rock,
+      'Kelp wall boulders',
+    );
     // Match the other world passages with the shared continuous rock formation. It grows out of
     // the north wall and curls into the tube, leaving a clean, fully dressed swim opening.
     this.add(
@@ -289,7 +384,16 @@ export class KelpEnvironment {
       tunnel,
       'Kelp tunnel entrance arch',
     );
-    this.root.add(this.wallKelp());
+    this.youngKelp = this.wallKelp();
+    this.root.add(this.youngKelp.mesh);
+    this.understory = new SwayingAlgae(
+      'Kelp understory',
+      understoryRosette(),
+      understoryLayout(),
+      { amount: 0.1, ...ALGA_RESPONSE.strap },
+      0.8,
+    );
+    this.root.add(this.understory.mesh);
     this.add(this.tunnelMesh(), tunnel, 'Kelp tunnel');
     yield;
     // The sinkhole down to the shipwreck: a rock-lined shaft, darkening to black below.
@@ -351,7 +455,8 @@ export class KelpEnvironment {
         1.4,
       ),
     ];
-    const rocks: THREE.BufferGeometry[] = [],
+    const firstRock = colliders.length,
+      rocks: THREE.BufferGeometry[] = [],
       m = new THREE.Matrix4(),
       q = new THREE.Quaternion(),
       e = new THREE.Euler();
@@ -372,7 +477,8 @@ export class KelpEnvironment {
         },
         colliders,
       );
-      rocks.push(g);
+      // Astra A10: its soft beds worn back, once its collider is made and before life settles on it.
+      rocks.push(carveStrata(g, 'coast', LEDGE));
       return g;
     };
     this.boulders = boulderLayout().map((b, i) => {
@@ -436,6 +542,7 @@ export class KelpEnvironment {
       rocks.push(g.applyMatrix4(m));
     });
     yield;
+    const firstStone = colliders.length;
     // The sinkhole's hiding place: a stone hut beside the boulder, entered from its open side.
     const beside = this.boulders.reduce((best, b) =>
         Math.hypot(b.x - SINKHOLE.x, b.z - SINKHOLE.z) <
@@ -469,7 +576,7 @@ export class KelpEnvironment {
         new THREE.Matrix4().makeTranslation(-centre.x, -centre.y, -centre.z),
       );
       colliders.push(rockCollider(g, m));
-      rocks.push(g.applyMatrix4(m));
+      rocks.push(carveStrata(g.applyMatrix4(m), 'coast', LEDGE));
     };
     // Playtest: a stone hut over the sinkhole. A wall of stacked stones rings the hole, open on
     // the side facing away from the boulder (the way in), and a roof of large slabs rests on top
@@ -543,9 +650,15 @@ export class KelpEnvironment {
     rocks.forEach((g) => g.dispose());
     // Pass 024: the boulders are faceted Blender rock in clean colour blocks.
     if (merged)
-      this.add(merged, this.own(naturalMaterial('volcanic')), 'Kelp boulders');
+      this.add(
+        merged,
+        this.own(addStrata(naturalMaterial('volcanic'), 'coast')),
+        'Kelp boulders',
+      );
     yield;
     this.add(this.tankWalls(), this.rock, 'Kelp tank walls');
+    this.rockHulls = colliders.slice(firstRock);
+    this.hut = hullBox(colliders.slice(firstStone));
     colliders.push(...this.tankWallColliders());
     const sky = new THREE.PlaneGeometry(260, 260);
     sky.rotateX(Math.PI / 2);
@@ -718,35 +831,45 @@ export class KelpEnvironment {
     parts.forEach((g) => g.dispose());
     return merged;
   }
-  /** Playtest: a band of kelp along the foot of the tunnel's wall (clear of the opening). */
-  private wallKelp(): THREE.InstancedMesh {
-    const g = kelpPatchGeometry(),
-      material = this.own(
-        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }),
-      ),
+  /**
+   * Playtest: a band of kelp along the foot of the tunnel's wall (clear of the opening). A09: young
+   * plants, moving in the current. They were still, and each the tank's whole three-plant stand
+   * (12,000 triangles) shrunk to a sprig.
+   */
+  private wallKelp(): SwayingAlgae {
+    const height = 5,
+      g = stalkTemplate(height, 211, 3, 0),
+      p = g.getAttribute('position'),
+      sway = new Float32Array(p.count),
       t = KELP.tunnel,
-      spots: THREE.Matrix4[] = [];
-    this.geometries.push(g);
+      spots: AlgaPlacement[] = [];
+    for (let i = 0; i < p.count; i++)
+      sway[i] = Math.max(0, Math.min(1, p.getY(i) / height));
+    g.setAttribute('sway', new THREE.BufferAttribute(sway, 1));
+    g.deleteAttribute('kelpFlex');
     for (let x = -KELP.walls.x + 1.5; x <= KELP.walls.x - 1.5; x += 1.7) {
       if (Math.abs(x) < t.radius + 1.2) continue;
-      const z = t.wallZ - 1.4 - (Math.sin(x * 3.1) * 0.5 + 0.5) * 1.6,
-        s = 0.55 + (Math.sin(x * 7.3) * 0.5 + 0.5) * 0.45;
-      spots.push(
-        new THREE.Matrix4().compose(
-          new THREE.Vector3(x, kelpSeabed(x, z) - 0.1, z),
-          new THREE.Quaternion().setFromAxisAngle(
-            new THREE.Vector3(0, 1, 0),
-            x * 1.7,
-          ),
-          new THREE.Vector3(s, s, s),
-        ),
-      );
+      const z = t.wallZ - 1.4 - (Math.sin(x * 3.1) * 0.5 + 0.5) * 1.6;
+      spots.push({
+        x,
+        y: kelpSeabed(x, z) - 0.05,
+        z,
+        yaw: downstream(Math.sin(x * 5.7) * 0.5 + 0.5),
+        scale: 0.28 + (Math.sin(x * 7.3) * 0.5 + 0.5) * 0.2,
+      });
     }
-    const mesh = new THREE.InstancedMesh(g, material, spots.length);
-    spots.forEach((m, i) => mesh.setMatrixAt(i, m));
-    mesh.name = 'Kelp wall kelp';
-    mesh.computeBoundingSphere();
-    return mesh;
+    return new SwayingAlgae(
+      'Kelp wall kelp',
+      g,
+      spots,
+      { amount: 0.6, lag: 1.4, ripple: 0.14, rate: 0.7 },
+      0.8,
+    );
+  }
+  /** A09: advance the young kelp's current (still while paused or with reduced motion). */
+  update(dt: number, active: boolean, reducedMotion: boolean): void {
+    this.youngKelp?.update(dt, active, reducedMotion);
+    this.understory?.update(dt, active, reducedMotion);
   }
   private wallMesh(): THREE.BufferGeometry {
     const R = KELP.tunnel.radius + 0.12,
@@ -963,6 +1086,8 @@ export class KelpEnvironment {
     if (this.disposed) return;
     this.disposed = true;
     this.root.removeFromParent();
+    this.youngKelp?.dispose();
+    this.understory?.dispose();
     this.root.clear();
     this.ground.dispose();
     this.geometries.forEach((g) => g.dispose());

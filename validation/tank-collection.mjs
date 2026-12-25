@@ -53,7 +53,7 @@ try {
     renderer.setPixelRatio(0.7);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     document.body.append(renderer.domElement);
-    const loader = new AssetLoader(undefined, undefined, renderer),
+    const loader = new AssetLoader(),
       habitat = { bounds: AQUARIUM, rocks: [] };
     const seen = SIGHTS.map((s) => ({ ...s, first: '' })),
       context = { keepOut: [], routes: [], surface: () => 0 },

@@ -50,11 +50,8 @@ export class AuthoredAquarium {
   }[] = [];
   private disposed = false;
   private enabled = false;
-  constructor(
-    private readonly q: Aquarium,
-    renderer?: THREE.WebGLRenderer,
-  ) {
-    this.loader = new AssetLoader(undefined, undefined, renderer);
+  constructor(private readonly q: Aquarium) {
+    this.loader = new AssetLoader();
     this.ready = this.load();
   }
   /** The authored school for a species, when ready (benchmarks compose their own). */
@@ -383,9 +380,9 @@ export class AuthoredAquarium {
     this.q.ornaments.setLidCollisionGeometry(value ? this.lid : undefined);
   }
   /** `camera` enables the Pass 017 per-fish distance level; without it every fish is full detail. */
-  update(camera?: THREE.Camera): void {
+  update(camera?: THREE.Camera, miniature = false): void {
     if (!this.enabled) return;
-    this.schools.forEach((school) => school.update(camera));
+    this.schools.forEach((school) => school.update(camera, miniature));
     for (const { mesh, animal } of this.slugs) {
       mesh.matrix.copy(animal.pose.matrix);
       mesh.matrixWorldNeedsUpdate = true;
