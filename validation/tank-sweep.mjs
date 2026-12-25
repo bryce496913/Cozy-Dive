@@ -67,7 +67,7 @@ try {
       cdp = touch ? await context.newCDPSession(page) : undefined,
       size = page.viewportSize(),
       view = (report.views[name] = { placed: [], tries: {} });
-    page.setDefaultTimeout(300000);
+    page.setDefaultTimeout(60000);
     page.on('pageerror', (e) => report.errors.push(`${name}: ${e.message}`));
     page.on('console', (m) => {
       if (m.type() === 'error') report.errors.push(`${name}: ${m.text()}`);
@@ -112,6 +112,9 @@ try {
           await finger('touchMove', [
             { x: x + (dx * i) / 4, y: y + (dy * i) / 4 },
           ]);
+        // Rest before lifting, as a thumb does: a swipe let go at full speed is a fling to Chromium,
+        // and the next tap only stops the fling (on any page, with or without this game).
+        await page.waitForTimeout(120);
         await finger('touchEnd', []);
       } else {
         // The pointer is captured: only how far it moves counts. Keep it well inside the page.
@@ -154,14 +157,32 @@ try {
       await press(page.locator('.seen-toggle', { hasText: 'For your tank' }));
       await page.waitForFunction(() => window.__cozy.tankBook.isOpen);
     };
-    /** Turn the book to the page with this button. */
+    /** The page as it lies: not the pictures of it on a turning leaf. */
+    const LIVE = '.tank-book .album-page:not([aria-hidden])';
+    const turned = () =>
+      page.waitForFunction(() => {
+        const spread = document.querySelector('.tank-book .album-spread');
+        return !document
+          .getAnimations()
+          .some((a) => spread.contains(a.effect?.target));
+      });
+    const next = page.locator('.tank-book .album-next');
+    /** Turn the book to the page with this button, by its tabs. */
     const turnTo = async (key) => {
-      const target = page.locator(`.tank-book [data-key="${key}"]`),
-        first = page.locator('.tank-book .album-tab').first();
-      for (let i = 0; i < 60 && !(await target.count()); i++) {
-        const next = page.locator('.tank-book .album-next');
-        await press((await next.isDisabled()) ? first : next);
-        await page.waitForTimeout(700);
+      const target = page.locator(`${LIVE} [data-key="${key}"]`),
+        tabs = page.locator('.tank-book .album-tab');
+      await turned();
+      for (
+        let i = 0;
+        i < (await tabs.count()) && !(await target.count());
+        i++
+      ) {
+        await press(tabs.nth(i));
+        await turned();
+      }
+      while (!(await target.count()) && !(await next.isDisabled())) {
+        await press(next);
+        await turned();
       }
       await target.scrollIntoViewIfNeeded();
       return target;
@@ -178,20 +199,36 @@ try {
       if (sessionStorage.getItem('sweep')) return;
       sessionStorage.setItem('sweep', '1');
       localStorage.clear();
+      // Past the first dive: the pause screen offers the water straight away.
+      localStorage.setItem(
+        'cozy-diver.onboarding.v1',
+        JSON.stringify({ visited: true, last: 'aquarium', swimHint: true }),
+      );
       for (const [k, v] of Object.entries(saved ?? {}))
         localStorage.setItem(k, v);
     }, journal);
     await page.goto(base);
     if (!journal) {
       await page.evaluate(async () => {
-        const { COLLECTION } = await import('/src/collection/registry.ts');
+        const { COLLECTION } = await import('/src/collection/registry.ts'),
+          { TANK_ITEMS } = await import('/src/catalog/catalog.ts'),
+          ids = new Set([
+            ...COLLECTION.filter((e) => e.discovery === 'sighting').map(
+              (e) => e.id,
+            ),
+            // The tank's own moray needs no sighting; a little one joins once seen in the cave.
+            'species:moray-eel',
+            // Plants are noted too, though they have no page of their own.
+            ...TANK_ITEMS.map((i) => i.sighting).filter(Boolean),
+          ]);
         localStorage.setItem(
           'cozy-diver.journal.v1',
           JSON.stringify({
             version: 1,
-            seen: COLLECTION.filter((e) => e.discovery === 'sighting').map(
-              ({ id }) => ({ id, first: '2026-12-01T00:00:00.000Z' }),
-            ),
+            seen: [...ids].map((id) => ({
+              id,
+              first: '2026-12-01T00:00:00.000Z',
+            })),
           }),
         );
       });
@@ -201,11 +238,13 @@ try {
     const all = await page.evaluate(async () => {
       const { TANK_ITEMS } = await import('/src/catalog/catalog.ts'),
         { TANK_FISH } = await import('/src/config/tankFish.ts'),
-        { TANK_BABIES } = await import('/src/config/babies.ts');
+        { COLLECTION } = await import('/src/collection/registry.ts');
       return {
         items: TANK_ITEMS.map((i) => i.kind),
         fish: TANK_FISH.map((f) => f.species),
-        young: TANK_BABIES.map((b) => b.id),
+        young: COLLECTION.filter((e) => e.tank?.slot === 'animal').map(
+          (e) => e.tank.key,
+        ),
       };
     });
     view.expected = {
@@ -282,6 +321,23 @@ try {
             .locator('.placement-place')
             .evaluate((b) => b.classList.contains('is-blocked')))
         : fits(p);
+    /** A tap becomes a click a moment later. */
+    const landed = async () => {
+      await page
+        .waitForFunction(() => !window.__cozy.tankEditor.model.preview, null, {
+          timeout: 3000,
+        })
+        .catch(() => {});
+      await swim('step', 2);
+    };
+    // Every press of Place that reached the button.
+    if (touch)
+      await page.evaluate(() => {
+        window.__presses = 0;
+        document
+          .querySelector('.placement-place')
+          .addEventListener('click', () => window.__presses++, true);
+      });
     for (const [i, kind] of all.items.entries()) {
       await swimTo(spots[spot++ % spots.length]);
       await pause();
@@ -302,13 +358,27 @@ try {
       await swim('step', 2);
       const turned = await swim('placing');
       view.tries[kind] = await aim();
-      if (touch) await page.locator('.placement-place').tap();
-      else if (i % 2) await page.keyboard.press('f');
-      else {
-        await page.mouse.down();
-        await page.mouse.up();
+      const put = async () => {
+        if (touch) await page.locator('.placement-place').tap();
+        else if (i % 2) await page.keyboard.press('f');
+        else {
+          await page.mouse.down();
+          await page.mouse.up();
+        }
+        await landed();
+      };
+      await put();
+      // The game looks once more as the button goes down, and a fish may just have come by: aim
+      // again and press again, as anyone would.
+      for (
+        let again = 0;
+        again < 3 && (await swim('placing')).preview;
+        again++
+      ) {
+        (view.pressedAgain ??= []).push(kind);
+        await aim();
+        await put();
       }
-      await swim('step', 2);
       const after = await swim('placing');
       const done =
         turned.rotation !== before.rotation &&
@@ -320,7 +390,12 @@ try {
     check(
       view.placed.length === all.items.length,
       `${name}: every decoration placed`,
-      { placed: view.placed.length, of: all.items.length },
+      {
+        placed: view.placed.length,
+        of: all.items.length,
+        pressedAgain: view.pressedAgain,
+        presses: await page.evaluate(() => window.__presses),
+      },
     );
     // Taking it back, and putting it back.
     const count = (await swim('placing')).items;
@@ -328,6 +403,7 @@ try {
       const undo = page.locator('.placement-undo');
       if (await undo.isVisible()) {
         await undo.tap();
+        await page.waitForTimeout(500);
         await swim('step', 2);
         check(
           (await swim('placing')).items === count - 1,
@@ -342,7 +418,7 @@ try {
         await swim('step', 3);
         await aim();
         await page.locator('.placement-place').tap();
-        await swim('step', 2);
+        await landed();
       } else check(false, `${name}: Undo offered after placing`);
     } else {
       // Aim at a placed piece: G moves it, Z puts it back; X removes it, Z undoes that.
@@ -393,13 +469,12 @@ try {
     await openBook();
     const pages = async (visit) => {
       await press(page.locator('.tank-book .album-tab').first());
-      await page.waitForTimeout(700);
+      await turned();
       for (;;) {
         await visit();
-        const next = page.locator('.tank-book .album-next');
         if (await next.isDisabled()) break;
         await press(next);
-        await page.waitForTimeout(700);
+        await turned();
       }
     };
     const animals = async (action) => {
@@ -407,7 +482,7 @@ try {
         (action) =>
           [
             ...document.querySelectorAll(
-              `.tank-book [data-key$=":${action}"]:not(:disabled)`,
+              `.tank-book .album-page:not([aria-hidden]) [data-key$=":${action}"]:not(:disabled)`,
             ),
           ]
             .map((b) => b.dataset.key)
@@ -415,7 +490,7 @@ try {
         action,
       );
       for (const key of keys) {
-        const b = page.locator(`.tank-book [data-key="${key}"]`);
+        const b = page.locator(`${LIVE} [data-key="${key}"]`);
         // One of each fish; removing goes on until none is left.
         for (let i = 0; i < (action === 'remove' ? 12 : 1); i++) {
           if (await b.isDisabled()) break;
@@ -427,7 +502,9 @@ try {
     };
     await pages(() => animals('add'));
     let there = await swim('residents');
-    await press(page.locator('.tank-book .album-close'));
+    await press(
+      page.getByRole('button', { name: 'Close the book', exact: true }),
+    );
     await resume();
     const settled = (r) => {
       const short = {
@@ -492,7 +569,9 @@ try {
     await pause();
     await openBook();
     await pages(() => animals('remove'));
-    await press(page.locator('.tank-book .album-close'));
+    await press(
+      page.getByRole('button', { name: 'Close the book', exact: true }),
+    );
     await resume();
     // Visitors fade as they leave.
     await swim('step', 80);

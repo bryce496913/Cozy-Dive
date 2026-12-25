@@ -1,18 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import {
   CAVE_FRAME,
+  CAVE_LINK_FRAME,
   CLEFT,
+  CLEFT_FRAME,
   CREVICE,
+  CREVICE_FRAME,
   GROTTO,
+  GROTTO_FRAME,
+  ICE_FRAME,
+  ICE_GATE_FRAME,
   KELP_FRAME,
   PASSAGE,
+  type PassageFrame,
   SECRET_ICE_FRAME,
+  SECRET_OUTER_FRAME,
+  WRECK_LINK_FRAME,
 } from '../src/config/passage';
 import type { Vec3 } from '../src/config/world';
-import { SINKHOLE, WRECK } from '../src/config/wreck';
+import {
+  SINKHOLE,
+  SINKHOLE_FRAME,
+  WRECK,
+  WRECK_FRAME,
+} from '../src/config/wreck';
 import {
   entryDistance,
   mouthDistance,
+  type Reach,
+  type WaterWorldId,
   worldWanted,
 } from '../src/player/passage';
 
@@ -62,6 +78,52 @@ describe('which worlds stay loaded (mobile memory)', () => {
         'preload',
       ),
     ).toBe(true);
+  });
+  // Whoever gets to a threshold before the water beyond it has loaded waits there. That wait has to
+  // end: the loading must carry on wherever they wait, right up to the threshold and past it.
+  const ways: [WaterWorldId, WaterWorldId, PassageFrame, Reach, boolean?][] = [
+    ['aquarium', 'outer', CREVICE_FRAME, PASSAGE],
+    ['outer', 'kelp', CLEFT_FRAME, CLEFT],
+    ['kelp', 'outer', KELP_FRAME, PASSAGE],
+    ['kelp', 'cave', GROTTO_FRAME, GROTTO],
+    ['cave', 'kelp', CAVE_FRAME, CLEFT],
+    ['kelp', 'wreck', SINKHOLE_FRAME, SINKHOLE, true],
+    ['wreck', 'kelp', WRECK_FRAME, CLEFT, true],
+    ['wreck', 'cave', WRECK_LINK_FRAME, GROTTO],
+    ['cave', 'wreck', CAVE_LINK_FRAME, SINKHOLE],
+    ['cave', 'ice', ICE_GATE_FRAME, GROTTO],
+    ['ice', 'cave', ICE_FRAME, GROTTO],
+    ['ice', 'outer', SECRET_ICE_FRAME, PASSAGE],
+    ['outer', 'ice', SECRET_OUTER_FRAME, GROTTO],
+  ];
+  it.each(ways)(
+    'goes on loading for a swimmer waiting at the way from %s to %s',
+    (from, to, { origin, forward }, reach, shaft) => {
+      for (let along = -3; along <= 3; along += 0.25)
+        expect(
+          worldWanted(
+            to,
+            from,
+            shaft
+              ? { ...origin, y: origin.y + along }
+              : {
+                  x: origin.x + forward.x * along,
+                  y: origin.y,
+                  z: origin.z + forward.z * along,
+                },
+            true,
+            reach,
+            'preload',
+          ),
+          `${along} m`,
+        ).toBe(true);
+    },
+  );
+  it('goes on loading the wreck all the way down the sinkhole', () => {
+    for (let y = 14; y >= SINKHOLE.bottom; y -= 0.5)
+      expect(
+        entryDistance('kelp', 'wreck', { x: SINKHOLE.x, y, z: SINKHOLE.z }),
+      ).toBeLessThan(SINKHOLE.preload);
   });
   it('loads the outer waters from the tank as before', () => {
     const mouth: Vec3 = {

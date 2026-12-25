@@ -22,6 +22,8 @@ const output = process.env.COZY_OUTPUT || '/tmp/cozy-playthrough';
 fs.mkdirSync(output, { recursive: true });
 const base = process.env.COZY_URL || 'http://127.0.0.1:5173';
 const only = process.env.COZY_WORLDS?.split(',');
+/** Seconds of game time before leaving and coming back in, for whoever has not come. */
+const VISIT = 200;
 const report = { base, errors: [], checks: [], worlds: {}, found: [] };
 const began = Date.now();
 const log = (m) =>
@@ -92,7 +94,11 @@ try {
   };
   /** Along the planned way, then to a stop. */
   const follow = async (...args) => {
-    const end = await held('w', () => swim('follow', ...args));
+    const end = await held('w', async () => {
+      const end = await swim('follow', ...args);
+      if (end === 'stuck') await swim('wriggle');
+      return end;
+    });
     await held('s', () => swim('step', 4));
     return end;
   };
@@ -166,7 +172,10 @@ try {
       t = Date.now(),
       rest = new Map();
     w.expected = (await swim('missing')).length;
-    let idle = 0;
+    w.map = await swim('survey');
+    log(`  ${world}: ${JSON.stringify(w.map)}`);
+    let idle = 0,
+      entered = (await swim('status')).seconds;
     for (;;) {
       const missing = new Set(await swim('missing')),
         pending = await swim('pending'),
@@ -193,14 +202,16 @@ try {
       idle++;
       if (await swim('roam')) await follow(true);
       else await swim('step', 40);
-      if (idle % 10 === 0) {
+      const { seconds } = await swim('status');
+      if (seconds - entered > VISIT) {
+        entered = seconds;
         w.visits++;
         log(
           `  ${world}: visit ${w.visits}, still to meet ${[...missing].join(', ')}`,
         );
         await swim('lively');
       }
-      if (idle > 400) break;
+      if (w.visits > 40) break;
     }
     w.minutes = +((Date.now() - t) / 60000).toFixed(1);
     w.left = await swim('missing');
@@ -225,15 +236,24 @@ try {
         z: frame.at.z + frame.dir.z * k,
       });
     let way;
+    const ends = [];
     for (let i = 0; i < 8 && !way; i++) {
       for (const back of [1, 2, 3, 4.5])
         if ((way = await swim('planTo', near(-back), 0.8))) break;
       if (way) {
         const end = await follow();
+        ends.push(end);
         if (end === 'stuck') way = undefined;
       }
     }
-    check(way, `${from} → ${to}: the way to the passage is open`);
+    const now = await swim('stuck'),
+      off = Math.hypot(...['x', 'y', 'z'].map((k) => now.at[k] - frame.at[k])),
+      open = !!way && off < 7;
+    check(open, `${from} → ${to}: the way to the passage is open`, {
+      metresAway: +off.toFixed(1),
+      ends,
+      ...(open ? {} : now),
+    });
     const t = Date.now();
     while (!(await swim('ready', to)) && Date.now() - t < 120000)
       await swim('step', 4);
@@ -280,16 +300,28 @@ try {
     await page.locator('#seen-toggle').click();
     await page.waitForSelector('.album:visible');
     const pages = { names: [], gaps: 0 };
+    const turned = (before) =>
+      page.waitForFunction((before) => {
+        const spread = document.querySelector('.album-backdrop .album-spread'),
+          turning = document
+            .getAnimations()
+            .some((a) => spread.parentElement.contains(a.effect?.target));
+        return !turning && spread.textContent !== before;
+      }, before);
+    // From the contents page (the album opens where it was left).
+    await page.locator('.album-backdrop .album-tab').first().click();
+    await turned();
     for (;;) {
-      await page.waitForTimeout(700);
       const p = await page.evaluate(() => ({
+        text: document.querySelector('.album-backdrop .album-spread')
+          .textContent,
         names: [
           ...document.querySelectorAll(
-            '.album-backdrop:not([hidden]) .album-card:not(.album-card-mystery) .album-card-name',
+            '.album-backdrop .album-page:not([aria-hidden]) .album-card:not(.album-card-mystery) .album-card-name',
           ),
         ].map((e) => e.textContent),
         gaps: document.querySelectorAll(
-          '.album-backdrop:not([hidden]) .album-card-mystery',
+          '.album-backdrop .album-page:not([aria-hidden]) .album-card-mystery',
         ).length,
         tabs: [
           ...document.querySelectorAll(
@@ -305,6 +337,7 @@ try {
       pages.tabs = p.tabs;
       if (p.last) break;
       await page.locator('.album-backdrop:not([hidden]) .album-next').click();
+      await turned(p.text);
     }
     await page.locator('.album-backdrop:not([hidden]) .album-close').click();
     return pages;

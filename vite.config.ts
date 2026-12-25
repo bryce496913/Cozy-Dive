@@ -4,6 +4,7 @@ import { CORE_FISH } from './src/fish/lowPoly/designs.ts';
 import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 import { assetVersions } from './tools/build/assetVersions.ts';
+import { packMeshes } from './tools/build/packMeshes.ts';
 
 /** v0.8 Pass 060: the version, stamped into the build (shown in Settings, on asset URLs). */
 const pkg: unknown = JSON.parse(readFileSync('package.json', 'utf8'));
@@ -31,8 +32,9 @@ const benchmarkOnly = new Set<string>([
 export default defineConfig(({ mode }) => ({
   plugins:
     mode === 'benchmark'
-      ? []
+      ? [packMeshes()]
       : [
+          packMeshes(),
           {
             name: 'game-public-assets',
             apply: 'build',

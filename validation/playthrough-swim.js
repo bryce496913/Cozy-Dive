@@ -16,7 +16,16 @@ const PAGE = {
   ice: 'antarctic',
 };
 const TICK = 100; // ms of game time a step
-const CELL = 0.55; // m between the points a route may use
+const CELL = 0.65; // m between the points of a map
+const SIDES = [
+  [1, 0, 0],
+  [-1, 0, 0],
+  [0, 1, 0],
+  [0, -1, 0],
+  [0, 0, 1],
+  [0, 0, -1],
+];
+const key = (i, j, k) => ((i + 512) * 1024 + (j + 512)) * 1024 + (k + 512);
 const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 export function install(app) {
@@ -106,25 +115,92 @@ export function install(app) {
     for (let i = 0; i < n; i++) if (!clear(at(i), at(i + 1))) return false;
     return true;
   };
-  const STEPS = [];
-  for (let x = -1; x <= 1; x++)
-    for (let y = -1; y <= 1; y++)
-      for (let z = -1; z <= 1; z++)
-        if (x || y || z) STEPS.push([x, y, z, Math.hypot(x, y, z) * CELL]);
-  /**
-   * A way from here to any point that satisfies `good`, as corners to swim between, or null.
-   * `left(p)`: about how far p still is from one (a lower bound guides the search).
-   */
-  const route = (good, left, limit = 60000) => {
-    const start = { ...here() },
-      key = (i, j, k) => ((i + 512) * 1024 + (j + 512)) * 1024 + (k + 512),
+  /** Each water's map: every point a swimmer can get to from where they came in, on a grid. */
+  const maps = {};
+  const map = () => {
+    const water = app.water(),
+      name = `${app.waterWorld} ${water.collision.colliders.length && app.waterWorld === 'aquarium' ? water.collision.colliders.length : ''}`;
+    if (maps[name]) return maps[name];
+    const { min, max } = water.bounds,
+      from = { ...here() },
       nodes = new Map(),
+      add = (i, j, k) => {
+        const n = {
+          id: key(i, j, k),
+          i,
+          j,
+          k,
+          p: {
+            x: from.x + i * CELL,
+            y: from.y + j * CELL,
+            z: from.z + k * CELL,
+          },
+          to: [],
+          done: false,
+        };
+        nodes.set(n.id, n);
+        return n;
+      },
+      queue = [add(0, 0, 0)];
+    for (const n of queue) {
+      n.done = true;
+      for (const [x, y, z] of SIDES) {
+        const known = nodes.get(key(n.i + x, n.j + y, n.k + z));
+        if (known?.done) continue;
+        const p = known?.p ?? {
+          x: n.p.x + x * CELL,
+          y: n.p.y + y * CELL,
+          z: n.p.z + z * CELL,
+        };
+        if (
+          !known &&
+          (p.x < min.x ||
+            p.x > max.x ||
+            p.y < min.y ||
+            p.y > max.y ||
+            p.z < min.z ||
+            p.z > max.z)
+        )
+          continue;
+        if (!clear(n.p, p)) continue;
+        const next = known ?? add(n.i + x, n.j + y, n.k + z);
+        n.to.push(next);
+        next.to.push(n);
+        if (!known) queue.push(next);
+      }
+    }
+    return (maps[name] = { from, nodes, list: queue });
+  };
+  /** The map's points within `r` of a place, nearest to the swimmer first. */
+  const around = (place, r) => {
+    const { from, nodes } = map(),
+      out = [],
+      n = Math.ceil(r / CELL),
+      [ci, cj, ck] = ['x', 'y', 'z'].map((a) =>
+        Math.round((place[a] - from[a]) / CELL),
+      ),
+      p = here();
+    if (![ci, cj, ck].every((v) => Math.abs(v) < 500)) return out;
+    for (let i = ci - n; i <= ci + n; i++)
+      for (let j = cj - n; j <= cj + n; j++)
+        for (let k = ck - n; k <= ck + n; k++) {
+          const node = nodes.get(key(i, j, k));
+          if (node && far(node.p, place) <= r) out.push([far(node.p, p), node]);
+        }
+    return out.sort((a, b) => a[0] - b[0]).map(([, node]) => node);
+  };
+  /** A way from here to a point of the map, as corners to swim between, or null. */
+  const route = (goal) => {
+    const start = here(),
+      cost = new Map(),
+      before = new Map(),
+      done = new Set(),
       heap = [];
-    const push = (n) => {
-      let i = heap.push(n) - 1;
+    const push = (f, n) => {
+      let i = heap.push([f, n]) - 1;
       while (i) {
         const up = (i - 1) >> 1;
-        if (heap[up].f <= heap[i].f) break;
+        if (heap[up][0] <= heap[i][0]) break;
         [heap[up], heap[i]] = [heap[i], heap[up]];
         i = up;
       }
@@ -137,69 +213,93 @@ export function install(app) {
         for (let i = 0; ;) {
           let least = i;
           for (const c of [2 * i + 1, 2 * i + 2])
-            if (c < heap.length && heap[c].f < heap[least].f) least = c;
+            if (c < heap.length && heap[c][0] < heap[least][0]) least = c;
           if (least === i) break;
           [heap[least], heap[i]] = [heap[i], heap[least]];
           i = least;
         }
       }
-      return top;
+      return top[1];
     };
-    const first = { p: start, i: 0, j: 0, k: 0, g: 0, f: left(start) };
-    nodes.set(key(0, 0, 0), first);
-    push(first);
-    for (let seen = 0; heap.length && seen < limit;) {
+    // Onto the map: straight to a point of it, or out of whatever nook this is by small steps.
+    const out = [];
+    const board = (from) => {
+      for (const n of around(from, 2 * CELL))
+        if (clear(from, n.p)) {
+          cost.set(n, far(from, n.p));
+          push(cost.get(n) + far(n.p, goal.p), n);
+        }
+      return heap.length > 0;
+    };
+    if (!board(start)) {
+      const small = 0.2,
+        tried = new Map([[key(0, 0, 0), { p: { ...start }, at: [0, 0, 0] }]]);
+      for (const step of tried.values()) {
+        if (step.back && board(step.p)) {
+          for (let at = step; at.back; at = at.back) out.unshift(at.p);
+          break;
+        }
+        if (tried.size > 6000) break;
+        for (const side of SIDES) {
+          const at = step.at.map((v, a) => v + side[a]),
+            id = key(...at),
+            p = {
+              x: start.x + at[0] * small,
+              y: start.y + at[1] * small,
+              z: start.z + at[2] * small,
+            };
+          if (!tried.has(id) && clear(step.p, p))
+            tried.set(id, { p, at, back: step });
+        }
+      }
+    }
+    while (heap.length) {
       const n = pop();
-      if (n.done) continue;
-      n.done = true;
-      seen++;
-      if (good(n.p)) {
+      if (done.has(n)) continue;
+      done.add(n);
+      if (n === goal) {
         const path = [];
-        for (let at = n; at; at = at.from) path.unshift(at.p);
+        for (let at = n; at; at = before.get(at)) path.unshift(at.p);
+        path.unshift({ ...start }, ...out);
         // Corners only: straight on wherever the way is clear.
         const corners = [];
         for (let i = 0; i < path.length - 1;) {
-          let j = Math.min(path.length - 1, i + 24);
+          let j = Math.min(path.length - 1, i + 30);
           while (j > i + 1 && !sweep(path[i], path[j])) j--;
           corners.push(path[j]);
           i = j;
         }
         return corners;
       }
-      for (const [x, y, z, step] of STEPS) {
-        const i = n.i + x,
-          j = n.j + y,
-          k = n.k + z,
-          id = key(i, j, k),
-          known = nodes.get(id),
-          g = n.g + step;
-        if (known && (known.done || known.g <= g)) continue;
-        const p = known?.p ?? {
-          x: start.x + i * CELL,
-          y: start.y + j * CELL,
-          z: start.z + k * CELL,
-        };
-        if (!clear(n.p, p)) continue;
-        const next = { p, i, j, k, g, f: g + 1.4 * left(p), from: n };
-        if (known) known.done = true;
-        nodes.set(id, next);
-        push(next);
+      for (const next of n.to) {
+        const g = cost.get(n) + CELL;
+        if (done.has(next) || g >= (cost.get(next) ?? Infinity)) continue;
+        cost.set(next, g);
+        before.set(next, n);
+        push(g + far(next.p, goal.p), next);
       }
     }
     return null;
   };
-  /** Where a sighting can be made from: near enough, and in view of it. */
-  const view = (c) => {
+  /**
+   * Where a sighting can be made from: near enough, and in view of it. Animals move, so come closer
+   * than the least that would do; `edge`: as far as it can be noted from (those that only pass by,
+   * out beyond the glass).
+   */
+  const view = (c, edge = false) => {
     const reach = c.reach ?? c.radius + 6,
-      // Animals move: come closer than the least that would do.
-      want = c.reach ? reach * 0.8 : Math.min(reach * 0.85, c.radius + 3.5),
+      want = edge
+        ? reach * 0.96
+        : c.reach
+          ? reach * 0.8
+          : Math.min(reach * 0.85, c.radius + 3.5),
       least = Math.min(0.45, want * 0.5);
     return {
+      want,
       good: (p) => {
         const d = far(p, c.position);
         return d <= want && d >= least && (!c.visibleFrom || c.visibleFrom(p));
       },
-      left: (p) => Math.max(0, far(p, c.position) - want),
     };
   };
   const seen = () => new Set(app.sightings.map((s) => s.id));
@@ -212,6 +312,7 @@ export function install(app) {
     world: app.waterWorld,
     at: { ...here() },
     seen: app.sightings.length,
+    seconds: Math.round((count * TICK) / 1000),
     diving: !!app.dive,
     loads: { ...loads },
   });
@@ -266,62 +367,88 @@ export function install(app) {
       const list = unseen()
         .filter((c) => c.id === id)
         .sort((a, b) => far(here(), a.position) - far(here(), b.position));
-      for (const c of list.slice(0, 5)) {
-        const { good, left } = view(c),
-          way = route(good, left, list.length > 1 ? 25000 : 60000);
-        if (way) {
-          this.way = way;
-          this.looking = c;
-          return {
-            corners: way.length,
-            length: way.reduce(
-              (s, p, i) => s + far(p, way[i - 1] ?? here()),
-              0,
-            ),
-          };
+      for (const edge of [false, true])
+        for (const c of list.slice(0, 5)) {
+          const from = view(c, edge),
+            spots = around(c.position, from.want);
+          // Looking for a clear view takes a ray each: the nearest few hundred will do.
+          const spot = spots.slice(0, 400).find((n) => from.good(n.p)),
+            way = spot && route(spot);
+          if (way) {
+            this.way = way;
+            this.looking = from;
+            return { corners: way.length };
+          }
         }
-      }
       return null;
     },
     /** Plan a way to a point (within `near` m of it). */
     planTo(point, near = 0.6) {
       this.looking = undefined;
-      this.way = route(
-        (p) => far(p, point) <= near,
-        (p) => Math.max(0, far(p, point) - near),
-        150000,
+      const [end] = around(point, near).sort(
+        (a, b) => far(a.p, point) - far(b.p, point),
       );
+      this.way = end && route(end);
       return this.way && { corners: this.way.length };
     },
     /** Plan a swim to somewhere else in this water. */
     roam() {
-      const { min, max } = app.water().bounds,
-        p = here();
+      const { list } = map();
       this.looking = undefined;
       for (let i = 0; i < 12; i++) {
-        const span = 14,
-          aim = {
-            x: Math.min(
-              max.x,
-              Math.max(min.x, p.x + (Math.random() - 0.5) * 2 * span),
-            ),
-            y: Math.min(
-              max.y,
-              Math.max(min.y, p.y + (Math.random() - 0.5) * 8),
-            ),
-            z: Math.min(
-              max.z,
-              Math.max(min.z, p.z + (Math.random() - 0.5) * 2 * span),
-            ),
-          };
-        this.way = route(
-          (q) => far(q, aim) <= 1.5,
-          (q) => Math.max(0, far(q, aim) - 1.5),
-          8000,
-        );
+        const n = list[Math.floor(Math.random() * list.length)];
+        if (far(n.p, here()) > 18) continue;
+        this.way = route(n);
         if (this.way?.length) return true;
       }
       return false;
+    },
+    /** How much of this water can be reached, and how long mapping it took. */
+    survey() {
+      const t = performance.now(),
+        { list } = map();
+      return {
+        points: list.length,
+        cubicMetres: Math.round(list.length * CELL ** 3),
+        ms: Math.round(performance.now() - t),
+      };
+    },
+    /** Out of a tight nook, as anyone would: a few strokes one way, then another, until clear. */
+    async wriggle() {
+      const from = { ...here() },
+        start = Math.floor(Math.random() * 26);
+      for (let i = 0; i < 26; i++) {
+        const n = (((i * 7 + start) % 26) + 14) % 27,
+          way = [
+            (n % 3) - 1,
+            (Math.floor(n / 3) % 3) - 1,
+            Math.floor(n / 9) - 1,
+          ];
+        for (let k = 0; k < 8; k++) {
+          const p = here();
+          steer({ x: p.x + way[0], y: p.y + way[1] * 0.7, z: p.z + way[2] });
+          tick();
+          await breathe();
+        }
+        if (far(here(), from) > 0.9) return true;
+      }
+      return false;
+    },
+    /** Why the swimmer is not getting on. */
+    stuck() {
+      const water = app.water(),
+        p = here();
+      return {
+        ...status(),
+        locked: app.controls.locked,
+        keys: [...(app.controls.keys ?? [])],
+        speed: +Math.hypot(...Object.values(app.state.velocity)).toFixed(3),
+        to: this.way?.map((c) => +far(p, c).toFixed(2)),
+        bodies: (water.blockers?.() ?? []).map((b) => [
+          b.name ?? b.id ?? '',
+          +far(p, b.position ?? b.centre ?? b.center ?? b).toFixed(2),
+        ]),
+      };
     },
     /** Swim the planned way (W is held outside). Stops early if `watch` and something comes. */
     async follow(watch = false) {
@@ -340,7 +467,7 @@ export function install(app) {
             best = d;
             still = 0;
           } else if (++still > 25) return 'stuck';
-          if (this.looking && view(this.looking).good(here())) return 'there';
+          if (this.looking?.good(here())) return 'there';
           if (
             watch &&
             i % 10 === 0 &&
