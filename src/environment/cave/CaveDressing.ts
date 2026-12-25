@@ -8,7 +8,7 @@ import { createRockGeometry } from '../RockGeometry';
 import { craftedHanging, craftedStalagmite } from '../shared/CraftedProps';
 import { dotTexture } from '../shared/MarineSnow';
 import { CAVE_ROCKS } from './CaveEnvironment';
-import { caveFloor, wallPoint } from './CaveTerrain';
+import { caveFloor, chamberDepth, roofAbove, wallPoint } from './CaveTerrain';
 import { CaveEncrusting } from './CaveEncrusting';
 
 /**
@@ -59,6 +59,29 @@ export function unitRock(seed: number, family: number, detail: number) {
 export const HANGING_KINDS = 3;
 /** A cluster hanging from the roof, one of `HANGING_KINDS` (see `craftedHanging`). */
 export const hangingGeometry = craftedHanging;
+/** Metres a formation's top is set into the roof. */
+const ROOTED = 0.35;
+/** Where a hanging formation's own outline meets the rock: its points at the very top (x, y, z). */
+export function hangingTop(geometry: THREE.BufferGeometry): THREE.Vector3[] {
+  const p = geometry.getAttribute('position'),
+    out = new Map<string, THREE.Vector3>();
+  if (!geometry.boundingBox) geometry.computeBoundingBox();
+  const top = geometry.boundingBox!.max.y - 0.01;
+  for (let i = 0; i < p.count; i++)
+    if (p.getY(i) > top) {
+      const v = new THREE.Vector3().fromBufferAttribute(p, i);
+      out.set(`${v.x.toFixed(3)},${v.z.toFixed(3)}`, v);
+    }
+  return [...out.values()];
+}
+/** Whether the whole top of a formation placed by `m` is inside the rock. */
+export function rooted(
+  top: readonly THREE.Vector3[],
+  m: THREE.Matrix4,
+  v = new THREE.Vector3(),
+): boolean {
+  return top.every((p) => chamberDepth(v.copy(p).applyMatrix4(m)) > 1.004);
+}
 /** A cluster of sun-coral cups: short orange tubes, each crowned with a ring of yellow polyp tips. */
 export function coralClusterGeometry(): {
   cups: THREE.BufferGeometry;
@@ -129,7 +152,9 @@ export class CaveDressing {
         `Cave hanging formations ${k}`,
       ),
     );
-    const perKind = hanging.map(() => 0);
+    const perKind = hanging.map(() => 0),
+      tops = hanging.map((mesh) => hangingTop(mesh.geometry)),
+      at = new THREE.Vector3();
     let total = 0;
     for (let tries = 0; total < CAVE_DRESSING.hanging && tries < 600; tries++) {
       const a = rand() * Math.PI * 2,
@@ -143,12 +168,18 @@ export class CaveDressing {
         k = total % HANGING_KINDS;
       e.set(0, rand() * Math.PI * 2, 0);
       q.setFromEuler(e);
-      // Its top set well into the roof, so it grows from the rock.
-      m.compose(
-        new THREE.Vector3(p.x, p.y + 0.35, p.z),
-        q,
-        s.set(w, len + 0.35, w),
-      );
+      // Its top set well into the roof, so it grows from the rock. Where the roof is too steep to
+      // take all of it, it hangs a little nearer the middle.
+      at.set(p.x, p.y + ROOTED, p.z);
+      s.set(w, len + ROOTED, w);
+      m.compose(at, q, s);
+      for (let step = 0; step < 40 && !rooted(tops[k], m, n); step++) {
+        const far = Math.hypot(at.x - c.x, at.z - c.z);
+        at.x += ((c.x - at.x) / far) * 0.15;
+        at.z += ((c.z - at.z) / far) * 0.15;
+        at.y = roofAbove(at.x, at.z) + ROOTED;
+        m.compose(at, q, s);
+      }
       hanging[k].setMatrixAt(perKind[k]++, m);
       total++;
     }

@@ -9,7 +9,9 @@ import {
   wallStalkPlacements,
 } from '../src/environment/kelp/KelpStalks';
 import { CaveEnvironment } from '../src/environment/cave/CaveEnvironment';
-import { onBoulder } from '../src/environment/kelp/KelpDressing';
+import { KelpDressing, onBoulder } from '../src/environment/kelp/KelpDressing';
+import { kelpFloor } from '../src/environment/kelp/KelpTerrain';
+import { numbersOf } from '../src/environment/shared/rawAttributes';
 import { KELP as KELP_WORLD } from '../src/config/passage';
 import { CollisionWorld } from '../src/player/collision';
 import { geologyAsset, testGeology } from '../validation/geologyModel';
@@ -170,5 +172,66 @@ describe('V0.8 Pass 091 kelp and cave geology', () => {
     expect(real.floating).toBeLessThan(ovoid.floating * 0.5);
     expect(real.buried).toBeLessThan(0.15);
     env.dispose();
+  }, 60_000);
+
+  it('seats every sea star, anemone and urchin on the drawn rock or sand', () => {
+    const env = new KelpEnvironment(testGeology());
+    try {
+      env.root.updateMatrixWorld(true);
+      const started = performance.now(),
+        dressing = new KelpDressing(env.boulders),
+        took = performance.now() - started;
+      dressing.root.updateMatrixWorld(true);
+      const boulders = env.root.getObjectByName('Kelp boulders');
+      if (!(boulders instanceof THREE.Mesh)) throw Error('no boulders');
+      const p = numbersOf(boulders.geometry.getAttribute('position')),
+        index = boulders.geometry.index?.array,
+        corners = index?.length ?? p.length / 3,
+        face = new THREE.Triangle(),
+        at = new THREE.Vector3(),
+        up = new THREE.Vector3(),
+        near = new THREE.Vector3(),
+        m = new THREE.Matrix4();
+      const toRock = () => {
+        let best = Infinity;
+        for (let t = 0; t < corners; t += 3) {
+          const [a, b, c] = [t, t + 1, t + 2].map((i) => (index?.[i] ?? i) * 3);
+          // A quick look first: a corner far away means the face is.
+          if (Math.abs(p[a] - at.x) > 4 || Math.abs(p[a + 2] - at.z) > 4)
+            continue;
+          face.a.set(p[a], p[a + 1], p[a + 2]);
+          face.b.set(p[b], p[b + 1], p[b + 2]);
+          face.c.set(p[c], p[c + 1], p[c + 2]);
+          best = Math.min(
+            best,
+            face.closestPointToPoint(at, near).distanceTo(at),
+          );
+        }
+        return best;
+      };
+      for (const [name, sink] of [
+        ['Sea urchins', 0.02],
+        ['Sea stars', 0.005],
+        ['Anemone columns', 0.01],
+      ] as const) {
+        const mesh = dressing.root.getObjectByName(name);
+        if (!(mesh instanceof THREE.InstancedMesh)) throw Error(name);
+        let onRock = 0;
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getMatrixAt(i, m);
+          up.setFromMatrixColumn(m, 1).normalize();
+          at.setFromMatrixPosition(m).addScaledVector(up, sink);
+          if (Math.abs(at.y - kelpFloor(at.x, at.z)) < 1e-4) continue;
+          onRock++;
+          expect(toRock(), `${name} ${i}`).toBeLessThan(0.002);
+        }
+        expect(onRock, name).toBeGreaterThan(60);
+      }
+      // Milliseconds of a place's load, not a second (it looks at every face of every rock).
+      expect(took).toBeLessThan(1500);
+      dressing.dispose();
+    } finally {
+      env.dispose();
+    }
   }, 60_000);
 });

@@ -78,6 +78,14 @@ export function onBoulder(b: Boulder, a: number, e: number): Seat {
   };
 }
 
+/** How far (m) each kind reaches round its middle: the patch of rock it has to lie on. */
+const REACH = { urchin: 0.08, star: 0.16, anemone: 0.11 } as const;
+/** As `onBoulder`, but on the drawn rock itself, lying as it does within `reach` m. */
+function restOn(b: Boulder, a: number, e: number, reach: number): Seat {
+  const seat = onBoulder(b, a, e);
+  return b.surface ? b.surface.settle(seat, reach) : seat;
+}
+
 export class KelpDressing {
   readonly root = new THREE.Group();
   /** v0.6 Pass 044: where some of the urchins are (for the sheephead and the otter to visit). */
@@ -166,7 +174,7 @@ export class KelpDressing {
         seat =
           rand() < 0.75 && open(x, z)
             ? floorSeat(x, z)
-            : onBoulder(b, a, 0.05 + rand() * 0.4);
+            : restOn(b, a, 0.05 + rand() * 0.4, REACH.urchin);
       place(urchins, i, seat, 1.1 + rand() * 0.8, 0.02);
       if (i % 5 === 0)
         this.urchinSpots.push({ x: seat.x, y: seat.y, z: seat.z });
@@ -191,12 +199,13 @@ export class KelpDressing {
     for (let i = 0; i < DRESSING.stars; i++) {
       const b = boulders[Math.floor(rand() * boulders.length)],
         a = rand() * Math.PI * 2;
-      let seat: Seat = onBoulder(b, a, 0.15 + rand() * 1.1);
-      if (rand() < 0.35) {
-        const x = b.x + Math.cos(a) * b.size * 0.8,
-          z = b.z + Math.sin(a) * b.size * 0.8;
-        if (open(x, z) && laneWeight(x, z) < 0.5) seat = floorSeat(x, z);
-      }
+      const e = 0.15 + rand() * 1.1,
+        x = b.x + Math.cos(a) * b.size * 0.8,
+        z = b.z + Math.sin(a) * b.size * 0.8,
+        seat =
+          rand() < 0.35 && open(x, z) && laneWeight(x, z) < 0.5
+            ? floorSeat(x, z)
+            : restOn(b, a, e, REACH.star);
       place(stars, i, seat, 1.3 + rand() * 0.9, 0.005);
       const p = palette[Math.floor(rand() * palette.length)];
       stars.setColorAt(i, c.setRGB(p[0], p[1], p[2]));
@@ -216,7 +225,12 @@ export class KelpDressing {
     );
     for (let i = 0; i < DRESSING.anemones; i++) {
       const b = boulders[Math.floor(rand() * boulders.length)],
-        seat = onBoulder(b, rand() * Math.PI * 2, 0.5 + rand() * 0.9),
+        seat = restOn(
+          b,
+          rand() * Math.PI * 2,
+          0.5 + rand() * 0.9,
+          REACH.anemone,
+        ),
         size = 0.8 + rand() * 0.9;
       place(columns, i, seat, size, 0.01);
       columns.getMatrixAt(i, m);
@@ -275,6 +289,8 @@ export class KelpDressing {
       cobbles.setMatrixAt(placed++, m);
     }
     cobbles.count = placed;
+    // Everything that lies on the boulders does.
+    for (const b of boulders) b.surface?.release();
     for (const mesh of [urchins, stars, columns, this.crowns]) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
