@@ -2,7 +2,7 @@
 // things. It only ever turns the view; the keys are held by the browser's own input, and the
 // game's movement, collision and sightings journal do the rest.
 import { COLLECTION } from '/src/collection/registry.ts';
-import { ALL_FRAMES } from '/validation/playthrough-passages.js';
+import { ALL_FRAMES, WAYS_OUT } from '/validation/playthrough-passages.js';
 import { validPlacement } from '/src/catalog/catalog.ts';
 import { VisitRoll } from '/src/creatures/visitRoll.ts';
 
@@ -189,6 +189,9 @@ export function install(app) {
         }
     return out.sort((a, b) => a[0] - b[0]).map(([, node]) => node);
   };
+  /** Whether a point is by one of this water's ways out. */
+  const leaving = (p) =>
+    WAYS_OUT[app.waterWorld].some((w) => far(p, w.origin) < 4);
   /** A way from here to a point of the map, as corners to swim between, or null. */
   const route = (goal) => {
     const start = here(),
@@ -370,7 +373,7 @@ export function install(app) {
       for (const edge of [false, true])
         for (const c of list.slice(0, 5)) {
           const from = view(c, edge),
-            spots = around(c.position, from.want);
+            spots = around(c.position, from.want).filter((n) => !leaving(n.p));
           // Looking for a clear view takes a ray each: the nearest few hundred will do.
           const spot = spots.slice(0, 400).find((n) => from.good(n.p)),
             way = spot && route(spot);
@@ -397,7 +400,7 @@ export function install(app) {
       this.looking = undefined;
       for (let i = 0; i < 12; i++) {
         const n = list[Math.floor(Math.random() * list.length)];
-        if (far(n.p, here()) > 18) continue;
+        if (far(n.p, here()) > 18 || leaving(n.p)) continue;
         this.way = route(n);
         if (this.way?.length) return true;
       }
@@ -450,8 +453,16 @@ export function install(app) {
         ]),
       };
     },
+    /** Whether any of these is about, near enough to be seen coming. */
+    company(ids) {
+      return unseen().some(
+        (c) =>
+          ids.includes(c.id) &&
+          far(here(), c.position) < Math.max(22, c.radius + 8),
+      );
+    },
     /** Swim the planned way (W is held outside). Stops early if `watch` and something comes. */
-    async follow(watch = false) {
+    async follow(watch) {
       const world = app.waterWorld;
       let still = 0;
       for (const corner of this.way ?? []) {
@@ -468,17 +479,34 @@ export function install(app) {
             still = 0;
           } else if (++still > 25) return 'stuck';
           if (this.looking?.good(here())) return 'there';
-          if (
-            watch &&
-            i % 10 === 0 &&
-            this.missing().some((id) => unseen().some((c) => c.id === id))
-          )
-            return 'company';
+          if (watch && i % 10 === 0 && this.company(watch)) return 'company';
         }
       }
       return 'there';
     },
     /** Look at it (nothing held) until the journal has it. */
+    /** Swim after an animal on the move, looking at it, until it is noted or gets away. */
+    async chase(id) {
+      let best = Infinity,
+        still = 0;
+      for (let i = 0; i < 400; i++) {
+        const p = here(),
+          c = unseen()
+            .filter((c) => c.id === id)
+            .sort((a, b) => far(p, a.position) - far(p, b.position))[0];
+        if (!c) return seen().has(id) ? 'seen' : 'gone';
+        const d = far(p, c.position);
+        if (d > 40) return 'gone';
+        steer(c.position);
+        tick();
+        await breathe();
+        if (d < best - 0.02 || d < 8) {
+          best = Math.min(best, d);
+          still = 0;
+        } else if (++still > 40) return 'outpaced';
+      }
+      return seen().has(id) ? 'seen' : 'unseen';
+    },
     async look(id) {
       let away = 0;
       for (let i = 0; i < 60; i++) {

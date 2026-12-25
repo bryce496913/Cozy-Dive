@@ -211,3 +211,21 @@ node tools/art/lowpoly/distant_shapes.mjs --check
 ```
 
 The tool draws every candidate next to the full model from ten sides at the size it will be seen and keeps the one closest in outline and colour. A new repeated prop is added to `tools/art/lowpoly/distant_sources.mjs` and to its place's prop plan (see `src/rendering/Scenery.ts`).
+
+### Growth that knows its place
+
+Working out where every coral, sponge, crust and holdfast attaches was up to half of a place's first load, and the answer never changes. It is worked out once and shipped with each place's code, in `src/environment/placements/`:
+
+```bash
+node tools/art/lowpoly/bake_placements.mjs                # all places
+node tools/art/lowpoly/bake_placements.mjs --only=cave    # one of tank, outer, kelp, wreck, hull, cave, ice
+node tools/art/lowpoly/bake_placements.mjs --check        # says whether they are current
+```
+
+Run it after changing anything growth stands on, or how it is placed. The game never trusts the file blindly: `PlacementMemo` compares every surface and request with the ones it was made from, and at the first difference works the rest out by itself. So forgetting to run it makes a place load slower, never look wrong. `--check` needs a browser, so it is not part of the unit tests.
+
+### Meshes in code
+
+The corals, rocks, plants, small creatures and core fish that the art tools write as `*Meshes.ts` stay readable lists of numbers in the source. As text they were most of the game's first download, so `tools/build/packMeshes.ts` (a Vite plugin, in the dev server and in every build) packs each list into bytes, and `src/assets/meshPack.ts` unpacks a mesh the first time it is asked for. Every number comes back exactly: the build stops at any that does not, and `tests/mesh-pack.test.ts` compares each module with its source.
+
+A new generated mesh module is added to `PACKED_MESHES` in that plugin. Its exports must be plain tables of numbers and strings.

@@ -23,7 +23,7 @@ fs.mkdirSync(output, { recursive: true });
 const base = process.env.COZY_URL || 'http://127.0.0.1:5173';
 const only = process.env.COZY_WORLDS?.split(',');
 /** Seconds of game time before leaving and coming back in, for whoever has not come. */
-const VISIT = 200;
+const VISIT = 420;
 const report = { base, errors: [], checks: [], worlds: {}, found: [] };
 const began = Date.now();
 const log = (m) =>
@@ -162,7 +162,8 @@ try {
       const plan = await swim('plan', id);
       if (!plan) return 'no way';
       await follow();
-      const r = await swim('look', id);
+      let r = await swim('look', id);
+      if (r === 'away') r = await held('w', () => swim('chase', id));
       if (r === 'seen' || r === 'gone') return r;
     }
     return 'kept away';
@@ -179,7 +180,8 @@ try {
     for (;;) {
       const missing = new Set(await swim('missing')),
         pending = await swim('pending'),
-        now = pending.filter((id) => (rest.get(id) ?? 0) <= Date.now());
+        clock = (await swim('status')).seconds,
+        now = pending.filter((id) => (rest.get(id) ?? 0) <= clock);
       if (!missing.size && !pending.some((id) => !w.troubles[id])) break;
       if (!missing.size && idle > 3) break;
       if (now.length) {
@@ -194,15 +196,21 @@ try {
         } else {
           w.troubles[id] =
             `${r} ×${parseInt(w.troubles[id]?.split('×')[1] ?? 0, 10) + 1}`;
-          rest.set(id, Date.now() + 4000);
+          // Those gone by are looked for again soon; what cannot be reached, later.
+          rest.set(id, clock + (r === 'no way' ? 20 : 4));
         }
         continue;
       }
       // Nothing to look at just now: swim about, as anyone would, until something comes.
       idle++;
-      if (await swim('roam')) await follow(true);
+      const hoped = [...missing].filter((id) => (rest.get(id) ?? 0) <= clock);
+      if (await swim('roam')) await follow(hoped);
       else await swim('step', 40);
-      const { seconds } = await swim('status');
+      const { seconds, world: water } = await swim('status');
+      if (water !== world) {
+        check(false, `${world}: stayed to look round`, { water });
+        break;
+      }
       if (seconds - entered > VISIT) {
         entered = seconds;
         w.visits++;
@@ -352,9 +360,16 @@ try {
   );
   if (!only)
     check(
-      album.names.length === total && !album.gaps,
+      new Set(album.names).size === total && !album.gaps,
       'the field album is complete: every card named, no gaps',
-      { cards: album.names.length, of: total, tabs: album.tabs },
+      {
+        // An animal of several waters has a card on the page of each.
+        entries: new Set(album.names).size,
+        of: total,
+        cards: album.names.length,
+        gaps: album.gaps,
+        tabs: album.tabs,
+      },
     );
   const storage = await page.evaluate(() =>
     Object.fromEntries(Object.entries(localStorage)),
