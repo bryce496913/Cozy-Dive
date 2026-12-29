@@ -1397,6 +1397,8 @@ button.album-card:hover {
   --album-cover-dark: #1d4034;
 }
 .tank-card {
+  /* The column may shrink below its longest label, so no label can push a card over its neighbour. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto auto 1fr auto;
 }
 .tank-card.is-in-tank {
@@ -1421,11 +1423,10 @@ button.album-card:hover {
 .tank-card-state {
   justify-self: start;
   align-self: end;
-  white-space: nowrap;
   margin-top: 4px;
   font-size: 0.78rem;
   padding: 1px 8px;
-  border-radius: 999px;
+  border-radius: 10px;
   background: rgb(120 100 60 / 12%);
   color: var(--album-ink-soft);
 }
@@ -1448,9 +1449,6 @@ button.album-card:hover {
   padding: 5px 6px;
   border-radius: 8px;
   font-size: 0.8rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .tank-card-remove {
   background: transparent;

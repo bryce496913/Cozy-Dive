@@ -17,6 +17,8 @@
  *  10. The field album: a tap on a card opens it (no turn); a swipe across cards turns the page.
  * Every view: part-way through a turn, the turning cards are as wide as the page's own.
  * Desktop: a mouse drag on the page turns once, the arrow keys turn, a click on a button does not.
+ * Desktop, in narrowed windows too: nothing in a tank card sticks out of the card, even with its
+ * longest label ("Arriving in your tank…"), and no button cuts its text off.
  * Fails on any assertion or page error.
  */
 import fs from 'node:fs';
@@ -489,6 +491,36 @@ try {
         (await albumPage()) === start &&
           (await page.locator('.album-detail:not([hidden])').count()) === 1,
       );
+    }
+    // Desktop: every tank card keeps its contents inside it, however narrow the window.
+    if (!touch) {
+      await openTankBook(page, touch);
+      await goTo(page, fish, touch);
+      for (const width of [1280, 1024, 621, 500]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.waitForTimeout(500);
+        const spills = await page.evaluate(() => {
+          const out = [];
+          for (const state of document.querySelectorAll('.tank-card-state'))
+            state.textContent = 'Arriving in your tank…';
+          for (const card of document.querySelectorAll('.tank-card')) {
+            const edge = card.getBoundingClientRect().right;
+            for (const part of card.querySelectorAll('*'))
+              if (
+                part.getBoundingClientRect().right > edge + 1 ||
+                (part.matches('.album-action') &&
+                  part.scrollWidth > part.clientWidth + 1)
+              )
+                out.push(`${card.ariaLabel}: ${part.className}`);
+          }
+          return out;
+        });
+        check(
+          `${name}: tank cards hold their contents at ${width} px`,
+          spills.length === 0,
+          spills.slice(0, 5),
+        );
+      }
     }
     await context.close();
   }
