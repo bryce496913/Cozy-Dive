@@ -182,13 +182,43 @@ describe('the hanging formations', () => {
     try {
       env.root.updateMatrixWorld(true);
       dressing.root.updateMatrixWorld(true);
-      const wall = env.root.getObjectByName('Cave wall')!,
+      const wall = env.root.getObjectByName('Cave wall') as THREE.Mesh,
+        rock = wall.geometry.getAttribute('position'),
+        order =
+          wall.geometry.index?.array ??
+          Uint32Array.from({ length: rock.count }, (_, i) => i),
+        // Only the wall's faces over a formation can be straight above it: the rest are left out,
+        // or every ray would try the whole cavern.
+        over = (b: THREE.Box3) => {
+          const kept: number[] = [];
+          for (let t = 0; t < order.length; t += 3) {
+            const f = [order[t], order[t + 1], order[t + 2]],
+              x = f.map((i) => rock.getX(i)),
+              z = f.map((i) => rock.getZ(i));
+            if (
+              Math.max(...x) >= b.min.x &&
+              Math.min(...x) <= b.max.x &&
+              Math.max(...z) >= b.min.z &&
+              Math.min(...z) <= b.max.z
+            )
+              kept.push(...f);
+          }
+          const part = new THREE.BufferGeometry();
+          part.setAttribute('position', rock);
+          part.setIndex(kept);
+          const mesh = new THREE.Mesh(part, wall.material);
+          mesh.matrixWorld.copy(wall.matrixWorld);
+          return mesh;
+        },
+        box = new THREE.Box3(),
         ray = new THREE.Raycaster(),
         up = new THREE.Vector3(0, 1, 0),
         m = new THREE.Matrix4(),
         v = new THREE.Vector3(),
         sky = CAVE.skylight;
-      let hung = 0;
+      expect(wall.matrixWorld.equals(new THREE.Matrix4())).toBe(true);
+      let hung = 0,
+        met = 0;
       dressing.root.traverse((o) => {
         if (
           !(o instanceof THREE.InstancedMesh) ||
@@ -203,19 +233,25 @@ describe('the hanging formations', () => {
           expect(Math.hypot(v.x - sky.x, v.z - sky.z)).toBeGreaterThan(
             sky.radius + 1,
           );
+          box.makeEmpty();
+          for (const p of top) box.expandByPoint(v.copy(p).applyMatrix4(m));
+          const roofs = over(box);
           for (const p of top) {
             v.copy(p).applyMatrix4(m);
             const height = v.y;
             // From well inside the cavern, up to the rock that is drawn.
             v.y = height - 3;
             ray.set(v, up);
-            const roof = ray.intersectObject(wall, false)[0];
+            const roof = ray.intersectObject(roofs, false)[0];
+            if (roof) met++;
             // None above: the point is out beyond the wall's own foot, deep in rock.
             if (roof) expect(roof.point.y).toBeLessThan(height + 0.02);
           }
         }
       });
       expect(hung).toBe(64);
+      // The rays really do meet the roof.
+      expect(met).toBeGreaterThan(hung * 8);
     } finally {
       dressing.dispose();
       env.dispose();
