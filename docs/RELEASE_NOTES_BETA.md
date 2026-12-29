@@ -20,6 +20,10 @@ Cozy Diver is a quiet underwater world in your browser. There are no scores, que
 - **Your tank:** add fish, corals, plants and stones from the pause screen.
 - **Comfort settings:** look sensitivity, swimming speed and feel, reduced camera motion, field of view, invert look, graphics detail (Full or Lighter), volume and mute.
 
+## New in 0.8.0-beta.13
+
+- **Fixed:** the buttons in both books stay readable under the mouse, and the menu says so if your browser can't play sound.
+
 ## New in 0.8.0-beta.12
 
 - **Faster loading:** a much smaller first download, and every place opens sooner.
