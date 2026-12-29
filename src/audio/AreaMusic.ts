@@ -1,3 +1,4 @@
+import type { AudioStatus } from './AudioSystem';
 import type { Settings } from '../ui/settings';
 import { preferPlaybackSession } from './audioSession';
 import type { ExperienceMode } from '../ui/Interface';
@@ -42,6 +43,8 @@ export const MUSIC = {
   /** Time constant (s) for pause/mute fades. */
   fade: 0.25,
   suspendDelay: 900,
+  /** How long after asking a browser to play before saying it is holding sound back, ms. */
+  blockedDelay: 1500,
 } as const;
 
 /** Which loop belongs to where the player is now. */
@@ -59,6 +62,8 @@ export interface AreaMusicOptions {
   load?: (file: string) => Promise<ArrayBuffer>;
   /** Whether the browser plays Ogg Vorbis; defaults to asking an audio element. */
   playsOgg?: () => boolean;
+  /** Told when sound turns out to be unavailable, or held back by the browser, or plays again. */
+  onStatus?: (status: AudioStatus) => void;
 }
 
 /**
@@ -125,6 +130,8 @@ export class AreaMusic {
   private failed = false;
   private disposed = false;
   private suspendTimer?: ReturnType<typeof setTimeout>;
+  private blockedTimer?: ReturnType<typeof setTimeout>;
+  private status: AudioStatus = 'ready';
   constructor(private readonly options: AreaMusicOptions = {}) {}
 
   private get wanted(): boolean {
@@ -156,7 +163,7 @@ export class AreaMusic {
       try {
         const context = (this.options.createContext ?? browserContext)();
         if (!context) {
-          this.failed = true;
+          this.fail();
           return;
         }
         this.context = context;
@@ -213,11 +220,36 @@ export class AreaMusic {
     }
   }
   private resume(): void {
+    const context = this.context;
+    if (!context) return;
+    // A browser that holds sound back leaves the resume pending, or rejects it: either way it is
+    // still not running a moment later, and waits for the next gesture.
+    this.blockedTimer ??= setTimeout(() => {
+      this.blockedTimer = undefined;
+      if (this.wanted && this.context?.state !== 'running')
+        this.report('blocked');
+    }, MUSIC.blockedDelay);
     try {
-      void this.context?.resume().catch(() => {});
+      void context.resume().then(
+        () => {
+          if (this.context !== context || context.state !== 'running') return;
+          this.clearBlocked();
+          this.report('ready');
+        },
+        () => {},
+      );
     } catch {
-      /* A blocked resume waits for the next gesture. */
+      /* As above. */
     }
+  }
+  private clearBlocked(): void {
+    if (this.blockedTimer !== undefined) clearTimeout(this.blockedTimer);
+    this.blockedTimer = undefined;
+  }
+  private report(status: AudioStatus): void {
+    if (status === this.status || this.disposed) return;
+    this.status = status;
+    this.options.onStatus?.(status);
   }
   /** Returns the decoded buffer, starting its load (and a later reconcile) if it isn't ready. */
   private buffer(file: string): AudioBuffer | undefined {
@@ -305,10 +337,12 @@ export class AreaMusic {
   private fail(): void {
     this.failed = true;
     this.close();
+    this.report('unavailable');
   }
   private close(): void {
     if (this.suspendTimer !== undefined) clearTimeout(this.suspendTimer);
     this.suspendTimer = undefined;
+    this.clearBlocked();
     const context = this.context;
     this.context = undefined;
     this.master = undefined;

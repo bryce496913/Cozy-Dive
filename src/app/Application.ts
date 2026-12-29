@@ -368,7 +368,9 @@ export class Application {
           .filter((a) => a.ornament === 'chest' || a.ornament === 'filter')
           .map((a) => a.position),
       ];
-      this.music = new AreaMusic();
+      this.music = new AreaMusic({
+        onStatus: (status) => this.ui.audioStatus(status),
+      });
       this.music.setVisible(!document.hidden);
       // Browsers only start sound from a gesture: the menu music begins with the first click or
       // key on the page (each later gesture just keeps the context running).
