@@ -1052,8 +1052,7 @@ kbd {
 .album-close:hover,
 .album-back:hover,
 .album-turn:hover:not(:disabled),
-.album-tab:hover,
-.album-action:hover:not(:disabled) {
+.album-tab:hover {
   background: rgb(241 234 217 / 22%);
 }
 .album-tabs {
@@ -1359,6 +1358,10 @@ button.album-card:hover {
   background: var(--album-sea);
   color: #f1ead9;
 }
+/* These sit on the cream page, not the dark frame: darken, so the pale label stays readable. */
+.album-action:hover:not(:disabled) {
+  background: #275b62;
+}
 .album-action:disabled {
   opacity: 0.45;
   cursor: default;
@@ -1452,6 +1455,10 @@ button.album-card:hover {
 .tank-card-remove {
   background: transparent;
   color: var(--album-sea);
+}
+.tank-card-remove:hover:not(:disabled) {
+  color: #275b62;
+  background: rgb(47 111 120 / 12%);
 }
 .album-action:focus-visible,
 .album-tab:focus-visible,

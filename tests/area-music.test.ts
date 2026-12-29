@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   AreaMusic,
   MUSIC,
@@ -152,5 +152,72 @@ describe('area music', () => {
     for (const file of [...Object.values(MUSIC.files), MUSIC.discovery])
       for (const name of musicFormats(file, true))
         expect(fs.existsSync(path.join(dir, name)), name).toBe(true);
+  });
+});
+
+describe('telling the player about sound', () => {
+  const status = (createContext: () => AudioContext | undefined) => {
+    const told: string[] = [],
+      music = new AreaMusic({
+        createContext,
+        load: () => Promise.resolve(new ArrayBuffer(1)),
+        onStatus: (s) => told.push(s),
+      });
+    music.setArea('menu');
+    music.setActive(true);
+    return { told, music };
+  };
+  it('says once that sound is unavailable, with no context or a broken one', () => {
+    for (const create of [
+      () => undefined,
+      () => {
+        throw new Error('no audio');
+      },
+    ]) {
+      const { told, music } = status(create);
+      expect(told).toEqual([]);
+      music.unlockFromGesture();
+      music.unlockFromGesture();
+      expect(told).toEqual(['unavailable']);
+    }
+  });
+  it('says when the browser holds sound back, and when it plays again', async () => {
+    vi.useFakeTimers();
+    try {
+      const { ctx } = fakeContext();
+      ctx.state = 'suspended';
+      ctx.resume = () => new Promise<void>(() => {});
+      const { told, music } = status(() => ctx as unknown as AudioContext);
+      music.unlockFromGesture();
+      expect(told).toEqual([]);
+      await vi.advanceTimersByTimeAsync(MUSIC.blockedDelay);
+      expect(told).toEqual(['blocked']);
+      ctx.resume = () => {
+        ctx.state = 'running';
+        return Promise.resolve();
+      };
+      music.unlockFromGesture();
+      await vi.advanceTimersByTimeAsync(MUSIC.blockedDelay * 2);
+      expect(told).toEqual(['blocked', 'ready']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('says nothing when sound just works, or once disposed', async () => {
+    vi.useFakeTimers();
+    try {
+      const { ctx } = fakeContext();
+      const { told, music } = status(() => ctx as unknown as AudioContext);
+      music.unlockFromGesture();
+      await vi.advanceTimersByTimeAsync(MUSIC.blockedDelay * 2);
+      ctx.state = 'suspended';
+      ctx.resume = () => new Promise<void>(() => {});
+      music.unlockFromGesture();
+      music.dispose();
+      await vi.advanceTimersByTimeAsync(MUSIC.blockedDelay * 2);
+      expect(told).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
